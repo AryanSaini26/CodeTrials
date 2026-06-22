@@ -85,4 +85,4 @@ def test_run_executes_suite_and_prints_report(tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert "cli-integration" in result.stdout
     assert "passed" in result.stdout
-    assert "report.html" in result.stdout
+    assert any(root.glob(".codetrials/runs/*/agents/*/*/attempt-*/report.html"))
