@@ -1,0 +1,118 @@
+"""SQLite connection and migration management."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+_SCHEMA_VERSION = 1
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS suite_runs (
+  id TEXT PRIMARY KEY,
+  suite_name TEXT NOT NULL,
+  suite_path TEXT NOT NULL,
+  repo_root TEXT NOT NULL,
+  base_commit TEXT,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  status TEXT NOT NULL,
+  total_runs INTEGER NOT NULL DEFAULT 0,
+  passed_runs INTEGER NOT NULL DEFAULT 0,
+  failed_runs INTEGER NOT NULL DEFAULT 0,
+  blocked_runs INTEGER NOT NULL DEFAULT 0,
+  error_runs INTEGER NOT NULL DEFAULT 0,
+  average_score REAL NOT NULL DEFAULT 0,
+  artifact_directory TEXT NOT NULL,
+  report_json_path TEXT,
+  report_html_path TEXT
+);
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id TEXT PRIMARY KEY,
+  suite_run_id TEXT NOT NULL REFERENCES suite_runs(id) ON DELETE CASCADE,
+  run_id TEXT NOT NULL UNIQUE,
+  agent_name TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  task_title TEXT NOT NULL,
+  attempt INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL,
+  grade TEXT NOT NULL,
+  final_score REAL NOT NULL,
+  risk_penalty REAL NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  base_commit TEXT,
+  artifact_directory TEXT NOT NULL,
+  worktree_path TEXT,
+  error TEXT,
+  estimated_cost_usd REAL,
+  cost_available INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS verification_results (
+  id TEXT PRIMARY KEY,
+  agent_run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  required INTEGER NOT NULL,
+  passed INTEGER NOT NULL,
+  weight REAL NOT NULL,
+  exit_code INTEGER NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  timed_out INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS diff_summaries (
+  id TEXT PRIMARY KEY,
+  agent_run_id TEXT NOT NULL UNIQUE REFERENCES agent_runs(id) ON DELETE CASCADE,
+  files_changed INTEGER NOT NULL,
+  lines_added INTEGER NOT NULL,
+  lines_deleted INTEGER NOT NULL,
+  binary_files INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS changed_files (
+  id TEXT PRIMARY KEY,
+  agent_run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  file_path TEXT NOT NULL,
+  change_type TEXT NOT NULL DEFAULT 'modified'
+);
+CREATE TABLE IF NOT EXISTS risk_findings (
+  id TEXT PRIMARY KEY,
+  agent_run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  message TEXT NOT NULL,
+  blocking INTEGER NOT NULL,
+  file_path TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_suite_runs_started ON suite_runs(started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_agent_runs_suite ON agent_runs(suite_run_id);
+CREATE INDEX IF NOT EXISTS idx_agent_runs_run_id ON agent_runs(run_id);
+CREATE INDEX IF NOT EXISTS idx_verification_agent ON verification_results(agent_run_id);
+CREATE INDEX IF NOT EXISTS idx_changed_files_agent ON changed_files(agent_run_id);
+CREATE INDEX IF NOT EXISTS idx_findings_agent ON risk_findings(agent_run_id);
+"""
+
+
+def initialize_database(repo_root: Path) -> Path:
+    """Create or upgrade the repository-local database idempotently."""
+    database_path = repo_root.resolve() / ".codetrials" / "codetrials.db"
+    database_path.parent.mkdir(parents=True, exist_ok=True)
+    with connect_database(database_path) as connection:
+        version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+        if version > _SCHEMA_VERSION:
+            raise RuntimeError(
+                f"database schema {version} is newer than supported schema {_SCHEMA_VERSION}"
+            )
+        if version < 1:
+            connection.executescript(_SCHEMA)
+            connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+        connection.commit()
+    return database_path
+
+
+def connect_database(database_path: Path) -> sqlite3.Connection:
+    """Open a configured SQLite connection."""
+    connection = sqlite3.connect(database_path, timeout=5.0)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA journal_mode = WAL")
+    connection.execute("PRAGMA busy_timeout = 5000")
+    return connection
+
