@@ -29,6 +29,20 @@ Compare both deterministic agents with:
 uv run codetrials run examples/demo-suite.yaml
 ```
 
+For the full product demo—clean, no-op, secret-leaking, and overbroad agents—run:
+
+```console
+uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 2
+uv run codetrials list runs
+uv run codetrials show latest
+uv run codetrials report latest
+uv run codetrials dashboard
+```
+
+The suite report ranks agents by pass rate, score, risk, and duration. SQLite preserves history
+under `.codetrials/codetrials.db`, while the dashboard serves the same local evidence at
+`http://127.0.0.1:8765`.
+
 That command intentionally exits with status 1 because `fake-bad` claims success without making
 a change. This makes the command directly useful as a CI gate.
 
@@ -36,7 +50,12 @@ a change. This makes the command directly useful as a CI gate.
 
 ```console
 codetrials validate SUITE.yaml
-codetrials run SUITE.yaml [--agent NAME] [--allow-dirty] [--keep-worktrees] [--debug]
+codetrials run SUITE.yaml [--agent NAME] [--attempts N] [--allow-dirty] [--keep-worktrees] [--debug]
+codetrials report latest|RUN_ID
+codetrials list runs
+codetrials show latest|RUN_ID
+codetrials dashboard
+codetrials clean --worktrees
 ```
 
 - Repeat `--agent` to select multiple configured agents; omit it to run the full matrix.
@@ -98,6 +117,40 @@ verify/results.json    findings.json                 score.json
 metadata.json          manifest.json
 report.json            report.html
 ```
+
+New runs are grouped beneath a parent suite run:
+
+```text
+.codetrials/runs/<suite-run-id>/
+  suite-report.json
+  suite-report.html
+  agents/<agent>/<task>/attempt-N/...
+```
+
+## Why this is more than a wrapper
+
+Vendor CLIs answer “can this agent attempt the task?” CodeTrials answers “which agent should this
+team trust for this class of work?” It controls the comparison protocol, runs repository-native
+verification, captures the actual patch, detects risky behavior, normalizes cost/time/quality, and
+retains an auditable history independent of any one agent vendor.
+
+```text
+Suite YAML → Planner → Git worktree per agent/task/attempt
+           → Agent command → Verification → Diff + Risk + Score
+           → Artifacts + SQLite → Suite reports + Dashboard
+```
+
+## Documentation
+
+- [GitHub Actions integration](docs/ci.md)
+- [Agent command presets](docs/agent-presets.md)
+- Architecture, scoring, and security references are maintained in `docs/`.
+
+## Roadmap
+
+The local v0.2 product focuses on reproducible comparisons and evidence. Future work may add an
+optional Docker sandbox and manual PR-comment export. Hosted SaaS, authentication, billing, cloud
+runners, MCP integration, and enterprise policy systems are deliberately out of scope.
 
 The manifest includes SHA-256 and size metadata for persisted evidence. Reports remain usable
 after worktree cleanup, and HTML reports are self-contained and offline.
