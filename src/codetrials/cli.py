@@ -249,3 +249,21 @@ def dashboard(
     history = _history_repository()
     console.print(f"Dashboard: http://{host}:{port}")
     uvicorn.run(create_dashboard(history.repo_root), host=host, port=port)
+
+
+@app.command("clean")
+def clean(
+    worktrees: Annotated[
+        bool,
+        typer.Option("--worktrees", help="Remove CodeTrials-managed evaluation worktrees."),
+    ] = False,
+) -> None:
+    """Safely clean selected ephemeral CodeTrials state."""
+    if not worktrees:
+        error_console.print("Pass --worktrees; run artifacts are never deleted by default.")
+        raise typer.Exit(code=2)
+    from codetrials.git import WorktreeManager
+
+    history = _history_repository()
+    removed = WorktreeManager(history.repo_root).cleanup_all()
+    console.print(f"Removed {removed} managed worktree(s). Run artifacts were preserved.")

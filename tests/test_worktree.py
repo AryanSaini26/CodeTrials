@@ -28,3 +28,18 @@ def test_rejects_unsafe_run_id(tmp_path: Path) -> None:
 
     with pytest.raises(GitError, match="unsafe run id"):
         manager.create("../escape", "HEAD")
+
+
+def test_cleanup_all_removes_worktrees_but_not_artifacts(tmp_path: Path) -> None:
+    root = create_repository(tmp_path / "repo")
+    repository = discover_repository(root)
+    manager = WorktreeManager(root)
+    manager.create("run-one", repository.base_commit)
+    manager.create("run-two", repository.base_commit)
+    artifact = root / ".codetrials/runs/suite/report.json"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("{}", encoding="utf-8")
+
+    assert manager.cleanup_all() == 2
+    assert manager.cleanup_all() == 0
+    assert artifact.exists()

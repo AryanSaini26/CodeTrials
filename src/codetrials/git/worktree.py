@@ -53,6 +53,20 @@ class WorktreeManager:
             shutil.rmtree(path)
         run_git(self.repository_root, "worktree", "prune")
 
+    def cleanup_all(self) -> int:
+        """Remove every safely named worktree under the managed root."""
+        if not self.worktree_root.exists():
+            return 0
+        root = self.worktree_root.resolve()
+        removed = 0
+        for path in tuple(self.worktree_root.iterdir()):
+            if path.is_symlink() or not path.resolve().is_relative_to(root):
+                raise GitError(f"refusing unsafe worktree path: {path}")
+            self._validate_run_id(path.name)
+            self.cleanup(path.name)
+            removed += 1
+        return removed
+
     def _is_registered(self, path: Path) -> bool:
         result = run_git(self.repository_root, "worktree", "list", "--porcelain")
         if result.returncode != 0:
@@ -64,4 +78,3 @@ class WorktreeManager:
     def _validate_run_id(run_id: str) -> None:
         if not _SAFE_RUN_ID.fullmatch(run_id):
             raise GitError(f"unsafe run id: {run_id!r}")
-
