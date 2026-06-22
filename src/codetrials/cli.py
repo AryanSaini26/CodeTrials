@@ -234,3 +234,18 @@ def _history_repository() -> RunRepository:
     if root_result.returncode != 0:
         raise GitError("command must be run inside a Git repository")
     return RunRepository(Path(root_result.stdout.strip()))
+
+
+@app.command("dashboard")
+def dashboard(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8765,
+) -> None:
+    """Start the local history dashboard."""
+    import uvicorn
+
+    from codetrials.dashboard import create_dashboard
+
+    history = _history_repository()
+    console.print(f"Dashboard: http://{host}:{port}")
+    uvicorn.run(create_dashboard(history.repo_root), host=host, port=port)

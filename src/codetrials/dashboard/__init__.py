@@ -1,0 +1,6 @@
+"""Local CodeTrials dashboard."""
+
+from codetrials.dashboard.app import create_dashboard
+
+__all__ = ["create_dashboard"]
+

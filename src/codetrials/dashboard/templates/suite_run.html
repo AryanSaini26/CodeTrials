@@ -1,0 +1,7 @@
+{% extends "layout.html" %}{% block title %}{{ suite.suite_name }} · CodeTrials{% endblock %}
+{% block content %}<h1>{{ suite.suite_name }}</h1><p><code>{{ suite.id }}</code> · {{ suite.status }} · average {{ "%.2f"|format(suite.average_score) }}</p>
+{% if suite.report_html_path %}<p>Offline report: <code>{{ suite.report_html_path }}</code></p>{% endif %}
+<table><thead><tr><th>Agent</th><th>Task</th><th>Attempt</th><th>Status</th><th>Score</th><th>Risk</th></tr></thead><tbody>
+{% for run in agent_runs %}<tr><td><a href="/agent-runs/{{ run.run_id }}">{{ run.agent_name }}</a></td><td>{{ run.task_id }}</td><td>{{ run.attempt }}</td><td>{{ run.status }}</td><td>{{ "%.2f"|format(run.final_score) }}</td><td>{{ run.risk_penalty }}</td></tr>{% endfor %}
+</tbody></table>{% endblock %}
+

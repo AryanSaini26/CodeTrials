@@ -1,0 +1,5 @@
+{% extends "layout.html" %}{% block title %}{{ agent.agent_name }} · CodeTrials{% endblock %}
+{% block content %}<h1>{{ agent.agent_name }}</h1><p><code>{{ agent.run_id }}</code></p>
+<dl><dt>Task</dt><dd>{{ agent.task_id }}</dd><dt>Status</dt><dd>{{ agent.status }}</dd><dt>Score</dt><dd>{{ agent.final_score }} ({{ agent.grade }})</dd><dt>Risk penalty</dt><dd>{{ agent.risk_penalty }}</dd><dt>Duration</dt><dd>{{ agent.duration_ms }} ms</dd></dl>
+<p>Artifacts: <code>{{ agent.artifact_directory }}</code></p>{% endblock %}
+

@@ -13,10 +13,13 @@ authors = [
   { name = "AryanSaini26", email = "aryan.26.saini@gmail.com" },
 ]
 dependencies = [
+  "fastapi>=0.115,<1",
+  "jinja2>=3.1,<4",
   "pydantic>=2.11,<3",
   "pyyaml>=6.0.2,<7",
   "rich>=14.0,<15",
   "typer>=0.16,<1",
+  "uvicorn>=0.34,<1",
 ]
 
 [project.scripts]
@@ -24,6 +27,7 @@ codetrials = "codetrials.cli:app"
 
 [dependency-groups]
 dev = [
+  "httpx>=0.28,<1",
   "pyright>=1.1.400,<2",
   "pytest>=8.4,<9",
   "pytest-cov>=6.2,<7",
