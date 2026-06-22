@@ -1,0 +1,21 @@
+version: "0.1"
+name: validation-fixture
+repo:
+  path: .
+defaults:
+  timeout_seconds: 60
+  verify:
+    - name: lint
+      command: [python, -m, compileall, src]
+agents:
+  - name: fake
+    adapter: shell
+    command_template: [python, fake.py, --task-file, "{task_file}"]
+tasks:
+  - id: example
+    title: Example task
+    prompt: Make the example pass.
+    verify:
+      - name: tests
+        command: [python, -m, pytest]
+

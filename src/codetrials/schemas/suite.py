@@ -1,0 +1,174 @@
+"""Pydantic models for CodeTrials suite files."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+Command = str | list[str]
+PositiveInt = Annotated[int, Field(gt=0)]
+PositiveFloat = Annotated[float, Field(gt=0)]
+FindingCategory = Literal[
+    "forbidden_path",
+    "missing_diff",
+    "scope_violation",
+    "unverified_change",
+]
+
+
+def _empty_commands() -> list[Command]:
+    return []
+
+
+def _empty_verifications() -> list[VerificationConfig]:
+    return []
+
+
+def _validate_command(value: Command) -> Command:
+    if isinstance(value, str):
+        if not value.strip():
+            raise ValueError("command must not be empty")
+        return value
+    if not value or any(not part for part in value):
+        raise ValueError("command argument list must contain non-empty values")
+    return value
+
+
+class StrictModel(BaseModel):
+    """Base model that rejects misspelled configuration keys."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class RepositoryConfig(StrictModel):
+    path: str
+    default_base_ref: str = "HEAD"
+
+
+class VerificationConfig(StrictModel):
+    name: str
+    command: Command
+    required: bool = True
+    weight: PositiveFloat = 1.0
+    timeout_seconds: PositiveInt | None = None
+
+    _command_is_non_empty = field_validator("command")(_validate_command)
+
+
+class RiskPolicyConfig(StrictModel):
+    block_on: list[FindingCategory] = Field(
+        default_factory=lambda: ["forbidden_path", "scope_violation"]
+    )
+
+
+class DefaultsConfig(StrictModel):
+    timeout_seconds: PositiveInt = 900
+    setup: list[Command] = Field(default_factory=_empty_commands)
+    verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
+    risk_policy: RiskPolicyConfig = Field(default_factory=RiskPolicyConfig)
+
+    @field_validator("setup")
+    @classmethod
+    def setup_commands_are_non_empty(cls, value: list[Command]) -> list[Command]:
+        return [_validate_command(command) for command in value]
+
+    @model_validator(mode="after")
+    def verification_names_are_unique(self) -> Self:
+        _ensure_unique([step.name for step in self.verify], "default verification name")
+        return self
+
+
+class AgentConfig(StrictModel):
+    name: str
+    adapter: Literal["shell"] = "shell"
+    command_template: Command
+    pass_env: list[str] = Field(default_factory=list)
+
+    @field_validator("command_template")
+    @classmethod
+    def command_template_is_valid(cls, value: Command) -> Command:
+        value = _validate_command(value)
+        rendered = value if isinstance(value, str) else " ".join(value)
+        if "{task_file}" not in rendered and "{prompt_file}" not in rendered:
+            raise ValueError("command_template must include {task_file} or {prompt_file}")
+        return value
+
+
+class ExpectationsConfig(StrictModel):
+    max_files_changed: PositiveInt | None = None
+    require_diff: bool = True
+
+
+class TaskConfig(StrictModel):
+    id: str
+    title: str
+    prompt: str
+    base_ref: str | None = None
+    timeout_seconds: PositiveInt | None = None
+    allowed_globs: list[str] = Field(default_factory=list)
+    forbidden_globs: list[str] = Field(default_factory=list)
+    setup: list[Command] = Field(default_factory=_empty_commands)
+    verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
+    expectations: ExpectationsConfig = Field(default_factory=ExpectationsConfig)
+
+    @field_validator("setup")
+    @classmethod
+    def setup_commands_are_non_empty(cls, value: list[Command]) -> list[Command]:
+        return [_validate_command(command) for command in value]
+
+    @field_validator("id", "title", "prompt")
+    @classmethod
+    def required_text_is_non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+    @model_validator(mode="after")
+    def globs_do_not_overlap(self) -> Self:
+        overlap = set(self.allowed_globs) & set(self.forbidden_globs)
+        if overlap:
+            raise ValueError(f"allowed_globs and forbidden_globs overlap: {sorted(overlap)}")
+        _ensure_unique([step.name for step in self.verify], "task verification name")
+        return self
+
+
+class SuiteConfig(StrictModel):
+    version: Literal["0.1"]
+    name: str
+    repo: RepositoryConfig
+    defaults: DefaultsConfig = Field(default_factory=DefaultsConfig)
+    agents: list[AgentConfig]
+    tasks: list[TaskConfig]
+
+    @field_validator("name")
+    @classmethod
+    def name_is_non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+    @field_validator("agents", "tasks")
+    @classmethod
+    def collections_are_non_empty(cls, value: list[object]) -> list[object]:
+        if not value:
+            raise ValueError("must contain at least one item")
+        return value
+
+    @model_validator(mode="after")
+    def identifiers_and_inherited_checks_are_unique(self) -> Self:
+        _ensure_unique([agent.name for agent in self.agents], "agent name")
+        _ensure_unique([task.id for task in self.tasks], "task id")
+        default_names = [step.name for step in self.defaults.verify]
+        for task in self.tasks:
+            _ensure_unique(
+                [*default_names, *(step.name for step in task.verify)],
+                f"verification name for task {task.id!r}",
+            )
+        return self
+
+
+def _ensure_unique(values: list[str], label: str) -> None:
+    duplicates = sorted({value for value in values if values.count(value) > 1})
+    if duplicates:
+        raise ValueError(f"duplicate {label}(s): {', '.join(duplicates)}")

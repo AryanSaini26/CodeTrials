@@ -19,6 +19,9 @@ dependencies = [
   "typer>=0.16,<1",
 ]
 
+[project.scripts]
+codetrials = "codetrials.cli:app"
+
 [dependency-groups]
 dev = [
   "pyright>=1.1.400,<2",
@@ -46,4 +49,5 @@ include = ["src", "tests"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false
-
+venvPath = "."
+venv = ".venv"
