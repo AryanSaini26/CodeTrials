@@ -144,7 +144,9 @@ Suite YAML → Planner → Git worktree per agent/task/attempt
 
 - [GitHub Actions integration](docs/ci.md)
 - [Agent command presets](docs/agent-presets.md)
-- Architecture, scoring, and security references are maintained in `docs/`.
+- [Architecture](docs/architecture.md)
+- [Scoring and ranking](docs/scoring.md)
+- [Security model](docs/security.md)
 
 ## Roadmap
 
