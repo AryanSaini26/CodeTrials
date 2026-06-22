@@ -33,3 +33,23 @@ def test_demo_compares_good_and_bad_agents_end_to_end(tmp_path: Path) -> None:
     assert cast(dict[str, object], by_agent["fake-good"]["score"])["grade"] == "A"
     assert by_agent["fake-bad"]["status"] == "failed"
     assert cast(dict[str, object], by_agent["fake-bad"]["score"])["grade"] == "F"
+
+
+def test_multi_agent_suite_ranks_clean_agent_first(tmp_path: Path) -> None:
+    root = create_repository(tmp_path / "repo")
+    shutil.copytree(EXAMPLES, root / "examples")
+    git(root, "add", ".")
+    git(root, "commit", "-m", "add demo")
+
+    result = CliRunner().invoke(
+        app, ["run", str(root / "examples/suites/multi-agent-suite.yaml")]
+    )
+
+    assert result.exit_code == 1
+    suite_report = next(root.glob(".codetrials/runs/*/suite-report.json"))
+    payload = cast(
+        dict[str, object], json.loads(suite_report.read_text(encoding="utf-8"))
+    )
+    leaderboard = cast(list[dict[str, object]], payload["leaderboard"])
+    assert leaderboard[0]["agent"] == "fake-good"
+    assert leaderboard[0]["recommendation"] == "Best overall"
