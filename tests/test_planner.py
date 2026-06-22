@@ -25,3 +25,14 @@ def test_rejects_unknown_selected_agent() -> None:
 
     with pytest.raises(PlanningError, match="unknown agent"):
         build_plan(suite, suite_path=FIXTURE, selected_agents=("missing",))
+
+
+def test_expands_attempts_and_cli_override() -> None:
+    suite = load_suite(FIXTURE)
+    suite.defaults.attempts = 2
+
+    plan = build_plan(suite, suite_path=FIXTURE)
+    overridden = build_plan(suite, suite_path=FIXTURE, attempts_override=3)
+
+    assert [item.attempt for item in plan] == [1, 2]
+    assert [item.attempt for item in overridden] == [1, 2, 3]

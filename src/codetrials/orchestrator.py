@@ -149,13 +149,14 @@ class RunOrchestrator:
             base_ref=planned.base_ref,
             allow_dirty=allow_dirty,
         )
-        run_id = _run_id(planned.agent.name, planned.task.id)
+        run_id = _run_id(planned.agent.name, planned.task.id, planned.attempt)
         store = ArtifactStore(
             repository.root,
             run_id,
             suite_run_id=suite_run_id,
             agent_name=planned.agent.name,
             task_id=planned.task.id,
+            attempt=planned.attempt,
         )
         manager = WorktreeManager(repository.root)
         safe_prompt = scan_and_redact(planned.task.prompt, "prompt.txt")
@@ -294,6 +295,7 @@ class RunOrchestrator:
             worktree_path=str(worktree) if should_keep and worktree is not None else None,
             error=error_message,
             suite_run_id=suite_run_id,
+            attempt=planned.attempt,
         )
         write_reports(store, result)
         store.write_json("metadata.json", _result_metadata(result), kind="metadata")
@@ -304,7 +306,7 @@ class RunOrchestrator:
         planned: PlannedRun, suite_name: str, suite_run_id: str, error: Exception
     ) -> RunResult:
         return RunResult(
-            run_id=_run_id(planned.agent.name, planned.task.id),
+            run_id=_run_id(planned.agent.name, planned.task.id, planned.attempt),
             suite_name=suite_name,
             agent_name=planned.agent.name,
             task_id=planned.task.id,
@@ -321,6 +323,7 @@ class RunOrchestrator:
             artifact_directory="",
             error=str(error),
             suite_run_id=suite_run_id,
+            attempt=planned.attempt,
         )
 
 
@@ -345,10 +348,10 @@ def _status(
     return "passed"
 
 
-def _run_id(agent: str, task: str) -> str:
+def _run_id(agent: str, task: str, attempt: int) -> str:
     safe_agent = _slug(agent)
     safe_task = _slug(task)
-    return f"run-{safe_agent}-{safe_task}-{uuid.uuid4().hex[:8]}"
+    return f"run-{safe_agent}-{safe_task}-attempt-{attempt}-{uuid.uuid4().hex[:8]}"
 
 
 def _suite_run_id(suite_name: str) -> str:

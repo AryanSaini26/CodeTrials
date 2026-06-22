@@ -63,6 +63,10 @@ def run_suite(
         list[str] | None,
         typer.Option("--agent", help="Agent name to run; repeat to select multiple."),
     ] = None,
+    attempts: Annotated[
+        int | None,
+        typer.Option("--attempts", min=1, help="Override attempts for every agent/task."),
+    ] = None,
     allow_dirty: Annotated[
         bool,
         typer.Option(
@@ -86,6 +90,7 @@ def run_suite(
             suite,
             suite_path=suite_path,
             selected_agents=tuple(agents or ()),
+            attempts_override=attempts,
         )
     except (ConfigError, PlanningError) as error:
         error_console.print(f"[bold red]Cannot run suite[/bold red]\n{error}")

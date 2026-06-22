@@ -36,3 +36,4 @@ def test_writes_offline_suite_reports(tmp_path: Path) -> None:
     assert json_path.exists()
     assert html_path.exists()
     assert "Best overall" in html_path.read_text(encoding="utf-8")
+    assert '"agent_tasks"' in json_path.read_text(encoding="utf-8")

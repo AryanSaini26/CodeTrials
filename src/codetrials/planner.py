@@ -23,6 +23,7 @@ class PlannedRun:
     setup: tuple[Command, ...]
     verify: tuple[VerificationConfig, ...]
     risk_policy: RiskPolicyConfig
+    attempt: int = 1
 
 
 def build_plan(
@@ -30,6 +31,7 @@ def build_plan(
     *,
     suite_path: Path,
     selected_agents: tuple[str, ...] = (),
+    attempts_override: int | None = None,
 ) -> tuple[PlannedRun, ...]:
     """Build the stable agent-major, task-minor execution matrix."""
     requested = set(selected_agents)
@@ -40,6 +42,8 @@ def build_plan(
 
     repository_path = (suite_path.parent / suite.repo.path).resolve()
     agents = [agent for agent in suite.agents if not requested or agent.name in requested]
+    if attempts_override is not None and attempts_override < 1:
+        raise PlanningError("attempts override must be positive")
     return tuple(
         PlannedRun(
             agent=agent,
@@ -50,8 +54,12 @@ def build_plan(
             setup=tuple([*suite.defaults.setup, *task.setup]),
             verify=tuple([*suite.defaults.verify, *task.verify]),
             risk_policy=suite.defaults.risk_policy,
+            attempt=attempt,
         )
         for agent in agents
         for task in suite.tasks
+        for attempt in range(
+            1,
+            (attempts_override or task.attempts or suite.defaults.attempts) + 1,
+        )
     )
-

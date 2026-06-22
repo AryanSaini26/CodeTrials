@@ -75,6 +75,7 @@ class RiskPolicyConfig(StrictModel):
 
 class DefaultsConfig(StrictModel):
     timeout_seconds: PositiveInt = 900
+    attempts: PositiveInt = 1
     setup: list[Command] = Field(default_factory=_empty_commands)
     verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
     risk_policy: RiskPolicyConfig = Field(default_factory=RiskPolicyConfig)
@@ -118,6 +119,7 @@ class TaskConfig(StrictModel):
     prompt: str
     base_ref: str | None = None
     timeout_seconds: PositiveInt | None = None
+    attempts: PositiveInt | None = None
     allowed_globs: list[str] = Field(default_factory=list)
     forbidden_globs: list[str] = Field(default_factory=list)
     setup: list[Command] = Field(default_factory=_empty_commands)

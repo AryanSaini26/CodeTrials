@@ -105,6 +105,7 @@ def _payload(
             for status in ("passed", "failed", "blocked", "error")
         },
         "leaderboard": [asdict(item) for item in leaderboard],
+        "agent_tasks": _agent_task_statistics(result.runs),
         "runs": [
             {
                 "agent": run.agent_name,
@@ -119,6 +120,30 @@ def _payload(
             for run in result.runs
         ],
     }
+
+
+def _agent_task_statistics(runs: tuple[RunResult, ...]) -> list[dict[str, object]]:
+    groups = sorted({(run.agent_name, run.task_id) for run in runs})
+    rows: list[dict[str, object]] = []
+    for agent, task in groups:
+        items = [run for run in runs if run.agent_name == agent and run.task_id == task]
+        scores = [run.score.final_score for run in items]
+        best = max(items, key=lambda run: run.score.final_score)
+        worst = min(items, key=lambda run: run.score.final_score)
+        rows.append(
+            {
+                "agent": agent,
+                "task": task,
+                "attempts": len(items),
+                "pass_rate": sum(run.status == "passed" for run in items) / len(items),
+                "best_score": max(scores),
+                "average_score": statistics.fmean(scores),
+                "variance": statistics.pvariance(scores),
+                "best_attempt_id": best.run_id,
+                "worst_attempt_id": worst.run_id,
+            }
+        )
+    return rows
 
 
 def _html(result: SuiteRunResult, leaderboard: tuple[AgentSummary, ...]) -> str:
