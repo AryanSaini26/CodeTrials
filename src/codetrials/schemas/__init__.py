@@ -2,6 +2,7 @@
 
 from codetrials.schemas.suite import (
     AgentConfig,
+    CostConfig,
     DefaultsConfig,
     ExpectationsConfig,
     RepositoryConfig,
@@ -12,6 +13,7 @@ from codetrials.schemas.suite import (
 
 __all__ = [
     "AgentConfig",
+    "CostConfig",
     "DefaultsConfig",
     "ExpectationsConfig",
     "RepositoryConfig",
@@ -19,4 +21,3 @@ __all__ = [
     "TaskConfig",
     "VerificationConfig",
 ]
-

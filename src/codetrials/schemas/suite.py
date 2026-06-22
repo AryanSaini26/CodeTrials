@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 Command = str | list[str]
 PositiveInt = Annotated[int, Field(gt=0)]
 PositiveFloat = Annotated[float, Field(gt=0)]
+NonNegativeFloat = Annotated[float, Field(ge=0)]
 FindingCategory = Literal[
     "forbidden_path",
     "missing_diff",
@@ -96,6 +97,7 @@ class AgentConfig(StrictModel):
     adapter: Literal["shell"] = "shell"
     command_template: Command
     pass_env: list[str] = Field(default_factory=list)
+    cost: CostConfig | None = None
 
     @field_validator("command_template")
     @classmethod
@@ -105,6 +107,11 @@ class AgentConfig(StrictModel):
         if "{task_file}" not in rendered and "{prompt_file}" not in rendered:
             raise ValueError("command_template must include {task_file} or {prompt_file}")
         return value
+
+
+class CostConfig(StrictModel):
+    fixed_per_run_usd: NonNegativeFloat = 0
+    per_minute_usd: NonNegativeFloat = 0
 
 
 class ExpectationsConfig(StrictModel):

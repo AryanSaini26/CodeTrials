@@ -296,6 +296,8 @@ class RunOrchestrator:
             error=error_message,
             suite_run_id=suite_run_id,
             attempt=planned.attempt,
+            estimated_cost_usd=estimate_cost(planned, duration_ms),
+            cost_available=planned.agent.cost is not None,
         )
         write_reports(store, result)
         store.write_json("metadata.json", _result_metadata(result), kind="metadata")
@@ -414,6 +416,8 @@ def _result_metadata(result: RunResult) -> dict[str, object]:
         "suite": result.suite_name,
         "task_id": result.task_id,
         "worktree_path": result.worktree_path,
+        "estimated_cost_usd": result.estimated_cost_usd,
+        "cost_available": result.cost_available,
     }
 
 
@@ -436,3 +440,10 @@ def _secret_finding(kind: str, source: str) -> Finding:
         message=f"Potential {kind} detected and redacted in {source}.",
         blocking=True,
     )
+
+
+def estimate_cost(planned: PlannedRun, duration_ms: int) -> float | None:
+    if planned.agent.cost is None:
+        return None
+    cost = planned.agent.cost
+    return round(cost.fixed_per_run_usd + cost.per_minute_usd * duration_ms / 60_000, 6)

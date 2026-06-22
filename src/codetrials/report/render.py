@@ -118,6 +118,10 @@ def _result_payload(result: RunResult) -> dict[str, object]:
             "patch": "diff.patch",
         },
         "duration_ms": result.duration_ms,
+        "cost": {
+            "available": result.cost_available,
+            "estimated_usd": result.estimated_cost_usd,
+        },
         "error": result.error,
         "findings": [asdict(finding) for finding in result.findings],
         "run_id": result.run_id,

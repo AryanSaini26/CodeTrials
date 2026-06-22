@@ -24,6 +24,10 @@ class AgentSummary:
     average_score: float
     average_duration_ms: float
     average_risk_penalty: float
+    total_cost_usd: float | None
+    cost_coverage: float
+    cost_per_passed_run_usd: float | None
+    cost_per_score_point_usd: float | None
     recommendation: str
 
 
@@ -34,6 +38,10 @@ def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
         agent_runs = [run for run in runs if run.agent_name == name]
         passed = sum(run.status == "passed" for run in agent_runs)
         blocked = sum(run.status == "blocked" for run in agent_runs)
+        known_cost_runs = [run for run in agent_runs if run.cost_available]
+        known_cost = sum(run.estimated_cost_usd or 0 for run in known_cost_runs)
+        known_passes = sum(run.status == "passed" for run in known_cost_runs)
+        known_score = sum(run.score.final_score for run in known_cost_runs)
         unranked.append(
             AgentSummary(
                 rank=0,
@@ -48,6 +56,12 @@ def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
                 average_risk_penalty=statistics.fmean(
                     run.score.risk_penalty for run in agent_runs
                 ),
+                total_cost_usd=known_cost if known_cost_runs else None,
+                cost_coverage=len(known_cost_runs) / len(agent_runs),
+                cost_per_passed_run_usd=(
+                    known_cost / known_passes if known_passes else None
+                ),
+                cost_per_score_point_usd=(known_cost / known_score if known_score else None),
                 recommendation="",
             )
         )
