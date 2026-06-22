@@ -1,0 +1,108 @@
+"""Atomic, content-addressed metadata for run artifacts."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+from dataclasses import asdict, dataclass
+from pathlib import Path, PurePosixPath
+
+from codetrials.runtime import CommandResult
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactRecord:
+    kind: str
+    relative_path: str
+    sha256: str
+    size_bytes: int
+
+
+class ArtifactStore:
+    """Persist a single run's evidence beneath a repository-owned directory."""
+
+    def __init__(self, repository_root: Path, run_id: str) -> None:
+        self.run_id = run_id
+        self.run_root = repository_root.resolve() / ".codetrials" / "runs" / run_id
+        self.run_root.mkdir(parents=True, exist_ok=True)
+        self._records: list[ArtifactRecord] = []
+
+    @property
+    def records(self) -> tuple[ArtifactRecord, ...]:
+        return tuple(self._records)
+
+    def write_text(self, relative_path: str, content: str, *, kind: str) -> ArtifactRecord:
+        return self.write_bytes(relative_path, content.encode(), kind=kind)
+
+    def write_json(self, relative_path: str, content: object, *, kind: str) -> ArtifactRecord:
+        serialized = json.dumps(content, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+        return self.write_text(relative_path, serialized, kind=kind)
+
+    def write_bytes(self, relative_path: str, content: bytes, *, kind: str) -> ArtifactRecord:
+        destination = self._destination(relative_path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(destination, content)
+        record = ArtifactRecord(
+            kind=kind,
+            relative_path=relative_path,
+            sha256=hashlib.sha256(content).hexdigest(),
+            size_bytes=len(content),
+        )
+        self._records.append(record)
+        self._write_manifest()
+        return record
+
+    def record_command(
+        self, phase: str, sequence: int, result: CommandResult
+    ) -> tuple[ArtifactRecord, ...]:
+        stem = f"commands/{sequence:03d}_{_safe_name(phase)}"
+        stdout = self.write_text(f"{stem}.stdout.log", result.stdout, kind="command_stdout")
+        stderr = self.write_text(f"{stem}.stderr.log", result.stderr, kind="command_stderr")
+        metadata = self.write_json(
+            f"{stem}.json",
+            {
+                "argv": list(result.argv),
+                "duration_ms": result.duration_ms,
+                "exit_code": result.exit_code,
+                "stderr_path": stderr.relative_path,
+                "stdout_path": stdout.relative_path,
+                "timed_out": result.timed_out,
+            },
+            kind="command_metadata",
+        )
+        return stdout, stderr, metadata
+
+    def _destination(self, relative_path: str) -> Path:
+        pure_path = PurePosixPath(relative_path)
+        if pure_path.is_absolute() or ".." in pure_path.parts or not pure_path.parts:
+            raise ValueError(f"unsafe artifact path: {relative_path!r}")
+        return self.run_root.joinpath(*pure_path.parts)
+
+    def _write_manifest(self) -> None:
+        content = json.dumps(
+            {"artifacts": [asdict(record) for record in self._records]},
+            indent=2,
+            sort_keys=True,
+        ).encode() + b"\n"
+        _atomic_write(self.run_root / "manifest.json", content)
+
+
+def _atomic_write(path: Path, content: bytes) -> None:
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
+def _safe_name(value: str) -> str:
+    normalized = "".join(character if character.isalnum() else "-" for character in value)
+    return normalized.strip("-") or "command"
