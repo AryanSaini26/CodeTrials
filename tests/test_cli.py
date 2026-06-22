@@ -1,10 +1,13 @@
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 from typer.testing import CliRunner
 
 from codetrials.cli import app
+from codetrials.db import RunRepository
+from codetrials.db.models import SuiteRunRecord
 from tests.git_helpers import create_repository, git
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -86,3 +89,39 @@ def test_run_executes_suite_and_prints_report(tmp_path: Path) -> None:
     assert "cli-integration" in result.stdout
     assert "passed" in result.stdout
     assert any(root.glob(".codetrials/runs/*/agents/*/*/attempt-*/report.html"))
+
+
+def test_list_and_show_read_sqlite_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    history = RunRepository(root)
+    record = SuiteRunRecord(
+        id="suite-demo",
+        suite_name="Demo",
+        suite_path="suite.yaml",
+        repo_root=str(root),
+        base_commit="abc",
+        started_at="2026-01-01T00:00:00+00:00",
+        finished_at="2026-01-01T00:01:00+00:00",
+        status="passed",
+        total_runs=2,
+        passed_runs=2,
+        failed_runs=0,
+        blocked_runs=0,
+        error_runs=0,
+        average_score=95,
+        artifact_directory=str(root / ".codetrials/runs/suite-demo"),
+        report_json_path="suite-report.json",
+        report_html_path="suite-report.html",
+    )
+    history.insert_suite_run(record)
+    monkeypatch.chdir(root)
+
+    listed = runner.invoke(app, ["list", "runs"])
+    shown = runner.invoke(app, ["show", "latest"])
+
+    assert listed.exit_code == 0
+    assert "suite-demo" in listed.stdout
+    assert shown.exit_code == 0
+    assert "Average score: 95.00" in shown.stdout

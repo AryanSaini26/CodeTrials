@@ -18,6 +18,8 @@ app = typer.Typer(
     help="Evaluate coding agents against repository-native checks.",
     no_args_is_help=True,
 )
+list_app = typer.Typer(help="List historical CodeTrials records.")
+app.add_typer(list_app, name="list")
 console = Console()
 error_console = Console(stderr=True)
 
@@ -131,7 +133,9 @@ def run_suite(
 
 
 @app.command("report")
-def report_run(identifier: str = "latest") -> None:
+def report_run(
+    identifier: Annotated[str, typer.Argument(help="Run ID or latest")] = "latest",
+) -> None:
     """Print the offline report path for a historical suite or agent run."""
     try:
         root_result = run_git(Path.cwd(), "rev-parse", "--show-toplevel")
@@ -155,3 +159,73 @@ def report_run(identifier: str = "latest") -> None:
     except (GitError, ValueError) as error:
         error_console.print(f"[bold red]Cannot find report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+
+
+@list_app.command("runs")
+def list_runs(
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 20,
+) -> None:
+    """List recent suite runs from repository-local history."""
+    try:
+        history = _history_repository()
+        runs = history.list_suite_runs(limit)
+        if not runs:
+            raise ValueError("no CodeTrials runs exist in this repository")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot list runs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials suite runs")
+    for column in ("Suite Run", "Suite", "Status", "Runs", "Avg Score", "Created"):
+        table.add_column(column)
+    for run in runs:
+        table.add_row(
+            run.id,
+            run.suite_name,
+            run.status,
+            str(run.total_runs),
+            f"{run.average_score:.2f}",
+            run.started_at,
+        )
+    console.print(table)
+
+
+@app.command("show")
+def show_run(
+    identifier: Annotated[str, typer.Argument(help="Run ID or latest")] = "latest",
+) -> None:
+    """Show a historical suite or agent run."""
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is not None:
+            console.print(f"[bold]{suite.suite_name}[/bold] · {suite.id}")
+            console.print(
+                f"Status: {suite.status} | Runs: {suite.total_runs} | "
+                f"Average score: {suite.average_score:.2f}"
+            )
+            if suite.report_html_path:
+                console.print(f"Report: {suite.report_html_path}")
+            return
+        agent = history.get_agent_run(identifier)
+        if agent is None:
+            raise ValueError("no matching run found")
+        console.print(f"[bold]{agent.agent_name}[/bold] · {agent.run_id}")
+        console.print(
+            f"Task: {agent.task_id} | Status: {agent.status} | "
+            f"Score: {agent.final_score:.2f} ({agent.grade})"
+        )
+        console.print(f"Artifacts: {agent.artifact_directory}")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _history_repository() -> RunRepository:
+    root_result = run_git(Path.cwd(), "rev-parse", "--show-toplevel")
+    if root_result.returncode != 0:
+        raise GitError("command must be run inside a Git repository")
+    return RunRepository(Path(root_result.stdout.strip()))
