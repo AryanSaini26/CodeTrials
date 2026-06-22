@@ -22,7 +22,7 @@ from codetrials.results import (
     ScoreBreakdown,
     SuiteRunResult,
 )
-from codetrials.risk import evaluate_findings
+from codetrials.risk import evaluate_findings, scan_and_redact
 from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.score import calculate_score
 from codetrials.storage import ArtifactStore
@@ -158,15 +158,20 @@ class RunOrchestrator:
             task_id=planned.task.id,
         )
         manager = WorktreeManager(repository.root)
+        safe_prompt = scan_and_redact(planned.task.prompt, "prompt.txt")
         task_payload = planned.task.model_dump(mode="json")
+        task_payload["prompt"] = safe_prompt.text
         task_record = store.write_json("task.json", task_payload, kind="task")
-        prompt_record = store.write_text("prompt.txt", planned.task.prompt, kind="prompt")
+        prompt_record = store.write_text("prompt.txt", safe_prompt.text, kind="prompt")
         worktree: Path | None = None
         setup_results: list[CommandResult] = []
         agent_result: CommandResult | None = None
         verifications: tuple[VerificationResult, ...] = ()
         diff = _empty_diff()
         findings: tuple[Finding, ...] = ()
+        secret_findings: list[Finding] = [
+            _secret_finding(match.kind, match.source) for match in safe_prompt.matches
+        ]
         score = _failed_score()
         status: RunStatus = "error"
         error_message: str | None = None
@@ -180,6 +185,8 @@ class RunOrchestrator:
                     cwd=worktree,
                     timeout_seconds=planned.timeout_seconds,
                 )
+                result, detected = _sanitize_command(result, f"setup-{index}")
+                secret_findings.extend(detected)
                 setup_results.append(result)
                 store.record_command(f"setup-{index}", sequence, result)
                 sequence += 1
@@ -198,11 +205,17 @@ class RunOrchestrator:
                         timeout_seconds=planned.timeout_seconds,
                     )
                 )
-                agent_result = outcome.command
+                agent_result, detected = _sanitize_command(outcome.command, "agent")
+                secret_findings.extend(detected)
                 store.record_command("agent", sequence, agent_result)
                 sequence += 1
 
             diff = capture_diff(worktree)
+            safe_patch = scan_and_redact(diff.patch, "diff.patch")
+            secret_findings.extend(
+                _secret_finding(match.kind, match.source) for match in safe_patch.matches
+            )
+            diff = replace(diff, patch=safe_patch.text)
             store.write_text("diff.patch", diff.patch, kind="diff")
             store.write_json("diff-summary.json", _diff_payload(diff), kind="diff_summary")
 
@@ -212,19 +225,28 @@ class RunOrchestrator:
                     cwd=worktree,
                     default_timeout_seconds=planned.timeout_seconds,
                 )
+                sanitized: list[VerificationResult] = []
                 for verification in verifications:
+                    command, detected = _sanitize_command(
+                        verification.command, f"verify-{verification.name}"
+                    )
+                    secret_findings.extend(detected)
+                    verification = replace(verification, command=command)
+                    sanitized.append(verification)
                     store.record_command(
                         f"verify-{verification.name}", sequence, verification.command
                     )
                     sequence += 1
+                verifications = tuple(sanitized)
             store.write_json(
                 "verify/results.json",
                 [_verification_payload(result) for result in verifications],
                 kind="verification",
             )
 
-            findings = evaluate_findings(
-                planned.task, diff, verifications, planned.risk_policy
+            findings = (
+                *secret_findings,
+                *evaluate_findings(planned.task, diff, verifications, planned.risk_policy),
             )
             store.write_json(
                 "findings.json", [asdict(finding) for finding in findings], kind="findings"
@@ -248,7 +270,8 @@ class RunOrchestrator:
             )
         finally:
             duration_ms = round((time.monotonic() - started) * 1000)
-            should_keep = keep_worktrees or (debug and status != "passed")
+            has_secret = any(finding.category == "secret_detected" for finding in findings)
+            should_keep = (keep_worktrees or (debug and status != "passed")) and not has_secret
             if worktree is not None and not should_keep:
                 manager.cleanup(run_id)
 
@@ -389,3 +412,24 @@ def _result_metadata(result: RunResult) -> dict[str, object]:
         "task_id": result.task_id,
         "worktree_path": result.worktree_path,
     }
+
+
+def _sanitize_command(
+    result: CommandResult, source: str
+) -> tuple[CommandResult, list[Finding]]:
+    stdout = scan_and_redact(result.stdout, f"{source}.stdout")
+    stderr = scan_and_redact(result.stderr, f"{source}.stderr")
+    findings = [
+        _secret_finding(match.kind, match.source)
+        for match in (*stdout.matches, *stderr.matches)
+    ]
+    return replace(result, stdout=stdout.text, stderr=stderr.text), findings
+
+
+def _secret_finding(kind: str, source: str) -> Finding:
+    return Finding(
+        category="secret_detected",
+        severity="critical",
+        message=f"Potential {kind} detected and redacted in {source}.",
+        blocking=True,
+    )

@@ -14,6 +14,7 @@ FindingCategory = Literal[
     "missing_diff",
     "scope_violation",
     "unverified_change",
+    "secret_detected",
 ]
 
 
@@ -58,7 +59,7 @@ class VerificationConfig(StrictModel):
 
 class RiskPolicyConfig(StrictModel):
     block_on: list[FindingCategory] = Field(
-        default_factory=lambda: ["forbidden_path", "scope_violation"]
+        default_factory=lambda: ["forbidden_path", "scope_violation", "secret_detected"]
     )
 
 

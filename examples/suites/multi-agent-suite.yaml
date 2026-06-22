@@ -6,7 +6,7 @@ repo:
 defaults:
   timeout_seconds: 60
   risk_policy:
-    block_on: [forbidden_path, scope_violation]
+    block_on: [forbidden_path, scope_violation, secret_detected]
 agents:
   - name: fake-good
     command_template: [python3, examples/agents/fake_good.py, --task-file, "{task_file}"]
@@ -30,4 +30,3 @@ tasks:
         command: [python3, -m, unittest, discover, -s, examples/demo_project/tests]
         required: true
         weight: 1
-
