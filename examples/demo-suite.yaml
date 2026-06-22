@@ -1,0 +1,55 @@
+version: "0.1"
+name: calculator-agent-comparison
+repo:
+  path: ..
+  default_base_ref: HEAD
+
+defaults:
+  timeout_seconds: 60
+  risk_policy:
+    block_on:
+      - forbidden_path
+      - scope_violation
+
+agents:
+  - name: fake-good
+    adapter: shell
+    command_template:
+      - python3
+      - examples/agents/fake_good.py
+      - --task-file
+      - "{task_file}"
+  - name: fake-bad
+    adapter: shell
+    command_template:
+      - python3
+      - examples/agents/fake_bad.py
+      - --task-file
+      - "{task_file}"
+
+tasks:
+  - id: fix-calculator-add
+    title: Fix the calculator addition regression
+    prompt: |
+      The add function in examples/demo_project/calculator.py returns the wrong value.
+      Correct the implementation without changing its public interface or its tests.
+    allowed_globs:
+      - examples/demo_project/**
+    forbidden_globs:
+      - .github/**
+      - src/codetrials/**
+    expectations:
+      max_files_changed: 1
+      require_diff: true
+    verify:
+      - name: calculator-tests
+        command:
+          - python3
+          - -m
+          - unittest
+          - discover
+          - -s
+          - examples/demo_project/tests
+        required: true
+        weight: 1.0
+

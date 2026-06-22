@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import cast
+
+from typer.testing import CliRunner
+
+from codetrials.cli import app
+from tests.git_helpers import create_repository, git
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
+
+
+def test_demo_compares_good_and_bad_agents_end_to_end(tmp_path: Path) -> None:
+    root = create_repository(tmp_path / "repo")
+    shutil.copytree(EXAMPLES, root / "examples")
+    git(root, "add", ".")
+    git(root, "commit", "-m", "add demo")
+
+    result = CliRunner().invoke(app, ["run", str(root / "examples/demo-suite.yaml")])
+
+    assert result.exit_code == 1
+    reports = sorted(root.glob(".codetrials/runs/*/report.json"))
+    assert len(reports) == 2
+    payloads = [
+        cast(dict[str, object], json.loads(report.read_text(encoding="utf-8")))
+        for report in reports
+    ]
+    by_agent = {str(payload["agent"]): payload for payload in payloads}
+    assert by_agent["fake-good"]["status"] == "passed"
+    assert cast(dict[str, object], by_agent["fake-good"]["score"])["grade"] == "A"
+    assert by_agent["fake-bad"]["status"] == "failed"
+    assert cast(dict[str, object], by_agent["fake-bad"]["score"])["grade"] == "F"
+
