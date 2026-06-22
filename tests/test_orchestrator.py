@@ -66,6 +66,8 @@ def test_executes_agent_verifies_diff_and_cleans_worktree(tmp_path: Path) -> Non
     assert result.diff.files == ("tracked.txt",)
     assert result.worktree_path is None
     assert Path(result.artifact_directory, "diff.patch").exists()
+    assert Path(result.artifact_directory, "report.json").exists()
+    assert Path(result.artifact_directory, "report.html").exists()
     assert (root / "tracked.txt").read_text(encoding="utf-8") == "base\n"
 
 

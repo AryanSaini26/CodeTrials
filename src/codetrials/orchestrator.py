@@ -11,6 +11,7 @@ from codetrials.agents import AgentContext, AgentRegistry
 from codetrials.git import WorktreeManager, discover_repository
 from codetrials.git.diff import DiffResult, capture_diff
 from codetrials.planner import PlannedRun
+from codetrials.report import write_reports
 from codetrials.results import Finding, RunResult, RunStatus, ScoreBreakdown
 from codetrials.risk import evaluate_findings
 from codetrials.runtime import CommandResult, CommandRunner
@@ -159,7 +160,6 @@ class RunOrchestrator:
             store.write_json(
                 "error.json", {"message": error_message, "type": type(error).__name__}, kind="error"
             )
-            raise
         finally:
             duration_ms = round((time.monotonic() - started) * 1000)
             should_keep = keep_worktrees or (debug and status != "passed")
@@ -185,6 +185,7 @@ class RunOrchestrator:
             worktree_path=str(worktree) if should_keep and worktree is not None else None,
             error=error_message,
         )
+        write_reports(store, result)
         store.write_json("metadata.json", _result_metadata(result), kind="metadata")
         return result
 

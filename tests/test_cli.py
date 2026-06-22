@@ -1,8 +1,11 @@
+import sys
 from pathlib import Path
 
+import yaml
 from typer.testing import CliRunner
 
 from codetrials.cli import app
+from tests.git_helpers import create_repository, git
 
 FIXTURES = Path(__file__).parent / "fixtures"
 runner = CliRunner()
@@ -31,3 +34,55 @@ def test_validate_rejects_invalid_suite(tmp_path: Path) -> None:
 
     assert result.exit_code == 2
     assert "Invalid suite" in result.stderr
+
+
+def test_run_executes_suite_and_prints_report(tmp_path: Path) -> None:
+    root = create_repository(tmp_path / "repo")
+    (root / "agent.py").write_text(
+        "from pathlib import Path\nPath('tracked.txt').write_text('fixed\\n')\n",
+        encoding="utf-8",
+    )
+    git(root, "add", ".")
+    git(root, "commit", "-m", "agent")
+    suite_path = tmp_path / "suite.yaml"
+    suite_path.write_text(
+        yaml.safe_dump(
+            {
+                "version": "0.1",
+                "name": "cli-integration",
+                "repo": {"path": str(root)},
+                "agents": [
+                    {
+                        "name": "good",
+                        "command_template": [sys.executable, "agent.py", "{task_file}"],
+                    }
+                ],
+                "tasks": [
+                    {
+                        "id": "fix",
+                        "title": "Fix file",
+                        "prompt": "Fix it",
+                        "verify": [
+                            {
+                                "name": "check",
+                                "command": [
+                                    sys.executable,
+                                    "-c",
+                                    "from pathlib import Path; "
+                                    "assert Path('tracked.txt').read_text() == 'fixed\\n'",
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(app, ["run", str(suite_path)])
+
+    assert result.exit_code == 0
+    assert "cli-integration" in result.stdout
+    assert "passed" in result.stdout
+    assert "report.html" in result.stdout
