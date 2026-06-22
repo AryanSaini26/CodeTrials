@@ -3,6 +3,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
+from codetrials.db import RunRepository
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import build_plan
 from codetrials.schemas import (
@@ -55,12 +58,12 @@ def test_executes_agent_verifies_diff_and_cleans_worktree(tmp_path: Path) -> Non
         ],
     )
 
-    results = RunOrchestrator().execute(
+    suite_result = RunOrchestrator().execute(
         build_plan(suite, suite_path=suite_path), suite_name=suite.name
     )
 
-    assert len(results) == 1
-    result = results[0]
+    assert len(suite_result.runs) == 1
+    result = suite_result.runs[0]
     assert result.status == "passed"
     assert result.score.grade == "A"
     assert result.diff.files == ("tracked.txt",)
@@ -68,6 +71,10 @@ def test_executes_agent_verifies_diff_and_cleans_worktree(tmp_path: Path) -> Non
     assert Path(result.artifact_directory, "diff.patch").exists()
     assert Path(result.artifact_directory, "report.json").exists()
     assert Path(result.artifact_directory, "report.html").exists()
+    assert suite_result.suite_run_id in result.artifact_directory
+    history = RunRepository(root)
+    assert history.get_suite_run(suite_result.suite_run_id) is not None
+    assert history.list_agent_runs(suite_result.suite_run_id)[0].run_id == result.run_id
     assert (root / "tracked.txt").read_text(encoding="utf-8") == "base\n"
 
 
@@ -81,9 +88,7 @@ def test_isolates_repository_discovery_failure(tmp_path: Path) -> None:
         tasks=[TaskConfig(id="task", title="Task", prompt="Fix")],
     )
 
-    result = RunOrchestrator().execute(
-        build_plan(suite, suite_path=suite_path), suite_name=suite.name
-    )[0]
-
-    assert result.status == "error"
-    assert "does not exist" in (result.error or "")
+    with pytest.raises(Exception, match="does not exist"):
+        RunOrchestrator().execute(
+            build_plan(suite, suite_path=suite_path), suite_name=suite.name
+        )

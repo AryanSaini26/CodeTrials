@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import time
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from codetrials.agents import AgentContext, AgentRegistry
+from codetrials.db import RunRepository
+from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
 from codetrials.git.diff import DiffResult, capture_diff
 from codetrials.planner import PlannedRun
 from codetrials.report import write_reports
-from codetrials.results import Finding, RunResult, RunStatus, ScoreBreakdown
+from codetrials.results import (
+    Finding,
+    RunResult,
+    RunStatus,
+    ScoreBreakdown,
+    SuiteRunResult,
+)
 from codetrials.risk import evaluate_findings
 from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.score import calculate_score
@@ -35,30 +44,97 @@ class RunOrchestrator:
         plan: tuple[PlannedRun, ...],
         *,
         suite_name: str,
+        suite_path: Path | None = None,
         allow_dirty: bool = False,
         keep_worktrees: bool = False,
         debug: bool = False,
-    ) -> tuple[RunResult, ...]:
+    ) -> SuiteRunResult:
+        if not plan:
+            raise ValueError("execution plan must contain at least one run")
+        started_at = datetime.now(UTC).isoformat()
+        repository = discover_repository(
+            plan[0].repository_path,
+            base_ref=plan[0].base_ref,
+            allow_dirty=allow_dirty,
+        )
+        suite_run_id = _suite_run_id(suite_name)
+        suite_root = repository.root / ".codetrials" / "runs" / suite_run_id
+        suite_root.mkdir(parents=True, exist_ok=True)
+        history = RunRepository(repository.root)
+        suite_record = SuiteRunRecord(
+            id=suite_run_id,
+            suite_name=suite_name,
+            suite_path=str(suite_path or ""),
+            repo_root=str(repository.root),
+            base_commit=repository.base_commit,
+            started_at=started_at,
+            finished_at=None,
+            status="running",
+            total_runs=0,
+            passed_runs=0,
+            failed_runs=0,
+            blocked_runs=0,
+            error_runs=0,
+            average_score=0,
+            artifact_directory=str(suite_root),
+            report_json_path=None,
+            report_html_path=None,
+        )
+        history.insert_suite_run(suite_record)
         results: list[RunResult] = []
         for planned_run in plan:
             try:
                 result = self._execute_one(
                     planned_run,
                     suite_name=suite_name,
+                    suite_run_id=suite_run_id,
                     allow_dirty=allow_dirty,
                     keep_worktrees=keep_worktrees,
                     debug=debug,
                 )
             except Exception as error:
-                result = self._error_result(planned_run, suite_name, error)
+                result = self._error_result(planned_run, suite_name, suite_run_id, error)
             results.append(result)
-        return tuple(results)
+            history.insert_agent_run(suite_run_id, result)
+        finished_at = datetime.now(UTC).isoformat()
+        status = _suite_status(results)
+        counts = {
+            name: sum(run.status == name for run in results)
+            for name in ("passed", "failed", "blocked", "error")
+        }
+        average = round(sum(run.score.final_score for run in results) / len(results), 2)
+        history.update_suite_run(
+            replace(
+                suite_record,
+                finished_at=finished_at,
+                status=status,
+                total_runs=len(results),
+                passed_runs=counts["passed"],
+                failed_runs=counts["failed"],
+                blocked_runs=counts["blocked"],
+                error_runs=counts["error"],
+                average_score=average,
+            )
+        )
+        return SuiteRunResult(
+            suite_run_id=suite_run_id,
+            suite_name=suite_name,
+            suite_path=str(suite_path or ""),
+            repo_root=str(repository.root),
+            base_commit=repository.base_commit,
+            started_at=started_at,
+            finished_at=finished_at,
+            status=status,
+            artifact_directory=str(suite_root),
+            runs=tuple(results),
+        )
 
     def _execute_one(
         self,
         planned: PlannedRun,
         *,
         suite_name: str,
+        suite_run_id: str,
         allow_dirty: bool,
         keep_worktrees: bool,
         debug: bool,
@@ -70,7 +146,13 @@ class RunOrchestrator:
             allow_dirty=allow_dirty,
         )
         run_id = _run_id(planned.agent.name, planned.task.id)
-        store = ArtifactStore(repository.root, run_id)
+        store = ArtifactStore(
+            repository.root,
+            run_id,
+            suite_run_id=suite_run_id,
+            agent_name=planned.agent.name,
+            task_id=planned.task.id,
+        )
         manager = WorktreeManager(repository.root)
         task_payload = planned.task.model_dump(mode="json")
         task_record = store.write_json("task.json", task_payload, kind="task")
@@ -184,13 +266,16 @@ class RunOrchestrator:
             artifact_directory=str(store.run_root),
             worktree_path=str(worktree) if should_keep and worktree is not None else None,
             error=error_message,
+            suite_run_id=suite_run_id,
         )
         write_reports(store, result)
         store.write_json("metadata.json", _result_metadata(result), kind="metadata")
         return result
 
     @staticmethod
-    def _error_result(planned: PlannedRun, suite_name: str, error: Exception) -> RunResult:
+    def _error_result(
+        planned: PlannedRun, suite_name: str, suite_run_id: str, error: Exception
+    ) -> RunResult:
         return RunResult(
             run_id=_run_id(planned.agent.name, planned.task.id),
             suite_name=suite_name,
@@ -208,6 +293,7 @@ class RunOrchestrator:
             score=_failed_score(),
             artifact_directory="",
             error=str(error),
+            suite_run_id=suite_run_id,
         )
 
 
@@ -236,6 +322,19 @@ def _run_id(agent: str, task: str) -> str:
     safe_agent = _slug(agent)
     safe_task = _slug(task)
     return f"run-{safe_agent}-{safe_task}-{uuid.uuid4().hex[:8]}"
+
+
+def _suite_run_id(suite_name: str) -> str:
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return f"suite-{_slug(suite_name)}-{timestamp}-{uuid.uuid4().hex[:8]}"
+
+
+def _suite_status(results: list[RunResult]) -> RunStatus:
+    statuses = {result.status for result in results}
+    for status in ("error", "blocked", "failed"):
+        if status in statuses:
+            return status
+    return "passed"
 
 
 def _slug(value: str) -> str:

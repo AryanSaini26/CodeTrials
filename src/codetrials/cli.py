@@ -87,9 +87,10 @@ def run_suite(
         error_console.print(f"[bold red]Cannot run suite[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
 
-    results = RunOrchestrator().execute(
+    suite_result = RunOrchestrator().execute(
         plan,
         suite_name=suite.name,
+        suite_path=suite_path,
         allow_dirty=allow_dirty,
         keep_worktrees=keep_worktrees,
         debug=debug,
@@ -103,7 +104,7 @@ def run_suite(
     table.add_column("Duration", justify="right")
     table.add_column("Report")
     report_paths: list[str] = []
-    for result in results:
+    for result in suite_result.runs:
         report = (
             str(Path(result.artifact_directory, "report.html"))
             if result.artifact_directory
@@ -123,5 +124,5 @@ def run_suite(
     for report in report_paths:
         console.print(f"Report: {report}")
 
-    if any(result.status != "passed" for result in results):
+    if suite_result.status != "passed":
         raise typer.Exit(code=1)

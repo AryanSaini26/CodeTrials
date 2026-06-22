@@ -22,7 +22,7 @@ def test_demo_compares_good_and_bad_agents_end_to_end(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["run", str(root / "examples/demo-suite.yaml")])
 
     assert result.exit_code == 1
-    reports = sorted(root.glob(".codetrials/runs/*/report.json"))
+    reports = sorted(root.glob(".codetrials/runs/*/agents/*/*/attempt-*/report.json"))
     assert len(reports) == 2
     payloads = [
         cast(dict[str, object], json.loads(report.read_text(encoding="utf-8")))
@@ -33,4 +33,3 @@ def test_demo_compares_good_and_bad_agents_end_to_end(tmp_path: Path) -> None:
     assert cast(dict[str, object], by_agent["fake-good"]["score"])["grade"] == "A"
     assert by_agent["fake-bad"]["status"] == "failed"
     assert cast(dict[str, object], by_agent["fake-bad"]["score"])["grade"] == "F"
-

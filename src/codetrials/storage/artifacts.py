@@ -23,9 +23,31 @@ class ArtifactRecord:
 class ArtifactStore:
     """Persist a single run's evidence beneath a repository-owned directory."""
 
-    def __init__(self, repository_root: Path, run_id: str) -> None:
+    def __init__(
+        self,
+        repository_root: Path,
+        run_id: str,
+        *,
+        suite_run_id: str | None = None,
+        agent_name: str | None = None,
+        task_id: str | None = None,
+        attempt: int = 1,
+    ) -> None:
         self.run_id = run_id
-        self.run_root = repository_root.resolve() / ".codetrials" / "runs" / run_id
+        runs_root = repository_root.resolve() / ".codetrials" / "runs"
+        if suite_run_id is None:
+            self.run_root = runs_root / run_id
+        else:
+            if agent_name is None or task_id is None:
+                raise ValueError("grouped artifacts require agent_name and task_id")
+            self.run_root = (
+                runs_root
+                / _safe_name(suite_run_id)
+                / "agents"
+                / _safe_name(agent_name)
+                / _safe_name(task_id)
+                / f"attempt-{attempt}"
+            )
         self.run_root.mkdir(parents=True, exist_ok=True)
         self._records: list[ArtifactRecord] = []
 

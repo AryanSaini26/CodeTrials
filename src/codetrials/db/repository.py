@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
+import uuid
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from codetrials.db.connection import connect_database, initialize_database
 from codetrials.db.models import AgentRunRecord, SuiteRunRecord
+from codetrials.results import RunResult
 
 
 class RunRepository:
@@ -59,6 +61,100 @@ class RunRepository:
                 "SELECT * FROM suite_runs ORDER BY started_at DESC, id DESC LIMIT ?", (limit,)
             ).fetchall()
         return tuple(_suite_record_required(row) for row in rows)
+
+    def insert_agent_run(self, suite_run_id: str, result: RunResult) -> None:
+        """Persist one complete child run and its evidence in a transaction."""
+        agent_id = result.run_id
+        with self.connect() as connection:
+            connection.execute(
+                """INSERT INTO agent_runs (
+                    id, suite_run_id, run_id, agent_name, task_id, task_title, attempt,
+                    status, grade, final_score, risk_penalty, duration_ms, base_commit,
+                    artifact_directory, worktree_path, error, estimated_cost_usd, cost_available
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    agent_id,
+                    suite_run_id,
+                    result.run_id,
+                    result.agent_name,
+                    result.task_id,
+                    result.task_title,
+                    result.attempt,
+                    result.status,
+                    result.score.grade,
+                    result.score.final_score,
+                    result.score.risk_penalty,
+                    result.duration_ms,
+                    result.base_commit,
+                    result.artifact_directory,
+                    result.worktree_path,
+                    result.error,
+                    result.estimated_cost_usd,
+                    int(result.cost_available),
+                ),
+            )
+            connection.executemany(
+                """INSERT INTO verification_results
+                   (id, agent_run_id, name, required, passed, weight, exit_code,
+                    duration_ms, timed_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                [
+                    (
+                        uuid.uuid4().hex,
+                        agent_id,
+                        item.name,
+                        int(item.required),
+                        int(item.passed),
+                        item.weight,
+                        item.command.exit_code,
+                        item.command.duration_ms,
+                        int(item.command.timed_out),
+                    )
+                    for item in result.verifications
+                ],
+            )
+            connection.execute(
+                """INSERT INTO diff_summaries
+                   (id, agent_run_id, files_changed, lines_added, lines_deleted, binary_files)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    uuid.uuid4().hex,
+                    agent_id,
+                    result.diff.files_changed,
+                    result.diff.lines_added,
+                    result.diff.lines_deleted,
+                    result.diff.binary_files,
+                ),
+            )
+            connection.executemany(
+                """INSERT INTO changed_files (id, agent_run_id, file_path, change_type)
+                   VALUES (?, ?, ?, 'modified')""",
+                [(uuid.uuid4().hex, agent_id, path) for path in result.diff.files],
+            )
+            connection.executemany(
+                """INSERT INTO risk_findings
+                   (id, agent_run_id, category, severity, message, blocking, file_path)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                [
+                    (
+                        uuid.uuid4().hex,
+                        agent_id,
+                        finding.category,
+                        finding.severity,
+                        finding.message,
+                        int(finding.blocking),
+                        finding.file_path,
+                    )
+                    for finding in result.findings
+                ],
+            )
+
+    def list_agent_runs(self, suite_run_id: str) -> tuple[AgentRunRecord, ...]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM agent_runs WHERE suite_run_id = ? ORDER BY rowid",
+                (suite_run_id,),
+            ).fetchall()
+        return tuple(agent_record_from_row(row) for row in rows)
 
 
 def _suite_record(row: sqlite3.Row | None) -> SuiteRunRecord | None:
