@@ -147,6 +147,9 @@ Suite YAML → Planner → Git worktree per agent/task/attempt
 - [Architecture](docs/architecture.md)
 - [Scoring and ranking](docs/scoring.md)
 - [Security model](docs/security.md)
+- [Full demo walkthrough](docs/demo.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 
 ## Roadmap
 

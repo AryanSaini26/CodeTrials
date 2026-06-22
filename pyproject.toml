@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "codetrials"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first evaluation and audit harness for AI coding agents"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -12,6 +12,8 @@ license = "Apache-2.0"
 authors = [
   { name = "AryanSaini26", email = "aryan.26.saini@gmail.com" },
 ]
+keywords = ["ai", "coding-agents", "evaluation", "ci", "devtools"]
+
 dependencies = [
   "fastapi>=0.115,<1",
   "jinja2>=3.1,<4",
@@ -21,6 +23,11 @@ dependencies = [
   "typer>=0.16,<1",
   "uvicorn>=0.34,<1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/AryanSaini26/CodeTrials"
+Repository = "https://github.com/AryanSaini26/CodeTrials"
+Issues = "https://github.com/AryanSaini26/CodeTrials/issues"
 
 [project.scripts]
 codetrials = "codetrials.cli:app"
