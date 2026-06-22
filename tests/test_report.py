@@ -7,7 +7,7 @@ from codetrials.report import render_html_report, render_json_report
 from codetrials.results import Finding, RunResult, ScoreBreakdown
 
 
-def _result() -> RunResult:
+def sample_result() -> RunResult:
     return RunResult(
         run_id="run-1",
         suite_name="suite",
@@ -28,7 +28,7 @@ def _result() -> RunResult:
 
 
 def test_json_report_has_stable_schema() -> None:
-    payload = cast(dict[str, object], json.loads(render_json_report(_result())))
+    payload = cast(dict[str, object], json.loads(render_json_report(sample_result())))
 
     assert payload["schema_version"] == "0.1"
     assert payload["status"] == "passed"
@@ -36,7 +36,7 @@ def test_json_report_has_stable_schema() -> None:
 
 
 def test_html_report_is_offline_and_escapes_content() -> None:
-    report = render_html_report(_result())
+    report = render_html_report(sample_result())
 
     assert "Fix &lt;unsafe&gt;" in report
     assert "&lt;patch&gt;" in report

@@ -14,7 +14,7 @@ from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
 from codetrials.git.diff import DiffResult, capture_diff
 from codetrials.planner import PlannedRun
-from codetrials.report import write_reports
+from codetrials.report import write_reports, write_suite_reports
 from codetrials.results import (
     Finding,
     RunResult,
@@ -103,20 +103,7 @@ class RunOrchestrator:
             for name in ("passed", "failed", "blocked", "error")
         }
         average = round(sum(run.score.final_score for run in results) / len(results), 2)
-        history.update_suite_run(
-            replace(
-                suite_record,
-                finished_at=finished_at,
-                status=status,
-                total_runs=len(results),
-                passed_runs=counts["passed"],
-                failed_runs=counts["failed"],
-                blocked_runs=counts["blocked"],
-                error_runs=counts["error"],
-                average_score=average,
-            )
-        )
-        return SuiteRunResult(
+        suite_result = SuiteRunResult(
             suite_run_id=suite_run_id,
             suite_name=suite_name,
             suite_path=str(suite_path or ""),
@@ -128,6 +115,23 @@ class RunOrchestrator:
             artifact_directory=str(suite_root),
             runs=tuple(results),
         )
+        json_report, html_report = write_suite_reports(suite_result)
+        history.update_suite_run(
+            replace(
+                suite_record,
+                finished_at=finished_at,
+                status=status,
+                total_runs=len(results),
+                passed_runs=counts["passed"],
+                failed_runs=counts["failed"],
+                blocked_runs=counts["blocked"],
+                error_runs=counts["error"],
+                average_score=average,
+                report_json_path=str(json_report),
+                report_html_path=str(html_report),
+            )
+        )
+        return suite_result
 
     def _execute_one(
         self,

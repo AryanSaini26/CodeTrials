@@ -156,6 +156,13 @@ class RunRepository:
             ).fetchall()
         return tuple(agent_record_from_row(row) for row in rows)
 
+    def get_agent_run(self, run_id: str) -> AgentRunRecord | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM agent_runs WHERE run_id = ? OR id = ?", (run_id, run_id)
+            ).fetchone()
+        return None if row is None else agent_record_from_row(row)
+
 
 def _suite_record(row: sqlite3.Row | None) -> SuiteRunRecord | None:
     return None if row is None else _suite_record_required(row)

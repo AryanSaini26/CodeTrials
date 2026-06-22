@@ -1,0 +1,140 @@
+# ruff: noqa: E501
+"""Suite-level aggregation and offline reports."""
+
+from __future__ import annotations
+
+import html
+import json
+import statistics
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+from codetrials.results import RunResult, SuiteRunResult
+
+
+@dataclass(frozen=True, slots=True)
+class AgentSummary:
+    rank: int
+    agent: str
+    total_runs: int
+    passed_runs: int
+    failed_runs: int
+    blocked_runs: int
+    pass_rate: float
+    average_score: float
+    average_duration_ms: float
+    average_risk_penalty: float
+    recommendation: str
+
+
+def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
+    names = sorted({run.agent_name for run in runs})
+    unranked: list[AgentSummary] = []
+    for name in names:
+        agent_runs = [run for run in runs if run.agent_name == name]
+        passed = sum(run.status == "passed" for run in agent_runs)
+        blocked = sum(run.status == "blocked" for run in agent_runs)
+        unranked.append(
+            AgentSummary(
+                rank=0,
+                agent=name,
+                total_runs=len(agent_runs),
+                passed_runs=passed,
+                failed_runs=sum(run.status in {"failed", "error"} for run in agent_runs),
+                blocked_runs=blocked,
+                pass_rate=passed / len(agent_runs),
+                average_score=statistics.fmean(run.score.final_score for run in agent_runs),
+                average_duration_ms=statistics.fmean(run.duration_ms for run in agent_runs),
+                average_risk_penalty=statistics.fmean(
+                    run.score.risk_penalty for run in agent_runs
+                ),
+                recommendation="",
+            )
+        )
+    ordered = sorted(
+        unranked,
+        key=lambda item: (
+            -item.pass_rate,
+            -item.average_score,
+            item.average_risk_penalty,
+            item.average_duration_ms,
+            item.agent,
+        ),
+    )
+    ranked: list[AgentSummary] = []
+    winner_assigned = False
+    for rank, item in enumerate(ordered, start=1):
+        if item.blocked_runs:
+            recommendation = "Blocked by policy"
+        elif not item.passed_runs:
+            recommendation = "Not recommended"
+        elif not winner_assigned:
+            recommendation = "Best overall"
+            winner_assigned = True
+        else:
+            recommendation = "Candidate"
+        ranked.append(replace(item, rank=rank, recommendation=recommendation))
+    return tuple(ranked)
+
+
+def write_suite_reports(result: SuiteRunResult) -> tuple[Path, Path]:
+    root = Path(result.artifact_directory)
+    root.mkdir(parents=True, exist_ok=True)
+    leaderboard = build_leaderboard(result.runs)
+    payload = _payload(result, leaderboard)
+    json_path = root / "suite-report.json"
+    html_path = root / "suite-report.html"
+    json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    html_path.write_text(_html(result, leaderboard), encoding="utf-8")
+    return json_path, html_path
+
+
+def _payload(
+    result: SuiteRunResult, leaderboard: tuple[AgentSummary, ...]
+) -> dict[str, object]:
+    return {
+        "schema_version": "0.2",
+        "suite_run_id": result.suite_run_id,
+        "suite_name": result.suite_name,
+        "status": result.status,
+        "started_at": result.started_at,
+        "finished_at": result.finished_at,
+        "average_score": result.average_score,
+        "counts": {
+            status: sum(run.status == status for run in result.runs)
+            for status in ("passed", "failed", "blocked", "error")
+        },
+        "leaderboard": [asdict(item) for item in leaderboard],
+        "runs": [
+            {
+                "agent": run.agent_name,
+                "task": run.task_id,
+                "attempt": run.attempt,
+                "status": run.status,
+                "score": run.score.final_score,
+                "risk": run.score.risk_penalty,
+                "duration_ms": run.duration_ms,
+                "report": str(Path(run.artifact_directory) / "report.html"),
+            }
+            for run in result.runs
+        ],
+    }
+
+
+def _html(result: SuiteRunResult, leaderboard: tuple[AgentSummary, ...]) -> str:
+    rows = "".join(
+        f"<tr><td>{item.rank}</td><td>{html.escape(item.agent)}</td>"
+        f"<td>{item.pass_rate:.0%}</td><td>{item.average_score:.2f}</td>"
+        f"<td>{item.average_risk_penalty:.2f}</td>"
+        f"<td>{item.average_duration_ms:.0f} ms</td>"
+        f"<td>{html.escape(item.recommendation)}</td></tr>"
+        for item in leaderboard
+    )
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodeTrials · {html.escape(result.suite_name)}</title>
+<style>body{{font:16px system-ui;max-width:1100px;margin:auto;padding:2rem}}table{{width:100%;border-collapse:collapse}}th,td{{padding:.7rem;border-bottom:1px solid #888;text-align:left}}</style>
+</head><body><h1>{html.escape(result.suite_name)}</h1>
+<p><code>{html.escape(result.suite_run_id)}</code> · {result.status} · average {result.average_score:.2f}</p>
+<table><thead><tr><th>Rank</th><th>Agent</th><th>Pass Rate</th><th>Avg Score</th><th>Avg Risk</th><th>Avg Duration</th><th>Recommendation</th></tr></thead><tbody>{rows}</tbody></table>
+</body></html>"""

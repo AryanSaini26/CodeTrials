@@ -8,6 +8,8 @@ from rich.console import Console
 from rich.table import Table
 
 from codetrials.config import ConfigError, load_suite
+from codetrials.db import RunRepository
+from codetrials.git.repo import GitError, run_git
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
 
@@ -126,3 +128,30 @@ def run_suite(
 
     if suite_result.status != "passed":
         raise typer.Exit(code=1)
+
+
+@app.command("report")
+def report_run(identifier: str = "latest") -> None:
+    """Print the offline report path for a historical suite or agent run."""
+    try:
+        root_result = run_git(Path.cwd(), "rev-parse", "--show-toplevel")
+        if root_result.returncode != 0:
+            raise GitError("report must be run inside a Git repository")
+        history = RunRepository(Path(root_result.stdout.strip()))
+        if identifier == "latest":
+            suite = history.get_latest_suite_run()
+        else:
+            suite = history.get_suite_run(identifier)
+        if suite is not None:
+            if suite.report_html_path is None:
+                raise ValueError(f"suite run {suite.id} has no generated report")
+            console.print(suite.report_html_path)
+            return
+        agent = history.get_agent_run(identifier)
+        if agent is not None:
+            console.print(str(Path(agent.artifact_directory) / "report.html"))
+            return
+        raise ValueError("no matching run found")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot find report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
