@@ -15,6 +15,10 @@ FindingCategory = Literal[
     "scope_violation",
     "unverified_change",
     "secret_detected",
+    "dependency_change",
+    "test_deletion",
+    "ci_workflow_change",
+    "large_change",
 ]
 
 
@@ -59,7 +63,13 @@ class VerificationConfig(StrictModel):
 
 class RiskPolicyConfig(StrictModel):
     block_on: list[FindingCategory] = Field(
-        default_factory=lambda: ["forbidden_path", "scope_violation", "secret_detected"]
+        default_factory=lambda: [
+            "forbidden_path",
+            "scope_violation",
+            "secret_detected",
+            "test_deletion",
+            "ci_workflow_change",
+        ]
     )
 
 
@@ -98,6 +108,7 @@ class AgentConfig(StrictModel):
 
 class ExpectationsConfig(StrictModel):
     max_files_changed: PositiveInt | None = None
+    max_lines_changed: PositiveInt | None = None
     require_diff: bool = True
 
 

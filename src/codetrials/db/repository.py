@@ -127,8 +127,15 @@ class RunRepository:
             )
             connection.executemany(
                 """INSERT INTO changed_files (id, agent_run_id, file_path, change_type)
-                   VALUES (?, ?, ?, 'modified')""",
-                [(uuid.uuid4().hex, agent_id, path) for path in result.diff.files],
+                   VALUES (?, ?, ?, ?)""",
+                [
+                    (uuid.uuid4().hex, agent_id, change.path, change.change_type)
+                    for change in result.diff.changes
+                ]
+                or [
+                    (uuid.uuid4().hex, agent_id, path, "modified")
+                    for path in result.diff.files
+                ],
             )
             connection.executemany(
                 """INSERT INTO risk_findings

@@ -24,4 +24,9 @@ def test_captures_modified_new_deleted_and_binary_files(tmp_path: Path) -> None:
     assert result.lines_deleted == 2
     assert "diff --git a/new.txt b/new.txt" in result.patch
     assert "GIT binary patch" in result.patch
-
+    assert {change.path: change.change_type for change in result.changes} == {
+        "binary.bin": "added",
+        "delete.txt": "deleted",
+        "new.txt": "added",
+        "tracked.txt": "modified",
+    }

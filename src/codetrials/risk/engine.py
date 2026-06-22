@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import fnmatch
+from pathlib import PurePosixPath
 
 from codetrials.git.diff import DiffResult
 from codetrials.results import Finding, Severity
@@ -38,6 +39,22 @@ def evaluate_findings(
     maximum = task.expectations.max_files_changed
     if maximum is not None and diff.files_changed > maximum:
         findings.append(_finding("scope_violation", "medium", f"Changed {diff.files_changed} files; maximum is {maximum}.", blocked_categories))
+    maximum_lines = task.expectations.max_lines_changed
+    total_lines = diff.lines_added + diff.lines_deleted
+    if maximum_lines is not None and total_lines > maximum_lines:
+        findings.append(_finding("large_change", "medium", f"Changed {total_lines} lines; maximum is {maximum_lines}.", blocked_categories))
+    dependency_names = {
+        "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
+        "requirements.txt", "pyproject.toml", "poetry.lock", "uv.lock",
+        "Cargo.toml", "Cargo.lock", "go.mod", "go.sum",
+    }
+    for change in diff.changes:
+        if PurePosixPath(change.path).name in dependency_names:
+            findings.append(_finding("dependency_change", "medium", f"Changed dependency manifest: {change.path}", blocked_categories, file_path=change.path))
+        if fnmatch.fnmatch(change.path, ".github/workflows/**"):
+            findings.append(_finding("ci_workflow_change", "high", f"Changed CI workflow: {change.path}", blocked_categories, file_path=change.path))
+        if change.change_type == "deleted" and _is_test_path(change.path):
+            findings.append(_finding("test_deletion", "high", f"Deleted test file: {change.path}", blocked_categories, file_path=change.path))
     if not verifications or any(result.required and not result.passed for result in verifications):
         findings.append(_finding("unverified_change", "high", "One or more required checks did not verify the change.", blocked_categories))
     return tuple(findings)
@@ -49,3 +66,8 @@ def risk_penalty(findings: tuple[Finding, ...]) -> float:
 
 def _finding(category: FindingCategory, severity: Severity, message: str, blocked_categories: set[FindingCategory], *, file_path: str | None = None) -> Finding:
     return Finding(category=category, severity=severity, message=message, blocking=category in blocked_categories, file_path=file_path)
+
+
+def _is_test_path(path: str) -> bool:
+    name = PurePosixPath(path).name
+    return path.startswith("tests/") or name.startswith("test_") or name.endswith((".test.ts", ".spec.ts"))
