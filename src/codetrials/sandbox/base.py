@@ -27,6 +27,10 @@ class Sandbox(Protocol):
 
 def create_sandbox(config: SandboxConfig, runner: CommandRunner) -> Sandbox:
     """Build the sandbox selected by configuration."""
+    if config.type == "hardened-docker":
+        from codetrials.sandbox.hardened_docker import HardenedDockerSandbox
+
+        return HardenedDockerSandbox(config)
     if config.type == "docker":
         from codetrials.sandbox.docker import DockerSandbox
 

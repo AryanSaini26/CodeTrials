@@ -93,11 +93,17 @@ class ReportingConfig(StrictModel):
 
 
 class SandboxConfig(StrictModel):
-    type: Literal["worktree", "docker"] = "worktree"
+    type: Literal["worktree", "docker", "hardened-docker"] = "worktree"
     image: str = "python:3.12-slim"
     network: Literal["none", "default"] = "none"
     memory: str | None = None
     cpus: PositiveFloat | None = None
+    pids_limit: PositiveInt | None = None
+    readonly_rootfs: bool = False
+    no_new_privileges: bool = False
+    tmpfs: list[str] = Field(default_factory=list)
+    seccomp_profile: str | None = None
+    cap_drop: list[str] = Field(default_factory=list)
     pass_env: list[str] = Field(default_factory=list)
 
     @field_validator("image")

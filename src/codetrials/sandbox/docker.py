@@ -15,6 +15,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from codetrials.runtime import CommandResult, CommandRunner, normalize_command
+from codetrials.sandbox.network import network_arguments
+from codetrials.sandbox.security_options import resource_arguments, security_arguments
 from codetrials.schemas import SandboxConfig
 from codetrials.schemas.suite import Command
 
@@ -92,12 +94,9 @@ class DockerCommandRunner(CommandRunner):
             "-w",
             "/work",
         ]
-        if self.config.network == "none":
-            docker_argv += ["--network", "none"]
-        if self.config.memory:
-            docker_argv += ["--memory", self.config.memory]
-        if self.config.cpus:
-            docker_argv += ["--cpus", str(self.config.cpus)]
+        docker_argv += network_arguments(self.config.network)
+        docker_argv += resource_arguments(self.config)
+        docker_argv += security_arguments(self.config)
         for name in forwarded:
             docker_argv += ["-e", name]
         docker_argv.append(self.config.image)

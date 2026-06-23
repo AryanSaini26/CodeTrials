@@ -142,7 +142,10 @@ def run_suite(
     ] = True,
     sandbox: Annotated[
         str | None,
-        typer.Option("--sandbox", help="Execution sandbox: worktree (default) or docker."),
+        typer.Option(
+            "--sandbox",
+            help="Execution sandbox: worktree (default), docker, or hardened-docker.",
+        ),
     ] = None,
     parallel: Annotated[
         int,
@@ -1045,15 +1048,17 @@ def _uuid_run_id() -> str:
 def _resolve_sandbox(suite: SuiteConfig, override: str | None) -> Sandbox:
     config: SandboxConfig = suite.sandbox
     if override is not None:
-        if override not in ("worktree", "docker"):
-            raise ValueError(f"unknown sandbox {override!r}; use worktree or docker")
+        if override not in ("worktree", "docker", "hardened-docker"):
+            raise ValueError(
+                f"unknown sandbox {override!r}; use worktree, docker, or hardened-docker"
+            )
         config = config.model_copy(update={"type": override})
-    if config.type == "docker":
+    if config.type in ("docker", "hardened-docker"):
         from codetrials.sandbox import docker_available
 
         if not docker_available():
             raise ValueError(
-                "docker sandbox requested but Docker is not available; "
+                f"{config.type} sandbox requested but Docker is not available; "
                 "start Docker or use --sandbox worktree"
             )
     return create_sandbox(config, CommandRunner())
