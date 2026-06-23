@@ -47,11 +47,22 @@ def _seed(root: Path) -> str:
         name="rerun-suite",
         repo=RepositoryConfig(path=str(root)),
         agents=[
-            AgentConfig(name="noop", command_template=[sys.executable, "-c", "pass", "{task_file}"]),
-            AgentConfig(name="other", command_template=[sys.executable, "-c", "pass", "{task_file}"]),
+            AgentConfig(
+                name="noop",
+                command_template=[sys.executable, "-c", "pass", "{task_file}"],
+            ),
+            AgentConfig(
+                name="other",
+                command_template=[sys.executable, "-c", "pass", "{task_file}"],
+            ),
         ],
         tasks=[
-            TaskConfig(id="t", title="T", prompt="noop", expectations=ExpectationsConfig(require_diff=False))
+            TaskConfig(
+                id="t",
+                title="T",
+                prompt="noop",
+                expectations=ExpectationsConfig(require_diff=False),
+            )
         ],
     )
     result = RunOrchestrator().execute(
