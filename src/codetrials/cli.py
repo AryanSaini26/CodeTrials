@@ -112,6 +112,10 @@ def run_suite(
         str | None,
         typer.Option("--sandbox", help="Execution sandbox: worktree (default) or docker."),
     ] = None,
+    parallel: Annotated[
+        int,
+        typer.Option("--parallel", min=1, max=64, help="Max concurrent agent runs."),
+    ] = 1,
 ) -> None:
     """Run a task suite and generate audit reports."""
     try:
@@ -136,6 +140,7 @@ def run_suite(
         debug=debug,
         trace=trace,
         sandbox=active_sandbox,
+        parallel=parallel,
     )
     table = Table(title=f"CodeTrials · {suite.name}")
     table.add_column("Agent")

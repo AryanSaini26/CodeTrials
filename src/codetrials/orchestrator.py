@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from codetrials.db import RunRepository
 from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
 from codetrials.git.diff import DiffResult, capture_diff
+from codetrials.orchestrator_parallel import execute_runs
 from codetrials.planner import PlannedRun
 from codetrials.report import write_reports, write_suite_reports
 from codetrials.results import (
@@ -63,9 +65,12 @@ class RunOrchestrator:
         debug: bool = False,
         trace: bool = True,
         sandbox: Sandbox | None = None,
+        parallel: int = 1,
     ) -> SuiteRunResult:
         if not plan:
             raise ValueError("execution plan must contain at least one run")
+        if parallel < 1:
+            raise ValueError("parallel must be a positive integer")
         if sandbox is not None:
             self._sandbox = sandbox
         started_at = datetime.now(UTC).isoformat()
@@ -98,21 +103,31 @@ class RunOrchestrator:
             report_html_path=None,
         )
         history.insert_suite_run(suite_record)
-        results: list[RunResult] = []
-        for planned_run in plan:
-            try:
-                result = self._execute_one(
-                    planned_run,
-                    suite_name=suite_name,
-                    suite_run_id=suite_run_id,
-                    allow_dirty=allow_dirty,
-                    keep_worktrees=keep_worktrees,
-                    debug=debug,
-                    trace=trace,
-                )
-            except Exception as error:
-                result = self._error_result(planned_run, suite_name, suite_run_id, error)
-            results.append(result)
+
+        def make_task(planned_run: PlannedRun) -> Callable[[], RunResult]:
+            def task() -> RunResult:
+                try:
+                    return self._execute_one(
+                        planned_run,
+                        suite_name=suite_name,
+                        suite_run_id=suite_run_id,
+                        allow_dirty=allow_dirty,
+                        keep_worktrees=keep_worktrees,
+                        debug=debug,
+                        trace=trace,
+                    )
+                except Exception as error:
+                    return self._error_result(
+                        planned_run, suite_name, suite_run_id, error
+                    )
+
+            return task
+
+        results = execute_runs(
+            [make_task(planned_run) for planned_run in plan],
+            max_workers=parallel,
+        )
+        for result in results:
             history.insert_agent_run(suite_run_id, result)
         finished_at = datetime.now(UTC).isoformat()
         status = _suite_status(results)

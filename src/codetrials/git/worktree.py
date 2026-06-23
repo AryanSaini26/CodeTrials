@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import re
 import shutil
+import threading
 from pathlib import Path
 
 from codetrials.git.repo import GitError, run_git
 
 _SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+# Git serializes worktree metadata internally, but concurrent `worktree add`
+# and `prune` can still race. A process-wide lock keeps parallel runs safe.
+_GIT_LOCK = threading.RLock()
 
 
 class WorktreeManager:
@@ -26,14 +30,15 @@ class WorktreeManager:
             raise GitError(f"worktree path already exists: {path}")
         self.worktree_root.mkdir(parents=True, exist_ok=True)
 
-        result = run_git(
-            self.repository_root,
-            "worktree",
-            "add",
-            "--detach",
-            str(path),
-            base_commit,
-        )
+        with _GIT_LOCK:
+            result = run_git(
+                self.repository_root,
+                "worktree",
+                "add",
+                "--detach",
+                str(path),
+                base_commit,
+            )
         if result.returncode != 0:
             if path.exists():
                 shutil.rmtree(path)
@@ -44,14 +49,15 @@ class WorktreeManager:
         """Remove a managed worktree; repeated cleanup is safe."""
         self._validate_run_id(run_id)
         path = self.worktree_root / run_id
-        registered = self._is_registered(path)
-        if registered:
-            result = run_git(self.repository_root, "worktree", "remove", "--force", str(path))
-            if result.returncode != 0:
-                raise GitError(f"failed to remove worktree {run_id}: {result.stderr.strip()}")
-        elif path.exists():
-            shutil.rmtree(path)
-        run_git(self.repository_root, "worktree", "prune")
+        with _GIT_LOCK:
+            registered = self._is_registered(path)
+            if registered:
+                result = run_git(self.repository_root, "worktree", "remove", "--force", str(path))
+                if result.returncode != 0:
+                    raise GitError(f"failed to remove worktree {run_id}: {result.stderr.strip()}")
+            elif path.exists():
+                shutil.rmtree(path)
+            run_git(self.repository_root, "worktree", "prune")
 
     def cleanup_all(self) -> int:
         """Remove every safely named worktree under the managed root."""
