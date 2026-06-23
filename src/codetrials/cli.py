@@ -26,6 +26,7 @@ from codetrials.mining import (
 )
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
+from codetrials.policy import DEFAULT_POLICY_YAML
 from codetrials.runtime import CommandRunner
 from codetrials.sandbox import Sandbox, create_sandbox
 from codetrials.schemas import SandboxConfig, SuiteConfig
@@ -38,7 +39,10 @@ app = typer.Typer(
 )
 list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
-init_app = typer.Typer(help="Generate local integration configuration.")
+init_app = typer.Typer(
+    help="Initialize CodeTrials in this repository.",
+    invoke_without_command=True,
+)
 app.add_typer(list_app, name="list")
 app.add_typer(agent_app, name="agent")
 app.add_typer(init_app, name="init")
@@ -504,6 +508,41 @@ def github_comment(
         error_console.print(f"[bold red]Cannot export GitHub comment[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote GitHub comment: {destination}")
+
+
+@init_app.callback(invoke_without_command=True)
+def init_repository(ctx: typer.Context) -> None:
+    """Create local CodeTrials state and a starter policy."""
+    if ctx.invoked_subcommand is not None:
+        return
+    try:
+        root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot initialize CodeTrials[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    created: list[str] = []
+    state_dir = root / ".codetrials"
+    if not state_dir.exists():
+        state_dir.mkdir(parents=True, exist_ok=True)
+        created.append(".codetrials/")
+    policy_path = root / "codetrials.policy.yaml"
+    if policy_path.exists():
+        console.print(f"Kept existing policy: {policy_path.name}")
+    else:
+        policy_path.write_text(DEFAULT_POLICY_YAML, encoding="utf-8")
+        created.append(policy_path.name)
+
+    for path in created:
+        console.print(f"[green]Created[/green] {path}")
+    console.print("\n[bold]CodeTrials is ready.[/bold] Next steps:")
+    console.print("  1. codetrials agent preset all --out agents.yaml")
+    console.print(
+        "  2. codetrials generate-suite --from-git --since 180d --out suites/generated.yaml"
+    )
+    console.print("  3. codetrials run suites/generated.yaml --attempts 3 --trace")
+    console.print("  4. codetrials compare latest && codetrials trust latest")
+    console.print("  5. codetrials init github-actions   # optional CI workflow")
 
 
 @init_app.command("github-actions")

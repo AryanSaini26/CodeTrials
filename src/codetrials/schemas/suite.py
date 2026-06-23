@@ -26,6 +26,10 @@ FindingCategory = Literal[
     "dangerous_command",
     "large_change",
     "large_scope_change",
+    "public_pass_hidden_fail",
+    "baseline_invalid",
+    "reference_divergence",
+    "sandbox_escape_attempt",
 ]
 
 

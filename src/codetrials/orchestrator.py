@@ -291,7 +291,7 @@ class RunOrchestrator:
                 _trace_artifact(recorder, baseline_record)
                 if not baseline.valid:
                     finding = Finding(
-                        category="invalid_baseline",
+                        category="baseline_invalid",
                         severity="high",
                         message=baseline.invalid_reason
                         or "Baseline expectation was not met; task is invalid.",
