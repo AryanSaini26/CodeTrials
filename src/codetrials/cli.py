@@ -11,6 +11,7 @@ from codetrials.agents import preset_names, render_preset
 from codetrials.analysis import analyze_drift, analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
+from codetrials.evidence import build_evidence, export_evidence, verify_evidence
 from codetrials.export import export_static_site
 from codetrials.git import WorktreeManager
 from codetrials.git.repo import GitError, discover_repository, run_git
@@ -65,6 +66,8 @@ policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
+evidence_app = typer.Typer(help="Build and verify tamper-evident evidence bundles.")
+provenance_app = typer.Typer(help="Verify run provenance and evidence.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -75,6 +78,8 @@ app.add_typer(policy_app, name="policy")
 app.add_typer(trace_app, name="trace")
 app.add_typer(oracle_app, name="oracle")
 app.add_typer(pack_app, name="pack")
+app.add_typer(evidence_app, name="evidence")
+app.add_typer(provenance_app, name="provenance")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -1100,6 +1105,78 @@ def _uuid_run_id() -> str:
     import uuid
 
     return uuid.uuid4().hex[:12]
+
+
+def _resolve_suite_run_id(identifier: str) -> tuple[RunRepository, str]:
+    history = _history_repository()
+    suite = (
+        history.get_latest_suite_run()
+        if identifier == "latest"
+        else history.get_suite_run(identifier)
+    )
+    if suite is None:
+        raise ValueError("no matching suite run found")
+    return history, suite.id
+
+
+@evidence_app.command("build")
+def evidence_build(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Build a tamper-evident evidence bundle for a suite run."""
+    try:
+        history, suite_run_id = _resolve_suite_run_id(identifier)
+        bundle = build_evidence(history, history.repo_root, suite_run_id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build evidence[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Evidence: {bundle.directory / 'manifest.json'}")
+    console.print(f"Recorded {bundle.artifact_count} artifact hash(es).")
+
+
+@evidence_app.command("verify")
+def evidence_verify(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Verify a suite run's artifacts against its evidence manifest."""
+    try:
+        history, suite_run_id = _resolve_suite_run_id(identifier)
+        result = verify_evidence(history.repo_root, suite_run_id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot verify evidence[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if result.ok:
+        console.print(f"[bold green]OK[/bold green] · {result.reason}")
+        return
+    error_console.print(f"[bold red]FAILED[/bold red] · {result.reason}")
+    for path in (*result.missing, *result.mismatches):
+        error_console.print(f"  {path}")
+    raise typer.Exit(code=1)
+
+
+@evidence_app.command("export")
+def evidence_export(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path, typer.Option("--out", help="Destination zip file.")
+    ] = Path("evidence.zip"),
+) -> None:
+    """Build and export an evidence bundle as a zip archive."""
+    try:
+        history, suite_run_id = _resolve_suite_run_id(identifier)
+        destination = export_evidence(history, history.repo_root, suite_run_id, out)
+    except (GitError, ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot export evidence[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Evidence archive: {destination}")
+
+
+@provenance_app.command("verify")
+def provenance_verify(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Verify a suite run's evidence (alias of evidence verify)."""
+    evidence_verify(identifier)
 
 
 def _resolve_sandbox(suite: SuiteConfig, override: str | None) -> Sandbox:
