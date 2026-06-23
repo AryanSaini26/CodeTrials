@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from codetrials.analysis import ComparisonResult, ReliabilityResult, TrustResult
+from codetrials.report.manager_summary import ManagerSummary, build_manager_summary
 from codetrials.results import RunResult, SuiteRunResult
 
 
@@ -102,12 +103,13 @@ def write_suite_reports(
     root = Path(result.artifact_directory)
     root.mkdir(parents=True, exist_ok=True)
     leaderboard = build_leaderboard(result.runs)
-    payload = _payload(result, leaderboard, comparison, reliability, trust)
+    summary = build_manager_summary(result, comparison, reliability, trust)
+    payload = _payload(result, leaderboard, comparison, reliability, trust, summary)
     json_path = root / "suite-report.json"
     html_path = root / "suite-report.html"
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     html_path.write_text(
-        _html(result, leaderboard, comparison, reliability, trust), encoding="utf-8"
+        _html(result, leaderboard, comparison, reliability, trust, summary), encoding="utf-8"
     )
     return json_path, html_path
 
@@ -118,9 +120,11 @@ def _payload(
     comparison: ComparisonResult | None,
     reliability: ReliabilityResult | None,
     trust: TrustResult | None,
+    summary: ManagerSummary,
 ) -> dict[str, object]:
     return {
-        "schema_version": "0.3",
+        "schema_version": "0.4",
+        "manager_summary": asdict(summary),
         "suite_run_id": result.suite_run_id,
         "suite_name": result.suite_name,
         "status": result.status,
@@ -177,12 +181,29 @@ def _agent_task_statistics(runs: tuple[RunResult, ...]) -> list[dict[str, object
     return rows
 
 
+def _summary_html(summary: ManagerSummary) -> str:
+    def _list(items: tuple[str, ...]) -> str:
+        return "".join(f"<li>{html.escape(item)}</li>" for item in items) or "<li>—</li>"
+
+    return (
+        "<section><h2>Executive summary</h2>"
+        f"<p><strong>{html.escape(summary.headline)}</strong></p>"
+        "<h3>Recommendations</h3><ul>"
+        f"{_list(summary.recommendations)}</ul>"
+        "<h3>Key findings</h3><ul>"
+        f"{_list(summary.key_findings)}</ul>"
+        "<h3>Next actions</h3><ul>"
+        f"{_list(summary.next_actions)}</ul></section>"
+    )
+
+
 def _html(
     result: SuiteRunResult,
     leaderboard: tuple[AgentSummary, ...],
     comparison: ComparisonResult | None,
     reliability: ReliabilityResult | None,
     trust: TrustResult | None,
+    summary: ManagerSummary,
 ) -> str:
     rows = "".join(
         f"<tr><td>{item.rank}</td><td>{html.escape(item.agent)}</td>"
@@ -250,6 +271,7 @@ def _html(
 <style>body{{font:16px system-ui;max-width:1100px;margin:auto;padding:2rem}}table{{width:100%;border-collapse:collapse}}th,td{{padding:.7rem;border-bottom:1px solid #888;text-align:left}}</style>
 </head><body><h1>{html.escape(result.suite_name)}</h1>
 <p><code>{html.escape(result.suite_run_id)}</code> · {result.status} · average {result.average_score:.2f}</p>
+{_summary_html(summary)}
 {comparison_section}
 {reliability_section}
 {trust_section}
