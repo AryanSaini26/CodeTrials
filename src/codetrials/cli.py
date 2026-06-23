@@ -831,6 +831,38 @@ def dashboard(
     uvicorn.run(create_dashboard(history.repo_root), host=host, port=port)
 
 
+@app.command("serve")
+def serve(
+    report_dir: Annotated[
+        Path,
+        typer.Option("--report-dir", help="Directory of reports to serve."),
+    ] = Path(".codetrials/runs"),
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8766,
+) -> None:
+    """Serve existing reports as a browsable local site (no database needed)."""
+    import functools
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    directory = report_dir.resolve()
+    if not directory.is_dir():
+        error_console.print(
+            f"[bold red]Cannot serve reports[/bold red]\n"
+            f"report directory does not exist: {directory}"
+        )
+        raise typer.Exit(code=2)
+    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(directory))
+    console.print(f"Serving {directory} at http://{host}:{port}")
+    console.print("Open a suite-run folder and click into report.html. Ctrl-C to stop.")
+    server = ThreadingHTTPServer((host, port), handler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        console.print("Stopped.")
+    finally:
+        server.server_close()
+
+
 @app.command("clean")
 def clean(
     worktrees: Annotated[

@@ -1,0 +1,76 @@
+name: "CodeTrials"
+description: "Test AI coding agents on real repo tasks and post a reliability report."
+author: "AryanSaini26"
+branding:
+  icon: "shield"
+  color: "purple"
+
+inputs:
+  suite:
+    description: "Path to the CodeTrials suite file to run."
+    required: true
+    default: "examples/suites/multi-agent-suite.yaml"
+  attempts:
+    description: "Attempts per agent/task."
+    required: false
+    default: "3"
+  sandbox:
+    description: "Execution sandbox: worktree or docker."
+    required: false
+    default: "worktree"
+  parallel:
+    description: "Maximum concurrent agent runs."
+    required: false
+    default: "1"
+  policy:
+    description: "Run the policy gate after the suite (true/false)."
+    required: false
+    default: "true"
+  comment:
+    description: "Generate a PR-comment markdown artifact (true/false)."
+    required: false
+    default: "true"
+  upload-artifacts:
+    description: "Upload .codetrials/runs and the comment as an artifact (true/false)."
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: astral-sh/setup-uv@v6
+      with:
+        python-version: "3.12"
+        enable-cache: true
+
+    - run: uv sync --frozen --all-groups
+      shell: bash
+
+    - name: Run CodeTrials suite
+      run: >
+        uv run codetrials run "${{ inputs.suite }}"
+        --attempts "${{ inputs.attempts }}"
+        --sandbox "${{ inputs.sandbox }}"
+        --parallel "${{ inputs.parallel }}"
+        --trace
+      shell: bash
+      continue-on-error: true
+
+    - name: Generate PR comment
+      if: ${{ inputs.comment == 'true' }}
+      run: uv run codetrials github-comment latest --out codetrials-comment.md --force
+      shell: bash
+
+    - name: Policy gate
+      if: ${{ inputs.policy == 'true' }}
+      run: uv run codetrials policy check latest
+      shell: bash
+
+    - name: Upload report artifact
+      if: ${{ always() && inputs.upload-artifacts == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: codetrials-report
+        path: |
+          .codetrials/runs
+          codetrials-comment.md
