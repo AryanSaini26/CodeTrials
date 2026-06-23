@@ -7,6 +7,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from codetrials.analysis import compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
 from codetrials.git.repo import GitError, run_git
@@ -285,6 +286,75 @@ def timeline(
         for path in artifact_paths:
             console.print(f"  {path}", soft_wrap=True)
     console.print(f"Trace: {trace_path}")
+
+
+@app.command("compare")
+def compare_agents(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    task: Annotated[
+        str | None,
+        typer.Option("--task", help="Compare only attempts for this task ID."),
+    ] = None,
+    agents: Annotated[
+        str | None,
+        typer.Option("--agents", help="Comma-separated agent names to compare."),
+    ] = None,
+) -> None:
+    """Compare persisted agent attempts for a suite run."""
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        selected = tuple(
+            name.strip() for name in (agents or "").split(",") if name.strip()
+        )
+        comparison = compare_suite(
+            history,
+            suite.id,
+            task_id=task,
+            agent_names=selected,
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot compare agents[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"Agent comparison · {comparison.suite_name}")
+    for column in (
+        "Rank",
+        "Agent",
+        "Attempts",
+        "Pass Rate",
+        "Mean / Median",
+        "Best / Worst",
+        "Risk",
+        "Avg Time",
+        "Cost",
+        "Verdict",
+    ):
+        table.add_column(column)
+    for item in comparison.agents:
+        table.add_row(
+            str(item.rank),
+            item.agent_name,
+            str(item.attempts),
+            f"{item.pass_rate:.0%}",
+            f"{item.mean_score:.2f} / {item.median_score:.2f}",
+            f"{item.best_score:.2f} / {item.worst_score:.2f}",
+            f"{item.risk_level} ({item.average_risk_penalty:.2f})",
+            f"{item.mean_duration_ms:.0f} ms",
+            "—" if item.known_cost_usd is None else f"${item.known_cost_usd:.4f}",
+            item.verdict,
+        )
+    console.print(table)
+    if comparison.recommended_agent is None:
+        console.print("Recommendation: none (no unblocked agent has a passing attempt)")
+    else:
+        console.print(f"Recommendation: {comparison.recommended_agent}")
 
 
 def _history_repository() -> RunRepository:

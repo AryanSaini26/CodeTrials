@@ -9,6 +9,7 @@ import statistics
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from codetrials.analysis import ComparisonResult
 from codetrials.results import RunResult, SuiteRunResult
 
 
@@ -91,20 +92,24 @@ def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
     return tuple(ranked)
 
 
-def write_suite_reports(result: SuiteRunResult) -> tuple[Path, Path]:
+def write_suite_reports(
+    result: SuiteRunResult, *, comparison: ComparisonResult | None = None
+) -> tuple[Path, Path]:
     root = Path(result.artifact_directory)
     root.mkdir(parents=True, exist_ok=True)
     leaderboard = build_leaderboard(result.runs)
-    payload = _payload(result, leaderboard)
+    payload = _payload(result, leaderboard, comparison)
     json_path = root / "suite-report.json"
     html_path = root / "suite-report.html"
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    html_path.write_text(_html(result, leaderboard), encoding="utf-8")
+    html_path.write_text(_html(result, leaderboard, comparison), encoding="utf-8")
     return json_path, html_path
 
 
 def _payload(
-    result: SuiteRunResult, leaderboard: tuple[AgentSummary, ...]
+    result: SuiteRunResult,
+    leaderboard: tuple[AgentSummary, ...],
+    comparison: ComparisonResult | None,
 ) -> dict[str, object]:
     return {
         "schema_version": "0.2",
@@ -119,6 +124,7 @@ def _payload(
             for status in ("passed", "failed", "blocked", "error")
         },
         "leaderboard": [asdict(item) for item in leaderboard],
+        "comparison": None if comparison is None else asdict(comparison),
         "agent_tasks": _agent_task_statistics(result.runs),
         "runs": [
             {
@@ -160,7 +166,11 @@ def _agent_task_statistics(runs: tuple[RunResult, ...]) -> list[dict[str, object
     return rows
 
 
-def _html(result: SuiteRunResult, leaderboard: tuple[AgentSummary, ...]) -> str:
+def _html(
+    result: SuiteRunResult,
+    leaderboard: tuple[AgentSummary, ...],
+    comparison: ComparisonResult | None,
+) -> str:
     rows = "".join(
         f"<tr><td>{item.rank}</td><td>{html.escape(item.agent)}</td>"
         f"<td>{item.pass_rate:.0%}</td><td>{item.average_score:.2f}</td>"
@@ -169,11 +179,29 @@ def _html(result: SuiteRunResult, leaderboard: tuple[AgentSummary, ...]) -> str:
         f"<td>{html.escape(item.recommendation)}</td></tr>"
         for item in leaderboard
     )
+    comparison_rows = "" if comparison is None else "".join(
+        f"<tr><td>{item.rank}</td><td>{html.escape(item.agent_name)}</td>"
+        f"<td>{item.attempts}</td><td>{item.pass_rate:.0%}</td>"
+        f"<td>{item.mean_score:.2f}</td><td>{item.median_score:.2f}</td>"
+        f"<td>{item.risk_level} ({item.average_risk_penalty:.2f})</td>"
+        f"<td>{item.average_files_changed:.1f} / {item.average_lines_changed:.1f}</td>"
+        f"<td>{html.escape(item.verdict)}</td></tr>"
+        for item in comparison.agents
+    )
+    comparison_section = "" if comparison is None else (
+        "<h2>Agent comparison</h2>"
+        f"<p>Recommended: <strong>{html.escape(comparison.recommended_agent or 'None')}</strong></p>"
+        "<table><thead><tr><th>Rank</th><th>Agent</th><th>Attempts</th><th>Pass Rate</th>"
+        "<th>Mean</th><th>Median</th><th>Risk</th><th>Files / Lines</th><th>Verdict</th>"
+        f"</tr></thead><tbody>{comparison_rows}</tbody></table>"
+    )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CodeTrials · {html.escape(result.suite_name)}</title>
 <style>body{{font:16px system-ui;max-width:1100px;margin:auto;padding:2rem}}table{{width:100%;border-collapse:collapse}}th,td{{padding:.7rem;border-bottom:1px solid #888;text-align:left}}</style>
 </head><body><h1>{html.escape(result.suite_name)}</h1>
 <p><code>{html.escape(result.suite_run_id)}</code> · {result.status} · average {result.average_score:.2f}</p>
+{comparison_section}
+<h2>Leaderboard</h2>
 <table><thead><tr><th>Rank</th><th>Agent</th><th>Pass Rate</th><th>Avg Score</th><th>Avg Risk</th><th>Avg Duration</th><th>Recommendation</th></tr></thead><tbody>{rows}</tbody></table>
 </body></html>"""

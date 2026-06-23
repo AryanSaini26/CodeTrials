@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from codetrials.analysis import ComparisonResult, compare_suite
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
@@ -52,10 +53,15 @@ def create_dashboard(repo_root: Path) -> FastAPI:
         suite = history.get_suite_run(suite_run_id)
         if suite is None:
             raise HTTPException(status_code=404, detail="Suite run not found")
+        comparison = _optional_comparison(history, suite.id)
         return _TEMPLATES.TemplateResponse(
             request=request,
             name="suite_run.html",
-            context={"suite": suite, "agent_runs": history.list_agent_runs(suite.id)},
+            context={
+                "suite": suite,
+                "agent_runs": history.list_agent_runs(suite.id),
+                "comparison": comparison,
+            },
         )
 
     @app.get("/agent-runs/{run_id}", response_class=HTMLResponse)
@@ -82,6 +88,15 @@ def create_dashboard(repo_root: Path) -> FastAPI:
         return FileResponse(candidate)
 
     return app
+
+
+def _optional_comparison(
+    history: RunRepository, suite_run_id: str
+) -> ComparisonResult | None:
+    try:
+        return compare_suite(history, suite_run_id)
+    except ValueError:
+        return None
 
 
 def _load_timeline(

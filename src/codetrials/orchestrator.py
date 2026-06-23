@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from codetrials.agents import AgentContext, AgentRegistry
+from codetrials.analysis import compare_suite
 from codetrials.db import RunRepository
 from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
@@ -119,7 +120,8 @@ class RunOrchestrator:
             artifact_directory=str(suite_root),
             runs=tuple(results),
         )
-        json_report, html_report = write_suite_reports(suite_result)
+        comparison = compare_suite(history, suite_run_id)
+        json_report, html_report = write_suite_reports(suite_result, comparison=comparison)
         history.update_suite_run(
             replace(
                 suite_record,

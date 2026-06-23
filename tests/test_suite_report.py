@@ -1,6 +1,7 @@
 from dataclasses import replace
 from pathlib import Path
 
+from codetrials.analysis import AgentComparison, ComparisonResult
 from codetrials.report.suite import build_leaderboard, write_suite_reports
 from codetrials.results import SuiteRunResult
 from tests.test_report import sample_result
@@ -31,9 +32,45 @@ def test_writes_offline_suite_reports(tmp_path: Path) -> None:
         runs=(run,),
     )
 
-    json_path, html_path = write_suite_reports(result)
+    comparison = ComparisonResult(
+        suite_run_id="suite-1",
+        suite_name="Demo",
+        task_filter=None,
+        recommended_agent="agent",
+        agents=(
+            AgentComparison(
+                rank=1,
+                agent_name="agent",
+                attempts=1,
+                passed_attempts=1,
+                pass_rate=1,
+                mean_score=97,
+                median_score=97,
+                best_score=97,
+                worst_score=97,
+                mean_duration_ms=12,
+                known_cost_usd=None,
+                cost_coverage=0,
+                blocking_findings=0,
+                secret_findings=0,
+                risky_file_changes=0,
+                average_files_changed=1,
+                average_lines_changed=2,
+                average_risk_penalty=3,
+                risk_level="medium",
+                verdict="Recommended",
+            ),
+        ),
+    )
+
+    json_path, html_path = write_suite_reports(result, comparison=comparison)
 
     assert json_path.exists()
     assert html_path.exists()
     assert "Best overall" in html_path.read_text(encoding="utf-8")
-    assert '"agent_tasks"' in json_path.read_text(encoding="utf-8")
+    html = html_path.read_text(encoding="utf-8")
+    payload = json_path.read_text(encoding="utf-8")
+    assert "Agent comparison" in html
+    assert "Recommended" in html
+    assert '"agent_tasks"' in payload
+    assert '"comparison"' in payload
