@@ -3,15 +3,34 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from codetrials.db import RunRepository
+from codetrials.db.models import AgentRunRecord
+from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
 
 _TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardArtifactLink:
+    label: str
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class DashboardTimelineEntry:
+    elapsed: str
+    event_type: str
+    severity: str
+    summary: str
+    artifacts: tuple[DashboardArtifactLink, ...]
 
 
 def create_dashboard(repo_root: Path) -> FastAPI:
@@ -44,10 +63,15 @@ def create_dashboard(repo_root: Path) -> FastAPI:
         agent = history.get_agent_run(run_id)
         if agent is None:
             raise HTTPException(status_code=404, detail="Agent run not found")
+        timeline, trace_unavailable = _load_timeline(agent, artifacts_root)
         return _TEMPLATES.TemplateResponse(
             request=request,
             name="agent_run.html",
-            context={"agent": agent},
+            context={
+                "agent": agent,
+                "timeline": timeline,
+                "trace_unavailable": trace_unavailable,
+            },
         )
 
     @app.get("/artifacts/{artifact_path:path}")
@@ -58,3 +82,56 @@ def create_dashboard(repo_root: Path) -> FastAPI:
         return FileResponse(candidate)
 
     return app
+
+
+def _load_timeline(
+    agent: AgentRunRecord, artifacts_root: Path
+) -> tuple[tuple[DashboardTimelineEntry, ...], str | None]:
+    run_root = Path(agent.artifact_directory).resolve()
+    if not run_root.is_relative_to(artifacts_root):
+        return (), "Trace unavailable: run artifacts are outside the managed artifact root."
+    try:
+        entries = build_timeline(parse_trace(run_root / "trace.jsonl"))
+    except TraceParseError:
+        return (), "Trace unavailable for this run; it may predate v0.3 tracing."
+    diff_paths = next(
+        (entry.artifact_paths for entry in entries if entry.event.type == "diff_captured"),
+        (),
+    )
+    projected: list[DashboardTimelineEntry] = []
+    for entry in entries:
+        paths = entry.artifact_paths
+        if entry.event.type == "changed_file" and diff_paths:
+            paths = diff_paths[:1]
+        projected.append(
+            DashboardTimelineEntry(
+                elapsed=format_elapsed(entry.elapsed_ms),
+                event_type=entry.event.type,
+                severity=entry.event.severity,
+                summary=entry.summary,
+                artifacts=tuple(
+                    link
+                    for path in paths
+                    if (link := _safe_artifact_link(path, run_root, artifacts_root))
+                    is not None
+                ),
+            )
+        )
+    return tuple(projected), None
+
+
+def _safe_artifact_link(
+    relative_path: str, run_root: Path, artifacts_root: Path
+) -> DashboardArtifactLink | None:
+    candidate = (run_root / relative_path).resolve()
+    if (
+        not candidate.is_relative_to(run_root)
+        or not candidate.is_relative_to(artifacts_root)
+        or not candidate.is_file()
+    ):
+        return None
+    managed_path = candidate.relative_to(artifacts_root).as_posix()
+    return DashboardArtifactLink(
+        label=relative_path,
+        url=f"/artifacts/{quote(managed_path, safe='/')}",
+    )

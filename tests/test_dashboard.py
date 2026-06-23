@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from codetrials.dashboard import create_dashboard
 from codetrials.db import RunRepository
 from codetrials.db.models import SuiteRunRecord
+from codetrials.trace import TraceRecorder
 
 
 def test_dashboard_lists_runs_and_rejects_path_escape(tmp_path: Path) -> None:
@@ -28,3 +29,165 @@ def test_dashboard_lists_runs_and_rejects_path_escape(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert "Demo" in response.text
     assert missing.status_code == 404
+
+
+def test_agent_page_shows_timeline_with_contained_artifact_links(tmp_path: Path) -> None:
+    history = RunRepository(tmp_path)
+    _insert_suite(history, tmp_path)
+    run_root = (
+        tmp_path
+        / ".codetrials/runs/suite-demo/agents/fake/fix/attempt-1"
+    )
+    command_root = run_root / "commands"
+    command_root.mkdir(parents=True)
+    (command_root / "001_agent.stdout.log").write_text("ok\n", encoding="utf-8")
+    (command_root / "001_agent.stderr.log").write_text("", encoding="utf-8")
+    (command_root / "001_agent.json").write_text("{}\n", encoding="utf-8")
+    (run_root / "diff.patch").write_text("diff --git a/a b/a\n", encoding="utf-8")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("private", encoding="utf-8")
+    _write_trace(run_root / "trace.jsonl")
+    _insert_agent(history, "run-demo", run_root)
+    client = TestClient(create_dashboard(tmp_path))
+
+    response = client.get("/agent-runs/run-demo")
+
+    assert response.status_code == 200
+    assert "Execution timeline" in response.text
+    assert "command_finished" in response.text
+    assert "changed_file" in response.text
+    assert "commands/001_agent.stdout.log" in response.text
+    assert "/artifacts/suite-demo/agents/fake/fix/attempt-1/diff.patch" in response.text
+    assert 'href="../../outside.txt"' not in response.text
+    assert "<script>alert(1)</script>" not in response.text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in response.text
+
+    artifact = client.get(
+        "/artifacts/suite-demo/agents/fake/fix/attempt-1/commands/001_agent.stdout.log"
+    )
+    assert artifact.status_code == 200
+    assert artifact.text == "ok\n"
+    escaped_link = run_root / "outside-link.txt"
+    escaped_link.symlink_to(outside)
+    escaped = client.get(
+        "/artifacts/suite-demo/agents/fake/fix/attempt-1/outside-link.txt"
+    )
+    assert escaped.status_code == 404
+
+
+def test_agent_page_explains_trace_unavailable(tmp_path: Path) -> None:
+    history = RunRepository(tmp_path)
+    _insert_suite(history, tmp_path)
+    run_root = tmp_path / ".codetrials/runs/suite-demo/old"
+    run_root.mkdir(parents=True)
+    _insert_agent(history, "run-old", run_root)
+
+    response = TestClient(create_dashboard(tmp_path)).get("/agent-runs/run-old")
+
+    assert response.status_code == 200
+    assert "may predate v0.3 tracing" in response.text
+
+
+def _insert_suite(history: RunRepository, root: Path) -> None:
+    history.insert_suite_run(
+        SuiteRunRecord(
+            id="suite-demo",
+            suite_name="Demo",
+            suite_path="suite.yaml",
+            repo_root=str(root),
+            base_commit="abc",
+            started_at="now",
+            finished_at="later",
+            status="passed",
+            total_runs=1,
+            passed_runs=1,
+            failed_runs=0,
+            blocked_runs=0,
+            error_runs=0,
+            average_score=99,
+            artifact_directory=str(root / ".codetrials/runs/suite-demo"),
+            report_json_path=None,
+            report_html_path=None,
+        )
+    )
+
+
+def _insert_agent(history: RunRepository, run_id: str, run_root: Path) -> None:
+    with history.connect() as connection:
+        connection.execute(
+            """INSERT INTO agent_runs (
+                id, suite_run_id, run_id, agent_name, task_id, task_title, attempt,
+                status, grade, final_score, risk_penalty, duration_ms, base_commit,
+                artifact_directory, worktree_path, error, estimated_cost_usd, cost_available
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                run_id,
+                "suite-demo",
+                run_id,
+                "fake",
+                "fix",
+                "Fix",
+                1,
+                "passed",
+                "A",
+                99,
+                0,
+                100,
+                "abc",
+                str(run_root),
+                None,
+                None,
+                None,
+                0,
+            ),
+        )
+
+
+def _write_trace(path: Path) -> None:
+    with TraceRecorder(
+        path,
+        run_id="run-demo",
+        suite_run_id="suite-demo",
+        agent_name="fake",
+        task_id="fix",
+        attempt=1,
+    ) as recorder:
+        recorder.emit("session_started")
+        recorder.emit(
+            "command_finished",
+            duration_ms=50,
+            data={
+                "exit_code": 0,
+                "phase": "agent",
+                "stdout_path": "commands/001_agent.stdout.log",
+                "stderr_path": "commands/001_agent.stderr.log",
+                "metadata_path": "commands/001_agent.json",
+                "succeeded": True,
+            },
+        )
+        recorder.emit(
+            "diff_captured",
+            data={
+                "files_changed": 1,
+                "lines_added": 2,
+                "lines_deleted": 1,
+                "patch_path": "diff.patch",
+            },
+        )
+        recorder.emit(
+            "changed_file", data={"change_type": "modified", "path": "src/a.py"}
+        )
+        recorder.emit(
+            "finding",
+            severity="warning",
+            message="<script>alert(1)</script>",
+            data={"category": "large_change", "blocking": False},
+        )
+        recorder.emit(
+            "artifact_registered",
+            data={"kind": "invalid", "path": "../../outside.txt"},
+        )
+        recorder.emit(
+            "score_calculated", data={"final_score": 99, "grade": "A"}
+        )
+        recorder.emit("session_finished", data={"status": "passed"})

@@ -1,5 +1,9 @@
 {% extends "layout.html" %}{% block title %}{{ agent.agent_name }} · CodeTrials{% endblock %}
 {% block content %}<h1>{{ agent.agent_name }}</h1><p><code>{{ agent.run_id }}</code></p>
 <dl><dt>Task</dt><dd>{{ agent.task_id }}</dd><dt>Status</dt><dd>{{ agent.status }}</dd><dt>Score</dt><dd>{{ agent.final_score }} ({{ agent.grade }})</dd><dt>Risk penalty</dt><dd>{{ agent.risk_penalty }}</dd><dt>Duration</dt><dd>{{ agent.duration_ms }} ms</dd></dl>
-<p>Artifacts: <code>{{ agent.artifact_directory }}</code></p>{% endblock %}
-
+<p>Artifacts: <code>{{ agent.artifact_directory }}</code></p>
+<section id="timeline"><h2>Execution timeline</h2>
+{% if trace_unavailable %}<p class="notice">{{ trace_unavailable }}</p>
+{% else %}<table><thead><tr><th>Elapsed</th><th>Event</th><th>Summary</th><th>Artifacts</th></tr></thead><tbody>
+{% for entry in timeline %}<tr class="severity-{{ entry.severity }}"><td><code>{{ entry.elapsed }}</code></td><td><code>{{ entry.event_type }}</code></td><td>{{ entry.summary }}</td><td>{% for artifact in entry.artifacts %}<a href="{{ artifact.url }}">{{ artifact.label }}</a>{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}</section>{% endblock %}
