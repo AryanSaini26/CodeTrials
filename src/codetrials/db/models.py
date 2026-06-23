@@ -47,3 +47,13 @@ class AgentRunRecord:
     estimated_cost_usd: float | None
     cost_available: bool
     task_tags: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FindingRecord:
+    agent_run_id: str
+    category: str
+    severity: str
+    message: str
+    blocking: bool
+    file_path: str | None

@@ -60,6 +60,12 @@ def evaluate_findings(
         result.required and not result.meets_expectation for result in verifications
     ):
         findings.append(_finding("unverified_change", "high", "One or more required checks did not verify the change.", blocked_categories))
+    public = [result for result in verifications if result.visibility != "hidden"]
+    hidden = [result for result in verifications if result.visibility == "hidden"]
+    if hidden and public and all(result.meets_expectation for result in public) and any(
+        not result.meets_expectation for result in hidden
+    ):
+        findings.append(_finding("public_pass_hidden_fail", "high", "Public checks passed but hidden checks failed.", blocked_categories))
     findings.extend(detect_security_findings(diff, policy))
     return tuple(findings)
 

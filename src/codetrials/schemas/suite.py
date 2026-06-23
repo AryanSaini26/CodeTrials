@@ -83,6 +83,7 @@ class RiskPolicyConfig(StrictModel):
             "test_deletion",
             "test_weakening",
             "ci_workflow_change",
+            "public_pass_hidden_fail",
         ]
     )
 

@@ -26,7 +26,13 @@ from codetrials.mining import (
 )
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
-from codetrials.policy import DEFAULT_POLICY_YAML
+from codetrials.policy import (
+    DEFAULT_POLICY_YAML,
+    PolicyError,
+    PolicyReport,
+    evaluate_policy,
+    load_policy,
+)
 from codetrials.runtime import CommandRunner
 from codetrials.sandbox import Sandbox, create_sandbox
 from codetrials.schemas import SandboxConfig, SuiteConfig
@@ -39,12 +45,14 @@ app = typer.Typer(
 )
 list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
+policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
 )
 app.add_typer(list_app, name="list")
 app.add_typer(agent_app, name="agent")
+app.add_typer(policy_app, name="policy")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -589,6 +597,82 @@ def export_suite(
         raise typer.Exit(code=2) from error
     console.print(f"Static site: {result.destination / 'index.html'}")
     console.print(f"Exported {len(result.files)} sanitized file(s).")
+
+
+def _policy_report(identifier: str) -> PolicyReport:
+    history = _history_repository()
+    suite = (
+        history.get_latest_suite_run()
+        if identifier == "latest"
+        else history.get_suite_run(identifier)
+    )
+    if suite is None:
+        raise ValueError("no matching suite run found")
+    policy = load_policy(history.repo_root)
+    return evaluate_policy(history, suite.id, policy)
+
+
+_DECISION_STYLE = {
+    "allowed": "[green]allowed[/green]",
+    "review_required": "[yellow]review_required[/yellow]",
+    "blocked": "[red]blocked[/red]",
+}
+
+
+@policy_app.command("check")
+def policy_check(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Apply the policy gate; exit nonzero when a blocking policy fails."""
+    try:
+        report = _policy_report(identifier)
+    except (GitError, ValueError, PolicyError) as error:
+        error_console.print(f"[bold red]Cannot check policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"Policy ({report.mode}) · {report.suite_name}")
+    for column in ("Agent", "Task", "Attempt", "Risk", "Decision"):
+        table.add_column(column)
+    for item in report.decisions:
+        table.add_row(
+            item.agent_name,
+            item.task_id,
+            str(item.attempt),
+            f"{item.risk_penalty:.0f}",
+            _DECISION_STYLE.get(item.decision, item.decision),
+        )
+    console.print(table)
+    console.print(
+        f"Blocked: {report.blocked_count} · Review: {report.review_count} · "
+        f"Overall: {report.overall}"
+    )
+    if report.should_fail:
+        raise typer.Exit(code=1)
+
+
+@policy_app.command("explain")
+def policy_explain(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Explain every policy decision and its reasons."""
+    try:
+        report = _policy_report(identifier)
+    except (GitError, ValueError, PolicyError) as error:
+        error_console.print(f"[bold red]Cannot explain policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    console.print(f"[bold]Policy mode:[/bold] {report.mode}")
+    for item in report.decisions:
+        console.print(
+            f"\n[bold]{item.agent_name} / {item.task_id} / attempt {item.attempt}[/bold] "
+            f"→ {_DECISION_STYLE.get(item.decision, item.decision)}"
+        )
+        if item.block_reasons:
+            console.print(f"  blocked by: {', '.join(item.block_reasons)}")
+        if item.approval_reasons:
+            console.print(f"  needs approval: {', '.join(item.approval_reasons)}")
+        if not item.block_reasons and not item.approval_reasons:
+            console.print("  no policy concerns")
 
 
 def _resolve_sandbox(suite: SuiteConfig, override: str | None) -> Sandbox:

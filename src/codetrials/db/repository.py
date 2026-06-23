@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from codetrials.db.connection import connect_database, initialize_database
-from codetrials.db.models import AgentRunRecord, SuiteRunRecord
+from codetrials.db.models import AgentRunRecord, FindingRecord, SuiteRunRecord
 from codetrials.results import RunResult
 
 
@@ -180,6 +180,26 @@ class RunRepository:
                 "SELECT * FROM agent_runs ORDER BY rowid DESC LIMIT 1"
             ).fetchone()
         return None if row is None else agent_record_from_row(row)
+
+    def list_findings(self, agent_run_id: str) -> tuple[FindingRecord, ...]:
+        """Return persisted risk findings for one agent run, in stored order."""
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT agent_run_id, category, severity, message, blocking, file_path "
+                "FROM risk_findings WHERE agent_run_id = ? ORDER BY rowid",
+                (agent_run_id,),
+            ).fetchall()
+        return tuple(
+            FindingRecord(
+                agent_run_id=str(row["agent_run_id"]),
+                category=str(row["category"]),
+                severity=str(row["severity"]),
+                message=str(row["message"]),
+                blocking=bool(row["blocking"]),
+                file_path=row["file_path"],
+            )
+            for row in rows
+        )
 
 
 def _suite_record(row: sqlite3.Row | None) -> SuiteRunRecord | None:
