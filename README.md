@@ -71,7 +71,9 @@ Run `docs/demo.md` for the complete walkthrough. Reports live beneath
 
 ```console
 codetrials validate SUITE.yaml
-codetrials run SUITE.yaml [--agent NAME] [--attempts N] [--trace/--no-trace]
+codetrials run SUITE.yaml [--agent NAME] [--attempts N] [--trace/--no-trace] [--sandbox worktree|docker] [--parallel N]
+codetrials generate-suite --from-git --since 90d --limit 20 --out SUITE.yaml
+codetrials generate-suite --from-commits main~50..main --out SUITE.yaml
 codetrials timeline latest|AGENT_RUN_ID
 codetrials compare latest|SUITE_RUN_ID [--task ID] [--agents a,b]
 codetrials trust latest|SUITE_RUN_ID [--agent NAME]
@@ -85,6 +87,11 @@ codetrials export latest|SUITE_RUN_ID --static-site PATH
 codetrials dashboard
 codetrials clean --worktrees
 ```
+
+`--sandbox docker` runs setup/agent/verify inside a container with the worktree mounted and only
+allowlisted env vars forwarded (see [sandboxing](docs/sandboxing.md)). `--parallel N` runs
+independent attempts concurrently while keeping reports deterministic. `generate-suite` mines
+candidate tasks from real Git history (see [task mining](docs/task-mining.md)).
 
 `--allow-dirty` permits a dirty source checkout but still evaluates committed content. Worktrees are
 removed by default; `--keep-worktrees` and `--debug` retain eligible worktrees, except any run with a
@@ -114,11 +121,22 @@ tasks:
     allowed_globs: [src/auth/**, tests/auth/**]
     forbidden_globs: [.github/**, infra/**]
     expectations: {max_files_changed: 8, max_lines_changed: 300}
+    base_ref: HEAD            # state the agent starts from
+    reference_ref: known-good # optional: confirm the fix commit passes the checks
+    baseline_verify:          # optional: prove the bug is real before the agent runs
+      - name: failing-before
+        command: [python, -m, pytest, tests/auth/test_expiry.py]
+        expected: fail
     verify:
       - name: auth-tests
         command: [python, -m, pytest, tests/auth]
         required: true
         weight: 2
+      - name: hidden-tests       # affects score; output suppressed by default
+        command: [python, -m, pytest, tests/auth/hidden]
+        visibility: hidden
+sandbox: {type: worktree}        # or docker, with image/network/memory/cpus/pass_env
+reporting: {reveal_hidden_output: false}
 ```
 
 Commands are argument arrays or `shlex`-parsed strings and run without an implicit shell. Prompts
@@ -176,9 +194,16 @@ and critical-finding thresholds.
 
 ## Security model
 
-Git worktrees isolate changes; they are **not a process security sandbox**. Configured agent, setup,
-and verification commands are trusted and execute as the current user with a reduced environment.
-Only allowlisted `pass_env` values are forwarded.
+Git worktrees isolate changes; they are **not a process security sandbox**. For stronger isolation,
+`--sandbox docker` runs commands inside a per-command container with the worktree mounted,
+`--network none` by default, optional memory/CPU limits, and only allowlisted `pass_env` values
+forwarded. Docker mode is stronger than worktree mode but is not a perfect boundary; treat untrusted
+code carefully. See [sandboxing](docs/sandboxing.md).
+
+Beyond scope policy, the risk engine flags security-relevant behaviour: test weakening (skips,
+`xfail`, removed assertions), test deletion, CI/workflow edits, dependency changes, auth/payment/infra
+edits, dangerous commands, and overly broad changes. Suites choose which categories block via
+`risk_policy.block_on`.
 
 Secret-like values are scanned in raw command output and patches in memory, recursively removed
 before trace/result construction, and removed again during Markdown/static export. Secret-bearing
@@ -187,21 +212,33 @@ worktrees are always cleaned. Diffs and logs can still contain proprietary sourc
 
 ## Documentation
 
-- [Demo walkthrough](docs/demo.md)
+- [Onboarding](docs/onboarding.md) and [demo walkthrough](docs/demo.md)
 - [Real agent presets](docs/real-agents.md)
+- [Task mining from Git history](docs/task-mining.md)
+- [Sandboxing (worktree vs Docker)](docs/sandboxing.md)
 - [Static export](docs/static-export.md)
 - [GitHub Actions](docs/ci.md) and [Markdown export](docs/github-integration.md)
 - [Architecture](docs/architecture.md)
 - [Scoring and ranking](docs/scoring.md)
 - [Security model](docs/security.md)
+- [2026 Agent Reliability Benchmark](benchmarks/2026-agent-reliability/README.md)
+- [Design partners](docs/design-partners.md) · [startup roadmap](docs/startup-roadmap.md)
 - [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
+
+## Design partners
+
+Running AI coding agents heavily and want to know which ones to trust? AgentScope can run a private,
+local benchmark on your repository and produce a reliability report comparing pass rate, cost, and
+risk across agents — with no data leaving your machine. See [docs/design-partners.md](docs/design-partners.md).
 
 ## Roadmap
 
-v0.3 completes the local AgentScope observability/reliability milestone. Next milestones cover Git
-history task mining, baseline/reference execution, hidden checks, optional Docker isolation,
-parallel matrices, deeper security heuristics, and public benchmark assets. Hosted SaaS,
-authentication, billing, and cloud runners remain intentionally deferred.
+The local AgentScope observability/reliability engine is feature-complete: trace timelines,
+comparison, reliability, and trust profiles; Git-history task mining; baseline/reference validation;
+hidden checks; worktree and Docker sandboxes; parallel matrices; security-focused findings; CI,
+Markdown, and static reporting; and public benchmark assets. Next milestones move toward shared team
+history and PR-native CI gates. Hosted SaaS, authentication, billing, and cloud runners remain
+intentionally deferred.
 
 ## Development
 

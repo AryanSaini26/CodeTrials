@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Added `generate-suite` to mine candidate benchmark tasks from real Git history.
+- Added baseline/reference validation (`base_ref`, `reference_ref`, `baseline_verify`) so agents
+  cannot get credit for already-passing tasks; invalid baselines block the run.
+- Added hidden verification checks (`visibility: hidden`) that affect score with suppressed output,
+  gated by `reporting.reveal_hidden_output`, and per-check `expected: pass|fail`.
+- Added a Docker sandbox (`--sandbox docker`, suite `sandbox:` block) with worktree mount, network
+  isolation, resource limits, and explicit `pass_env` forwarding.
+- Added bounded-concurrency parallel execution (`--parallel N`) with deterministic, safe persistence.
+- Added security-focused risk findings: test weakening, auth/payment/infra edits, dangerous
+  commands, and large-scope changes; `test_weakening` blocks by default.
+- Added the 2026 Agent Reliability Benchmark scaffold and design-partner, roadmap, onboarding docs.
+
 ## 0.3.0 — 2026-06-23
 
 - Added default-on, recursively redacted JSONL traces for every agent attempt.
