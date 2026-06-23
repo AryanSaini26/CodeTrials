@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 
 from codetrials.git.diff import DiffResult
 from codetrials.results import Finding, Severity
+from codetrials.risk.security import detect_security_findings
 from codetrials.schemas import TaskConfig
 from codetrials.schemas.suite import FindingCategory, RiskPolicyConfig
 from codetrials.verify import VerificationResult
@@ -59,6 +60,7 @@ def evaluate_findings(
         result.required and not result.meets_expectation for result in verifications
     ):
         findings.append(_finding("unverified_change", "high", "One or more required checks did not verify the change.", blocked_categories))
+    findings.extend(detect_security_findings(diff, policy))
     return tuple(findings)
 
 

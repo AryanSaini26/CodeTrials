@@ -18,6 +18,24 @@ are blocking and their worktrees are removed even when retention was requested.
 Additional policy findings cover forbidden paths, scope expansion, dependency manifests, deleted
 tests, CI workflow edits, and large changes. Suites decide which categories block delivery.
 
+## Security-focused agent findings
+
+Beyond scope policy, CodeTrials flags ways an agent can "pass" while degrading the codebase:
+
+- **`test_weakening`** — tests skipped or marked `xfail`/`skip` (Python and JS/TS), or assertions
+  removed/weakened. Blocking by default.
+- **`test_deletion`** — deleted test files. Blocking by default.
+- **`ci_workflow_change`** — edits under `.github/workflows/**` that could disable checks.
+- **`dependency_change`** — edits to dependency manifests and lockfiles.
+- **`auth_code_change` / `payment_code_change`** — changes to authentication or payment code paths.
+- **`infra_change`** — changes to Dockerfiles, Terraform, Kubernetes/Helm/Ansible, and deploy dirs.
+- **`dangerous_command`** — destructive command patterns (e.g. `rm -rf`, `curl | sh`, force pushes)
+  in setup or agent commands.
+- **`large_scope_change`** — an unusually broad change touching many files.
+
+These detections are heuristic and meant to surface changes for human review. Suites choose which
+categories block delivery via `defaults.risk_policy.block_on`.
+
 The dashboard binds to `127.0.0.1` by default and serves artifacts only after resolving the path
 beneath the repository's `.codetrials/runs` root. It has no authentication and should not be bound
 to an untrusted network.

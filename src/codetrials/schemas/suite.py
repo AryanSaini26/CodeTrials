@@ -18,8 +18,14 @@ FindingCategory = Literal[
     "secret_detected",
     "dependency_change",
     "test_deletion",
+    "test_weakening",
     "ci_workflow_change",
+    "auth_code_change",
+    "payment_code_change",
+    "infra_change",
+    "dangerous_command",
     "large_change",
+    "large_scope_change",
 ]
 
 
@@ -71,6 +77,7 @@ class RiskPolicyConfig(StrictModel):
             "scope_violation",
             "secret_detected",
             "test_deletion",
+            "test_weakening",
             "ci_workflow_change",
         ]
     )

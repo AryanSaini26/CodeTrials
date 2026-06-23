@@ -25,7 +25,11 @@ from codetrials.results import (
     ScoreBreakdown,
     SuiteRunResult,
 )
-from codetrials.risk import evaluate_findings, scan_and_redact
+from codetrials.risk import (
+    detect_dangerous_commands,
+    evaluate_findings,
+    scan_and_redact,
+)
 from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.sandbox import Sandbox, WorktreeSandbox
 from codetrials.score import calculate_score
@@ -444,9 +448,13 @@ class RunOrchestrator:
                 )
                 _trace_artifact(recorder, reference_record)
 
+            command_argvs = [result.argv for result in setup_results]
+            if agent_result is not None:
+                command_argvs.append(agent_result.argv)
             findings = (
                 *secret_findings,
                 *baseline_findings,
+                *detect_dangerous_commands(command_argvs, planned.risk_policy),
                 *evaluate_findings(planned.task, diff, verifications, planned.risk_policy),
             )
             findings_record = store.write_json(
