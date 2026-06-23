@@ -127,6 +127,7 @@ class TaskConfig(StrictModel):
     base_ref: str | None = None
     timeout_seconds: PositiveInt | None = None
     attempts: PositiveInt | None = None
+    tags: list[str] = Field(default_factory=list)
     allowed_globs: list[str] = Field(default_factory=list)
     forbidden_globs: list[str] = Field(default_factory=list)
     setup: list[Command] = Field(default_factory=_empty_commands)
@@ -144,6 +145,15 @@ class TaskConfig(StrictModel):
         if not value.strip():
             raise ValueError("must not be empty")
         return value
+
+    @field_validator("tags")
+    @classmethod
+    def tags_are_unique_and_non_empty(cls, value: list[str]) -> list[str]:
+        normalized = [tag.strip() for tag in value]
+        if any(not tag for tag in normalized):
+            raise ValueError("tags must not be empty")
+        _ensure_unique(normalized, "task tag")
+        return normalized
 
     @model_validator(mode="after")
     def globs_do_not_overlap(self) -> Self:

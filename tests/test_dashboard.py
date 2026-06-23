@@ -59,6 +59,8 @@ def test_agent_page_shows_timeline_with_contained_artifact_links(tmp_path: Path)
     assert "Recommended" in suite_response.text
     assert "Reliability" in suite_response.text
     assert "low" in suite_response.text
+    assert "Trust profiles" in suite_response.text
+    assert "Recommended agent by task type" in suite_response.text
     assert "Execution timeline" in response.text
     assert "command_finished" in response.text
     assert "changed_file" in response.text

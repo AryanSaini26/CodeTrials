@@ -46,6 +46,7 @@ def test_executes_agent_verifies_diff_and_cleans_worktree(tmp_path: Path) -> Non
                 id="fix",
                 title="Fix file",
                 prompt="Fix tracked.txt",
+                tags=["bugfix", "demo"],
                 verify=[
                     VerificationConfig(
                         name="check",
@@ -77,7 +78,9 @@ def test_executes_agent_verifies_diff_and_cleans_worktree(tmp_path: Path) -> Non
     assert suite_result.suite_run_id in result.artifact_directory
     history = RunRepository(root)
     assert history.get_suite_run(suite_result.suite_run_id) is not None
-    assert history.list_agent_runs(suite_result.suite_run_id)[0].run_id == result.run_id
+    persisted = history.list_agent_runs(suite_result.suite_run_id)[0]
+    assert persisted.run_id == result.run_id
+    assert persisted.task_tags == ("bugfix", "demo")
     assert (root / "tracked.txt").read_text(encoding="utf-8") == "base\n"
     trace_path = Path(result.artifact_directory, "trace.jsonl")
     events = parse_trace(trace_path)

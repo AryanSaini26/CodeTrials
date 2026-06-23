@@ -52,9 +52,12 @@ def test_multi_agent_suite_ranks_clean_agent_first(tmp_path: Path) -> None:
     )
     leaderboard = cast(list[dict[str, object]], payload["leaderboard"])
     reliability = cast(dict[str, object], payload["reliability"])
+    trust = cast(dict[str, object], payload["trust"])
     assert leaderboard[0]["agent"] == "fake-good"
     assert leaderboard[0]["recommendation"] == "Best overall"
     assert reliability["profiles"]
+    assert trust["profiles"]
+    assert trust["recommendations"]
     secret = b"sk-demo-secret-value-1234567890"
     assert all(
         secret not in path.read_bytes()

@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from codetrials.agents import AgentContext, AgentRegistry
-from codetrials.analysis import analyze_reliability, compare_suite
+from codetrials.analysis import analyze_reliability, analyze_trust, compare_suite
 from codetrials.db import RunRepository
 from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
@@ -122,10 +122,12 @@ class RunOrchestrator:
         )
         comparison = compare_suite(history, suite_run_id)
         reliability = analyze_reliability(history, suite_run_id)
+        trust = analyze_trust(history, suite_run_id)
         json_report, html_report = write_suite_reports(
             suite_result,
             comparison=comparison,
             reliability=reliability,
+            trust=trust,
         )
         history.update_suite_run(
             replace(
@@ -433,6 +435,7 @@ class RunOrchestrator:
             attempt=planned.attempt,
             estimated_cost_usd=estimate_cost(planned, duration_ms),
             cost_available=planned.agent.cost is not None,
+            task_tags=tuple(planned.task.tags),
         )
         try:
             records_before_report = len(store.records)
@@ -489,6 +492,7 @@ class RunOrchestrator:
             error=str(error),
             suite_run_id=suite_run_id,
             attempt=planned.attempt,
+            task_tags=tuple(planned.task.tags),
         )
 
 

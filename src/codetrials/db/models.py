@@ -46,4 +46,4 @@ class AgentRunRecord:
     error: str | None
     estimated_cost_usd: float | None
     cost_available: bool
-
+    task_tags: tuple[str, ...]

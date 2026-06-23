@@ -58,6 +58,7 @@ class RunResult:
     attempt: int = 1
     estimated_cost_usd: float | None = None
     cost_available: bool = False
+    task_tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

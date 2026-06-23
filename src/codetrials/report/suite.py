@@ -9,7 +9,7 @@ import statistics
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from codetrials.analysis import ComparisonResult, ReliabilityResult
+from codetrials.analysis import ComparisonResult, ReliabilityResult, TrustResult
 from codetrials.results import RunResult, SuiteRunResult
 
 
@@ -97,16 +97,17 @@ def write_suite_reports(
     *,
     comparison: ComparisonResult | None = None,
     reliability: ReliabilityResult | None = None,
+    trust: TrustResult | None = None,
 ) -> tuple[Path, Path]:
     root = Path(result.artifact_directory)
     root.mkdir(parents=True, exist_ok=True)
     leaderboard = build_leaderboard(result.runs)
-    payload = _payload(result, leaderboard, comparison, reliability)
+    payload = _payload(result, leaderboard, comparison, reliability, trust)
     json_path = root / "suite-report.json"
     html_path = root / "suite-report.html"
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     html_path.write_text(
-        _html(result, leaderboard, comparison, reliability), encoding="utf-8"
+        _html(result, leaderboard, comparison, reliability, trust), encoding="utf-8"
     )
     return json_path, html_path
 
@@ -116,6 +117,7 @@ def _payload(
     leaderboard: tuple[AgentSummary, ...],
     comparison: ComparisonResult | None,
     reliability: ReliabilityResult | None,
+    trust: TrustResult | None,
 ) -> dict[str, object]:
     return {
         "schema_version": "0.2",
@@ -132,6 +134,7 @@ def _payload(
         "leaderboard": [asdict(item) for item in leaderboard],
         "comparison": None if comparison is None else asdict(comparison),
         "reliability": None if reliability is None else asdict(reliability),
+        "trust": None if trust is None else asdict(trust),
         "agent_tasks": _agent_task_statistics(result.runs),
         "runs": [
             {
@@ -178,6 +181,7 @@ def _html(
     leaderboard: tuple[AgentSummary, ...],
     comparison: ComparisonResult | None,
     reliability: ReliabilityResult | None,
+    trust: TrustResult | None,
 ) -> str:
     rows = "".join(
         f"<tr><td>{item.rank}</td><td>{html.escape(item.agent)}</td>"
@@ -220,6 +224,25 @@ def _html(
         "<th>Mean / Median</th><th>Stddev / Range</th><th>Duration Variance</th>"
         f"<th>Flaky</th><th>Confidence</th></tr></thead><tbody>{reliability_rows}</tbody></table>"
     )
+    trust_rows = "" if trust is None else "".join(
+        f"<tr><td>{html.escape(item.agent_name)}</td><td>{html.escape(item.tag)}</td>"
+        f"<td>{item.attempts}</td><td>{item.pass_rate:.0%}</td><td>{item.mean_score:.2f}</td>"
+        f"<td>{item.risk_level}</td><td>{item.critical_finding_frequency:.0%}</td>"
+        f"<td>{item.confidence}</td><td>{item.verdict}</td></tr>"
+        for item in trust.profiles
+    )
+    recommendation_items = "" if trust is None else "".join(
+        f"<li><strong>{html.escape(item.tag)}</strong>: "
+        f"{html.escape(item.agent_name or 'None')} ({html.escape(item.verdict)})</li>"
+        for item in trust.recommendations
+    )
+    trust_section = "" if trust is None else (
+        "<h2>Trust profiles</h2>"
+        "<table><thead><tr><th>Agent</th><th>Tag</th><th>Attempts</th><th>Pass Rate</th>"
+        "<th>Score</th><th>Risk</th><th>Critical</th><th>Confidence</th><th>Verdict</th>"
+        f"</tr></thead><tbody>{trust_rows}</tbody></table>"
+        f"<h3>Recommended agent by task type</h3><ul>{recommendation_items}</ul>"
+    )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CodeTrials · {html.escape(result.suite_name)}</title>
@@ -228,6 +251,7 @@ def _html(
 <p><code>{html.escape(result.suite_run_id)}</code> · {result.status} · average {result.average_score:.2f}</p>
 {comparison_section}
 {reliability_section}
+{trust_section}
 <h2>Leaderboard</h2>
 <table><thead><tr><th>Rank</th><th>Agent</th><th>Pass Rate</th><th>Avg Score</th><th>Avg Risk</th><th>Avg Duration</th><th>Recommendation</th></tr></thead><tbody>{rows}</tbody></table>
 </body></html>"""

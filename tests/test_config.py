@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from codetrials.config import ConfigError, load_suite
+from codetrials.schemas import TaskConfig
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -41,3 +42,11 @@ def test_rejects_duplicate_inherited_verification_name(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="duplicate verification name"):
         load_suite(suite_path)
+
+
+def test_task_tags_are_optional_normalized_and_unique() -> None:
+    task = TaskConfig(id="task", title="Task", prompt="Fix", tags=[" bugfix ", "auth"])
+    assert task.tags == ["bugfix", "auth"]
+
+    with pytest.raises(ValueError, match="duplicate task tag"):
+        TaskConfig(id="task", title="Task", prompt="Fix", tags=["bugfix", "bugfix"])

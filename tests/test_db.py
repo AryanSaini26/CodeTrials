@@ -1,3 +1,4 @@
+import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
@@ -42,7 +43,7 @@ def test_initializes_schema_idempotently(tmp_path: Path) -> None:
         }
         version = connection.execute("PRAGMA user_version").fetchone()[0]
 
-    assert version == 1
+    assert version == 2
     assert {
         "suite_runs",
         "agent_runs",
@@ -67,3 +68,22 @@ def test_inserts_updates_and_queries_suite_runs(tmp_path: Path) -> None:
     )
     repository.update_suite_run(finished)
     assert repository.get_suite_run(record.id) == finished
+
+
+def test_migrates_v1_database_with_empty_task_tags(tmp_path: Path) -> None:
+    database = tmp_path / ".codetrials" / "codetrials.db"
+    database.parent.mkdir(parents=True)
+    with sqlite3.connect(database) as connection:
+        connection.execute("CREATE TABLE agent_runs (id TEXT PRIMARY KEY)")
+        connection.execute("PRAGMA user_version = 1")
+
+    initialize_database(tmp_path)
+
+    with connect_database(database) as connection:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        columns = {
+            row[1]: row[4]
+            for row in connection.execute("PRAGMA table_info(agent_runs)").fetchall()
+        }
+    assert version == 2
+    assert columns["task_tags_json"] == "'[]'"

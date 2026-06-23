@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS suite_runs (
@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   worktree_path TEXT,
   error TEXT,
   estimated_cost_usd REAL,
-  cost_available INTEGER NOT NULL DEFAULT 0
+  cost_available INTEGER NOT NULL DEFAULT 0,
+  task_tags_json TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS verification_results (
   id TEXT PRIMARY KEY,
@@ -102,7 +103,13 @@ def initialize_database(repo_root: Path) -> Path:
             )
         if version < 1:
             connection.executescript(_SCHEMA)
-            connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+            version = _SCHEMA_VERSION
+        elif version < 2:
+            connection.execute(
+                "ALTER TABLE agent_runs ADD COLUMN task_tags_json TEXT NOT NULL DEFAULT '[]'"
+            )
+            version = 2
+        connection.execute(f"PRAGMA user_version = {version}")
         connection.commit()
     return database_path
 
@@ -115,4 +122,3 @@ def connect_database(database_path: Path) -> sqlite3.Connection:
     connection.execute("PRAGMA journal_mode = WAL")
     connection.execute("PRAGMA busy_timeout = 5000")
     return connection
-

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import uuid
 from dataclasses import asdict
@@ -70,8 +71,9 @@ class RunRepository:
                 """INSERT INTO agent_runs (
                     id, suite_run_id, run_id, agent_name, task_id, task_title, attempt,
                     status, grade, final_score, risk_penalty, duration_ms, base_commit,
-                    artifact_directory, worktree_path, error, estimated_cost_usd, cost_available
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    artifact_directory, worktree_path, error, estimated_cost_usd, cost_available,
+                    task_tags_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     agent_id,
                     suite_run_id,
@@ -91,6 +93,7 @@ class RunRepository:
                     result.error,
                     result.estimated_cost_usd,
                     int(result.cost_available),
+                    json.dumps(result.task_tags),
                 ),
             )
             connection.executemany(
@@ -191,4 +194,6 @@ def _suite_record_required(row: sqlite3.Row) -> SuiteRunRecord:
 def agent_record_from_row(row: sqlite3.Row) -> AgentRunRecord:
     values: dict[str, Any] = dict(row)
     values["cost_available"] = bool(values["cost_available"])
+    tags = json.loads(str(values.pop("task_tags_json")))
+    values["task_tags"] = tuple(str(tag) for tag in tags)
     return AgentRunRecord(**values)
