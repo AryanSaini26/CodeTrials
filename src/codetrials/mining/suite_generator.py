@@ -64,8 +64,8 @@ def render_suite_yaml(suite: GeneratedSuite) -> str:
 
 
 def _task(candidate: CommitCandidate, used_ids: set[str]) -> GeneratedTask:
-    summary = _summary(candidate.subject)
-    task_id = _unique_id(f"mined-{_slug(summary)}", candidate.sha, used_ids)
+    summary = summarize_subject(candidate.subject)
+    task_id = _unique_id(f"mined-{slugify(summary)}", candidate.sha, used_ids)
     tags = _tags(candidate)
     allowed = _allowed_globs(candidate)
     prompt = (
@@ -102,7 +102,7 @@ def _task_document(task: GeneratedTask) -> dict[str, object]:
     return document
 
 
-def _summary(subject: str) -> str:
+def summarize_subject(subject: str) -> str:
     stripped = _CONVENTIONAL_PREFIX.sub("", subject).strip()
     return (stripped or subject).rstrip(".")
 
@@ -136,7 +136,7 @@ def _unique_id(base: str, sha: str, used_ids: set[str]) -> str:
     return candidate
 
 
-def _slug(value: str) -> str:
+def slugify(value: str) -> str:
     slug = _SLUG_PATTERN.sub("-", value.lower()).strip("-")
     parts = slug.split("-")
     return "-".join(parts[:8]) or "task"

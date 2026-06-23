@@ -21,10 +21,14 @@ from codetrials.integrations import (
 )
 from codetrials.mining import (
     GitHistoryError,
+    GitHubError,
+    fetch_merged_pull_requests,
     generate_suite,
     mine_commits,
     render_suite_yaml,
+    suite_from_pull_requests,
 )
+from codetrials.mining.models import GeneratedSuite
 from codetrials.oracle import run_mutation_testing
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.packs import get_pack, pack_names, render_pack
@@ -1029,6 +1033,14 @@ def generate_suite_command(
         str | None,
         typer.Option("--from-commits", help="Mine a commit range, e.g. main~50..main."),
     ] = None,
+    from_github: Annotated[
+        str | None,
+        typer.Option("--from-github", help="Mine merged PRs from owner/name."),
+    ] = None,
+    merged_prs: Annotated[
+        bool,
+        typer.Option("--merged-prs", help="With --from-github, mine merged pull requests."),
+    ] = False,
     since: Annotated[
         str,
         typer.Option("--since", help="History window when using --from-git (e.g. 90d)."),
@@ -1050,27 +1062,31 @@ def generate_suite_command(
         typer.Option("--out", help="Write YAML here instead of stdout."),
     ] = None,
 ) -> None:
-    """Generate a candidate task suite from real Git history."""
-    if not from_git and from_commits is None:
+    """Generate a candidate task suite from real Git or GitHub history."""
+    if not from_git and from_commits is None and from_github is None:
         error_console.print(
-            "[bold red]Cannot generate suite[/bold red]\nPass --from-git or --from-commits."
+            "[bold red]Cannot generate suite[/bold red]\n"
+            "Pass --from-git, --from-commits, or --from-github."
         )
         raise typer.Exit(code=2)
     try:
-        commits = mine_commits(
-            _repo_root(),
-            since=since if from_git else None,
-            commit_range=from_commits,
-            limit=limit,
-        )
-        suite = generate_suite(commits, name=name, repo_path=repo_path)
-    except GitHistoryError as error:
+        if from_github is not None:
+            suite = _generate_from_github(from_github, limit, name, repo_path)
+        else:
+            commits = mine_commits(
+                _repo_root(),
+                since=since if from_git else None,
+                commit_range=from_commits,
+                limit=limit,
+            )
+            suite = generate_suite(commits, name=name, repo_path=repo_path)
+    except (GitHistoryError, GitHubError) as error:
         error_console.print(f"[bold red]Cannot generate suite[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     if not suite.tasks:
         error_console.print(
-            "[bold yellow]No suitable commits found[/bold yellow]\n"
-            "Try a wider --since window or a larger commit range."
+            "[bold yellow]No suitable history found[/bold yellow]\n"
+            "Try a wider window, a larger range, or a different repository."
         )
         raise typer.Exit(code=1)
     content = render_suite_yaml(suite)
@@ -1083,6 +1099,28 @@ def generate_suite_command(
         console.print(f"Wrote {len(suite.tasks)} candidate task(s): {destination}")
     if suite.skipped:
         console.print(f"Skipped {len(suite.skipped)} commit(s) as unsuitable.")
+
+
+def _generate_from_github(
+    repo: str, limit: int, name: str, repo_path: str
+) -> GeneratedSuite:
+    import os
+
+    cache_dir = None
+    try:
+        cache_dir = _repo_root() / ".codetrials" / "cache" / "github"
+    except GitError:
+        cache_dir = None
+    pulls = fetch_merged_pull_requests(
+        repo,
+        limit=limit,
+        token=os.environ.get("GITHUB_TOKEN"),
+        cache_dir=cache_dir,
+    )
+    suite_name = name if name != "mined-history-suite" else "github-history-suite"
+    return suite_from_pull_requests(
+        pulls, repo=repo, name=suite_name, repo_path=repo_path
+    )
 
 
 @app.command("dashboard")

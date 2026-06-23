@@ -17,7 +17,22 @@ codetrials generate-suite --from-git --since 90d --limit 20 --out suites/generat
 
 # Mine an explicit commit range.
 codetrials generate-suite --from-commits main~50..main --out suites/generated.yaml
+
+# Mine merged pull requests from a public GitHub repository.
+codetrials generate-suite --from-github owner/name --merged-prs --limit 30 --out suites/github.yaml
 ```
+
+## Mining from GitHub pull requests
+
+`--from-github owner/name --merged-prs` fetches recently merged pull requests via
+the GitHub REST API and turns each into a candidate task, using the PR base
+commit as `base_ref` and the merge commit as `reference_ref`.
+
+- Set `GITHUB_TOKEN` to raise rate limits and access more history (no token is
+  required for light public usage).
+- Responses are cached under `.codetrials/cache/github/` to avoid repeat calls.
+- Private-repo mining works with a token that has access, but treat the cache as
+  sensitive. Deeper private-repo support is planned.
 
 `--since` accepts compact windows: `12h`, `90d`, `3w`, `6m`, `1y`.
 
