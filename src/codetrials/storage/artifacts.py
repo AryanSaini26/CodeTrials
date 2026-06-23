@@ -76,6 +76,32 @@ class ArtifactStore:
         self._write_manifest()
         return record
 
+    def register_existing(self, relative_path: str, *, kind: str) -> ArtifactRecord:
+        """Register a completed artifact that was written incrementally.
+
+        Incremental writers such as the trace recorder cannot use the store's atomic
+        write helpers. Registration is deliberately explicit so the completed file is
+        hashed once, after its writer has been closed.
+        """
+        destination = self._destination(relative_path)
+        if not destination.is_file() or destination.is_symlink():
+            raise ValueError(f"artifact is not a regular file: {relative_path!r}")
+        digest = hashlib.sha256()
+        size_bytes = 0
+        with destination.open("rb") as handle:
+            while chunk := handle.read(1024 * 1024):
+                digest.update(chunk)
+                size_bytes += len(chunk)
+        record = ArtifactRecord(
+            kind=kind,
+            relative_path=relative_path,
+            sha256=digest.hexdigest(),
+            size_bytes=size_bytes,
+        )
+        self._records.append(record)
+        self._write_manifest()
+        return record
+
     def record_command(
         self, phase: str, sequence: int, result: CommandResult
     ) -> tuple[ArtifactRecord, ...]:

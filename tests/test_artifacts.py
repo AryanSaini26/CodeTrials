@@ -39,3 +39,29 @@ def test_rejects_artifact_path_escape(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="unsafe artifact path"):
         store.write_text("../outside", "bad", kind="test")
+
+
+def test_registers_an_existing_incremental_artifact(tmp_path: Path) -> None:
+    store = ArtifactStore(tmp_path, "run-001")
+    trace = store.run_root / "trace.jsonl"
+    trace.write_text('{"sequence":1}\n', encoding="utf-8")
+
+    record = store.register_existing("trace.jsonl", kind="trace")
+
+    assert record.sha256 == hashlib.sha256(trace.read_bytes()).hexdigest()
+    assert record.size_bytes == trace.stat().st_size
+    assert record.relative_path == "trace.jsonl"
+
+
+def test_register_existing_rejects_missing_or_linked_files(tmp_path: Path) -> None:
+    store = ArtifactStore(tmp_path, "run-001")
+
+    with pytest.raises(ValueError, match="not a regular file"):
+        store.register_existing("missing.jsonl", kind="trace")
+
+    target = store.run_root / "target.jsonl"
+    target.write_text("{}\n", encoding="utf-8")
+    link = store.run_root / "linked.jsonl"
+    link.symlink_to(target)
+    with pytest.raises(ValueError, match="not a regular file"):
+        store.register_existing("linked.jsonl", kind="trace")

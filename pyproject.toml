@@ -31,6 +31,7 @@ Issues = "https://github.com/AryanSaini26/CodeTrials/issues"
 
 [project.scripts]
 codetrials = "codetrials.cli:app"
+agentscope = "codetrials.cli:app"
 
 [dependency-groups]
 dev = [
