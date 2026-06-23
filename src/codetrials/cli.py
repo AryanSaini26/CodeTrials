@@ -12,7 +12,8 @@ from codetrials.analysis import analyze_drift, analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
 from codetrials.export import export_static_site
-from codetrials.git.repo import GitError, run_git
+from codetrials.git import WorktreeManager
+from codetrials.git.repo import GitError, discover_repository, run_git
 from codetrials.integrations import (
     build_github_comment,
     write_github_actions,
@@ -24,8 +25,9 @@ from codetrials.mining import (
     mine_commits,
     render_suite_yaml,
 )
+from codetrials.oracle import run_mutation_testing
 from codetrials.orchestrator import RunOrchestrator
-from codetrials.planner import PlanningError, build_plan
+from codetrials.planner import PlannedRun, PlanningError, build_plan
 from codetrials.policy import (
     DEFAULT_POLICY_YAML,
     PolicyError,
@@ -36,6 +38,7 @@ from codetrials.policy import (
 from codetrials.runtime import CommandRunner
 from codetrials.sandbox import Sandbox, create_sandbox
 from codetrials.schemas import SandboxConfig, SuiteConfig
+from codetrials.schemas.suite import Command
 from codetrials.trace import (
     TraceParseError,
     build_timeline,
@@ -53,6 +56,7 @@ list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
 policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
+oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -61,6 +65,7 @@ app.add_typer(list_app, name="list")
 app.add_typer(agent_app, name="agent")
 app.add_typer(policy_app, name="policy")
 app.add_typer(trace_app, name="trace")
+app.add_typer(oracle_app, name="oracle")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -818,6 +823,125 @@ def policy_explain(
             console.print(f"  needs approval: {', '.join(item.approval_reasons)}")
         if not item.block_reasons and not item.approval_reasons:
             console.print("  no policy concerns")
+
+
+@oracle_app.command("check")
+def oracle_check(
+    suite_ref: Annotated[
+        str, typer.Argument(help="Suite file path, or 'latest' for the last run's suite.")
+    ] = "latest",
+    task: Annotated[
+        str | None, typer.Option("--task", help="Only this task ID.")
+    ] = None,
+    timeout: Annotated[
+        int, typer.Option("--timeout", min=1, help="Per-command timeout (seconds).")
+    ] = 300,
+) -> None:
+    """Mutation-test a task's checks to measure how strong they are."""
+    try:
+        suite_path = _resolve_suite_path(suite_ref)
+        suite = load_suite(suite_path)
+        plan = build_plan(suite, suite_path=suite_path)
+        planned = _select_oracle_run(plan, task)
+        verify_command = _first_required_command(planned)
+    except (GitError, ValueError, ConfigError, PlanningError) as error:
+        error_console.print(f"[bold red]Cannot run oracle check[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    repository = discover_repository(
+        planned.repository_path, base_ref=planned.base_ref, allow_dirty=True
+    )
+    manager = WorktreeManager(repository.root)
+    run_id = f"oracle-{_uuid_run_id()}"
+    worktree = manager.create(run_id, repository.base_commit)
+    try:
+        files = _oracle_target_files(worktree, planned.task.allowed_globs)
+        if not files:
+            error_console.print(
+                "[bold red]Cannot run oracle check[/bold red]\n"
+                "no Python source files found in scope (set task allowed_globs)"
+            )
+            raise typer.Exit(code=2)
+        report = run_mutation_testing(
+            worktree, files, verify_command, timeout_seconds=timeout
+        )
+    finally:
+        manager.cleanup(run_id)
+
+    if not report.baseline_passed:
+        error_console.print(
+            "[bold red]Oracle check invalid[/bold red]\n"
+            "the verification command fails on the unmodified code"
+        )
+        raise typer.Exit(code=2)
+    colour = {"strong": "green", "medium": "yellow", "weak": "red"}.get(report.level, "white")
+    console.print(f"Task: {planned.task.id}")
+    console.print(
+        f"Mutants: {report.total} · killed {report.killed} · survived {report.survived}"
+    )
+    console.print(
+        f"Oracle strength: {report.strength:.0%} "
+        f"([{colour}]{report.level}[/{colour}])"
+    )
+    for mutant in report.survivors[:10]:
+        console.print(
+            f"  survived: {mutant.file}:{mutant.line_number} ({mutant.operator})"
+        )
+
+
+def _resolve_suite_path(suite_ref: str) -> Path:
+    if suite_ref != "latest":
+        path = Path(suite_ref)
+        if not path.is_file():
+            raise ValueError(f"suite file not found: {path}")
+        return path
+    history = _history_repository()
+    suite = history.get_latest_suite_run()
+    if suite is None or not suite.suite_path:
+        raise ValueError("no previous run with a known suite path; pass a suite file")
+    path = Path(suite.suite_path)
+    if not path.is_file():
+        raise ValueError(f"original suite file no longer exists: {path}")
+    return path
+
+
+def _select_oracle_run(plan: tuple[PlannedRun, ...], task: str | None) -> PlannedRun:
+    candidates = [item for item in plan if task is None or item.task.id == task]
+    if not candidates:
+        raise ValueError(f"no task matched {task!r}")
+    return candidates[0]
+
+
+def _first_required_command(planned: PlannedRun) -> Command:
+    required = [step for step in planned.verify if step.required] or list(planned.verify)
+    if not required:
+        raise ValueError(f"task {planned.task.id!r} has no verification command to mutate against")
+    return required[0].command
+
+
+def _oracle_target_files(worktree: Path, allowed_globs: tuple[str, ...] | list[str]) -> list[Path]:
+    import fnmatch
+
+    files: list[Path] = []
+    for path in sorted(worktree.rglob("*.py")):
+        relative = path.relative_to(worktree).as_posix()
+        if ".codetrials/" in f"{relative}/" or _looks_like_test(relative):
+            continue
+        if allowed_globs and not any(fnmatch.fnmatch(relative, pat) for pat in allowed_globs):
+            continue
+        files.append(path)
+    return files
+
+
+def _looks_like_test(relative: str) -> bool:
+    name = relative.rsplit("/", 1)[-1]
+    return relative.startswith("tests/") or "/tests/" in relative or name.startswith("test_")
+
+
+def _uuid_run_id() -> str:
+    import uuid
+
+    return uuid.uuid4().hex[:12]
 
 
 def _resolve_sandbox(suite: SuiteConfig, override: str | None) -> Sandbox:
