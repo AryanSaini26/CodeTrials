@@ -12,7 +12,11 @@ from codetrials.analysis import analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
 from codetrials.git.repo import GitError, run_git
-from codetrials.integrations import build_github_comment, write_github_comment
+from codetrials.integrations import (
+    build_github_comment,
+    write_github_actions,
+    write_github_comment,
+)
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
@@ -24,8 +28,10 @@ app = typer.Typer(
 )
 list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
+init_app = typer.Typer(help="Generate local integration configuration.")
 app.add_typer(list_app, name="list")
 app.add_typer(agent_app, name="agent")
+app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
 
@@ -477,6 +483,26 @@ def github_comment(
         error_console.print(f"[bold red]Cannot export GitHub comment[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote GitHub comment: {destination}")
+
+
+@init_app.command("github-actions")
+def init_github_actions(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Destination workflow path."),
+    ] = Path(".github/workflows/codetrials.yml"),
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Replace an existing workflow file."),
+    ] = False,
+) -> None:
+    """Generate the canonical minimal-permission GitHub Actions workflow."""
+    try:
+        destination = write_github_actions(out, force=force)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot initialize GitHub Actions[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote GitHub Actions workflow: {destination}")
 
 
 def _history_repository() -> RunRepository:
