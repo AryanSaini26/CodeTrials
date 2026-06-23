@@ -27,6 +27,7 @@ from codetrials.mining import (
 )
 from codetrials.oracle import run_mutation_testing
 from codetrials.orchestrator import RunOrchestrator
+from codetrials.packs import get_pack, pack_names, render_pack
 from codetrials.planner import PlannedRun, PlanningError, build_plan
 from codetrials.policy import (
     DEFAULT_POLICY_YAML,
@@ -57,6 +58,7 @@ agent_app = typer.Typer(help="Inspect and generate agent configuration.")
 policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
+pack_app = typer.Typer(help="List and install built-in security packs.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -66,6 +68,7 @@ app.add_typer(agent_app, name="agent")
 app.add_typer(policy_app, name="policy")
 app.add_typer(trace_app, name="trace")
 app.add_typer(oracle_app, name="oracle")
+app.add_typer(pack_app, name="pack")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -566,6 +569,50 @@ def trust_profiles(
     for item in trust.recommendations:
         recommendation_table.add_row(item.tag, item.agent_name or "—", item.verdict)
     console.print(recommendation_table)
+
+
+@pack_app.command("list")
+def pack_list() -> None:
+    """List the built-in security packs."""
+    table = Table(title="Security packs")
+    table.add_column("Name")
+    table.add_column("Description")
+    for name in pack_names():
+        table.add_row(name, get_pack(name).description)
+    console.print(table)
+    console.print("Install one with: codetrials pack install <name> --out suites/<name>.yaml")
+
+
+@pack_app.command("install")
+def pack_install(
+    name: Annotated[str, typer.Argument(help="Pack name (see pack list)")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the pack suite here instead of stdout."),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Overwrite an existing file.")
+    ] = False,
+) -> None:
+    """Write a security pack as an editable suite."""
+    try:
+        content = render_pack(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot install pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(content, nl=False)
+        return
+    destination = out.resolve()
+    if destination.exists() and not force:
+        error_console.print(
+            f"[bold red]Cannot install pack[/bold red]\n"
+            f"refusing to overwrite {destination} (use --force)"
+        )
+        raise typer.Exit(code=2)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content, encoding="utf-8")
+    console.print(f"Installed pack {name}: {destination}")
 
 
 @agent_app.command("preset")
