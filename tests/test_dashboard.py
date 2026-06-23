@@ -57,6 +57,8 @@ def test_agent_page_shows_timeline_with_contained_artifact_links(tmp_path: Path)
     assert suite_response.status_code == 200
     assert "Agent comparison" in suite_response.text
     assert "Recommended" in suite_response.text
+    assert "Reliability" in suite_response.text
+    assert "low" in suite_response.text
     assert "Execution timeline" in response.text
     assert "command_finished" in response.text
     assert "changed_file" in response.text

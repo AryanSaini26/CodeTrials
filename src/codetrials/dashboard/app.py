@@ -11,7 +11,12 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from codetrials.analysis import ComparisonResult, compare_suite
+from codetrials.analysis import (
+    ComparisonResult,
+    ReliabilityResult,
+    analyze_reliability,
+    compare_suite,
+)
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
@@ -54,6 +59,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
         if suite is None:
             raise HTTPException(status_code=404, detail="Suite run not found")
         comparison = _optional_comparison(history, suite.id)
+        reliability = _optional_reliability(history, suite.id)
         return _TEMPLATES.TemplateResponse(
             request=request,
             name="suite_run.html",
@@ -61,6 +67,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
                 "suite": suite,
                 "agent_runs": history.list_agent_runs(suite.id),
                 "comparison": comparison,
+                "reliability": reliability,
             },
         )
 
@@ -95,6 +102,15 @@ def _optional_comparison(
 ) -> ComparisonResult | None:
     try:
         return compare_suite(history, suite_run_id)
+    except ValueError:
+        return None
+
+
+def _optional_reliability(
+    history: RunRepository, suite_run_id: str
+) -> ReliabilityResult | None:
+    try:
+        return analyze_reliability(history, suite_run_id)
     except ValueError:
         return None
 

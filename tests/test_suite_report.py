@@ -1,7 +1,12 @@
 from dataclasses import replace
 from pathlib import Path
 
-from codetrials.analysis import AgentComparison, ComparisonResult
+from codetrials.analysis import (
+    AgentComparison,
+    ComparisonResult,
+    ReliabilityProfile,
+    ReliabilityResult,
+)
 from codetrials.report.suite import build_leaderboard, write_suite_reports
 from codetrials.results import SuiteRunResult
 from tests.test_report import sample_result
@@ -62,8 +67,41 @@ def test_writes_offline_suite_reports(tmp_path: Path) -> None:
             ),
         ),
     )
+    reliability = ReliabilityResult(
+        suite_run_id="suite-1",
+        suite_name="Demo",
+        flaky_task_count=0,
+        profiles=(
+            ReliabilityProfile(
+                agent_name="agent",
+                task_id="task",
+                attempts=3,
+                pass_count=3,
+                fail_count=0,
+                pass_rate=1,
+                majority_pass=True,
+                all_pass=True,
+                mean_score=97,
+                median_score=97,
+                score_stddev=0,
+                min_score=97,
+                max_score=97,
+                score_range=0,
+                mean_duration_ms=12,
+                duration_variance=0,
+                duration_stddev_ms=0,
+                verification_instability=(),
+                flaky=False,
+                confidence="high",
+            ),
+        ),
+    )
 
-    json_path, html_path = write_suite_reports(result, comparison=comparison)
+    json_path, html_path = write_suite_reports(
+        result,
+        comparison=comparison,
+        reliability=reliability,
+    )
 
     assert json_path.exists()
     assert html_path.exists()
@@ -72,5 +110,8 @@ def test_writes_offline_suite_reports(tmp_path: Path) -> None:
     payload = json_path.read_text(encoding="utf-8")
     assert "Agent comparison" in html
     assert "Recommended" in html
+    assert "Reliability" in html
+    assert "high" in html
     assert '"agent_tasks"' in payload
     assert '"comparison"' in payload
+    assert '"reliability"' in payload

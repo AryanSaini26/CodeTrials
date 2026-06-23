@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from codetrials.agents import AgentContext, AgentRegistry
-from codetrials.analysis import compare_suite
+from codetrials.analysis import analyze_reliability, compare_suite
 from codetrials.db import RunRepository
 from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
@@ -121,7 +121,12 @@ class RunOrchestrator:
             runs=tuple(results),
         )
         comparison = compare_suite(history, suite_run_id)
-        json_report, html_report = write_suite_reports(suite_result, comparison=comparison)
+        reliability = analyze_reliability(history, suite_run_id)
+        json_report, html_report = write_suite_reports(
+            suite_result,
+            comparison=comparison,
+            reliability=reliability,
+        )
         history.update_suite_run(
             replace(
                 suite_record,

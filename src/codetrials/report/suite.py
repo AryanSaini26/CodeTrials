@@ -9,7 +9,7 @@ import statistics
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from codetrials.analysis import ComparisonResult
+from codetrials.analysis import ComparisonResult, ReliabilityResult
 from codetrials.results import RunResult, SuiteRunResult
 
 
@@ -93,16 +93,21 @@ def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
 
 
 def write_suite_reports(
-    result: SuiteRunResult, *, comparison: ComparisonResult | None = None
+    result: SuiteRunResult,
+    *,
+    comparison: ComparisonResult | None = None,
+    reliability: ReliabilityResult | None = None,
 ) -> tuple[Path, Path]:
     root = Path(result.artifact_directory)
     root.mkdir(parents=True, exist_ok=True)
     leaderboard = build_leaderboard(result.runs)
-    payload = _payload(result, leaderboard, comparison)
+    payload = _payload(result, leaderboard, comparison, reliability)
     json_path = root / "suite-report.json"
     html_path = root / "suite-report.html"
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    html_path.write_text(_html(result, leaderboard, comparison), encoding="utf-8")
+    html_path.write_text(
+        _html(result, leaderboard, comparison, reliability), encoding="utf-8"
+    )
     return json_path, html_path
 
 
@@ -110,6 +115,7 @@ def _payload(
     result: SuiteRunResult,
     leaderboard: tuple[AgentSummary, ...],
     comparison: ComparisonResult | None,
+    reliability: ReliabilityResult | None,
 ) -> dict[str, object]:
     return {
         "schema_version": "0.2",
@@ -125,6 +131,7 @@ def _payload(
         },
         "leaderboard": [asdict(item) for item in leaderboard],
         "comparison": None if comparison is None else asdict(comparison),
+        "reliability": None if reliability is None else asdict(reliability),
         "agent_tasks": _agent_task_statistics(result.runs),
         "runs": [
             {
@@ -170,6 +177,7 @@ def _html(
     result: SuiteRunResult,
     leaderboard: tuple[AgentSummary, ...],
     comparison: ComparisonResult | None,
+    reliability: ReliabilityResult | None,
 ) -> str:
     rows = "".join(
         f"<tr><td>{item.rank}</td><td>{html.escape(item.agent)}</td>"
@@ -195,6 +203,23 @@ def _html(
         "<th>Mean</th><th>Median</th><th>Risk</th><th>Files / Lines</th><th>Verdict</th>"
         f"</tr></thead><tbody>{comparison_rows}</tbody></table>"
     )
+    reliability_rows = "" if reliability is None else "".join(
+        f"<tr><td>{html.escape(item.agent_name)}</td><td>{html.escape(item.task_id)}</td>"
+        f"<td>{item.attempts}</td><td>{item.pass_rate:.0%}</td>"
+        f"<td>{item.mean_score:.2f} / {item.median_score:.2f}</td>"
+        f"<td>{item.score_stddev:.2f} / {item.score_range:.2f}</td>"
+        f"<td>{item.duration_variance:.2f}</td>"
+        f"<td>{'yes' if item.flaky else 'no'}</td>"
+        f"<td>{html.escape(item.confidence)}</td></tr>"
+        for item in reliability.profiles
+    )
+    reliability_section = "" if reliability is None else (
+        "<h2>Reliability</h2>"
+        f"<p>Flaky agent/task pairs: <strong>{reliability.flaky_task_count}</strong></p>"
+        "<table><thead><tr><th>Agent</th><th>Task</th><th>Attempts</th><th>Pass Rate</th>"
+        "<th>Mean / Median</th><th>Stddev / Range</th><th>Duration Variance</th>"
+        f"<th>Flaky</th><th>Confidence</th></tr></thead><tbody>{reliability_rows}</tbody></table>"
+    )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CodeTrials · {html.escape(result.suite_name)}</title>
@@ -202,6 +227,7 @@ def _html(
 </head><body><h1>{html.escape(result.suite_name)}</h1>
 <p><code>{html.escape(result.suite_run_id)}</code> · {result.status} · average {result.average_score:.2f}</p>
 {comparison_section}
+{reliability_section}
 <h2>Leaderboard</h2>
 <table><thead><tr><th>Rank</th><th>Agent</th><th>Pass Rate</th><th>Avg Score</th><th>Avg Risk</th><th>Avg Duration</th><th>Recommendation</th></tr></thead><tbody>{rows}</tbody></table>
 </body></html>"""
