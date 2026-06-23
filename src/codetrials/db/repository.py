@@ -63,6 +63,18 @@ class RunRepository:
             ).fetchall()
         return tuple(_suite_record_required(row) for row in rows)
 
+    def get_previous_suite_run(
+        self, suite_name: str, started_at: str
+    ) -> SuiteRunRecord | None:
+        """Return the most recent earlier run of the same named suite."""
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM suite_runs WHERE suite_name = ? AND started_at < ? "
+                "ORDER BY started_at DESC, id DESC LIMIT 1",
+                (suite_name, started_at),
+            ).fetchone()
+        return _suite_record(row)
+
     def insert_agent_run(self, suite_run_id: str, result: RunResult) -> None:
         """Persist one complete child run and its evidence in a transaction."""
         agent_id = result.run_id

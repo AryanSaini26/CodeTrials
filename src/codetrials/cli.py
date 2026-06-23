@@ -8,7 +8,7 @@ from rich.console import Console
 from rich.table import Table
 
 from codetrials.agents import preset_names, render_preset
-from codetrials.analysis import analyze_trust, compare_suite
+from codetrials.analysis import analyze_drift, analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
 from codetrials.export import export_static_site
@@ -571,6 +571,49 @@ def init_github_actions(
         error_console.print(f"[bold red]Cannot initialize GitHub Actions[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote GitHub Actions workflow: {destination}")
+
+
+@app.command("drift")
+def drift(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Compare a suite run against the previous run of the same suite."""
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        result = analyze_drift(history, suite.id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot analyze drift[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    if not result.has_previous:
+        console.print(
+            f"No earlier run of [bold]{result.suite_name}[/bold] to compare against yet."
+        )
+        return
+    table = Table(title=f"Drift · {result.suite_name}")
+    for column in ("Metric", "Previous", "Current", "Delta", "Direction"):
+        table.add_column(column)
+    arrows = {"improved": "[green]improved[/green]", "regressed": "[red]regressed[/red]"}
+    for item in result.metrics:
+        table.add_row(
+            item.name,
+            f"{item.previous:.2f}",
+            f"{item.current:.2f}",
+            f"{item.delta:+.2f}",
+            arrows.get(item.direction, item.direction),
+        )
+    console.print(table)
+    if result.regressions:
+        console.print(f"[red]Regressions:[/red] {', '.join(result.regressions)}")
+    else:
+        console.print("[green]No regressions versus the previous run.[/green]")
 
 
 @app.command("export")

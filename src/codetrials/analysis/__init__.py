@@ -1,6 +1,7 @@
 """Neutral projections for comparison, reliability, and trust surfaces."""
 
 from codetrials.analysis.compare import AgentComparison, ComparisonResult, compare_suite
+from codetrials.analysis.drift import DriftResult, MetricDelta, analyze_drift
 from codetrials.analysis.reliability import (
     ReliabilityProfile,
     ReliabilityResult,
@@ -16,11 +17,14 @@ from codetrials.analysis.trust import (
 __all__ = [
     "AgentComparison",
     "ComparisonResult",
+    "DriftResult",
+    "MetricDelta",
     "ReliabilityProfile",
     "ReliabilityResult",
     "TagRecommendation",
     "TrustProfile",
     "TrustResult",
+    "analyze_drift",
     "analyze_reliability",
     "analyze_trust",
     "compare_suite",
