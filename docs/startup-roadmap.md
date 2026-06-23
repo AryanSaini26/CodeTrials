@@ -1,14 +1,13 @@
 # Startup roadmap
 
-CodeTrials is the open-source, local-first engine. AgentScope is the product
-layer built on top of it. This roadmap sketches the path from local tool to
+CodeTrials is the open-source, local-first reliability and security testing
+platform for AI coding agents. This roadmap sketches the path from local tool to
 team product without getting ahead of the wedge.
 
 ## Positioning
 
-- **CodeTrials** — local open-source benchmark/eval/observability engine.
-- **AgentScope** — observability + reliability platform for AI coding agents,
-  built on CodeTrials.
+- **CodeTrials** — the local-first, open-source reliability and security testing
+  platform for AI coding agents.
 
 ## Wedge
 
@@ -54,7 +53,7 @@ reliability, flag risky behaviour, and decide which agents to trust.
 
 ## North-star proof
 
-> AgentScope ran 30 real repo tasks across 3–4 coding agents, with 3 attempts
+> CodeTrials ran 30 real repo tasks across 3–4 coding agents, with 3 attempts
 > each, captured full trace timelines, measured pass rate, variance, cost,
 > duration, and risk, detected dangerous file/test/dependency changes, generated
 > trust profiles by task type, and published a static reliability report showing

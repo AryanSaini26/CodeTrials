@@ -95,7 +95,7 @@ def render_preset(name: str) -> str:
         selected = (preset,)
         payload = {"agents": [_agent_payload(preset)]}
     header = (
-        "# Editable AgentScope preset generated from CLI contracts reviewed 2026-06-23.\n"
+        "# Editable CodeTrials preset generated from CLI contracts reviewed 2026-06-23.\n"
         "# Vendor CLIs change; run each tool's --help and review permissions before use.\n"
         + "".join(
             f"# {preset.name}: {preset.caveat} Docs: {preset.documentation}\n"

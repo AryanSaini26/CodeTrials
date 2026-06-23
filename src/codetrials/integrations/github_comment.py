@@ -17,7 +17,7 @@ def build_github_comment(history: RunRepository, suite_run_id: str) -> str:
     reliability = analyze_reliability(history, suite.id)
     trust = analyze_trust(history, suite.id)
     lines = [
-        "## AgentScope / CodeTrials Reliability Report",
+        "## CodeTrials Reliability Report",
         "",
         f"**Suite:** {_text(suite.suite_name)}  ",
         f"**Suite run:** `{_code(suite.id)}`  ",

@@ -1,7 +1,7 @@
 # 2026 Agent Reliability Benchmark
 
 A neutral, cross-vendor benchmark of AI coding agents run on real repository
-tasks with CodeTrials / AgentScope. It measures not just "did it pass?" but
+tasks with CodeTrials. It measures not just "did it pass?" but
 reliability across attempts, cost, duration, and risky behaviour.
 
 ## What this measures

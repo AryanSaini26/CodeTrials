@@ -10,7 +10,7 @@ uv run codetrials validate examples/suites/multi-agent-suite.yaml
 Run three independent traced attempts per agent:
 
 ```console
-uv run agentscope run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
+uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
 ```
 
 The command exits nonzero intentionally. Fake-good fixes the regression cleanly, fake-bad changes
@@ -21,11 +21,11 @@ churn. Reports are still complete.
 uv run codetrials list runs
 uv run codetrials show latest
 uv run codetrials report latest
-uv run agentscope timeline latest
-uv run agentscope compare latest
-uv run agentscope trust latest
-uv run agentscope github-comment latest --out github-comment.md
-uv run agentscope export latest --static-site ./site
+uv run codetrials timeline latest
+uv run codetrials compare latest
+uv run codetrials trust latest
+uv run codetrials github-comment latest --out github-comment.md
+uv run codetrials export latest --static-site ./site
 uv run codetrials dashboard
 ```
 

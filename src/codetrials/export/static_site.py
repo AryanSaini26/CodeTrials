@@ -197,7 +197,7 @@ def _index_html(suite_name: str, suite_run_id: str, runs: tuple[AgentRunRecord, 
 <a href="reliability.html">Reliability</a> · <a href="trust.html">Trust</a></nav>
 <h2>Agent attempts</h2><table><thead><tr><th>Agent</th><th>Task</th><th>Attempt</th>
 <th>Status</th><th>Score</th><th>Evidence</th></tr></thead><tbody>{agent_rows}</tbody></table>"""
-    return _page("AgentScope static report", body)
+    return _page("CodeTrials static report", body)
 
 
 def _comparison_html(items: tuple[AgentComparison, ...]) -> str:

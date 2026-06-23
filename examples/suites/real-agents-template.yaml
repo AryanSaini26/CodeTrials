@@ -1,7 +1,10 @@
-# Editable AgentScope preset generated from CLI contracts reviewed 2026-06-23.
+# Editable CodeTrials preset generated from CLI contracts reviewed 2026-06-23.
 # Vendor CLIs change; run each tool's --help and review permissions before use.
-# Codex uses the reviewed stdin wrapper; Claude/Cursor/OpenHands flags are version-caveated in
-# docs/real-agents.md. Re-run `codetrials agent preset all` after upgrading vendor CLIs.
+# generic: Replace the executable and arguments with your agent's documented interface. Docs: https://github.com/AryanSaini26/CodeTrials/blob/main/docs/real-agents.md
+# codex: Verified 2026-06-23: codex exec accepts '-' to read the prompt from stdin. Docs: https://developers.openai.com/codex/noninteractive
+# claude: Verified 2026-06-23 against Claude Code print mode; review permissions locally. Docs: https://docs.anthropic.com/en/docs/claude-code/cli-usage
+# cursor: Verified 2026-06-23; Cursor CLI is beta and --force enables direct edits. Docs: https://docs.cursor.com/en/cli/headless
+# openhands: Verified 2026-06-23; headless mode auto-approves actions. Use trusted isolation. Docs: https://docs.openhands.dev/usage/how-to/headless-mode
 version: '0.1'
 name: real-agent-comparison
 repo:
@@ -13,7 +16,10 @@ defaults:
 agents:
 - name: generic
   adapter: shell
-  command_template: [your-agent, --task-file, '{task_file}']
+  command_template:
+  - your-agent
+  - --task-file
+  - '{task_file}'
   pass_env: []
 - name: codex
   adapter: shell
@@ -29,28 +35,53 @@ agents:
   - --sandbox
   - workspace-write
   - '-'
-  pass_env: [CODEX_API_KEY]
+  pass_env:
+  - CODEX_API_KEY
 - name: claude
   adapter: shell
-  command_template: [claude, -p, 'Read and follow the task instructions in {prompt_file}']
-  pass_env: [ANTHROPIC_API_KEY]
+  command_template:
+  - claude
+  - -p
+  - Read and follow the task instructions in {prompt_file}
+  pass_env:
+  - ANTHROPIC_API_KEY
 - name: cursor
   adapter: shell
-  command_template: [cursor-agent, -p, --force, --output-format, text, 'Read and follow the task instructions in {prompt_file}']
-  pass_env: [CURSOR_API_KEY]
+  command_template:
+  - cursor-agent
+  - -p
+  - --force
+  - --output-format
+  - text
+  - Read and follow the task instructions in {prompt_file}
+  pass_env:
+  - CURSOR_API_KEY
 - name: openhands
   adapter: shell
-  command_template: [openhands, --headless, --file, '{prompt_file}']
-  pass_env: [LLM_API_KEY, LLM_MODEL, LLM_BASE_URL]
+  command_template:
+  - openhands
+  - --headless
+  - --file
+  - '{prompt_file}'
+  pass_env:
+  - LLM_API_KEY
+  - LLM_MODEL
+  - LLM_BASE_URL
 tasks:
 - id: edit-me
   title: Replace with a repository task
   prompt: Describe the change the agents should implement.
-  tags: [bugfix]
-  allowed_globs: [src/**, tests/**]
+  tags:
+  - bugfix
+  allowed_globs:
+  - src/**
+  - tests/**
   verify:
   - name: tests
-    command: [uv, run, pytest]
+    command:
+    - uv
+    - run
+    - pytest
     required: true
   expectations:
     max_files_changed: 8

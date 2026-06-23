@@ -3,7 +3,7 @@
 Export the latest suite into an empty directory and open `index.html` directly:
 
 ```bash
-uv run agentscope export latest --static-site ./site
+uv run codetrials export latest --static-site ./site
 open ./site/index.html
 ```
 

@@ -16,7 +16,7 @@ def test_builds_pr_ready_markdown_from_shared_analysis(tmp_path: Path) -> None:
 
     markdown = build_github_comment(history, "suite-trust")
 
-    assert "## AgentScope / CodeTrials Reliability Report" in markdown
+    assert "## CodeTrials Reliability Report" in markdown
     assert "### Agent comparison" in markdown
     assert "### Reliability" in markdown
     assert "### Trust profiles" in markdown
@@ -51,4 +51,4 @@ def test_write_and_cli_refuse_overwrite_without_force(
     assert refused.exit_code == 2
     assert "refusing to overwrite" in refused.stderr
     assert exported.exit_code == 0
-    assert "AgentScope / CodeTrials" in destination.read_text(encoding="utf-8")
+    assert "CodeTrials Reliability Report" in destination.read_text(encoding="utf-8")

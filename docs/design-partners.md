@@ -1,8 +1,7 @@
 # Design partners
 
-AgentScope (built on the open-source CodeTrials engine) is an observability and
-reliability layer for AI coding agents. This doc is the playbook for working
-with early design partners.
+CodeTrials is the reliability and security testing platform for AI coding agents.
+This doc is the playbook for working with early design partners.
 
 ## Target users
 
@@ -22,7 +21,7 @@ Best-fit partners:
 ## Outreach message
 
 ```text
-Hi [Name], I'm building AgentScope, an observability and reliability layer for AI coding agents.
+Hi [Name], I'm building CodeTrials, a reliability and security testing platform for AI coding agents.
 
 It runs Codex, Claude Code, Cursor, OpenHands, and internal agents on your repo tasks, records what they did, compares pass rate/cost/risk, and shows which agents are safe to trust for different classes of work.
 

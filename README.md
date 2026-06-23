@@ -1,10 +1,11 @@
-# CodeTrials / AgentScope
+# CodeTrials
 
-**Local-first observability, reliability, and safety for AI coding agents.**
+**The open-source reliability and security testing platform for AI coding agents.**
 
-CodeTrials is the open-source engine behind AgentScope. It records what coding agents do, captures
-commands/files/diffs/tests/cost/risk as structured timelines, compares agents across repeated real
-repository tasks, and recommends which agents are safe to trust by task type.
+CodeTrials records what AI coding agents do, runs them on real repo-specific tasks, verifies whether
+they actually solved the task, detects unsafe or unreliable behavior, compares agents across tasks
+and attempts, and tells teams which agents are safe to trust. It works with Codex, Claude Code,
+Cursor, OpenHands, and internal agents.
 
 It is vendor-neutral and local-first: shell-compatible agents run in independent detached Git
 worktrees, repository-native checks decide correctness, SQLite retains history, and HTML/static
@@ -21,7 +22,7 @@ A vendor's success message does not answer the operational questions that matter
 - How long did it take, what did known usage cost, and how variable was it?
 - Which agent should handle bug fixes, auth work, or refactors on this repository?
 
-AgentScope answers those questions from one neutral evidence model.
+CodeTrials answers those questions from one neutral evidence model.
 
 ## Quick start
 
@@ -32,8 +33,8 @@ git clone https://github.com/AryanSaini26/CodeTrials.git
 cd CodeTrials
 uv sync --all-groups
 
-uv run agentscope validate examples/suites/multi-agent-suite.yaml
-uv run agentscope run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
+uv run codetrials validate examples/suites/multi-agent-suite.yaml
+uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
 ```
 
 The four-agent comparison intentionally exits nonzero: unsafe and unsuccessful agents make it a
@@ -42,16 +43,15 @@ useful CI gate while all evidence and suite reports remain complete.
 Inspect the result:
 
 ```console
-uv run agentscope timeline latest
-uv run agentscope compare latest
-uv run agentscope trust latest
-uv run agentscope github-comment latest --out github-comment.md
-uv run agentscope export latest --static-site ./site
-uv run agentscope dashboard
+uv run codetrials timeline latest
+uv run codetrials compare latest
+uv run codetrials trust latest
+uv run codetrials github-comment latest --out github-comment.md
+uv run codetrials export latest --static-site ./site
+uv run codetrials dashboard
 ```
 
-`codetrials` and `agentscope` are aliases of the same local engine. Existing CodeTrials commands
-remain compatible.
+All commands are local and offline; no hosted service or account is required.
 
 ## Deterministic demo outcome
 
@@ -227,13 +227,13 @@ worktrees are always cleaned. Diffs and logs can still contain proprietary sourc
 
 ## Design partners
 
-Running AI coding agents heavily and want to know which ones to trust? AgentScope can run a private,
+Running AI coding agents heavily and want to know which ones to trust? CodeTrials can run a private,
 local benchmark on your repository and produce a reliability report comparing pass rate, cost, and
 risk across agents — with no data leaving your machine. See [docs/design-partners.md](docs/design-partners.md).
 
 ## Roadmap
 
-The local AgentScope observability/reliability engine is feature-complete: trace timelines,
+The local CodeTrials reliability/security engine is feature-complete: trace timelines,
 comparison, reliability, and trust profiles; Git-history task mining; baseline/reference validation;
 hidden checks; worktree and Docker sandboxes; parallel matrices; security-focused findings; CI,
 Markdown, and static reporting; and public benchmark assets. Next milestones move toward shared team
