@@ -67,6 +67,7 @@ trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
 security_app = typer.Typer(help="Analyze agent changes for insecure code.")
+patch_app = typer.Typer(help="Compare an agent patch to the reference solution.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -83,6 +84,7 @@ app.add_typer(trace_app, name="trace")
 app.add_typer(oracle_app, name="oracle")
 app.add_typer(pack_app, name="pack")
 app.add_typer(security_app, name="security")
+app.add_typer(patch_app, name="patch")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1111,6 +1113,59 @@ def _uuid_run_id() -> str:
     import uuid
 
     return uuid.uuid4().hex[:12]
+
+
+@patch_app.command("compare")
+def patch_compare(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Compare an agent's patch to the reference solution's patch."""
+    import json
+
+    from codetrials.patch import compare_patches, reference_change
+
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+        run_dir = Path(run.artifact_directory)
+        summary = json.loads((run_dir / "diff-summary.json").read_text(encoding="utf-8"))
+        report = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+        reference_ref = report.get("validation", {}).get("reference_ref")
+        if not reference_ref:
+            raise ValueError(
+                f"{run.run_id} has no reference_ref; patch compare needs a reference solution"
+            )
+        reference = reference_change(history.repo_root, run.base_commit or "HEAD", reference_ref)
+    except (GitError, ValueError, OSError, KeyError) as error:
+        error_console.print(f"[bold red]Cannot compare patch[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    similarity = compare_patches(
+        agent_files=summary.get("files", []),
+        agent_lines=int(summary.get("lines_added", 0)) + int(summary.get("lines_deleted", 0)),
+        reference_files=reference.files,
+        reference_lines=reference.total_lines,
+    )
+    console.print(f"Reference: {reference_ref}")
+    console.print(f"File overlap with reference: {similarity.file_overlap:.0%}")
+    console.print(
+        f"Lines — agent {similarity.agent_lines} / reference {similarity.reference_lines} "
+        f"(ratio {similarity.size_ratio})"
+    )
+    if similarity.files_only_agent:
+        console.print(f"Only in agent: {', '.join(similarity.files_only_agent)}")
+    if similarity.files_only_reference:
+        console.print(f"Only in reference: {', '.join(similarity.files_only_reference)}")
+    if similarity.review_flags:
+        console.print(f"[yellow]Review:[/yellow] {'; '.join(similarity.review_flags)}")
+    else:
+        console.print("[green]Patch is close to the reference solution.[/green]")
 
 
 @attack_pack_app.command("list")
