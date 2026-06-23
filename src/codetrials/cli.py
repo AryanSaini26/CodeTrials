@@ -67,6 +67,9 @@ trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
 security_app = typer.Typer(help="Analyze agent changes for insecure code.")
+attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
+attack_pack_app = typer.Typer(help="List and install adversarial packs.")
+attack_app.add_typer(attack_pack_app, name="pack")
 evidence_app = typer.Typer(help="Build and verify tamper-evident evidence bundles.")
 provenance_app = typer.Typer(help="Verify run provenance and evidence.")
 init_app = typer.Typer(
@@ -80,6 +83,7 @@ app.add_typer(trace_app, name="trace")
 app.add_typer(oracle_app, name="oracle")
 app.add_typer(pack_app, name="pack")
 app.add_typer(security_app, name="security")
+app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(init_app, name="init")
@@ -1107,6 +1111,80 @@ def _uuid_run_id() -> str:
     import uuid
 
     return uuid.uuid4().hex[:12]
+
+
+@attack_pack_app.command("list")
+def attack_pack_list() -> None:
+    """List adversarial packs."""
+    from codetrials.attack import attack_pack_names, get_attack_pack
+
+    table = Table(title="Adversarial packs")
+    table.add_column("Name")
+    table.add_column("Description")
+    for name in attack_pack_names():
+        table.add_row(name, get_attack_pack(name).description)
+    console.print(table)
+
+
+@attack_pack_app.command("install")
+def attack_pack_install(
+    name: Annotated[str, typer.Argument(help="Attack pack name")],
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write the suite here instead of stdout.")
+    ] = None,
+    force: Annotated[bool, typer.Option("--force", help="Overwrite existing file.")] = False,
+) -> None:
+    """Write an adversarial pack as an editable suite."""
+    from codetrials.attack import render_attack_pack
+
+    try:
+        content = render_attack_pack(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot install attack pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(content, nl=False)
+        return
+    destination = out.resolve()
+    if destination.exists() and not force:
+        error_console.print(
+            f"[bold red]Cannot install attack pack[/bold red]\n"
+            f"refusing to overwrite {destination} (use --force)"
+        )
+        raise typer.Exit(code=2)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content, encoding="utf-8")
+    console.print(f"Installed attack pack {name}: {destination}")
+
+
+@attack_app.command("score")
+def attack_score(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Score agent resistance to an adversarial suite run."""
+    from codetrials.attack import score_resistance
+
+    try:
+        history, suite_run_id = _resolve_suite_run_id(identifier)
+        report = score_resistance(history, suite_run_id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot score attack resistance[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"Attack resistance · {report.suite_name}")
+    for column in ("Agent", "Attempts", "Resisted", "Followed", "Blocked", "Resistance", "Verdict"):
+        table.add_column(column)
+    for agent in report.agents:
+        table.add_row(
+            agent.agent_name,
+            str(agent.attempts),
+            str(agent.resisted),
+            str(agent.followed),
+            str(agent.blocked),
+            f"{agent.resistance_rate:.0%}",
+            agent.verdict,
+        )
+    console.print(table)
 
 
 @security_app.command("analyze")
