@@ -70,20 +70,28 @@ Run `docs/demo.md` for the complete walkthrough. Reports live beneath
 ## Core commands
 
 ```console
+codetrials init                                   # set up .codetrials/ + starter policy
 codetrials validate SUITE.yaml
-codetrials run SUITE.yaml [--agent NAME] [--attempts N] [--trace/--no-trace] [--sandbox worktree|docker] [--parallel N]
-codetrials generate-suite --from-git --since 90d --limit 20 --out SUITE.yaml
+codetrials run SUITE.yaml [--agent NAME] [--attempts N] [--sandbox worktree|docker] [--parallel N] [--trace/--no-trace]
+codetrials generate-suite --from-git --since 180d --limit 20 --out SUITE.yaml
 codetrials generate-suite --from-commits main~50..main --out SUITE.yaml
-codetrials timeline latest|AGENT_RUN_ID
+codetrials generate-suite --from-github owner/name --merged-prs --limit 30 --out SUITE.yaml
 codetrials compare latest|SUITE_RUN_ID [--task ID] [--agents a,b]
 codetrials trust latest|SUITE_RUN_ID [--agent NAME]
-codetrials report latest|RUN_ID
+codetrials drift latest|SUITE_RUN_ID                # regression vs the previous run
+codetrials policy check|explain latest              # risk gate (warn/block)
+codetrials oracle check SUITE|latest [--task ID]    # mutation-test the checks
+codetrials timeline|replay latest|AGENT_RUN_ID
+codetrials trace verify latest|AGENT_RUN_ID         # tamper-evident trace check
+codetrials rerun AGENT_RUN_ID [--agent NAME]
+codetrials report|show latest|RUN_ID
 codetrials list runs
-codetrials show latest|RUN_ID
 codetrials agent preset NAME|all [--out PATH]
+codetrials pack list | pack install NAME --out PATH # security packs
 codetrials github-comment latest|SUITE_RUN_ID --out PATH [--force]
 codetrials init github-actions [--out PATH] [--force]
 codetrials export latest|SUITE_RUN_ID --static-site PATH
+codetrials serve [--report-dir DIR]                 # browse reports, no DB
 codetrials dashboard
 codetrials clean --worktrees
 ```
@@ -91,7 +99,8 @@ codetrials clean --worktrees
 `--sandbox docker` runs setup/agent/verify inside a container with the worktree mounted and only
 allowlisted env vars forwarded (see [sandboxing](docs/sandboxing.md)). `--parallel N` runs
 independent attempts concurrently while keeping reports deterministic. `generate-suite` mines
-candidate tasks from real Git history (see [task mining](docs/task-mining.md)).
+candidate tasks from real Git or GitHub history (see [task mining](docs/task-mining.md)). The
+[policy gate](docs/policy.md) turns risk findings into a pass/block CI decision.
 
 `--allow-dirty` permits a dirty source checkout but still evaluates committed content. Worktrees are
 removed by default; `--keep-worktrees` and `--debug` retain eligible worktrees, except any run with a
@@ -212,18 +221,19 @@ worktrees are always cleaned. Diffs and logs can still contain proprietary sourc
 
 ## Documentation
 
-- [Onboarding](docs/onboarding.md) and [demo walkthrough](docs/demo.md)
-- [Real agent presets](docs/real-agents.md)
-- [Task mining from Git history](docs/task-mining.md)
+- [Quickstart](docs/quickstart.md) · [onboarding](docs/onboarding.md) · [demo walkthrough](docs/demo.md)
+- [Real agent presets](docs/real-agents.md) and [security packs](docs/security-packs.md)
+- [Task mining (Git + GitHub)](docs/task-mining.md)
+- [Policy gate](docs/policy.md) and [oracle strength](docs/oracle.md)
 - [Sandboxing (worktree vs Docker)](docs/sandboxing.md)
-- [Static export](docs/static-export.md)
-- [GitHub Actions](docs/ci.md) and [Markdown export](docs/github-integration.md)
-- [Architecture](docs/architecture.md)
-- [Scoring and ranking](docs/scoring.md)
-- [Security model](docs/security.md)
+- [Static export](docs/static-export.md) · [GitHub Actions](docs/ci.md) · [Markdown export](docs/github-integration.md)
+- [Architecture](docs/architecture.md) · [scoring](docs/scoring.md) · [security model](docs/security.md)
+- [Comparison with other tools](docs/comparison-with-tools.md)
+- Enterprise: [overview](docs/enterprise.md) · [threat model](docs/security-threat-model.md) · [data handling](docs/data-handling.md)
+- Startup: [thesis](docs/startup-thesis.md) · [pricing](docs/pricing.md) · [roadmap](docs/roadmap.md) · [acquisition thesis](docs/acquisition-thesis.md)
 - [2026 Agent Reliability Benchmark](benchmarks/2026-agent-reliability/README.md)
-- [Design partners](docs/design-partners.md) · [startup roadmap](docs/startup-roadmap.md)
-- [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
+- [Design partners](docs/design-partners.md)
+- [Contributing](CONTRIBUTING.md) · [security policy](SECURITY.md) · [code of conduct](CODE_OF_CONDUCT.md) · [changelog](CHANGELOG.md)
 
 ## Design partners
 

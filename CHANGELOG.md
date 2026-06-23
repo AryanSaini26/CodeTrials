@@ -13,13 +13,23 @@
 - Added security-focused risk findings: test weakening, auth/payment/infra edits, dangerous
   commands, and large-scope changes; `test_weakening` blocks by default.
 - Added the 2026 Agent Reliability Benchmark scaffold and design-partner, roadmap, onboarding docs.
+- Rebranded to CodeTrials only and removed the `agentscope` CLI alias.
+- Added `codetrials init` (starter `.codetrials/` and policy) and friendlier CLI errors.
+- Added the policy gate: `codetrials policy check/explain` (warn/block) and the `public_pass_hidden_fail` finding.
+- Added `codetrials drift` to detect regressions versus the previous run of a suite.
+- Added tamper-evident traces and `codetrials trace verify`.
+- Added `codetrials oracle check` (mutation testing) to measure verification strength.
+- Added `codetrials rerun` and `codetrials replay`.
+- Added security packs (`codetrials pack list/install`) and a reusable GitHub Action.
+- Added GitHub PR task mining (`generate-suite --from-github`) and `codetrials serve`.
+- Added enterprise, threat-model, data-handling, startup, pricing, and comparison docs plus `SECURITY.md` and `CODE_OF_CONDUCT.md`.
 
 ## 0.3.0 — 2026-06-23
 
 - Added default-on, recursively redacted JSONL traces for every agent attempt.
 - Added CLI and dashboard execution timelines with traversal-safe artifact links.
 - Added shared SQLite-backed comparison, reliability, flakiness, and tag-based trust profiles.
-- Added editable generic, Codex, Claude Code, Cursor, and OpenHands presets plus `agentscope` alias.
+- Added editable generic, Codex, Claude Code, Cursor, and OpenHands agent presets.
 - Added local GitHub Markdown export and a minimal-permission Actions workflow generator.
 - Added containment-safe, sanitized offline static-site export with timelines and evidence.
 - Preserved the v0.1 suite schema and compatibility messaging for v0.2 runs without traces.
