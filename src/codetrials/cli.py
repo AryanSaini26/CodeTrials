@@ -11,6 +11,7 @@ from codetrials.agents import preset_names, render_preset
 from codetrials.analysis import analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
+from codetrials.export import export_static_site
 from codetrials.git.repo import GitError, run_git
 from codetrials.integrations import (
     build_github_comment,
@@ -503,6 +504,32 @@ def init_github_actions(
         error_console.print(f"[bold red]Cannot initialize GitHub Actions[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote GitHub Actions workflow: {destination}")
+
+
+@app.command("export")
+def export_suite(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")],
+    static_site: Annotated[
+        Path,
+        typer.Option("--static-site", help="Empty destination directory for offline export."),
+    ],
+) -> None:
+    """Export a sanitized suite report for direct offline browsing."""
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        result = export_static_site(history, suite.id, static_site)
+    except (GitError, ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot export static site[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Static site: {result.destination / 'index.html'}")
+    console.print(f"Exported {len(result.files)} sanitized file(s).")
 
 
 def _history_repository() -> RunRepository:

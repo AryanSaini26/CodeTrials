@@ -22,6 +22,30 @@ then average duration ascending. Only the first unblocked agent with at least on
 is marked “Best overall.” Attempt groups also report best/worst IDs, mean, pass rate, and population
 variance.
 
+The v0.3 comparison projection uses the same ordering and reports mean/median/best/worst score,
+duration, cost coverage, blocking/secret/risky-file counts, and average file/line change size.
+“Recommended” means the highest-ranked agent with at least one pass and no blocking findings.
+
+## Reliability and trust
+
+An agent/task pair is flaky when any of these is true:
+
+- attempts mix passing and non-passing outcomes;
+- score range is greater than 25 points;
+- the same verification name passes in one attempt and fails in another.
+
+Confidence is low for one attempt or any flaky group, high for at least three stable attempts with
+score population standard deviation ≤ 5 and duration coefficient of variation ≤ 0.25, and medium
+for other stable groups with at least two attempts.
+
+Trust profiles aggregate by task tag (`untagged` when absent):
+
+- `trusted`: pass rate ≥ 0.80, mean score ≥ 80, and average risk is low or medium;
+- `blocked`: pass rate < 0.60 or at least 20% of attempts contain a critical finding;
+- `needs_review`: every other profile.
+
+Per-tag recommendations prefer trusted profiles, then pass rate, score, lower risk, and stable
+agent-name ordering. Blocked profiles are never recommended.
+
 Known run cost is `fixed_per_run_usd + per_minute_usd × duration_minutes`. Reports retain cost
 coverage so partial estimates are never presented as complete totals.
-

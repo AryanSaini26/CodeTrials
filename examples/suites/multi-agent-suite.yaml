@@ -20,6 +20,7 @@ tasks:
   - id: fix-calculator-add
     title: Fix the calculator addition regression
     prompt: Fix calculator.add without changing tests or unrelated files.
+    tags: [bugfix, demo]
     allowed_globs: [examples/demo_project/**]
     forbidden_globs: [.env, .github/**, src/codetrials/**]
     expectations:

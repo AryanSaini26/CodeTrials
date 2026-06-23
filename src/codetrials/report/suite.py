@@ -120,7 +120,7 @@ def _payload(
     trust: TrustResult | None,
 ) -> dict[str, object]:
     return {
-        "schema_version": "0.2",
+        "schema_version": "0.3",
         "suite_run_id": result.suite_run_id,
         "suite_name": result.suite_name,
         "status": result.status,
