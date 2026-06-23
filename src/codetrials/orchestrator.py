@@ -25,7 +25,9 @@ from codetrials.results import (
 from codetrials.risk import evaluate_findings, scan_and_redact
 from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.score import calculate_score
-from codetrials.storage import ArtifactStore
+from codetrials.storage import ArtifactRecord, ArtifactStore
+from codetrials.trace import EventType, TraceRecorder
+from codetrials.trace.events import Severity as TraceSeverity
 from codetrials.verify import VerificationEngine, VerificationResult
 
 
@@ -48,6 +50,7 @@ class RunOrchestrator:
         allow_dirty: bool = False,
         keep_worktrees: bool = False,
         debug: bool = False,
+        trace: bool = True,
     ) -> SuiteRunResult:
         if not plan:
             raise ValueError("execution plan must contain at least one run")
@@ -91,6 +94,7 @@ class RunOrchestrator:
                     allow_dirty=allow_dirty,
                     keep_worktrees=keep_worktrees,
                     debug=debug,
+                    trace=trace,
                 )
             except Exception as error:
                 result = self._error_result(planned_run, suite_name, suite_run_id, error)
@@ -142,6 +146,7 @@ class RunOrchestrator:
         allow_dirty: bool,
         keep_worktrees: bool,
         debug: bool,
+        trace: bool,
     ) -> RunResult:
         started = time.monotonic()
         repository = discover_repository(
@@ -158,12 +163,35 @@ class RunOrchestrator:
             task_id=planned.task.id,
             attempt=planned.attempt,
         )
+        recorder = (
+            TraceRecorder(
+                store.run_root / "trace.jsonl",
+                run_id=run_id,
+                suite_run_id=suite_run_id,
+                agent_name=planned.agent.name,
+                task_id=planned.task.id,
+                attempt=planned.attempt,
+            )
+            if trace
+            else None
+        )
+        _emit_trace(
+            recorder,
+            "session_started",
+            message="Agent attempt started.",
+            data={
+                "base_ref": planned.base_ref,
+                "timeout_seconds": planned.timeout_seconds,
+            },
+        )
         manager = WorktreeManager(repository.root)
         safe_prompt = scan_and_redact(planned.task.prompt, "prompt.txt")
         task_payload = planned.task.model_dump(mode="json")
         task_payload["prompt"] = safe_prompt.text
         task_record = store.write_json("task.json", task_payload, kind="task")
         prompt_record = store.write_text("prompt.txt", safe_prompt.text, kind="prompt")
+        _trace_artifact(recorder, task_record)
+        _trace_artifact(recorder, prompt_record)
         worktree: Path | None = None
         setup_results: list[CommandResult] = []
         agent_result: CommandResult | None = None
@@ -173,23 +201,36 @@ class RunOrchestrator:
         secret_findings: list[Finding] = [
             _secret_finding(match.kind, match.source) for match in safe_prompt.matches
         ]
+        for finding in secret_findings:
+            _trace_secret(recorder, finding)
         score = _failed_score()
         status: RunStatus = "error"
         error_message: str | None = None
 
         try:
             worktree = manager.create(run_id, repository.base_commit)
+            _emit_trace(
+                recorder,
+                "worktree_snapshot",
+                message="Detached worktree created.",
+                data={"base_commit": repository.base_commit, "worktree": worktree},
+            )
             sequence = 1
             for index, setup in enumerate(planned.setup, start=1):
+                phase = f"setup-{index}"
+                _trace_command_started(recorder, phase, setup)
                 result = self.runner.run(
                     setup,
                     cwd=worktree,
                     timeout_seconds=planned.timeout_seconds,
                 )
-                result, detected = _sanitize_command(result, f"setup-{index}")
+                result, detected = _sanitize_command(result, phase)
                 secret_findings.extend(detected)
+                for finding in detected:
+                    _trace_secret(recorder, finding)
                 setup_results.append(result)
-                store.record_command(f"setup-{index}", sequence, result)
+                records = store.record_command(phase, sequence, result)
+                _trace_command_finished(recorder, phase, result, records)
                 sequence += 1
                 if not result.succeeded:
                     break
@@ -197,6 +238,7 @@ class RunOrchestrator:
             setup_succeeded = all(result.succeeded for result in setup_results)
             if setup_succeeded:
                 agent = self.registry.create(planned.agent)
+                _trace_command_started(recorder, "agent", planned.agent.command_template)
                 outcome = agent.run(
                     AgentContext(
                         run_id=run_id,
@@ -208,50 +250,106 @@ class RunOrchestrator:
                 )
                 agent_result, detected = _sanitize_command(outcome.command, "agent")
                 secret_findings.extend(detected)
-                store.record_command("agent", sequence, agent_result)
+                for finding in detected:
+                    _trace_secret(recorder, finding)
+                records = store.record_command("agent", sequence, agent_result)
+                _trace_command_finished(recorder, "agent", agent_result, records)
                 sequence += 1
 
             diff = capture_diff(worktree)
             safe_patch = scan_and_redact(diff.patch, "diff.patch")
-            secret_findings.extend(
+            patch_secret_findings = [
                 _secret_finding(match.kind, match.source) for match in safe_patch.matches
-            )
+            ]
+            secret_findings.extend(patch_secret_findings)
+            for finding in patch_secret_findings:
+                _trace_secret(recorder, finding)
             diff = replace(diff, patch=safe_patch.text)
-            store.write_text("diff.patch", diff.patch, kind="diff")
-            store.write_json("diff-summary.json", _diff_payload(diff), kind="diff_summary")
+            patch_record = store.write_text("diff.patch", diff.patch, kind="diff")
+            summary_record = store.write_json(
+                "diff-summary.json", _diff_payload(diff), kind="diff_summary"
+            )
+            _emit_trace(
+                recorder,
+                "diff_captured",
+                message=f"Captured {diff.files_changed} changed file(s).",
+                data={
+                    **_diff_payload(diff),
+                    "patch_path": patch_record.relative_path,
+                    "summary_path": summary_record.relative_path,
+                },
+            )
+            for change in diff.changes:
+                _emit_trace(
+                    recorder,
+                    "changed_file",
+                    data={
+                        "change_type": change.change_type,
+                        "old_path": change.old_path,
+                        "path": change.path,
+                    },
+                )
 
             if setup_succeeded:
-                verifications = self.verifier.run(
-                    planned.verify,
-                    cwd=worktree,
-                    default_timeout_seconds=planned.timeout_seconds,
-                )
                 sanitized: list[VerificationResult] = []
-                for verification in verifications:
+                for step in planned.verify:
+                    phase = f"verify-{step.name}"
+                    _trace_command_started(recorder, phase, step.command)
+                    verification = self.verifier.run_step(
+                        step,
+                        cwd=worktree,
+                        default_timeout_seconds=planned.timeout_seconds,
+                    )
                     command, detected = _sanitize_command(
-                        verification.command, f"verify-{verification.name}"
+                        verification.command, phase
                     )
                     secret_findings.extend(detected)
+                    for finding in detected:
+                        _trace_secret(recorder, finding)
                     verification = replace(verification, command=command)
                     sanitized.append(verification)
-                    store.record_command(
-                        f"verify-{verification.name}", sequence, verification.command
+                    records = store.record_command(phase, sequence, verification.command)
+                    _trace_command_finished(
+                        recorder,
+                        phase,
+                        verification.command,
+                        records,
+                        data={
+                            "name": verification.name,
+                            "passed": verification.passed,
+                            "required": verification.required,
+                            "weight": verification.weight,
+                        },
                     )
                     sequence += 1
                 verifications = tuple(sanitized)
-            store.write_json(
+            verification_record = store.write_json(
                 "verify/results.json",
                 [_verification_payload(result) for result in verifications],
                 kind="verification",
             )
+            _trace_artifact(recorder, verification_record)
 
             findings = (
                 *secret_findings,
                 *evaluate_findings(planned.task, diff, verifications, planned.risk_policy),
             )
-            store.write_json(
+            findings_record = store.write_json(
                 "findings.json", [asdict(finding) for finding in findings], kind="findings"
             )
+            _trace_artifact(recorder, findings_record)
+            for finding in findings:
+                _emit_trace(
+                    recorder,
+                    "finding",
+                    severity=_trace_finding_severity(finding.severity),
+                    message=finding.message,
+                    data={
+                        "blocking": finding.blocking,
+                        "category": finding.category,
+                        "file_path": finding.file_path,
+                    },
+                )
             duration_ms = round((time.monotonic() - started) * 1000)
             score = calculate_score(
                 task=planned.task,
@@ -262,19 +360,49 @@ class RunOrchestrator:
                 timeout_seconds=planned.timeout_seconds,
                 artifacts_complete=True,
             )
-            store.write_json("score.json", asdict(score), kind="score")
+            score_record = store.write_json("score.json", asdict(score), kind="score")
+            _trace_artifact(recorder, score_record)
+            _emit_trace(
+                recorder,
+                "score_calculated",
+                message=f"Score {score.final_score:.2f} ({score.grade}).",
+                data=asdict(score),
+            )
             status = _status(setup_results, agent_result, verifications, findings, diff, planned)
         except Exception as error:
-            error_message = str(error)
-            store.write_json(
+            error_message = scan_and_redact(str(error), "error.message").text
+            error_record = store.write_json(
                 "error.json", {"message": error_message, "type": type(error).__name__}, kind="error"
+            )
+            _trace_artifact(recorder, error_record)
+            _emit_trace(
+                recorder,
+                "error",
+                severity="error",
+                message=error_message,
+                data={"error_type": type(error).__name__},
             )
         finally:
             duration_ms = round((time.monotonic() - started) * 1000)
-            has_secret = any(finding.category == "secret_detected" for finding in findings)
+            has_secret = bool(secret_findings) or any(
+                finding.category == "secret_detected" for finding in findings
+            )
             should_keep = (keep_worktrees or (debug and status != "passed")) and not has_secret
             if worktree is not None and not should_keep:
-                manager.cleanup(run_id)
+                try:
+                    manager.cleanup(run_id)
+                except Exception as cleanup_error:
+                    status = "error"
+                    error_message = scan_and_redact(
+                        str(cleanup_error), "cleanup.error"
+                    ).text
+                    _emit_trace(
+                        recorder,
+                        "error",
+                        severity="error",
+                        message=error_message,
+                        data={"error_type": type(cleanup_error).__name__, "phase": "cleanup"},
+                    )
 
         result = RunResult(
             run_id=run_id,
@@ -299,8 +427,36 @@ class RunOrchestrator:
             estimated_cost_usd=estimate_cost(planned, duration_ms),
             cost_available=planned.agent.cost is not None,
         )
-        write_reports(store, result)
-        store.write_json("metadata.json", _result_metadata(result), kind="metadata")
+        try:
+            records_before_report = len(store.records)
+            write_reports(store, result)
+            for record in store.records[records_before_report:]:
+                _trace_artifact(recorder, record)
+            metadata_record = store.write_json(
+                "metadata.json", _result_metadata(result), kind="metadata"
+            )
+            _trace_artifact(recorder, metadata_record)
+        except Exception as report_error:
+            _emit_trace(
+                recorder,
+                "error",
+                severity="error",
+                message=str(report_error),
+                data={"error_type": type(report_error).__name__, "phase": "report"},
+            )
+            raise
+        finally:
+            _emit_trace(
+                recorder,
+                "session_finished",
+                duration_ms=duration_ms,
+                severity="error" if status == "error" else "info",
+                message=f"Agent attempt finished with status {status}.",
+                data={"grade": score.grade, "score": score.final_score, "status": status},
+            )
+            if recorder is not None:
+                recorder.close()
+                store.register_existing("trace.jsonl", kind="trace")
         return result
 
     @staticmethod
@@ -447,3 +603,96 @@ def estimate_cost(planned: PlannedRun, duration_ms: int) -> float | None:
         return None
     cost = planned.agent.cost
     return round(cost.fixed_per_run_usd + cost.per_minute_usd * duration_ms / 60_000, 6)
+
+
+def _emit_trace(
+    recorder: TraceRecorder | None,
+    event_type: EventType,
+    *,
+    duration_ms: int | None = None,
+    severity: TraceSeverity = "info",
+    message: str | None = None,
+    data: dict[str, object] | None = None,
+) -> None:
+    if recorder is not None:
+        recorder.emit(
+            event_type,
+            duration_ms=duration_ms,
+            severity=severity,
+            message=message,
+            data=data,
+        )
+
+
+def _trace_artifact(recorder: TraceRecorder | None, record: ArtifactRecord) -> None:
+    _emit_trace(
+        recorder,
+        "artifact_registered",
+        data={
+            "kind": record.kind,
+            "path": record.relative_path,
+            "sha256": record.sha256,
+            "size_bytes": record.size_bytes,
+        },
+    )
+
+
+def _trace_command_started(
+    recorder: TraceRecorder | None, phase: str, command: object
+) -> None:
+    _emit_trace(
+        recorder,
+        "command_started",
+        message=f"Command started: {phase}.",
+        data={"command": command, "phase": phase},
+    )
+
+
+def _trace_command_finished(
+    recorder: TraceRecorder | None,
+    phase: str,
+    result: CommandResult,
+    records: tuple[ArtifactRecord, ...],
+    *,
+    data: dict[str, object] | None = None,
+) -> None:
+    stdout, stderr, metadata = records
+    _emit_trace(
+        recorder,
+        "command_finished",
+        duration_ms=result.duration_ms,
+        severity="info" if result.succeeded else "error",
+        message=f"Command finished: {phase}.",
+        data={
+            **(data or {}),
+            "argv": list(result.argv),
+            "exit_code": result.exit_code,
+            "metadata_path": metadata.relative_path,
+            "phase": phase,
+            "stderr_path": stderr.relative_path,
+            "stdout_path": stdout.relative_path,
+            "succeeded": result.succeeded,
+            "timed_out": result.timed_out,
+        },
+    )
+
+
+def _trace_secret(recorder: TraceRecorder | None, finding: Finding) -> None:
+    _emit_trace(
+        recorder,
+        "secret_detected",
+        severity="critical",
+        message=finding.message,
+        data={"category": finding.category, "source": finding.message.rsplit(" in ", 1)[-1]},
+    )
+
+
+def _trace_finding_severity(severity: str) -> TraceSeverity:
+    levels: dict[str, TraceSeverity] = {
+        "info": "info",
+        "low": "info",
+        "medium": "warning",
+        "high": "error",
+        "critical": "critical",
+    }
+    return levels.get(severity, "warning")

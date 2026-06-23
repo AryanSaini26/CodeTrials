@@ -26,3 +26,19 @@ def test_runs_required_and_optional_verifications(tmp_path: Path) -> None:
     assert not results[1].passed
     assert results[1].command.exit_code == 3
 
+
+def test_runs_one_verification_step_through_instrumentation_seam(tmp_path: Path) -> None:
+    step = VerificationConfig(
+        name="single",
+        command=[sys.executable, "-c", "print('one')"],
+    )
+
+    result = VerificationEngine().run_step(
+        step,
+        cwd=tmp_path,
+        default_timeout_seconds=5,
+    )
+
+    assert result.name == "single"
+    assert result.passed
+    assert result.command.stdout == "one\n"

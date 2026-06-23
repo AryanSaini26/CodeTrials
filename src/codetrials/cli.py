@@ -82,6 +82,10 @@ def run_suite(
         bool,
         typer.Option("--debug", help="Preserve worktrees for unsuccessful runs."),
     ] = False,
+    trace: Annotated[
+        bool,
+        typer.Option("--trace/--no-trace", help="Record an attempt-level execution trace."),
+    ] = True,
 ) -> None:
     """Run a task suite and generate audit reports."""
     try:
@@ -103,6 +107,7 @@ def run_suite(
         allow_dirty=allow_dirty,
         keep_worktrees=keep_worktrees,
         debug=debug,
+        trace=trace,
     )
     table = Table(title=f"CodeTrials · {suite.name}")
     table.add_column("Agent")

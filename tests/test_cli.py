@@ -20,6 +20,11 @@ def test_help_lists_validate_command() -> None:
     assert result.exit_code == 0
     assert "validate" in result.stdout
 
+    run_help = runner.invoke(app, ["run", "--help"])
+    assert run_help.exit_code == 0
+    assert "--trace" in run_help.stdout
+    assert "--no-trace" in run_help.stdout
+
 
 def test_validate_accepts_valid_suite() -> None:
     result = runner.invoke(app, ["validate", str(FIXTURES / "valid-suite.yaml")])
@@ -89,6 +94,7 @@ def test_run_executes_suite_and_prints_report(tmp_path: Path) -> None:
     assert "cli-integration" in result.stdout
     assert "passed" in result.stdout
     assert any(root.glob(".codetrials/runs/*/agents/*/*/attempt-*/report.html"))
+    assert any(root.glob(".codetrials/runs/*/agents/*/*/attempt-*/trace.jsonl"))
 
 
 def test_list_and_show_read_sqlite_history(

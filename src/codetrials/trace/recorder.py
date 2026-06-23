@@ -28,10 +28,10 @@ class TraceRecorder:
     ) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self._run_id = run_id
-        self._suite_run_id = suite_run_id
-        self._agent_name = agent_name
-        self._task_id = task_id
+        self._run_id = _redact_string(run_id, "trace.run_id")
+        self._suite_run_id = _redact_string(suite_run_id, "trace.suite_run_id")
+        self._agent_name = _redact_string(agent_name, "trace.agent_name")
+        self._task_id = _redact_string(task_id, "trace.task_id")
         self._attempt = attempt
         self._sequence = 0
         self._handle = path.open("a", encoding="utf-8")
