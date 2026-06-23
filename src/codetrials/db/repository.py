@@ -170,6 +170,14 @@ class RunRepository:
             ).fetchone()
         return None if row is None else agent_record_from_row(row)
 
+    def get_latest_agent_run(self) -> AgentRunRecord | None:
+        """Return the most recently persisted attempt across all suite runs."""
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM agent_runs ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+        return None if row is None else agent_record_from_row(row)
+
 
 def _suite_record(row: sqlite3.Row | None) -> SuiteRunRecord | None:
     return None if row is None else _suite_record_required(row)

@@ -1,12 +1,19 @@
 import json
-from datetime import UTC
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 from uuid import UUID
 
 import pytest
 
-from codetrials.trace import TraceEvent, TraceParseError, TraceRecorder, parse_trace
+from codetrials.trace import (
+    TraceEvent,
+    TraceParseError,
+    TraceRecorder,
+    build_timeline,
+    format_elapsed,
+    parse_trace,
+)
 
 
 def test_trace_event_has_stable_typed_serialization() -> None:
@@ -80,6 +87,42 @@ def test_parse_trace_explains_missing_and_invalid_traces(tmp_path: Path) -> None
     invalid.write_text("{}\n", encoding="utf-8")
     with pytest.raises(TraceParseError, match="invalid trace event"):
         parse_trace(invalid)
+
+
+def test_builds_presentation_neutral_timeline_entries() -> None:
+    started = TraceEvent(
+        run_id="run-1",
+        suite_run_id="suite-1",
+        agent_name="good",
+        task_id="fix",
+        attempt=1,
+        type="session_started",
+        sequence=1,
+        timestamp=datetime(2026, 6, 23, 12, tzinfo=UTC),
+    )
+    diff = TraceEvent(
+        run_id="run-1",
+        suite_run_id="suite-1",
+        agent_name="good",
+        task_id="fix",
+        attempt=1,
+        type="diff_captured",
+        sequence=2,
+        timestamp=datetime(2026, 6, 23, 12, 0, 1, 234_000, tzinfo=UTC),
+        data={
+            "files_changed": 2,
+            "lines_added": 4,
+            "lines_deleted": 1,
+            "patch_path": "diff.patch",
+        },
+    )
+
+    timeline = build_timeline((started, diff))
+
+    assert timeline[1].elapsed_ms == 1234
+    assert timeline[1].summary == "2 files, +4 / -1"
+    assert timeline[1].artifact_paths == ("diff.patch",)
+    assert format_elapsed(61_234) == "01:01.234"
 
 
 def _finding_event(*, sequence: int) -> TraceEvent:

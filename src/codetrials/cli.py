@@ -12,6 +12,7 @@ from codetrials.db import RunRepository
 from codetrials.git.repo import GitError, run_git
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
+from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
 
 app = typer.Typer(
     name="codetrials",
@@ -232,6 +233,58 @@ def show_run(
     except (GitError, ValueError) as error:
         error_console.print(f"[bold red]Cannot show run[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+
+
+@app.command("timeline")
+def timeline(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Show the structured execution timeline for an agent attempt."""
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+        trace_path = Path(run.artifact_directory) / "trace.jsonl"
+        try:
+            entries = build_timeline(parse_trace(trace_path))
+        except TraceParseError as error:
+            raise ValueError(
+                f"trace unavailable for {run.run_id}; this run may predate v0.3 tracing"
+            ) from error
+        if not entries:
+            raise ValueError(f"trace for {run.run_id} contains no events")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show timeline[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(
+        title=f"Timeline · {run.agent_name} / {run.task_id} / attempt {run.attempt}"
+    )
+    table.add_column("Elapsed", style="cyan", no_wrap=True)
+    table.add_column("Event", style="bold")
+    table.add_column("Summary")
+    table.add_column("Artifacts")
+    for entry in entries:
+        table.add_row(
+            format_elapsed(entry.elapsed_ms),
+            entry.event.type,
+            entry.summary,
+            "\n".join(entry.artifact_paths) or "—",
+        )
+    console.print(table)
+    artifact_paths = tuple(
+        dict.fromkeys(path for entry in entries for path in entry.artifact_paths)
+    )
+    if artifact_paths:
+        console.print("[bold]Artifacts[/bold]")
+        for path in artifact_paths:
+            console.print(f"  {path}", soft_wrap=True)
+    console.print(f"Trace: {trace_path}")
 
 
 def _history_repository() -> RunRepository:
