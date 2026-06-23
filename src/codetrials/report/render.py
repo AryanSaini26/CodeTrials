@@ -80,6 +80,7 @@ def render_html_report(result: RunResult) -> str:
     <div class="metric"><span>Duration</span><strong>{result.duration_ms} ms</strong></div>
     <div class="metric"><span>Files changed</span><strong>{result.diff.files_changed}</strong></div>
     <div class="metric"><span>Risk penalty</span><strong>{score.risk_penalty:.0f}</strong></div>
+    <div class="metric"><span>Sandbox</span><strong>{_escape(result.sandbox)}</strong></div>
   </section>
   <section>
     <h2>Score breakdown</h2>
@@ -154,6 +155,7 @@ def _result_payload(result: RunResult) -> dict[str, object]:
         "error": result.error,
         "findings": [asdict(finding) for finding in result.findings],
         "run_id": result.run_id,
+        "sandbox": result.sandbox,
         "schema_version": "0.1",
         "score": asdict(result.score),
         "status": result.status,

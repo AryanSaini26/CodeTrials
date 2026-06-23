@@ -80,6 +80,22 @@ class ReportingConfig(StrictModel):
     reveal_hidden_output: bool = False
 
 
+class SandboxConfig(StrictModel):
+    type: Literal["worktree", "docker"] = "worktree"
+    image: str = "python:3.12-slim"
+    network: Literal["none", "default"] = "none"
+    memory: str | None = None
+    cpus: PositiveFloat | None = None
+    pass_env: list[str] = Field(default_factory=list)
+
+    @field_validator("image")
+    @classmethod
+    def image_is_non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("sandbox image must not be empty")
+        return value
+
+
 class DefaultsConfig(StrictModel):
     timeout_seconds: PositiveInt = 900
     attempts: PositiveInt = 1
@@ -183,6 +199,7 @@ class SuiteConfig(StrictModel):
     repo: RepositoryConfig
     defaults: DefaultsConfig = Field(default_factory=DefaultsConfig)
     reporting: ReportingConfig = Field(default_factory=ReportingConfig)
+    sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
     agents: list[AgentConfig]
     tasks: list[TaskConfig]
 

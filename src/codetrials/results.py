@@ -65,6 +65,7 @@ class RunResult:
     reference_evaluated: bool = False
     reference_passed: bool | None = None
     reference_ref: str | None = None
+    sandbox: str = "worktree"
 
 
 @dataclass(frozen=True, slots=True)

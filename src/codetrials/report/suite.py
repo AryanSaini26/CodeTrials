@@ -145,6 +145,7 @@ def _payload(
                 "score": run.score.final_score,
                 "risk": run.score.risk_penalty,
                 "duration_ms": run.duration_ms,
+                "sandbox": run.sandbox,
                 "report": str(Path(run.artifact_directory) / "report.html"),
             }
             for run in result.runs

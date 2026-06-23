@@ -25,6 +25,7 @@ from codetrials.results import (
 )
 from codetrials.risk import evaluate_findings, scan_and_redact
 from codetrials.runtime import CommandResult, CommandRunner
+from codetrials.sandbox import Sandbox, WorktreeSandbox
 from codetrials.score import calculate_score
 from codetrials.storage import ArtifactRecord, ArtifactStore
 from codetrials.trace import EventType, TraceRecorder
@@ -49,6 +50,7 @@ class RunOrchestrator:
         self.runner = runner or CommandRunner()
         self.registry = registry or AgentRegistry(self.runner)
         self.verifier = VerificationEngine(self.runner)
+        self._sandbox: Sandbox = WorktreeSandbox(self.runner)
 
     def execute(
         self,
@@ -60,9 +62,12 @@ class RunOrchestrator:
         keep_worktrees: bool = False,
         debug: bool = False,
         trace: bool = True,
+        sandbox: Sandbox | None = None,
     ) -> SuiteRunResult:
         if not plan:
             raise ValueError("execution plan must contain at least one run")
+        if sandbox is not None:
+            self._sandbox = sandbox
         started_at = datetime.now(UTC).isoformat()
         repository = discover_repository(
             plan[0].repository_path,
@@ -231,11 +236,18 @@ class RunOrchestrator:
 
         try:
             worktree = manager.create(run_id, repository.base_commit)
+            runner = self._sandbox.command_runner(worktree)
+            verifier = VerificationEngine(runner)
+            registry = AgentRegistry(runner)
             _emit_trace(
                 recorder,
                 "worktree_snapshot",
                 message="Detached worktree created.",
-                data={"base_commit": repository.base_commit, "worktree": worktree},
+                data={
+                    "base_commit": repository.base_commit,
+                    "worktree": worktree,
+                    "sandbox": self._sandbox.kind,
+                },
             )
             baseline = evaluate_baseline(
                 manager=manager,
@@ -278,7 +290,7 @@ class RunOrchestrator:
             for index, setup in enumerate(planned.setup, start=1):
                 phase = f"setup-{index}"
                 _trace_command_started(recorder, phase, setup)
-                result = self.runner.run(
+                result = runner.run(
                     setup,
                     cwd=worktree,
                     timeout_seconds=planned.timeout_seconds,
@@ -296,7 +308,7 @@ class RunOrchestrator:
 
             setup_succeeded = all(result.succeeded for result in setup_results)
             if setup_succeeded:
-                agent = self.registry.create(planned.agent)
+                agent = registry.create(planned.agent)
                 _trace_command_started(recorder, "agent", planned.agent.command_template)
                 outcome = agent.run(
                     AgentContext(
@@ -354,7 +366,7 @@ class RunOrchestrator:
                 for step in planned.verify:
                     phase = f"verify-{step.name}"
                     _trace_command_started(recorder, phase, step.command)
-                    verification = self.verifier.run_step(
+                    verification = verifier.run_step(
                         step,
                         cwd=worktree,
                         default_timeout_seconds=planned.timeout_seconds,
@@ -521,6 +533,7 @@ class RunOrchestrator:
             reference_evaluated=reference.evaluated,
             reference_passed=reference.all_passed if reference.evaluated else None,
             reference_ref=planned.reference_ref,
+            sandbox=self._sandbox.kind,
         )
         try:
             records_before_report = len(store.records)
@@ -675,6 +688,7 @@ def _result_metadata(result: RunResult) -> dict[str, object]:
         "worktree_path": result.worktree_path,
         "estimated_cost_usd": result.estimated_cost_usd,
         "cost_available": result.cost_available,
+        "sandbox": result.sandbox,
     }
 
 

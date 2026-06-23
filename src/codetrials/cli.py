@@ -26,6 +26,9 @@ from codetrials.mining import (
 )
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
+from codetrials.runtime import CommandRunner
+from codetrials.sandbox import Sandbox, create_sandbox
+from codetrials.schemas import SandboxConfig, SuiteConfig
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
 
 app = typer.Typer(
@@ -105,6 +108,10 @@ def run_suite(
         bool,
         typer.Option("--trace/--no-trace", help="Record an attempt-level execution trace."),
     ] = True,
+    sandbox: Annotated[
+        str | None,
+        typer.Option("--sandbox", help="Execution sandbox: worktree (default) or docker."),
+    ] = None,
 ) -> None:
     """Run a task suite and generate audit reports."""
     try:
@@ -115,7 +122,8 @@ def run_suite(
             selected_agents=tuple(agents or ()),
             attempts_override=attempts,
         )
-    except (ConfigError, PlanningError) as error:
+        active_sandbox = _resolve_sandbox(suite, sandbox)
+    except (ConfigError, PlanningError, ValueError) as error:
         error_console.print(f"[bold red]Cannot run suite[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
 
@@ -127,6 +135,7 @@ def run_suite(
         keep_worktrees=keep_worktrees,
         debug=debug,
         trace=trace,
+        sandbox=active_sandbox,
     )
     table = Table(title=f"CodeTrials · {suite.name}")
     table.add_column("Agent")
@@ -536,6 +545,23 @@ def export_suite(
         raise typer.Exit(code=2) from error
     console.print(f"Static site: {result.destination / 'index.html'}")
     console.print(f"Exported {len(result.files)} sanitized file(s).")
+
+
+def _resolve_sandbox(suite: SuiteConfig, override: str | None) -> Sandbox:
+    config: SandboxConfig = suite.sandbox
+    if override is not None:
+        if override not in ("worktree", "docker"):
+            raise ValueError(f"unknown sandbox {override!r}; use worktree or docker")
+        config = config.model_copy(update={"type": override})
+    if config.type == "docker":
+        from codetrials.sandbox import docker_available
+
+        if not docker_available():
+            raise ValueError(
+                "docker sandbox requested but Docker is not available; "
+                "start Docker or use --sandbox worktree"
+            )
+    return create_sandbox(config, CommandRunner())
 
 
 def _history_repository() -> RunRepository:
