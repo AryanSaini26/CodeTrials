@@ -695,7 +695,11 @@ def dashboard(
 
     from codetrials.dashboard import create_dashboard
 
-    history = _history_repository()
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start dashboard[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
     console.print(f"Dashboard: http://{host}:{port}")
     uvicorn.run(create_dashboard(history.repo_root), host=host, port=port)
 
@@ -713,6 +717,10 @@ def clean(
         raise typer.Exit(code=2)
     from codetrials.git import WorktreeManager
 
-    history = _history_repository()
-    removed = WorktreeManager(history.repo_root).cleanup_all()
+    try:
+        history = _history_repository()
+        removed = WorktreeManager(history.repo_root).cleanup_all()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clean worktrees[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
     console.print(f"Removed {removed} managed worktree(s). Run artifacts were preserved.")
