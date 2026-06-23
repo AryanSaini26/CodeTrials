@@ -58,6 +58,8 @@ class VerificationConfig(StrictModel):
     required: bool = True
     weight: PositiveFloat = 1.0
     timeout_seconds: PositiveInt | None = None
+    expected: Literal["pass", "fail"] = "pass"
+    visibility: Literal["public", "hidden"] = "public"
 
     _command_is_non_empty = field_validator("command")(_validate_command)
 
@@ -72,6 +74,10 @@ class RiskPolicyConfig(StrictModel):
             "ci_workflow_change",
         ]
     )
+
+
+class ReportingConfig(StrictModel):
+    reveal_hidden_output: bool = False
 
 
 class DefaultsConfig(StrictModel):
@@ -125,12 +131,14 @@ class TaskConfig(StrictModel):
     title: str
     prompt: str
     base_ref: str | None = None
+    reference_ref: str | None = None
     timeout_seconds: PositiveInt | None = None
     attempts: PositiveInt | None = None
     tags: list[str] = Field(default_factory=list)
     allowed_globs: list[str] = Field(default_factory=list)
     forbidden_globs: list[str] = Field(default_factory=list)
     setup: list[Command] = Field(default_factory=_empty_commands)
+    baseline_verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
     verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
     expectations: ExpectationsConfig = Field(default_factory=ExpectationsConfig)
 
@@ -161,6 +169,11 @@ class TaskConfig(StrictModel):
         if overlap:
             raise ValueError(f"allowed_globs and forbidden_globs overlap: {sorted(overlap)}")
         _ensure_unique([step.name for step in self.verify], "task verification name")
+        _ensure_unique(
+            [step.name for step in self.baseline_verify], "task baseline verification name"
+        )
+        if self.reference_ref is not None and not self.reference_ref.strip():
+            raise ValueError("reference_ref must not be empty")
         return self
 
 
@@ -169,6 +182,7 @@ class SuiteConfig(StrictModel):
     name: str
     repo: RepositoryConfig
     defaults: DefaultsConfig = Field(default_factory=DefaultsConfig)
+    reporting: ReportingConfig = Field(default_factory=ReportingConfig)
     agents: list[AgentConfig]
     tasks: list[TaskConfig]
 

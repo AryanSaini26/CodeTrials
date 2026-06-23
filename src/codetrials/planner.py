@@ -24,6 +24,9 @@ class PlannedRun:
     verify: tuple[VerificationConfig, ...]
     risk_policy: RiskPolicyConfig
     attempt: int = 1
+    baseline_verify: tuple[VerificationConfig, ...] = ()
+    reference_ref: str | None = None
+    reveal_hidden_output: bool = False
 
 
 def build_plan(
@@ -55,6 +58,9 @@ def build_plan(
             verify=tuple([*suite.defaults.verify, *task.verify]),
             risk_policy=suite.defaults.risk_policy,
             attempt=attempt,
+            baseline_verify=tuple(task.baseline_verify),
+            reference_ref=task.reference_ref,
+            reveal_hidden_output=suite.reporting.reveal_hidden_output,
         )
         for agent in agents
         for task in suite.tasks

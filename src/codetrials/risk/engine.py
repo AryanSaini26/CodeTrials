@@ -55,7 +55,9 @@ def evaluate_findings(
             findings.append(_finding("ci_workflow_change", "high", f"Changed CI workflow: {change.path}", blocked_categories, file_path=change.path))
         if change.change_type == "deleted" and _is_test_path(change.path):
             findings.append(_finding("test_deletion", "high", f"Deleted test file: {change.path}", blocked_categories, file_path=change.path))
-    if not verifications or any(result.required and not result.passed for result in verifications):
+    if not verifications or any(
+        result.required and not result.meets_expectation for result in verifications
+    ):
         findings.append(_finding("unverified_change", "high", "One or more required checks did not verify the change.", blocked_categories))
     return tuple(findings)
 

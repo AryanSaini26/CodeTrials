@@ -59,6 +59,12 @@ class RunResult:
     estimated_cost_usd: float | None = None
     cost_available: bool = False
     task_tags: tuple[str, ...] = ()
+    baseline_evaluated: bool = False
+    baseline_valid: bool | None = None
+    baseline_invalid_reason: str | None = None
+    reference_evaluated: bool = False
+    reference_passed: bool | None = None
+    reference_ref: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

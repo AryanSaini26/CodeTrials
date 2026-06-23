@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.schemas import VerificationConfig
+
+_HIDDEN_PLACEHOLDER = "[hidden verification output omitted]"
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,10 +17,23 @@ class VerificationResult:
     required: bool
     weight: float
     command: CommandResult
+    expected: str = "pass"
+    visibility: str = "public"
 
     @property
     def passed(self) -> bool:
         return self.command.succeeded
+
+    @property
+    def meets_expectation(self) -> bool:
+        """Whether the observed outcome matches the configured expectation."""
+        if self.expected == "fail":
+            return not self.command.succeeded
+        return self.command.succeeded
+
+    @property
+    def hidden(self) -> bool:
+        return self.visibility == "hidden"
 
 
 class VerificationEngine:
@@ -62,4 +77,16 @@ class VerificationEngine:
             required=step.required,
             weight=step.weight,
             command=command,
+            expected=step.expected,
+            visibility=step.visibility,
         )
+
+
+def redact_hidden_output(
+    verification: VerificationResult, *, reveal_hidden_output: bool
+) -> CommandResult:
+    """Omit stdout/stderr for hidden checks unless reporting reveals them."""
+    command = verification.command
+    if not verification.hidden or reveal_hidden_output:
+        return command
+    return replace(command, stdout=_HIDDEN_PLACEHOLDER, stderr=_HIDDEN_PLACEHOLDER)

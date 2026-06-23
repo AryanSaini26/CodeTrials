@@ -29,7 +29,15 @@ from codetrials.score import calculate_score
 from codetrials.storage import ArtifactRecord, ArtifactStore
 from codetrials.trace import EventType, TraceRecorder
 from codetrials.trace.events import Severity as TraceSeverity
-from codetrials.verify import VerificationEngine, VerificationResult
+from codetrials.verify import (
+    BaselineEvaluation,
+    ReferenceEvaluation,
+    VerificationEngine,
+    VerificationResult,
+    evaluate_baseline,
+    evaluate_reference,
+    redact_hidden_output,
+)
 
 
 class RunOrchestrator:
@@ -215,6 +223,11 @@ class RunOrchestrator:
         score = _failed_score()
         status: RunStatus = "error"
         error_message: str | None = None
+        baseline = BaselineEvaluation(evaluated=False, valid=True, invalid_reason=None, checks=())
+        reference = ReferenceEvaluation(
+            evaluated=False, all_passed=False, reference_ref=planned.reference_ref, checks=()
+        )
+        baseline_findings: list[Finding] = []
 
         try:
             worktree = manager.create(run_id, repository.base_commit)
@@ -224,6 +237,43 @@ class RunOrchestrator:
                 message="Detached worktree created.",
                 data={"base_commit": repository.base_commit, "worktree": worktree},
             )
+            baseline = evaluate_baseline(
+                manager=manager,
+                verifier=self.verifier,
+                run_id=run_id,
+                base_commit=repository.base_commit,
+                steps=planned.baseline_verify,
+                default_timeout_seconds=planned.timeout_seconds,
+            )
+            if baseline.evaluated:
+                baseline_record = store.write_json(
+                    "verify/baseline.json",
+                    {
+                        "valid": baseline.valid,
+                        "invalid_reason": baseline.invalid_reason,
+                        "checks": [
+                            _verification_payload(check) for check in baseline.checks
+                        ],
+                    },
+                    kind="baseline",
+                )
+                _trace_artifact(recorder, baseline_record)
+                if not baseline.valid:
+                    finding = Finding(
+                        category="invalid_baseline",
+                        severity="high",
+                        message=baseline.invalid_reason
+                        or "Baseline expectation was not met; task is invalid.",
+                        blocking=True,
+                    )
+                    baseline_findings.append(finding)
+                    _emit_trace(
+                        recorder,
+                        "finding",
+                        severity="error",
+                        message=finding.message,
+                        data={"blocking": True, "category": finding.category},
+                    )
             sequence = 1
             for index, setup in enumerate(planned.setup, start=1):
                 phase = f"setup-{index}"
@@ -317,17 +367,23 @@ class RunOrchestrator:
                         _trace_secret(recorder, finding)
                     verification = replace(verification, command=command)
                     sanitized.append(verification)
-                    records = store.record_command(phase, sequence, verification.command)
+                    recorded_command = redact_hidden_output(
+                        verification, reveal_hidden_output=planned.reveal_hidden_output
+                    )
+                    records = store.record_command(phase, sequence, recorded_command)
                     _trace_command_finished(
                         recorder,
                         phase,
-                        verification.command,
+                        recorded_command,
                         records,
                         data={
                             "name": verification.name,
                             "passed": verification.passed,
+                            "meets_expectation": verification.meets_expectation,
                             "required": verification.required,
                             "weight": verification.weight,
+                            "visibility": verification.visibility,
+                            "expected": verification.expected,
                         },
                     )
                     sequence += 1
@@ -339,8 +395,31 @@ class RunOrchestrator:
             )
             _trace_artifact(recorder, verification_record)
 
+            reference = evaluate_reference(
+                manager=manager,
+                verifier=self.verifier,
+                run_id=run_id,
+                reference_ref=planned.reference_ref,
+                steps=planned.verify,
+                default_timeout_seconds=planned.timeout_seconds,
+            )
+            if reference.evaluated:
+                reference_record = store.write_json(
+                    "verify/reference.json",
+                    {
+                        "reference_ref": reference.reference_ref,
+                        "all_passed": reference.all_passed,
+                        "checks": [
+                            _verification_payload(check) for check in reference.checks
+                        ],
+                    },
+                    kind="reference",
+                )
+                _trace_artifact(recorder, reference_record)
+
             findings = (
                 *secret_findings,
+                *baseline_findings,
                 *evaluate_findings(planned.task, diff, verifications, planned.risk_policy),
             )
             findings_record = store.write_json(
@@ -436,6 +515,12 @@ class RunOrchestrator:
             estimated_cost_usd=estimate_cost(planned, duration_ms),
             cost_available=planned.agent.cost is not None,
             task_tags=tuple(planned.task.tags),
+            baseline_evaluated=baseline.evaluated,
+            baseline_valid=baseline.valid if baseline.evaluated else None,
+            baseline_invalid_reason=baseline.invalid_reason,
+            reference_evaluated=reference.evaluated,
+            reference_passed=reference.all_passed if reference.evaluated else None,
+            reference_ref=planned.reference_ref,
         )
         try:
             records_before_report = len(store.records)
@@ -510,7 +595,7 @@ def _status(
         return "failed"
     if agent is None or not agent.succeeded:
         return "failed"
-    if any(result.required and not result.passed for result in verifications):
+    if any(result.required and not result.meets_expectation for result in verifications):
         return "failed"
     if planned.task.expectations.require_diff and not diff.files:
         return "failed"
@@ -565,12 +650,17 @@ def _verification_payload(result: VerificationResult) -> dict[str, object]:
     return {
         "duration_ms": result.command.duration_ms,
         "exit_code": result.command.exit_code,
+        "expected": result.expected,
+        "meets_expectation": result.meets_expectation,
         "name": result.name,
         "passed": result.passed,
         "required": result.required,
         "timed_out": result.command.timed_out,
+        "visibility": result.visibility,
         "weight": result.weight,
     }
+
+
 
 
 def _result_metadata(result: RunResult) -> dict[str, object]:

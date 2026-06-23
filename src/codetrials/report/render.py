@@ -36,12 +36,14 @@ def render_html_report(result: RunResult) -> str:
         "<tr>"
         f"<td>{_escape(item.name)}</td>"
         f"<td>{'required' if item.required else 'optional'}</td>"
+        f"<td>{_escape(item.visibility)}</td>"
         f"<td>{item.weight:g}</td>"
-        f"<td>{'passed' if item.passed else 'failed'}</td>"
+        f"<td>{'passed' if item.passed else 'failed'} (expects {_escape(item.expected)})</td>"
         f"<td>{item.command.duration_ms} ms</td>"
         "</tr>"
         for item in result.verifications
-    ) or '<tr><td colspan="5">No verification steps ran</td></tr>'
+    ) or '<tr><td colspan="6">No verification steps ran</td></tr>'
+    validation_section = _validation_section(result)
     changed_files = "".join(f"<li>{_escape(path)}</li>" for path in result.diff.files)
     if not changed_files:
         changed_files = "<li>No changed files</li>"
@@ -84,9 +86,10 @@ def render_html_report(result: RunResult) -> str:
     <table><thead><tr><th>Verification</th><th>Task</th><th>Scope</th><th>Efficiency</th><th>Artifacts</th></tr></thead>
     <tbody><tr><td>{score.verification_score:.3f}</td><td>{score.task_score:.3f}</td><td>{score.scope_score:.3f}</td><td>{score.efficiency_score:.3f}</td><td>{score.artifact_score:.3f}</td></tr></tbody></table>
   </section>
+  {validation_section}
   <section>
     <h2>Verification</h2>
-    <table><thead><tr><th>Name</th><th>Requirement</th><th>Weight</th><th>Result</th><th>Duration</th></tr></thead><tbody>{verification_rows}</tbody></table>
+    <table><thead><tr><th>Name</th><th>Requirement</th><th>Visibility</th><th>Weight</th><th>Result</th><th>Duration</th></tr></thead><tbody>{verification_rows}</tbody></table>
   </section>
   <section>
     <h2>Findings</h2>
@@ -102,6 +105,32 @@ def render_html_report(result: RunResult) -> str:
 </body>
 </html>
 """
+
+
+def _validation_section(result: RunResult) -> str:
+    if not result.baseline_evaluated and not result.reference_evaluated:
+        return ""
+    rows: list[str] = []
+    if result.baseline_evaluated:
+        verdict = "valid" if result.baseline_valid else "INVALID"
+        detail = _escape(result.baseline_invalid_reason or "expectations met")
+        rows.append(f"<tr><td>Baseline (pre-change)</td><td>{verdict}</td><td>{detail}</td></tr>")
+    rows.append(
+        "<tr><td>Agent attempt</td>"
+        f"<td>{_escape(result.status)}</td>"
+        f"<td>score {result.score.final_score:.2f}</td></tr>"
+    )
+    if result.reference_evaluated:
+        verdict = "passed" if result.reference_passed else "did not pass"
+        rows.append(
+            f"<tr><td>Reference ({_escape(result.reference_ref or '—')})</td>"
+            f"<td>{verdict}</td><td>known-good solution</td></tr>"
+        )
+    return (
+        "<section><h2>Validation</h2>"
+        "<table><thead><tr><th>Stage</th><th>Outcome</th><th>Detail</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table></section>"
+    )
 
 
 def _result_payload(result: RunResult) -> dict[str, object]:
@@ -130,14 +159,25 @@ def _result_payload(result: RunResult) -> dict[str, object]:
         "status": result.status,
         "suite": result.suite_name,
         "task": {"id": result.task_id, "title": result.task_title},
+        "validation": {
+            "baseline_evaluated": result.baseline_evaluated,
+            "baseline_valid": result.baseline_valid,
+            "baseline_invalid_reason": result.baseline_invalid_reason,
+            "reference_evaluated": result.reference_evaluated,
+            "reference_passed": result.reference_passed,
+            "reference_ref": result.reference_ref,
+        },
         "verification": [
             {
                 "duration_ms": item.command.duration_ms,
                 "exit_code": item.command.exit_code,
+                "expected": item.expected,
+                "meets_expectation": item.meets_expectation,
                 "name": item.name,
                 "passed": item.passed,
                 "required": item.required,
                 "timed_out": item.command.timed_out,
+                "visibility": item.visibility,
                 "weight": item.weight,
             }
             for item in result.verifications

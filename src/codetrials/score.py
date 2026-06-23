@@ -52,7 +52,7 @@ def _verification_score(results: tuple[VerificationResult, ...]) -> float:
     total_weight = sum(result.weight for result in results)
     if total_weight == 0:
         return 0.0
-    passed_weight = sum(result.weight for result in results if result.passed)
+    passed_weight = sum(result.weight for result in results if result.meets_expectation)
     return passed_weight / total_weight
 
 
