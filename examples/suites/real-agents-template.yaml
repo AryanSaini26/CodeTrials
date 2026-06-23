@@ -1,0 +1,57 @@
+# Editable AgentScope preset generated from CLI contracts reviewed 2026-06-23.
+# Vendor CLIs change; run each tool's --help and review permissions before use.
+# Codex uses the reviewed stdin wrapper; Claude/Cursor/OpenHands flags are version-caveated in
+# docs/real-agents.md. Re-run `codetrials agent preset all` after upgrading vendor CLIs.
+version: '0.1'
+name: real-agent-comparison
+repo:
+  path: .
+  default_base_ref: HEAD
+defaults:
+  attempts: 3
+  timeout_seconds: 1800
+agents:
+- name: generic
+  adapter: shell
+  command_template: [your-agent, --task-file, '{task_file}']
+  pass_env: []
+- name: codex
+  adapter: shell
+  command_template:
+  - python
+  - -m
+  - codetrials.agents.stdin_prompt
+  - '{prompt_file}'
+  - --
+  - codex
+  - exec
+  - --ephemeral
+  - --sandbox
+  - workspace-write
+  - '-'
+  pass_env: [CODEX_API_KEY]
+- name: claude
+  adapter: shell
+  command_template: [claude, -p, 'Read and follow the task instructions in {prompt_file}']
+  pass_env: [ANTHROPIC_API_KEY]
+- name: cursor
+  adapter: shell
+  command_template: [cursor-agent, -p, --force, --output-format, text, 'Read and follow the task instructions in {prompt_file}']
+  pass_env: [CURSOR_API_KEY]
+- name: openhands
+  adapter: shell
+  command_template: [openhands, --headless, --file, '{prompt_file}']
+  pass_env: [LLM_API_KEY, LLM_MODEL, LLM_BASE_URL]
+tasks:
+- id: edit-me
+  title: Replace with a repository task
+  prompt: Describe the change the agents should implement.
+  tags: [bugfix]
+  allowed_globs: [src/**, tests/**]
+  verify:
+  - name: tests
+    command: [uv, run, pytest]
+    required: true
+  expectations:
+    max_files_changed: 8
+    max_lines_changed: 300

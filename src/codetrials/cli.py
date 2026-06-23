@@ -7,6 +7,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from codetrials.agents import preset_names, render_preset
 from codetrials.analysis import analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
@@ -21,7 +22,9 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 list_app = typer.Typer(help="List historical CodeTrials records.")
+agent_app = typer.Typer(help="Inspect and generate agent configuration.")
 app.add_typer(list_app, name="list")
+app.add_typer(agent_app, name="agent")
 console = Console()
 error_console = Console(stderr=True)
 
@@ -416,6 +419,30 @@ def trust_profiles(
     for item in trust.recommendations:
         recommendation_table.add_row(item.tag, item.agent_name or "—", item.verdict)
     console.print(recommendation_table)
+
+
+@agent_app.command("preset")
+def agent_preset(
+    name: Annotated[str, typer.Argument(help="Preset name or all")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write YAML to this path instead of stdout."),
+    ] = None,
+) -> None:
+    """Generate editable YAML for a reviewed shell-agent CLI contract."""
+    try:
+        content = render_preset(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot generate preset[/bold red]\n{error}")
+        error_console.print(f"Available: {', '.join((*preset_names(), 'all'))}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(content, nl=False)
+        return
+    destination = out.resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content, encoding="utf-8")
+    console.print(f"Wrote preset: {destination}")
 
 
 def _history_repository() -> RunRepository:

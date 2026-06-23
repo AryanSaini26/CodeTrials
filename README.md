@@ -143,7 +143,7 @@ Suite YAML → Planner → Git worktree per agent/task/attempt
 ## Documentation
 
 - [GitHub Actions integration](docs/ci.md)
-- [Agent command presets](docs/agent-presets.md)
+- [Real agent presets](docs/real-agents.md)
 - [Architecture](docs/architecture.md)
 - [Scoring and ranking](docs/scoring.md)
 - [Security model](docs/security.md)
