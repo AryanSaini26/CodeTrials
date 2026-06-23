@@ -445,6 +445,53 @@ def trace_verify(
     raise typer.Exit(code=1)
 
 
+@app.command("differential")
+def differential(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Show differential probe results comparing the agent to the reference."""
+    import json
+
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+        path = Path(run.artifact_directory) / "verify" / "differential.json"
+        if not path.is_file():
+            raise ValueError(
+                f"no differential results for {run.run_id}; "
+                "the task needs a reference_ref and differential probes"
+            )
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show differential[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"Differential · {run.agent_name} / {run.task_id}")
+    for column in ("Probe", "Visibility", "Result", "Diverged fields"):
+        table.add_column(column)
+    for probe in payload.get("probes", []):
+        diverged = probe.get("diverged")
+        result = "[red]diverged[/red]" if diverged else "[green]matches[/green]"
+        table.add_row(
+            str(probe.get("name")),
+            str(probe.get("visibility")),
+            result,
+            ", ".join(probe.get("divergence_fields", [])) or "—",
+        )
+    console.print(table)
+    console.print(
+        f"Reference: {payload.get('reference_ref')} · "
+        f"divergences: {payload.get('divergence_count', 0)} "
+        f"(hidden: {payload.get('hidden_divergence_count', 0)})"
+    )
+
+
 @app.command("compare")
 def compare_agents(
     identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",

@@ -154,6 +154,47 @@ class ExpectationsConfig(StrictModel):
     require_diff: bool = True
 
 
+class ProbeConfig(StrictModel):
+    name: str
+    command: Command
+    compare_stdout: bool = True
+    compare_stderr: bool = False
+    compare_exit_code: bool = True
+    normalize_stdout: bool = False
+    timeout_seconds: PositiveInt | None = None
+    visibility: Literal["public", "hidden"] = "public"
+
+    _command_is_non_empty = field_validator("command")(_validate_command)
+
+    @field_validator("name")
+    @classmethod
+    def name_is_non_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("probe name must not be empty")
+        return value
+
+    @model_validator(mode="after")
+    def something_is_compared(self) -> Self:
+        if not (self.compare_stdout or self.compare_stderr or self.compare_exit_code):
+            raise ValueError(
+                f"probe {self.name!r} must compare stdout, stderr, or exit code"
+            )
+        return self
+
+
+def _empty_probes() -> list[ProbeConfig]:
+    return []
+
+
+class DifferentialConfig(StrictModel):
+    probes: list[ProbeConfig] = Field(default_factory=_empty_probes)
+
+    @model_validator(mode="after")
+    def probe_names_are_unique(self) -> Self:
+        _ensure_unique([probe.name for probe in self.probes], "differential probe name")
+        return self
+
+
 class TaskConfig(StrictModel):
     id: str
     title: str
@@ -168,6 +209,7 @@ class TaskConfig(StrictModel):
     setup: list[Command] = Field(default_factory=_empty_commands)
     baseline_verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
     verify: list[VerificationConfig] = Field(default_factory=_empty_verifications)
+    differential: DifferentialConfig | None = None
     expectations: ExpectationsConfig = Field(default_factory=ExpectationsConfig)
 
     @field_validator("setup")
@@ -202,6 +244,12 @@ class TaskConfig(StrictModel):
         )
         if self.reference_ref is not None and not self.reference_ref.strip():
             raise ValueError("reference_ref must not be empty")
+        if (
+            self.differential is not None
+            and self.differential.probes
+            and self.reference_ref is None
+        ):
+            raise ValueError("differential probes require a reference_ref")
         return self
 
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from codetrials.schemas import AgentConfig, SuiteConfig, TaskConfig, VerificationConfig
-from codetrials.schemas.suite import Command, RiskPolicyConfig
+from codetrials.schemas.suite import Command, ProbeConfig, RiskPolicyConfig
 
 
 class PlanningError(ValueError):
@@ -27,6 +27,7 @@ class PlannedRun:
     baseline_verify: tuple[VerificationConfig, ...] = ()
     reference_ref: str | None = None
     reveal_hidden_output: bool = False
+    differential_probes: tuple[ProbeConfig, ...] = ()
 
 
 def build_plan(
@@ -61,6 +62,9 @@ def build_plan(
             baseline_verify=tuple(task.baseline_verify),
             reference_ref=task.reference_ref,
             reveal_hidden_output=suite.reporting.reveal_hidden_output,
+            differential_probes=(
+                tuple(task.differential.probes) if task.differential else ()
+            ),
         )
         for agent in agents
         for task in suite.tasks

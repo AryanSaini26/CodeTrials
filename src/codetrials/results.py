@@ -66,6 +66,9 @@ class RunResult:
     reference_passed: bool | None = None
     reference_ref: str | None = None
     sandbox: str = "worktree"
+    differential_evaluated: bool = False
+    differential_divergence_count: int = 0
+    differential_hidden_divergence_count: int = 0
 
 
 @dataclass(frozen=True, slots=True)

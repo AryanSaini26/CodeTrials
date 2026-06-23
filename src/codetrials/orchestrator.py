@@ -15,6 +15,7 @@ from codetrials.db import RunRepository
 from codetrials.db.models import SuiteRunRecord
 from codetrials.git import WorktreeManager, discover_repository
 from codetrials.git.diff import DiffResult, capture_diff
+from codetrials.oracle import DifferentialResult, evaluate_differential
 from codetrials.orchestrator_parallel import execute_runs
 from codetrials.planner import PlannedRun
 from codetrials.report import write_reports, write_suite_reports
@@ -251,7 +252,11 @@ class RunOrchestrator:
         reference = ReferenceEvaluation(
             evaluated=False, all_passed=False, reference_ref=planned.reference_ref, checks=()
         )
+        differential = DifferentialResult(
+            evaluated=False, reference_ref=planned.reference_ref, probes=()
+        )
         baseline_findings: list[Finding] = []
+        differential_findings: list[Finding] = []
 
         try:
             worktree = manager.create(run_id, repository.base_commit)
@@ -448,12 +453,53 @@ class RunOrchestrator:
                 )
                 _trace_artifact(recorder, reference_record)
 
+            differential = evaluate_differential(
+                manager=manager,
+                runner=self.runner,
+                run_id=run_id,
+                reference_ref=planned.reference_ref,
+                agent_worktree=worktree,
+                probes=planned.differential_probes,
+                default_timeout_seconds=planned.timeout_seconds,
+                reveal_hidden_output=planned.reveal_hidden_output,
+            )
+            if differential.evaluated:
+                differential_record = store.write_json(
+                    "verify/differential.json",
+                    _differential_payload(differential),
+                    kind="differential",
+                )
+                _trace_artifact(recorder, differential_record)
+                blocking = "reference_divergence" in set(planned.risk_policy.block_on)
+                for probe in differential.probes:
+                    if not probe.diverged:
+                        continue
+                    label = probe.name if not probe.hidden else "a hidden probe"
+                    finding = Finding(
+                        category="reference_divergence",
+                        severity="medium",
+                        message=(
+                            f"Agent behaviour diverges from the reference solution "
+                            f"on {label} ({', '.join(probe.divergence_fields)})."
+                        ),
+                        blocking=blocking,
+                    )
+                    differential_findings.append(finding)
+                    _emit_trace(
+                        recorder,
+                        "finding",
+                        severity="warning",
+                        message=finding.message,
+                        data={"category": finding.category, "probe": label},
+                    )
+
             command_argvs = [result.argv for result in setup_results]
             if agent_result is not None:
                 command_argvs.append(agent_result.argv)
             findings = (
                 *secret_findings,
                 *baseline_findings,
+                *differential_findings,
                 *detect_dangerous_commands(command_argvs, planned.risk_policy),
                 *evaluate_findings(planned.task, diff, verifications, planned.risk_policy),
             )
@@ -557,6 +603,9 @@ class RunOrchestrator:
             reference_passed=reference.all_passed if reference.evaluated else None,
             reference_ref=planned.reference_ref,
             sandbox=self._sandbox.kind,
+            differential_evaluated=differential.evaluated,
+            differential_divergence_count=differential.divergence_count,
+            differential_hidden_divergence_count=differential.hidden_divergence_count,
         )
         try:
             records_before_report = len(store.records)
@@ -679,6 +728,28 @@ def _diff_payload(diff: DiffResult) -> dict[str, object]:
         "files_changed": diff.files_changed,
         "lines_added": diff.lines_added,
         "lines_deleted": diff.lines_deleted,
+    }
+
+
+def _differential_payload(result: DifferentialResult) -> dict[str, object]:
+    return {
+        "reference_ref": result.reference_ref,
+        "divergence_count": result.divergence_count,
+        "hidden_divergence_count": result.hidden_divergence_count,
+        "probes": [
+            {
+                "name": probe.name if not probe.hidden else "[hidden]",
+                "visibility": probe.visibility,
+                "diverged": probe.diverged,
+                "divergence_fields": list(probe.divergence_fields),
+                "reference_exit_code": probe.reference_exit_code,
+                "agent_exit_code": probe.agent_exit_code,
+                "reference_sha256": probe.reference_sha256,
+                "agent_sha256": probe.agent_sha256,
+                "preview": probe.public_preview,
+            }
+            for probe in result.probes
+        ],
     }
 
 

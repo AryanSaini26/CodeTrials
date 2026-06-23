@@ -109,7 +109,11 @@ def render_html_report(result: RunResult) -> str:
 
 
 def _validation_section(result: RunResult) -> str:
-    if not result.baseline_evaluated and not result.reference_evaluated:
+    if (
+        not result.baseline_evaluated
+        and not result.reference_evaluated
+        and not result.differential_evaluated
+    ):
         return ""
     rows: list[str] = []
     if result.baseline_evaluated:
@@ -126,6 +130,14 @@ def _validation_section(result: RunResult) -> str:
         rows.append(
             f"<tr><td>Reference ({_escape(result.reference_ref or '—')})</td>"
             f"<td>{verdict}</td><td>known-good solution</td></tr>"
+        )
+    if result.differential_evaluated:
+        diverged = result.differential_divergence_count
+        verdict = "matches reference" if diverged == 0 else f"{diverged} divergence(s)"
+        rows.append(
+            "<tr><td>Differential probes</td>"
+            f"<td>{_escape(verdict)}</td>"
+            f"<td>{result.differential_hidden_divergence_count} hidden divergence(s)</td></tr>"
         )
     return (
         "<section><h2>Validation</h2>"
@@ -168,6 +180,9 @@ def _result_payload(result: RunResult) -> dict[str, object]:
             "reference_evaluated": result.reference_evaluated,
             "reference_passed": result.reference_passed,
             "reference_ref": result.reference_ref,
+            "differential_evaluated": result.differential_evaluated,
+            "differential_divergence_count": result.differential_divergence_count,
+            "differential_hidden_divergence_count": result.differential_hidden_divergence_count,
         },
         "verification": [
             {
