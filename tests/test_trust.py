@@ -17,7 +17,7 @@ runner = CliRunner()
 
 
 def test_trust_profiles_apply_thresholds_and_recommend_by_tag(tmp_path: Path) -> None:
-    history = _trust_history(tmp_path)
+    history = trust_history(tmp_path)
 
     trust = analyze_trust(history, "suite-trust")
     profiles = {(item.agent_name, item.tag): item for item in trust.profiles}
@@ -49,7 +49,7 @@ def test_trust_cli_supports_latest_and_agent_filter(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = create_repository(tmp_path / "repo")
-    _trust_history(root)
+    trust_history(root)
     monkeypatch.chdir(root)
 
     result = runner.invoke(app, ["trust", "latest", "--agent", "good"])
@@ -62,7 +62,7 @@ def test_trust_cli_supports_latest_and_agent_filter(
     assert "Recommended agent by task type" in output
 
 
-def _trust_history(root: Path) -> RunRepository:
+def trust_history(root: Path) -> RunRepository:
     history = RunRepository(root)
     history.insert_suite_run(
         SuiteRunRecord(

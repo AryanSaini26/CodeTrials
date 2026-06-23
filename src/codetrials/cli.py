@@ -12,6 +12,7 @@ from codetrials.analysis import analyze_trust, compare_suite
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
 from codetrials.git.repo import GitError, run_git
+from codetrials.integrations import build_github_comment, write_github_comment
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
@@ -443,6 +444,39 @@ def agent_preset(
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(content, encoding="utf-8")
     console.print(f"Wrote preset: {destination}")
+
+
+@app.command("github-comment")
+def github_comment(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Destination Markdown file."),
+    ] = Path("github-comment.md"),
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Replace an existing output file."),
+    ] = False,
+) -> None:
+    """Generate PR-ready Markdown without calling the GitHub API."""
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        destination = write_github_comment(
+            out,
+            build_github_comment(history, suite.id),
+            force=force,
+        )
+    except (GitError, ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot export GitHub comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote GitHub comment: {destination}")
 
 
 def _history_repository() -> RunRepository:
