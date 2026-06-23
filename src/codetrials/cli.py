@@ -18,6 +18,12 @@ from codetrials.integrations import (
     write_github_actions,
     write_github_comment,
 )
+from codetrials.mining import (
+    GitHistoryError,
+    generate_suite,
+    mine_commits,
+    render_suite_yaml,
+)
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.planner import PlanningError, build_plan
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
@@ -533,10 +539,80 @@ def export_suite(
 
 
 def _history_repository() -> RunRepository:
+    return RunRepository(_repo_root())
+
+
+def _repo_root() -> Path:
     root_result = run_git(Path.cwd(), "rev-parse", "--show-toplevel")
     if root_result.returncode != 0:
         raise GitError("command must be run inside a Git repository")
-    return RunRepository(Path(root_result.stdout.strip()))
+    return Path(root_result.stdout.strip())
+
+
+@app.command("generate-suite")
+def generate_suite_command(
+    from_git: Annotated[
+        bool,
+        typer.Option("--from-git", help="Mine candidate tasks from recent history."),
+    ] = False,
+    from_commits: Annotated[
+        str | None,
+        typer.Option("--from-commits", help="Mine a commit range, e.g. main~50..main."),
+    ] = None,
+    since: Annotated[
+        str,
+        typer.Option("--since", help="History window when using --from-git (e.g. 90d)."),
+    ] = "90d",
+    limit: Annotated[
+        int,
+        typer.Option("--limit", min=1, max=200, help="Maximum candidate tasks."),
+    ] = 20,
+    name: Annotated[
+        str,
+        typer.Option("--name", help="Generated suite name."),
+    ] = "mined-history-suite",
+    repo_path: Annotated[
+        str,
+        typer.Option("--repo-path", help="Repo path recorded in the suite (relative to --out)."),
+    ] = "..",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write YAML here instead of stdout."),
+    ] = None,
+) -> None:
+    """Generate a candidate task suite from real Git history."""
+    if not from_git and from_commits is None:
+        error_console.print(
+            "[bold red]Cannot generate suite[/bold red]\nPass --from-git or --from-commits."
+        )
+        raise typer.Exit(code=2)
+    try:
+        commits = mine_commits(
+            _repo_root(),
+            since=since if from_git else None,
+            commit_range=from_commits,
+            limit=limit,
+        )
+        suite = generate_suite(commits, name=name, repo_path=repo_path)
+    except GitHistoryError as error:
+        error_console.print(f"[bold red]Cannot generate suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not suite.tasks:
+        error_console.print(
+            "[bold yellow]No suitable commits found[/bold yellow]\n"
+            "Try a wider --since window or a larger commit range."
+        )
+        raise typer.Exit(code=1)
+    content = render_suite_yaml(suite)
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        destination = out.resolve()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content, encoding="utf-8")
+        console.print(f"Wrote {len(suite.tasks)} candidate task(s): {destination}")
+    if suite.skipped:
+        console.print(f"Skipped {len(suite.skipped)} commit(s) as unsuitable.")
 
 
 @app.command("dashboard")
