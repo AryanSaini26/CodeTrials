@@ -1,6 +1,8 @@
 """Structured, redacted execution traces."""
 
 from codetrials.trace.events import EventType, JsonValue, TraceEvent
+from codetrials.trace.export_chrome import to_chrome_trace
+from codetrials.trace.export_otlp import to_otlp
 from codetrials.trace.integrity import (
     TraceSummary,
     TraceVerification,
@@ -29,5 +31,7 @@ __all__ = [
     "format_elapsed",
     "parse_trace",
     "summarize_trace",
+    "to_chrome_trace",
+    "to_otlp",
     "verify_trace",
 ]

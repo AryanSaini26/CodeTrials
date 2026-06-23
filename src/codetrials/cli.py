@@ -49,6 +49,8 @@ from codetrials.trace import (
     build_timeline,
     format_elapsed,
     parse_trace,
+    to_chrome_trace,
+    to_otlp,
     verify_trace,
 )
 
@@ -416,6 +418,61 @@ def _render_timeline(identifier: str, *, heading: str) -> None:
         for path in artifact_paths:
             console.print(f"  {path}", soft_wrap=True)
     console.print(f"Trace: {trace_path}")
+
+
+@trace_app.command("export")
+def trace_export(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+    fmt: Annotated[
+        str,
+        typer.Option("--format", help="jsonl, otlp-json, or chrome-trace."),
+    ] = "jsonl",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write here instead of stdout."),
+    ] = None,
+) -> None:
+    """Export a trace as JSONL, OTLP JSON, or a Chrome trace file."""
+    import json
+
+    if fmt not in ("jsonl", "otlp-json", "chrome-trace"):
+        error_console.print(
+            f"[bold red]Cannot export trace[/bold red]\n"
+            f"unknown format {fmt!r}; use jsonl, otlp-json, or chrome-trace"
+        )
+        raise typer.Exit(code=2)
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+        trace_path = Path(run.artifact_directory) / "trace.jsonl"
+        try:
+            events = parse_trace(trace_path)
+        except TraceParseError as error:
+            raise ValueError(f"trace unavailable for {run.run_id}") from error
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    if fmt == "jsonl":
+        content = trace_path.read_text(encoding="utf-8")
+    elif fmt == "otlp-json":
+        content = json.dumps(to_otlp(events), indent=2) + "\n"
+    else:
+        content = json.dumps(to_chrome_trace(events), indent=2) + "\n"
+
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        destination = out.resolve()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content, encoding="utf-8")
+        console.print(f"Wrote {fmt} trace: {destination}")
 
 
 @trace_app.command("verify")
