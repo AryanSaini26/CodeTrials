@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from click import unstyle
 from typer.testing import CliRunner
 
 from codetrials.cli import app
@@ -22,8 +23,9 @@ def test_help_lists_validate_command() -> None:
 
     run_help = runner.invoke(app, ["run", "--help"])
     assert run_help.exit_code == 0
-    assert "--trace" in run_help.stdout
-    assert "--no-trace" in run_help.stdout
+    help_text = unstyle(run_help.stdout)
+    assert "--trace" in help_text
+    assert "--no-trace" in help_text
 
 
 def test_validate_accepts_valid_suite() -> None:
