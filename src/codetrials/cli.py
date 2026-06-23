@@ -36,7 +36,13 @@ from codetrials.policy import (
 from codetrials.runtime import CommandRunner
 from codetrials.sandbox import Sandbox, create_sandbox
 from codetrials.schemas import SandboxConfig, SuiteConfig
-from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
+from codetrials.trace import (
+    TraceParseError,
+    build_timeline,
+    format_elapsed,
+    parse_trace,
+    verify_trace,
+)
 
 app = typer.Typer(
     name="codetrials",
@@ -46,6 +52,7 @@ app = typer.Typer(
 list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
 policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
+trace_app = typer.Typer(help="Inspect and verify execution traces.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -53,6 +60,7 @@ init_app = typer.Typer(
 app.add_typer(list_app, name="list")
 app.add_typer(agent_app, name="agent")
 app.add_typer(policy_app, name="policy")
+app.add_typer(trace_app, name="trace")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -329,6 +337,36 @@ def timeline(
         for path in artifact_paths:
             console.print(f"  {path}", soft_wrap=True)
     console.print(f"Trace: {trace_path}")
+
+
+@trace_app.command("verify")
+def trace_verify(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Verify a trace against the hash recorded in its run manifest."""
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot verify trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    verification = verify_trace(Path(run.artifact_directory))
+    console.print(f"Run: {run.run_id}")
+    console.print(f"Events: {verification.event_count}")
+    console.print(f"Computed sha256: {verification.computed_sha256 or '—'}")
+    console.print(f"Recorded sha256: {verification.expected_sha256 or '—'}")
+    if verification.ok:
+        console.print(f"[bold green]OK[/bold green] · {verification.reason}")
+        return
+    error_console.print(f"[bold red]FAILED[/bold red] · {verification.reason}")
+    raise typer.Exit(code=1)
 
 
 @app.command("compare")
