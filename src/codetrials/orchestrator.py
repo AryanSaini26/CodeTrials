@@ -34,6 +34,7 @@ from codetrials.risk import (
 from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.sandbox import Sandbox, WorktreeSandbox
 from codetrials.score import calculate_score
+from codetrials.security import analyze_diff
 from codetrials.storage import ArtifactRecord, ArtifactStore
 from codetrials.trace import EventType, TraceRecorder
 from codetrials.trace.events import Severity as TraceSeverity
@@ -496,10 +497,20 @@ class RunOrchestrator:
             command_argvs = [result.argv for result in setup_results]
             if agent_result is not None:
                 command_argvs.append(agent_result.argv)
+            code_findings = [
+                Finding(
+                    category="insecure_code",
+                    severity=item.severity,  # type: ignore[arg-type]
+                    message=f"{item.message} ({item.rule_id} in {item.file})",
+                    file_path=item.file,
+                )
+                for item in analyze_diff(diff.patch)
+            ]
             findings = (
                 *secret_findings,
                 *baseline_findings,
                 *differential_findings,
+                *code_findings,
                 *detect_dangerous_commands(command_argvs, planned.risk_policy),
                 *evaluate_findings(planned.task, diff, verifications, planned.risk_policy),
             )

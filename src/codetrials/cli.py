@@ -66,6 +66,7 @@ policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
+security_app = typer.Typer(help="Analyze agent changes for insecure code.")
 evidence_app = typer.Typer(help="Build and verify tamper-evident evidence bundles.")
 provenance_app = typer.Typer(help="Verify run provenance and evidence.")
 init_app = typer.Typer(
@@ -78,6 +79,7 @@ app.add_typer(policy_app, name="policy")
 app.add_typer(trace_app, name="trace")
 app.add_typer(oracle_app, name="oracle")
 app.add_typer(pack_app, name="pack")
+app.add_typer(security_app, name="security")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(init_app, name="init")
@@ -1105,6 +1107,68 @@ def _uuid_run_id() -> str:
     import uuid
 
     return uuid.uuid4().hex[:12]
+
+
+@security_app.command("analyze")
+def security_analyze(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+    tool: Annotated[
+        list[str] | None,
+        typer.Option("--tool", help="Run a specific optional tool; repeatable."),
+    ] = None,
+    all_installed: Annotated[
+        bool,
+        typer.Option("--all-installed", help="Run every installed optional tool."),
+    ] = False,
+) -> None:
+    """Scan an agent run's diff for insecure code patterns."""
+    from codetrials.security import (
+        SecurityReport,
+        analyze_run_directory,
+        installed_tools,
+        run_tool,
+        write_report,
+    )
+
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot analyze security[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    run_dir = Path(run.artifact_directory)
+    findings = analyze_run_directory(run_dir)
+    requested = list(tool or [])
+    if all_installed:
+        requested = list(installed_tools())
+    tools_run: list[str] = []
+    for name in requested:
+        result = run_tool(name, history.repo_root)
+        if result.available:
+            tools_run.append(name)
+            console.print(f"Tool {name}: exit {result.exit_code} · {result.summary}")
+        else:
+            console.print(f"Tool {name}: {result.summary} (skipped)")
+    report = SecurityReport(findings=findings, tools_run=tuple(tools_run))
+    if run_dir.is_dir():
+        write_report(run_dir, report)
+
+    table = Table(title=f"Security analysis · {run.agent_name} / {run.task_id}")
+    for column in ("Severity", "Category", "File", "Rule"):
+        table.add_column(column)
+    for finding in findings:
+        table.add_row(finding.severity, finding.category, finding.file, finding.rule_id)
+    console.print(table)
+    by_severity = report.by_severity()
+    summary = ", ".join(f"{count} {sev}" for sev, count in sorted(by_severity.items()))
+    console.print(f"{report.count} finding(s){': ' + summary if summary else ''}")
 
 
 def _resolve_suite_run_id(identifier: str) -> tuple[RunRepository, str]:
