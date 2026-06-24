@@ -88,6 +88,8 @@ adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
 ingest_app = typer.Typer(help="Ingest agent work produced outside CodeTrials.")
 slack_app = typer.Typer(help="Inspect and risk-scan Slack thread exports.")
+suite_app = typer.Typer(help="Audit, grade, and repair benchmark suites.")
+leakage_app = typer.Typer(help="Scan suites for benchmark leakage.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -114,6 +116,8 @@ app.add_typer(adapter_app, name="adapter")
 app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(slack_app, name="slack")
+app.add_typer(suite_app, name="suite")
+app.add_typer(leakage_app, name="leakage")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1564,6 +1568,133 @@ def ingest_list_command() -> None:
             item.created_at,
         )
     console.print(table)
+
+
+_GRADE_STYLE = {
+    "gold": "[yellow]gold[/yellow]",
+    "silver": "silver",
+    "bronze": "[dim]bronze[/dim]",
+    "rejected": "[red]rejected[/red]",
+}
+
+
+@suite_app.command("audit")
+def suite_audit(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Suite YAML."),
+    ],
+) -> None:
+    """Audit a suite's tasks and report quality findings."""
+    from codetrials.audit import audit_suite
+
+    try:
+        suite = load_suite(suite_path)
+        report = audit_suite(suite)
+    except (ConfigError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot audit suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Suite audit · {report.suite_name}")
+    for column in ("Task", "Grade", "Findings"):
+        table.add_column(column)
+    for task in report.tasks:
+        detail = "; ".join(f"{f.severity}:{f.code}" for f in task.findings) or "—"
+        table.add_row(task.task_id, _GRADE_STYLE.get(task.grade, task.grade), detail)
+    console.print(table)
+    counts = report.grade_counts()
+    console.print(
+        "gold={gold} silver={silver} bronze={bronze} rejected={rejected}".format(
+            gold=counts.get("gold", 0),
+            silver=counts.get("silver", 0),
+            bronze=counts.get("bronze", 0),
+            rejected=counts.get("rejected", 0),
+        )
+    )
+
+
+@suite_app.command("grade")
+def suite_grade(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Suite YAML."),
+    ],
+) -> None:
+    """Print the grade of each task (gold/silver/bronze/rejected)."""
+    from codetrials.audit import audit_suite
+
+    try:
+        report = audit_suite(load_suite(suite_path))
+    except (ConfigError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot grade suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for task in report.tasks:
+        console.print(f"{task.task_id}: {task.grade}")
+
+
+@suite_app.command("repair")
+def suite_repair(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Suite YAML."),
+    ],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the repaired suite here instead of stdout."),
+    ] = None,
+) -> None:
+    """Drop rejected tasks and tag untagged ones, writing a repaired suite."""
+    import yaml
+
+    from codetrials.audit import audit_suite, repair_suite_document
+
+    try:
+        suite = load_suite(suite_path)
+        report = audit_suite(suite)
+        document = yaml.safe_load(suite_path.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            raise ValueError("suite file is not a mapping")
+        repaired = repair_suite_document(cast("dict[str, object]", document), report.rejected)
+    except (ConfigError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot repair suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    content = yaml.safe_dump(repaired, sort_keys=False, default_flow_style=False, width=100)
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        out.resolve().write_text(content, encoding="utf-8")
+        console.print(f"Repaired suite ({len(report.rejected)} dropped): {out.resolve()}")
+
+
+@leakage_app.command("scan")
+def leakage_scan(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Suite YAML."),
+    ],
+    fail_on_leak: Annotated[
+        bool,
+        typer.Option("--fail-on-leak", help="Exit non-zero if any leakage is found."),
+    ] = False,
+) -> None:
+    """Scan a suite for solution/hidden-test leakage in prompts."""
+    from codetrials.audit import scan_leakage
+
+    try:
+        hits = scan_leakage(load_suite(suite_path))
+    except (ConfigError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot scan suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not hits:
+        console.print("[green]No leakage detected.[/green]")
+        return
+    table = Table(title="Benchmark leakage")
+    for column in ("Task", "Category", "Evidence"):
+        table.add_column(column)
+    for hit in hits:
+        table.add_row(hit.task_id, hit.category, hit.evidence)
+    console.print(table)
+    if fail_on_leak:
+        raise typer.Exit(code=1)
 
 
 @app.command("self-test")
