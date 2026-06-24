@@ -100,6 +100,7 @@ cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
 demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
 approvals_app = typer.Typer(help="Review and resolve approvals for risky changes.")
+rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -136,6 +137,7 @@ app.add_typer(cloud_app, name="cloud")
 app.add_typer(github_app_app, name="github-app")
 app.add_typer(demo_app, name="demo")
 app.add_typer(approvals_app, name="approvals")
+app.add_typer(rollout_app, name="rollout")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2438,6 +2440,30 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@rollout_app.command("plan")
+def rollout_plan(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Generate a conservative agent-rollout plan from a suite run."""
+    from codetrials.rollout import build_rollout_plan
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        plan = build_rollout_plan(history, suite.id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build rollout plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"[bold]Rollout plan · {plan.suite_name}[/bold]")
+    console.print(plan.render())
 
 
 @app.command("regression")
