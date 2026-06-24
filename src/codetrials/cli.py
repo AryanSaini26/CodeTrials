@@ -1362,6 +1362,70 @@ def regression_compare(
         raise typer.Exit(code=1)
 
 
+def _benchmark_report_data(identifier: str) -> Any:
+    from codetrials.benchmark import build_benchmark_report
+
+    history = _history_repository()
+    suite = (
+        history.get_latest_suite_run()
+        if identifier == "latest"
+        else history.get_suite_run(identifier)
+    )
+    if suite is None:
+        raise ValueError("no matching suite run found")
+    return build_benchmark_report(history, suite.id)
+
+
+@benchmark_app.command("report")
+def benchmark_report(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write Markdown here instead of stdout."),
+    ] = None,
+) -> None:
+    """Generate a publishable Markdown benchmark report for a suite run."""
+    from codetrials.benchmark import render_markdown
+
+    try:
+        data = _benchmark_report_data(identifier)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    markdown = render_markdown(data)
+    if out is None:
+        typer.echo(markdown)
+    else:
+        out.resolve().write_text(markdown + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark report: {out.resolve()}")
+
+
+@benchmark_app.command("data")
+def benchmark_data(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write JSON here instead of stdout."),
+    ] = None,
+) -> None:
+    """Emit the benchmark report as JSON for downstream tooling."""
+    import json
+
+    from codetrials.benchmark import report_to_dict
+
+    try:
+        data = _benchmark_report_data(identifier)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build report data[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    payload = json.dumps(report_to_dict(data), indent=2)
+    if out is None:
+        typer.echo(payload)
+    else:
+        out.resolve().write_text(payload + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark data: {out.resolve()}")
+
+
 @benchmark_app.command("register")
 def benchmark_register(
     name: Annotated[str, typer.Argument(help="Benchmark name.")],
