@@ -99,6 +99,7 @@ telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
 demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
+approvals_app = typer.Typer(help="Review and resolve approvals for risky changes.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -134,6 +135,7 @@ app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(cloud_app, name="cloud")
 app.add_typer(github_app_app, name="github-app")
 app.add_typer(demo_app, name="demo")
+app.add_typer(approvals_app, name="approvals")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2074,6 +2076,96 @@ def github_app_dev(
 
     console.print(f"GitHub App dev receiver on http://{host}:{port}/webhook")
     uvicorn.run(create_webhook_app(webhook_secret), host=host, port=port, log_level="warning")
+
+
+@approvals_app.command("list")
+def approvals_list(
+    pending: Annotated[
+        bool, typer.Option("--pending", help="Show only pending approvals."),
+    ] = False,
+) -> None:
+    """List approval requests."""
+    from codetrials.approvals import ApprovalStore
+
+    try:
+        store = ApprovalStore(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list approvals[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    approvals = store.list_approvals(status="pending" if pending else None)
+    if not approvals:
+        console.print("No approvals.")
+        return
+    table = Table(title="Approvals")
+    for column in ("ID", "Status", "Agent", "Rule", "Recommended", "Created"):
+        table.add_column(column)
+    for item in approvals:
+        table.add_row(
+            item.id,
+            item.status,
+            item.agent or "—",
+            item.policy_rule or "—",
+            item.recommended_decision or "—",
+            item.created_at,
+        )
+    console.print(table)
+
+
+@approvals_app.command("show")
+def approvals_show(
+    approval_id: Annotated[str, typer.Argument(help="Approval ID.")],
+) -> None:
+    """Show one approval request in detail."""
+    from codetrials.approvals import ApprovalStore
+
+    try:
+        item = ApprovalStore(_repo_root()).get(approval_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show approval[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if item is None:
+        error_console.print(f"[bold red]No approval[/bold red]\n{approval_id} not found.")
+        raise typer.Exit(code=1)
+    console.print(f"[bold]{item.id}[/bold] · {item.status}")
+    console.print(f"Agent: {item.agent or '—'} · Source: {item.source or '—'}")
+    console.print(f"PR: {item.pr or '—'} · files changed: {item.files_changed}")
+    console.print(f"Policy rule: {item.policy_rule or '—'}")
+    console.print(f"Hidden status: {item.hidden_status or '—'}")
+    console.print(f"Risk findings: {item.risk_findings or '—'}")
+    console.print(f"Recommended: {item.recommended_decision or '—'}")
+    if item.reason:
+        console.print(f"Resolution reason: {item.reason}")
+
+
+def _resolve_approval(approval_id: str, status: str, reason: str) -> None:
+    from codetrials.approvals import ApprovalStatus, ApprovalStore
+
+    try:
+        resolved = ApprovalStore(_repo_root()).resolve(
+            approval_id, status=cast("ApprovalStatus", status), reason=reason
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot resolve approval[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Approval {resolved.id} is now [bold]{resolved.status}[/bold].")
+
+
+@approvals_app.command("approve")
+def approvals_approve(
+    approval_id: Annotated[str, typer.Argument(help="Approval ID.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why you approved.")],
+) -> None:
+    """Approve a pending request."""
+    _resolve_approval(approval_id, "approved", reason)
+
+
+@approvals_app.command("reject")
+def approvals_reject(
+    approval_id: Annotated[str, typer.Argument(help="Approval ID.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why you rejected.")],
+) -> None:
+    """Reject a pending request."""
+    _resolve_approval(approval_id, "rejected", reason)
 
 
 @app.command("onboarding")
