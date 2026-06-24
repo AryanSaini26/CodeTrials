@@ -9,6 +9,7 @@ import yaml
 
 from codetrials.mining.git_history import KEYWORD_TAGS
 from codetrials.mining.models import CommitCandidate, GeneratedSuite, GeneratedTask
+from codetrials.mining.quality import assess_commit_quality, meets_quality
 
 _SLUG_PATTERN = re.compile(r"[^a-z0-9]+")
 _CONVENTIONAL_PREFIX = re.compile(r"^(\w+)(\([^)]*\))?!?:\s*")
@@ -19,8 +20,13 @@ def generate_suite(
     *,
     name: str = "mined-history-suite",
     repo_path: str = "..",
+    min_quality: str = "bronze",
 ) -> GeneratedSuite:
-    """Build a generated suite from accepted commit candidates."""
+    """Build a generated suite from accepted commit candidates.
+
+    ``min_quality`` drops tasks below the given tier (``gold``/``silver``/
+    ``bronze``); rejected commits land in ``skipped``.
+    """
     tasks: list[GeneratedTask] = []
     skipped: list[CommitCandidate] = []
     used_ids: set[str] = set()
@@ -28,7 +34,11 @@ def generate_suite(
         if candidate.rejected or candidate.parent_sha is None:
             skipped.append(candidate)
             continue
-        tasks.append(_task(candidate, used_ids))
+        task = _task(candidate, used_ids)
+        if not meets_quality(task.quality, min_quality):
+            skipped.append(candidate)
+            continue
+        tasks.append(task)
     return GeneratedSuite(
         name=name,
         repo_path=repo_path,
@@ -66,7 +76,8 @@ def render_suite_yaml(suite: GeneratedSuite) -> str:
 def _task(candidate: CommitCandidate, used_ids: set[str]) -> GeneratedTask:
     summary = summarize_subject(candidate.subject)
     task_id = _unique_id(f"mined-{slugify(summary)}", candidate.sha, used_ids)
-    tags = _tags(candidate)
+    assessment = assess_commit_quality(candidate)
+    tags = (*_tags(candidate), f"quality:{assessment.tier}")
     allowed = _allowed_globs(candidate)
     prompt = (
         f"The repository has a change related to: {summary}.\n"
@@ -83,6 +94,8 @@ def _task(candidate: CommitCandidate, used_ids: set[str]) -> GeneratedTask:
         allowed_globs=allowed,
         source_subject=candidate.subject,
         score=candidate.score,
+        quality=assessment.tier,
+        quality_reasons=assessment.reasons,
     )
 
 

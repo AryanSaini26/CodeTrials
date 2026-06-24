@@ -77,6 +77,8 @@ class GeneratedTask:
     allowed_globs: tuple[str, ...]
     source_subject: str
     score: float
+    quality: str = "bronze"
+    quality_reasons: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

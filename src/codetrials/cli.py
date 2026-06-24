@@ -1,7 +1,7 @@
 """CodeTrials command-line interface."""
 
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import typer
 from rich.console import Console
@@ -25,11 +25,16 @@ from codetrials.mining import (
     GitHubError,
     fetch_merged_pull_requests,
     generate_suite,
+    inspect_suite_document,
     mine_commits,
+    promote_suite_document,
     render_suite_yaml,
+    seeds_from_changelog,
+    seeds_from_issues,
     suite_from_pull_requests,
 )
 from codetrials.mining.models import GeneratedSuite
+from codetrials.mining.seeds import TaskSeed
 from codetrials.oracle import run_mutation_testing
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.packs import get_pack, pack_names, render_pack
@@ -69,6 +74,7 @@ pack_app = typer.Typer(help="List and install built-in security packs.")
 security_app = typer.Typer(help="Analyze agent changes for insecure code.")
 patch_app = typer.Typer(help="Compare an agent patch to the reference solution.")
 flight_app = typer.Typer(help="Inspect recorded command and network activity.")
+mine_app = typer.Typer(help="Inspect, promote, and seed mined task suites.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -87,6 +93,7 @@ app.add_typer(pack_app, name="pack")
 app.add_typer(security_app, name="security")
 app.add_typer(patch_app, name="patch")
 app.add_typer(flight_app, name="flight")
+app.add_typer(mine_app, name="mine")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1516,12 +1523,22 @@ def generate_suite_command(
         str,
         typer.Option("--repo-path", help="Repo path recorded in the suite (relative to --out)."),
     ] = "..",
+    quality: Annotated[
+        str,
+        typer.Option("--quality", help="Minimum quality tier: gold, silver, or bronze."),
+    ] = "bronze",
     out: Annotated[
         Path | None,
         typer.Option("--out", help="Write YAML here instead of stdout."),
     ] = None,
 ) -> None:
     """Generate a candidate task suite from real Git or GitHub history."""
+    if quality not in ("gold", "silver", "bronze"):
+        error_console.print(
+            "[bold red]Cannot generate suite[/bold red]\n"
+            "--quality must be gold, silver, or bronze."
+        )
+        raise typer.Exit(code=2)
     if not from_git and from_commits is None and from_github is None:
         error_console.print(
             "[bold red]Cannot generate suite[/bold red]\n"
@@ -1538,7 +1555,9 @@ def generate_suite_command(
                 commit_range=from_commits,
                 limit=limit,
             )
-            suite = generate_suite(commits, name=name, repo_path=repo_path)
+            suite = generate_suite(
+                commits, name=name, repo_path=repo_path, min_quality=quality
+            )
     except (GitHistoryError, GitHubError) as error:
         error_console.print(f"[bold red]Cannot generate suite[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
@@ -1580,6 +1599,126 @@ def _generate_from_github(
     return suite_from_pull_requests(
         pulls, repo=repo, name=suite_name, repo_path=repo_path
     )
+
+
+@mine_app.command("inspect")
+def mine_inspect(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Generated suite YAML."),
+    ],
+) -> None:
+    """Report the quality tiers and completeness of a generated suite."""
+    import yaml
+
+    try:
+        document = yaml.safe_load(suite_path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        error_console.print(f"[bold red]Cannot inspect suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not isinstance(document, dict):
+        error_console.print("[bold red]Cannot inspect suite[/bold red]\nNot a suite document.")
+        raise typer.Exit(code=2)
+    report = inspect_suite_document(cast("dict[str, object]", document))
+    table = Table(title=f"Mined suite · {suite_path.name}")
+    for column in ("Tier", "Tasks"):
+        table.add_column(column)
+    for tier in ("gold", "silver", "bronze"):
+        table.add_row(tier, str(report.by_tier.get(tier, 0)))
+    if report.unrated:
+        table.add_row("unrated", str(report.unrated))
+    console.print(table)
+    console.print(
+        f"{report.total} task(s) · with verify: {report.with_verify} · "
+        f"with allowed_globs: {report.with_allowed_globs}"
+    )
+
+
+@mine_app.command("promote")
+def mine_promote(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Generated suite YAML."),
+    ],
+    quality: Annotated[
+        str,
+        typer.Option("--quality", help="Keep tasks at or above this tier."),
+    ] = "silver",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the filtered suite here instead of stdout."),
+    ] = None,
+) -> None:
+    """Filter a generated suite down to its higher-quality tasks."""
+    import yaml
+
+    if quality not in ("gold", "silver", "bronze"):
+        error_console.print(
+            "[bold red]Cannot promote suite[/bold red]\n--quality must be gold, silver, or bronze."
+        )
+        raise typer.Exit(code=2)
+    document = yaml.safe_load(suite_path.read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        error_console.print("[bold red]Cannot promote suite[/bold red]\nNot a suite document.")
+        raise typer.Exit(code=2)
+    promoted = promote_suite_document(cast("dict[str, object]", document), quality)
+    kept = promoted.get("tasks", [])
+    count = len(cast("list[object]", kept)) if isinstance(kept, list) else 0
+    content = yaml.safe_dump(promoted, sort_keys=False, default_flow_style=False, width=100)
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        destination = out.resolve()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content, encoding="utf-8")
+        console.print(f"Kept {count} task(s) at >= {quality}: {destination}")
+
+
+@mine_app.command("seeds")
+def mine_seeds(
+    changelog: Annotated[
+        Path | None,
+        typer.Option("--from-changelog", exists=True, dir_okay=False, help="Changelog file."),
+    ] = None,
+    issues: Annotated[
+        Path | None,
+        typer.Option("--from-issues", exists=True, dir_okay=False, help="Issues JSON export."),
+    ] = None,
+    limit: Annotated[
+        int,
+        typer.Option("--limit", min=1, max=500, help="Maximum seeds to list."),
+    ] = 50,
+) -> None:
+    """List prospective task seeds from a changelog or issue export.
+
+    Seeds have no reference solution and are prompt starting points, not
+    auto-verifiable tasks.
+    """
+    if changelog is None and issues is None:
+        error_console.print(
+            "[bold red]Cannot list seeds[/bold red]\nPass --from-changelog or --from-issues."
+        )
+        raise typer.Exit(code=2)
+    seeds: list[TaskSeed] = []
+    if changelog is not None:
+        seeds.extend(seeds_from_changelog(changelog, limit=limit))
+    if issues is not None:
+        seeds.extend(seeds_from_issues(issues, limit=limit))
+    if not seeds:
+        console.print("No seeds found.")
+        raise typer.Exit(code=1)
+    table = Table(title="Task seeds")
+    for column in ("Source", "Reference", "Tags", "Title"):
+        table.add_column(column)
+    for seed in seeds[:limit]:
+        table.add_row(
+            seed.source,
+            seed.reference or "—",
+            ", ".join(seed.tags) or "—",
+            seed.title,
+        )
+    console.print(table)
+    console.print(f"{min(len(seeds), limit)} seed(s).")
 
 
 @app.command("dashboard")
