@@ -9,6 +9,7 @@ from codetrials.analysis.reliability import (
 )
 from codetrials.analysis.trust import (
     TagRecommendation,
+    TrustDimensions,
     TrustProfile,
     TrustResult,
     analyze_trust,
@@ -22,6 +23,7 @@ __all__ = [
     "ReliabilityProfile",
     "ReliabilityResult",
     "TagRecommendation",
+    "TrustDimensions",
     "TrustProfile",
     "TrustResult",
     "analyze_drift",

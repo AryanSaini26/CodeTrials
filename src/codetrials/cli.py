@@ -8,7 +8,12 @@ from rich.console import Console
 from rich.table import Table
 
 from codetrials.agents import preset_names, render_preset
-from codetrials.analysis import analyze_drift, analyze_trust, compare_suite
+from codetrials.analysis import (
+    TrustResult,
+    analyze_drift,
+    analyze_trust,
+    compare_suite,
+)
 from codetrials.config import ConfigError, load_suite
 from codetrials.db import RunRepository
 from codetrials.evidence import build_evidence, export_evidence, verify_evidence
@@ -717,6 +722,22 @@ def compare_agents(
         console.print(f"Recommendation: {comparison.recommended_agent}")
 
 
+def _load_trust(
+    identifier: str, agent: str | None, security_sensitive: bool
+) -> TrustResult:
+    history = _history_repository()
+    suite = (
+        history.get_latest_suite_run()
+        if identifier == "latest"
+        else history.get_suite_run(identifier)
+    )
+    if suite is None:
+        raise ValueError("no matching suite run found")
+    return analyze_trust(
+        history, suite.id, agent_name=agent, security_sensitive=security_sensitive
+    )
+
+
 @app.command("trust")
 def trust_profiles(
     identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
@@ -724,23 +745,23 @@ def trust_profiles(
         str | None,
         typer.Option("--agent", help="Show trust profiles for one agent."),
     ] = None,
+    security_sensitive: Annotated[
+        bool,
+        typer.Option(
+            "--security-sensitive",
+            help="Weight safety heavily and apply stricter verdict thresholds.",
+        ),
+    ] = False,
 ) -> None:
     """Show tag-based agent trust profiles and recommendations."""
     try:
-        history = _history_repository()
-        suite = (
-            history.get_latest_suite_run()
-            if identifier == "latest"
-            else history.get_suite_run(identifier)
-        )
-        if suite is None:
-            raise ValueError("no matching suite run found")
-        trust = analyze_trust(history, suite.id, agent_name=agent)
+        trust = _load_trust(identifier, agent, security_sensitive)
     except (GitError, ValueError) as error:
         error_console.print(f"[bold red]Cannot build trust profiles[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
 
-    table = Table(title=f"Agent trust · {trust.suite_name}")
+    suffix = " (security-sensitive)" if security_sensitive else ""
+    table = Table(title=f"Agent trust · {trust.suite_name}{suffix}")
     for column in (
         "Agent",
         "Tag",
@@ -749,7 +770,7 @@ def trust_profiles(
         "Mean Score",
         "Risk",
         "Critical",
-        "Cost",
+        "Trust",
         "Confidence",
         "Verdict",
     ):
@@ -763,7 +784,7 @@ def trust_profiles(
             f"{item.mean_score:.2f}",
             f"{item.risk_level} ({item.average_risk_penalty:.2f})",
             f"{item.critical_finding_frequency:.0%}",
-            "—" if item.known_cost_usd is None else f"${item.known_cost_usd:.4f}",
+            f"{item.trust_score:.0f}",
             item.confidence,
             item.verdict,
         )
@@ -776,6 +797,47 @@ def trust_profiles(
     for item in trust.recommendations:
         recommendation_table.add_row(item.tag, item.agent_name or "—", item.verdict)
     console.print(recommendation_table)
+
+
+@app.command("trust-explain")
+def trust_explain(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    agent: Annotated[
+        str | None,
+        typer.Option("--agent", help="Explain trust for one agent."),
+    ] = None,
+    security_sensitive: Annotated[
+        bool,
+        typer.Option("--security-sensitive", help="Use security-sensitive weighting."),
+    ] = False,
+) -> None:
+    """Break each trust verdict into its correctness, reliability, and safety scores."""
+    try:
+        trust = _load_trust(identifier, agent, security_sensitive)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain trust[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    suffix = " (security-sensitive)" if security_sensitive else ""
+    table = Table(title=f"Trust breakdown · {trust.suite_name}{suffix}")
+    for column in ("Agent", "Tag", "Correctness", "Reliability", "Safety", "Trust", "Verdict"):
+        table.add_column(column)
+    for item in trust.profiles:
+        table.add_row(
+            item.agent_name,
+            item.tag,
+            f"{item.dimensions.correctness:.0f}",
+            f"{item.dimensions.reliability:.0f}",
+            f"{item.dimensions.safety:.0f}",
+            f"{item.dimensions.overall:.0f}",
+            item.verdict,
+        )
+    console.print(table)
+    for item in trust.profiles:
+        console.print(
+            f"[bold]{item.agent_name} · {item.tag}[/bold] → {item.verdict}: "
+            + "; ".join(item.reasons)
+        )
 
 
 @pack_app.command("list")

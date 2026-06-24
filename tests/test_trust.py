@@ -45,6 +45,37 @@ def test_trust_profiles_apply_thresholds_and_recommend_by_tag(tmp_path: Path) ->
     assert recommendations["untagged"].agent_name == "untagged-agent"
 
 
+def test_trust_dimensions_are_decomposed(tmp_path: Path) -> None:
+    history = trust_history(tmp_path)
+    trust = analyze_trust(history, "suite-trust")
+    good = {(item.agent_name, item.tag): item for item in trust.profiles}["good", "bugfix"]
+    assert 0 <= good.dimensions.correctness <= 100
+    assert good.dimensions.reliability == 100  # high confidence
+    assert good.dimensions.safety == 100  # no risk, no critical findings
+    assert good.trust_score == good.dimensions.overall
+    assert good.reasons
+
+
+def test_security_sensitive_blocks_on_any_critical(tmp_path: Path) -> None:
+    history = trust_history(tmp_path)
+    strict = analyze_trust(history, "suite-trust", security_sensitive=True)
+    profiles = {(item.agent_name, item.tag): item for item in strict.profiles}
+    # The unsafe agent has critical findings -> always blocked under strict mode.
+    assert profiles["unsafe", "bugfix"].verdict == "blocked"
+    assert strict.security_sensitive is True
+
+
+def test_trust_explain_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = create_repository(tmp_path / "repo")
+    trust_history(root)
+    monkeypatch.chdir(root)
+    result = runner.invoke(app, ["trust-explain", "latest"])
+    output = unstyle(result.stdout)
+    assert result.exit_code == 0
+    assert "Trust breakdown" in output
+    assert "pass rate" in output  # reason lines printed below the table
+
+
 def test_trust_cli_supports_latest_and_agent_filter(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
