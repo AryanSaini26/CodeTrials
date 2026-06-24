@@ -47,4 +47,7 @@ class AgentActivityEvent:
     command: tuple[str, ...] | None = None
     file_path: str | None = None
     risk_category: str | None = None
+    # "observed" = a fact CodeTrials derived itself (e.g. from the diff);
+    # "reported" = taken from a vendor-supplied trace/log.
+    origin: str = "observed"
     data: dict[str, str] = field(default_factory=_empty_data)

@@ -22,6 +22,7 @@ from codetrials.analysis import (
 from codetrials.cost import CostReport, ROIReport, analyze_roi, summarize_costs
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
+from codetrials.ingest import IngestStore, normalize_activity
 from codetrials.regression import RegressionReport, compare_runs
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
 
@@ -46,6 +47,7 @@ class DashboardTimelineEntry:
 def create_dashboard(repo_root: Path) -> FastAPI:
     root = repo_root.resolve()
     history = RunRepository(root)
+    ingest_store = IngestStore(root)
     artifacts_root = (root / ".codetrials" / "runs").resolve()
     app = FastAPI(title="CodeTrials", docs_url=None, redoc_url=None)
 
@@ -117,6 +119,26 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             request=request,
             name="regression.html",
             context={"suite": suite, "baseline_id": baseline, "report": report},
+        )
+
+    @app.get("/work-items", response_class=HTMLResponse)
+    def work_items(request: Request) -> HTMLResponse:
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="work_items.html",
+            context={"items": ingest_store.list_work_items()},
+        )
+
+    @app.get("/work-items/{work_item_id}", response_class=HTMLResponse)
+    def work_item(request: Request, work_item_id: str) -> HTMLResponse:
+        item = ingest_store.get(work_item_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Work item not found")
+        events = normalize_activity(ingest_store, item)
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="work_item.html",
+            context={"item": item, "events": events},
         )
 
     @app.get("/artifacts/{artifact_path:path}")

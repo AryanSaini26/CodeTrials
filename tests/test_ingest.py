@@ -81,6 +81,19 @@ def test_ingest_worktree(tmp_path: Path) -> None:
     assert (store.work_dir(item.id) / "diff.patch").read_text(encoding="utf-8")
 
 
+def test_activity_origin_distinguishes_observed_and_reported(tmp_path: Path) -> None:
+    diff_file = tmp_path / "change.patch"
+    diff_file.write_text(_DIFF, encoding="utf-8")
+    store = IngestStore(tmp_path)
+    item = ingest_local_diff(
+        store, diff_path=diff_file, agent_name="codex", prompt_summary="fix it"
+    )
+    events = normalize_activity(store, item)
+    by_type = {e.type: e for e in events}
+    assert by_type["file_written"].origin == "observed"
+    assert by_type["user_request"].origin == "reported"
+
+
 def test_ingest_trace_and_store_roundtrip(tmp_path: Path) -> None:
     trace_file = tmp_path / "trace.jsonl"
     trace_file.write_text(

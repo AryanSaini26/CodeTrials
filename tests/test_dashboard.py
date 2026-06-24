@@ -77,6 +77,28 @@ def test_cost_and_regression_pages_render(tmp_path: Path) -> None:
     assert "regression" in regression_page.text.lower()
 
 
+def test_work_item_dashboard_page(tmp_path: Path) -> None:
+    from codetrials.ingest import IngestStore, ingest_local_diff
+
+    diff_file = tmp_path / "change.patch"
+    diff_file.write_text(
+        "diff --git a/src/app.py b/src/app.py\n--- a/src/app.py\n+++ b/src/app.py\n"
+        "@@ -1 +1,2 @@\n x = 1\n+y = 2\n",
+        encoding="utf-8",
+    )
+    store = IngestStore(tmp_path)
+    item = ingest_local_diff(store, diff_path=diff_file, agent_name="claude-tag")
+
+    client = TestClient(create_dashboard(tmp_path))
+    index = client.get("/work-items")
+    detail = client.get(f"/work-items/{item.id}")
+    assert index.status_code == 200
+    assert item.id in index.text
+    assert detail.status_code == 200
+    assert "Activity timeline" in detail.text
+    assert "src/app.py" in detail.text
+
+
 def test_agent_page_shows_timeline_with_contained_artifact_links(tmp_path: Path) -> None:
     history = RunRepository(tmp_path)
     _insert_suite(history, tmp_path)

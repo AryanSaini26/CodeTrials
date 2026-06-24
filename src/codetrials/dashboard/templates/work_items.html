@@ -1,0 +1,7 @@
+{% extends "layout.html" %}{% block title %}Ingested work · CodeTrials{% endblock %}
+{% block content %}<h1>Ingested agent work</h1>
+{% if items %}<table><thead><tr><th>ID</th><th>Source</th><th>Agent</th><th>Vendor</th><th>Created</th></tr></thead><tbody>
+{% for item in items %}<tr><td><a href="/work-items/{{ item.id }}">{{ item.id }}</a></td><td>{{ item.source_type }}</td><td>{{ item.agent_name }}</td><td>{{ item.agent_vendor or "—" }}</td><td>{{ item.created_at }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="notice">No ingested work items. Use <code>codetrials ingest</code>.</p>{% endif %}
+{% endblock %}

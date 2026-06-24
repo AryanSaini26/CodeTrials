@@ -36,7 +36,9 @@ def normalize_activity(
 
     if work_item.prompt_summary:
         events.append(
-            _event(work_item, "user_request", message=work_item.prompt_summary)
+            _event(
+                work_item, "user_request", message=work_item.prompt_summary, origin="reported"
+            )
         )
 
     trace_path = directory / "trace.jsonl"
@@ -47,7 +49,10 @@ def normalize_activity(
     if diff_path.is_file():
         diff_text = diff_path.read_text(encoding="utf-8", errors="replace")
         for path in changed_files_from_diff(diff_text):
-            events.append(_event(work_item, "file_written", file_path=path))
+            # Diff-derived changes are facts CodeTrials observed directly.
+            events.append(
+                _event(work_item, "file_written", file_path=path, origin="observed")
+            )
 
     normalized = directory / "normalized.json"
     normalized.write_text(
@@ -79,6 +84,7 @@ def _from_trace(work_item: AgentWorkItem, path: Path) -> list[AgentActivityEvent
                 message=_opt_str(record.get("message") or record.get("text")),
                 tool_name=_opt_str(record.get("tool_name") or record.get("tool")),
                 file_path=_opt_str(record.get("file_path") or record.get("file")),
+                origin="reported",
             )
         )
     return events
@@ -94,6 +100,7 @@ def _event(
     tool_name: str | None = None,
     file_path: str | None = None,
     risk_category: str | None = None,
+    origin: str = "observed",
 ) -> AgentActivityEvent:
     return AgentActivityEvent(
         id=f"evt-{uuid.uuid4().hex[:10]}",
@@ -106,6 +113,7 @@ def _event(
         tool_name=tool_name,
         file_path=file_path,
         risk_category=risk_category,
+        origin=origin,
     )
 
 
