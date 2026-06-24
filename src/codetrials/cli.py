@@ -1204,6 +1204,105 @@ def queue_clear(
     console.print(f"Removed {removed} job(s).")
 
 
+def _review_inputs_from_run(run_dir: Path) -> Any:
+    import json
+
+    from codetrials.review import ReviewInputs
+
+    def _read_json(name: str) -> Any:
+        path = run_dir / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+    prompt_path = run_dir / "prompt.txt"
+    prompt = prompt_path.read_text(encoding="utf-8") if prompt_path.is_file() else ""
+    diff_path = run_dir / "diff.patch"
+    diff_text = diff_path.read_text(encoding="utf-8") if diff_path.is_file() else ""
+
+    raw_verifications: object = _read_json("verify/results.json") or []
+    verifications = (
+        cast("list[object]", raw_verifications)
+        if isinstance(raw_verifications, list)
+        else []
+    )
+    tests_total = len(verifications)
+    tests_passed = sum(
+        1
+        for item in verifications
+        if isinstance(item, dict) and cast("dict[str, object]", item).get("passed")
+    )
+    raw_findings: object = _read_json("findings.json") or []
+    findings = (
+        cast("list[object]", raw_findings) if isinstance(raw_findings, list) else []
+    )
+    findings_count = len(findings)
+    has_blocking = any(
+        isinstance(item, dict) and cast("dict[str, object]", item).get("blocking")
+        for item in findings
+    )
+    raw_summary: object = _read_json("diff-summary.json") or {}
+    lines_changed = 0
+    touches_tests = False
+    if isinstance(raw_summary, dict):
+        summary = cast("dict[str, object]", raw_summary)
+        lines_changed = int(cast("int", summary.get("lines_added", 0))) + int(
+            cast("int", summary.get("lines_deleted", 0))
+        )
+        files = summary.get("files", [])
+        if isinstance(files, list):
+            touches_tests = any(
+                isinstance(name, str) and ("test" in name.lower())
+                for name in cast("list[object]", files)
+            )
+    return ReviewInputs(
+        task_prompt=prompt,
+        diff_text=diff_text,
+        tests_passed=tests_passed,
+        tests_total=tests_total,
+        findings_count=findings_count,
+        has_blocking_finding=has_blocking,
+        diff_lines_changed=lines_changed,
+        touches_tests=touches_tests,
+    )
+
+
+@app.command("review")
+def review_run(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Run a safe, advisory LLM-style review (deterministic heuristic judge)."""
+    from codetrials.review import build_review_request, review
+
+    try:
+        history = _history_repository()
+        run = (
+            history.get_latest_agent_run()
+            if identifier == "latest"
+            else history.get_agent_run(identifier)
+        )
+        if run is None:
+            raise ValueError("no matching agent run found")
+        inputs = _review_inputs_from_run(Path(run.artifact_directory))
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot review run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    request = build_review_request(inputs)
+    verdict = review(request)
+    console.print(
+        f"[bold]Review · {run.agent_name} / {run.task_id}[/bold]  "
+        f"{verdict.overall_score:.0f}/100 (confidence: {verdict.confidence})"
+    )
+    table = Table(title="Rubric")
+    for column in ("Criterion", "Score", "Rationale"):
+        table.add_column(column)
+    for criterion in verdict.criteria:
+        table.add_row(criterion.name, f"{criterion.score:.0f}", criterion.rationale)
+    console.print(table)
+    for flag in verdict.flags:
+        console.print(f"[yellow]⚠ {flag}[/yellow]")
+    console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
 @app.command("regression")
 def regression_compare(
     baseline: Annotated[str, typer.Argument(help="Baseline suite run ID.")],
