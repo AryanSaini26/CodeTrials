@@ -178,6 +178,16 @@ class RunRepository:
             ).fetchall()
         return tuple(agent_record_from_row(row) for row in rows)
 
+    def set_agent_run_cost(self, run_id: str, cost_usd: float) -> int:
+        """Set an attempt's actual cost, marking it available. Returns rows updated."""
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE agent_runs SET estimated_cost_usd = ?, cost_available = 1 "
+                "WHERE run_id = ? OR id = ?",
+                (cost_usd, run_id, run_id),
+            )
+            return cursor.rowcount
+
     def get_agent_run(self, run_id: str) -> AgentRunRecord | None:
         with self.connect() as connection:
             row = connection.execute(
