@@ -84,6 +84,7 @@ mine_app = typer.Typer(help="Inspect, promote, and seed mined task suites.")
 cost_app = typer.Typer(help="Summarize cost and return-on-investment.")
 pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff.")
 queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
+adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -106,6 +107,7 @@ app.add_typer(mine_app, name="mine")
 app.add_typer(cost_app, name="cost")
 app.add_typer(pr_app, name="pr")
 app.add_typer(queue_app, name="queue")
+app.add_typer(adapter_app, name="adapter")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1198,6 +1200,44 @@ def queue_clear(
         raise typer.Exit(code=2) from error
     removed = queue.clear(status=status)  # type: ignore[arg-type]
     console.print(f"Removed {removed} job(s).")
+
+
+@adapter_app.command("list")
+def adapter_list() -> None:
+    """List the agent adapters registered in this environment."""
+    from codetrials.adapters import registered_adapters
+
+    table = Table(title="Registered agent adapters")
+    table.add_column("Adapter")
+    for name in registered_adapters():
+        table.add_row(name)
+    console.print(table)
+    console.print("Reference one in suite YAML with: adapter: <name>")
+
+
+@adapter_app.command("new")
+def adapter_new(
+    name: Annotated[str, typer.Argument(help="Adapter name (lowercase, dashes allowed).")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the starter module here instead of stdout."),
+    ] = None,
+) -> None:
+    """Scaffold a starter Python module for a custom adapter."""
+    from codetrials.adapters import render_adapter_template
+
+    try:
+        source = render_adapter_template(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot scaffold adapter[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(source, nl=False)
+    else:
+        destination = out.resolve()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(source, encoding="utf-8")
+        console.print(f"Wrote adapter scaffold: {destination}")
 
 
 @pack_app.command("list")

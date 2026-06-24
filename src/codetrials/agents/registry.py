@@ -1,7 +1,6 @@
 """Agent adapter registry."""
 
-from codetrials.agents.base import AgentError, CodingAgent
-from codetrials.agents.shell import ShellAgent
+from codetrials.agents.base import CodingAgent
 from codetrials.runtime import CommandRunner
 from codetrials.schemas import AgentConfig
 
@@ -11,7 +10,9 @@ class AgentRegistry:
         self.runner = runner or CommandRunner()
 
     def create(self, config: AgentConfig) -> CodingAgent:
-        if config.adapter == "shell":
-            return ShellAgent(config, self.runner)
-        raise AgentError(f"unknown adapter {config.adapter!r} for agent {config.name!r}")
+        # Imported lazily so the adapter registry (which imports ShellAgent) is
+        # fully initialized before we resolve a factory.
+        from codetrials.adapters import build_agent
+
+        return build_agent(config, self.runner)
 

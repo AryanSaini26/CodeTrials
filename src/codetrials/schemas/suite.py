@@ -134,7 +134,9 @@ class DefaultsConfig(StrictModel):
 
 class AgentConfig(StrictModel):
     name: str
-    adapter: Literal["shell"] = "shell"
+    # "shell" is built in; other values must be registered via the adapter SDK
+    # (codetrials.adapters.register_adapter) and importable from the runner.
+    adapter: str = "shell"
     command_template: Command
     pass_env: list[str] = Field(default_factory=list)
     cost: CostConfig | None = None
