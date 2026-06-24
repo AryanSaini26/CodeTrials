@@ -91,6 +91,7 @@ slack_app = typer.Typer(help="Inspect and risk-scan Slack thread exports.")
 suite_app = typer.Typer(help="Audit, grade, and repair benchmark suites.")
 leakage_app = typer.Typer(help="Scan suites for benchmark leakage.")
 dataset_app = typer.Typer(help="Export and validate portable benchmark datasets.")
+telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -120,6 +121,7 @@ app.add_typer(slack_app, name="slack")
 app.add_typer(suite_app, name="suite")
 app.add_typer(leakage_app, name="leakage")
 app.add_typer(dataset_app, name="dataset")
+app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1739,6 +1741,47 @@ def leakage_scan(
     console.print(table)
     if fail_on_leak:
         raise typer.Exit(code=1)
+
+
+@telemetry_app.command("status")
+def telemetry_status() -> None:
+    """Show whether anonymous telemetry is enabled."""
+    from codetrials.telemetry import TelemetryClient
+
+    client = TelemetryClient()
+    state = "enabled" if client.enabled else "disabled"
+    console.print(f"Telemetry is [bold]{state}[/bold] (opt-in, anonymous).")
+    console.print("Preview exactly what would be sent with: codetrials telemetry preview")
+
+
+@telemetry_app.command("enable")
+def telemetry_enable() -> None:
+    """Enable anonymous, opt-in product telemetry."""
+    from codetrials.telemetry import TelemetryClient
+
+    TelemetryClient().enable()
+    console.print("[green]Telemetry enabled.[/green] No code, diffs, prompts, or secrets are sent.")
+
+
+@telemetry_app.command("disable")
+def telemetry_disable() -> None:
+    """Disable product telemetry."""
+    from codetrials.telemetry import TelemetryClient
+
+    TelemetryClient().disable()
+    console.print("Telemetry disabled.")
+
+
+@telemetry_app.command("preview")
+def telemetry_preview() -> None:
+    """Show the exact payload an event would send."""
+    import json
+
+    from codetrials.telemetry import TelemetryClient
+
+    payload = TelemetryClient().preview()
+    console.print("Example telemetry payload (this is the complete set of fields):")
+    console.print(json.dumps(payload, indent=2))
 
 
 @app.command("doctor")
