@@ -85,6 +85,7 @@ cost_app = typer.Typer(help="Summarize cost and return-on-investment.")
 pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff.")
 queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
+benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -108,6 +109,7 @@ app.add_typer(cost_app, name="cost")
 app.add_typer(pr_app, name="pr")
 app.add_typer(queue_app, name="queue")
 app.add_typer(adapter_app, name="adapter")
+app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1200,6 +1202,107 @@ def queue_clear(
         raise typer.Exit(code=2) from error
     removed = queue.clear(status=status)  # type: ignore[arg-type]
     console.print(f"Removed {removed} job(s).")
+
+
+@benchmark_app.command("register")
+def benchmark_register(
+    name: Annotated[str, typer.Argument(help="Benchmark name.")],
+    version: Annotated[str, typer.Argument(help="Version like 1.0 or 1.2.3.")],
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, resolve_path=True),
+    ],
+    description: Annotated[str, typer.Option("--description", help="Short summary.")] = "",
+    tags: Annotated[
+        str | None, typer.Option("--tags", help="Comma-separated tags.")
+    ] = None,
+) -> None:
+    """Register a suite file under name@version."""
+    from codetrials.benchmark import BenchmarkRegistry
+
+    tag_tuple = tuple(t.strip() for t in (tags or "").split(",") if t.strip())
+    try:
+        registry = BenchmarkRegistry(_repo_root())
+        entry = registry.register(
+            name, version, suite_path, description=description, tags=tag_tuple
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot register benchmark[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Registered {entry.ref} ({entry.task_count} task(s)).")
+
+
+@benchmark_app.command("list")
+def benchmark_list() -> None:
+    """List registered benchmarks."""
+    from codetrials.benchmark import BenchmarkRegistry
+
+    try:
+        registry = BenchmarkRegistry(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list benchmarks[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    entries = registry.list_entries()
+    if not entries:
+        console.print("No benchmarks registered. Add one with: codetrials benchmark register")
+        return
+    table = Table(title="Benchmark registry")
+    for column in ("Ref", "Tasks", "Tags", "Description"):
+        table.add_column(column)
+    for entry in entries:
+        table.add_row(
+            entry.ref,
+            str(entry.task_count),
+            ", ".join(entry.tags) or "—",
+            entry.description or "—",
+        )
+    console.print(table)
+
+
+@benchmark_app.command("show")
+def benchmark_show(
+    name: Annotated[str, typer.Argument(help="Benchmark name.")],
+    version: Annotated[
+        str | None, typer.Option("--version", help="Version (default: latest).")
+    ] = None,
+) -> None:
+    """Show one benchmark entry and its resolved suite path."""
+    from codetrials.benchmark import BenchmarkRegistry
+
+    try:
+        registry = BenchmarkRegistry(_repo_root())
+        entry = registry.get(name, version)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show benchmark[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if entry is None:
+        error_console.print(f"[bold red]No benchmark[/bold red]\n{name} not registered.")
+        raise typer.Exit(code=1)
+    console.print(f"[bold]{entry.ref}[/bold]")
+    console.print(f"Suite: {entry.suite_path}")
+    console.print(f"Tasks: {entry.task_count}")
+    console.print(f"Tags: {', '.join(entry.tags) or '—'}")
+    console.print(f"Description: {entry.description or '—'}")
+    console.print(f"Registered: {entry.registered_at}")
+
+
+@benchmark_app.command("remove")
+def benchmark_remove(
+    name: Annotated[str, typer.Argument(help="Benchmark name.")],
+    version: Annotated[
+        str | None, typer.Option("--version", help="Version (default: all versions).")
+    ] = None,
+) -> None:
+    """Remove a benchmark entry (one version or all)."""
+    from codetrials.benchmark import BenchmarkRegistry
+
+    try:
+        registry = BenchmarkRegistry(_repo_root())
+        removed = registry.remove(name, version)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot remove benchmark[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Removed {removed} entr(ies).")
 
 
 @adapter_app.command("list")
