@@ -54,6 +54,7 @@ class DockerCommandRunner(CommandRunner):
     """Wrap each command in ``docker run`` against a mounted worktree."""
 
     def __init__(self, mount: Path, config: SandboxConfig) -> None:
+        super().__init__()
         self.mount = mount.resolve()
         self.config = config
 

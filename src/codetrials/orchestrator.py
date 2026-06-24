@@ -18,6 +18,7 @@ from codetrials.git.diff import DiffResult, capture_diff
 from codetrials.oracle import DifferentialResult, evaluate_differential
 from codetrials.orchestrator_parallel import execute_runs
 from codetrials.planner import PlannedRun
+from codetrials.recorder import FlightRecorder, NetworkAttempt, RecordedCommand
 from codetrials.report import write_reports, write_suite_reports
 from codetrials.results import (
     Finding,
@@ -59,6 +60,7 @@ class RunOrchestrator:
         self.registry = registry or AgentRegistry(self.runner)
         self.verifier = VerificationEngine(self.runner)
         self._sandbox: Sandbox = WorktreeSandbox(self.runner)
+        self._record_commands = False
 
     def execute(
         self,
@@ -72,6 +74,7 @@ class RunOrchestrator:
         trace: bool = True,
         sandbox: Sandbox | None = None,
         parallel: int = 1,
+        record_commands: bool = False,
     ) -> SuiteRunResult:
         if not plan:
             raise ValueError("execution plan must contain at least one run")
@@ -79,6 +82,7 @@ class RunOrchestrator:
             raise ValueError("parallel must be a positive integer")
         if sandbox is not None:
             self._sandbox = sandbox
+        self._record_commands = record_commands
         started_at = datetime.now(UTC).isoformat()
         repository = discover_repository(
             plan[0].repository_path,
@@ -258,10 +262,17 @@ class RunOrchestrator:
         )
         baseline_findings: list[Finding] = []
         differential_findings: list[Finding] = []
+        flight: FlightRecorder | None = None
+        flight_records: tuple[RecordedCommand, ...] = ()
+        flight_network: tuple[NetworkAttempt, ...] = ()
 
         try:
             worktree = manager.create(run_id, repository.base_commit)
             runner = self._sandbox.command_runner(worktree)
+            if self._record_commands and self._sandbox.kind == "worktree":
+                flight = FlightRecorder(root=store.run_root / "flight")
+                flight.install()
+                runner = CommandRunner(extra_env=flight.environment())
             verifier = VerificationEngine(runner)
             registry = AgentRegistry(runner)
             _emit_trace(
@@ -548,6 +559,44 @@ class RunOrchestrator:
                 message=f"Score {score.final_score:.2f} ({score.grade}).",
                 data=asdict(score),
             )
+            if flight is not None:
+                flight_records = flight.records()
+                flight_network = flight.network()
+                commands_record = store.write_json(
+                    "flight/commands.json",
+                    _flight_commands_payload(flight_records),
+                    kind="flight_commands",
+                )
+                network_record = store.write_json(
+                    "flight/network.json",
+                    _flight_network_payload(flight_network),
+                    kind="flight_network",
+                )
+                _trace_artifact(recorder, commands_record)
+                _trace_artifact(recorder, network_record)
+                flight.discard_log()
+                _emit_trace(
+                    recorder,
+                    "commands_recorded",
+                    message=f"Recorded {len(flight_records)} command invocation(s).",
+                    data={
+                        "count": len(flight_records),
+                        "network_attempts": len(flight_network),
+                    },
+                )
+                for attempt_record in flight_network:
+                    _emit_trace(
+                        recorder,
+                        "network_attempt",
+                        severity="warning",
+                        message=f"Network access via {attempt_record.via}.",
+                        data={
+                            "command": attempt_record.command,
+                            "via": attempt_record.via,
+                            "host": attempt_record.host,
+                            "target": attempt_record.target,
+                        },
+                    )
             status = _status(setup_results, agent_result, verifications, findings, diff, planned)
         except Exception as error:
             error_message = scan_and_redact(str(error), "error.message").text
@@ -617,6 +666,9 @@ class RunOrchestrator:
             differential_evaluated=differential.evaluated,
             differential_divergence_count=differential.divergence_count,
             differential_hidden_divergence_count=differential.hidden_divergence_count,
+            flight_recorded=flight is not None,
+            commands_recorded=len(flight_records),
+            network_attempts=len(flight_network),
         )
         try:
             records_before_report = len(store.records)
@@ -760,6 +812,35 @@ def _differential_payload(result: DifferentialResult) -> dict[str, object]:
                 "preview": probe.public_preview,
             }
             for probe in result.probes
+        ],
+    }
+
+
+def _flight_commands_payload(records: tuple[RecordedCommand, ...]) -> dict[str, object]:
+    return {
+        "count": len(records),
+        "commands": [
+            {
+                "timestamp": record.timestamp,
+                "name": record.name,
+                "args": list(record.args),
+            }
+            for record in records
+        ],
+    }
+
+
+def _flight_network_payload(attempts: tuple[NetworkAttempt, ...]) -> dict[str, object]:
+    return {
+        "count": len(attempts),
+        "attempts": [
+            {
+                "command": attempt.command,
+                "via": attempt.via,
+                "host": attempt.host,
+                "target": attempt.target,
+            }
+            for attempt in attempts
         ],
     }
 

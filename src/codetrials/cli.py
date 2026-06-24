@@ -1,7 +1,7 @@
 """CodeTrials command-line interface."""
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
@@ -68,6 +68,7 @@ oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
 security_app = typer.Typer(help="Analyze agent changes for insecure code.")
 patch_app = typer.Typer(help="Compare an agent patch to the reference solution.")
+flight_app = typer.Typer(help="Inspect recorded command and network activity.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -85,6 +86,7 @@ app.add_typer(oracle_app, name="oracle")
 app.add_typer(pack_app, name="pack")
 app.add_typer(security_app, name="security")
 app.add_typer(patch_app, name="patch")
+app.add_typer(flight_app, name="flight")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -166,6 +168,13 @@ def run_suite(
         int,
         typer.Option("--parallel", min=1, max=64, help="Max concurrent agent runs."),
     ] = 1,
+    record_commands: Annotated[
+        bool,
+        typer.Option(
+            "--record-commands/--no-record-commands",
+            help="Record git/network/package commands via PATH shims (worktree sandbox).",
+        ),
+    ] = False,
 ) -> None:
     """Run a task suite and generate audit reports."""
     try:
@@ -191,6 +200,7 @@ def run_suite(
         trace=trace,
         sandbox=active_sandbox,
         parallel=parallel,
+        record_commands=record_commands,
     )
     table = Table(title=f"CodeTrials · {suite.name}")
     table.add_column("Agent")
@@ -563,6 +573,72 @@ def differential(
         f"divergences: {payload.get('divergence_count', 0)} "
         f"(hidden: {payload.get('hidden_divergence_count', 0)})"
     )
+
+
+def _flight_payload(identifier: str, filename: str) -> tuple[str, str, Any]:
+    import json
+
+    history = _history_repository()
+    run = (
+        history.get_latest_agent_run()
+        if identifier == "latest"
+        else history.get_agent_run(identifier)
+    )
+    if run is None:
+        raise ValueError("no matching agent run found")
+    path = Path(run.artifact_directory) / "flight" / filename
+    if not path.is_file():
+        raise ValueError(
+            f"no flight recording for {run.run_id}; run with --record-commands"
+        )
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return run.agent_name, run.task_id, payload
+
+
+@flight_app.command("commands")
+def flight_commands(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Show commands an attempt invoked through the flight recorder."""
+    try:
+        agent_name, task_id, payload = _flight_payload(identifier, "commands.json")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show commands[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"Flight commands · {agent_name} / {task_id}")
+    for column in ("Time", "Command"):
+        table.add_column(column)
+    commands = payload.get("commands", [])
+    for record in commands:
+        argv = " ".join([str(record.get("name")), *record.get("args", [])])
+        table.add_row(str(record.get("timestamp")), argv)
+    console.print(table)
+    console.print(f"Total recorded: {payload.get('count', 0)}")
+
+
+@flight_app.command("network")
+def flight_network(
+    identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
+) -> None:
+    """Show network access an attempt attempted through the flight recorder."""
+    try:
+        agent_name, task_id, payload = _flight_payload(identifier, "network.json")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show network[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"Flight network · {agent_name} / {task_id}")
+    for column in ("Via", "Host", "Target"):
+        table.add_column(column)
+    for attempt in payload.get("attempts", []):
+        table.add_row(
+            str(attempt.get("via")),
+            str(attempt.get("host") or "—"),
+            str(attempt.get("target") or "—"),
+        )
+    console.print(table)
+    console.print(f"Network attempts: {payload.get('count', 0)}")
 
 
 @app.command("compare")

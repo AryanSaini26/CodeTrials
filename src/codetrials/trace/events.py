@@ -15,6 +15,8 @@ type EventType = Literal[
     "command_finished",
     "diff_captured",
     "changed_file",
+    "commands_recorded",
+    "network_attempt",
     "finding",
     "secret_detected",
     "score_calculated",

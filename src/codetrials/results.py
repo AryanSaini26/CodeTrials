@@ -69,6 +69,9 @@ class RunResult:
     differential_evaluated: bool = False
     differential_divergence_count: int = 0
     differential_hidden_divergence_count: int = 0
+    flight_recorded: bool = False
+    commands_recorded: int = 0
+    network_attempts: int = 0
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,7 +6,7 @@ import os
 import shlex
 import subprocess
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,6 +33,9 @@ class CommandResult:
 class CommandRunner:
     """Execute trusted configured commands without an implicit shell."""
 
+    def __init__(self, *, extra_env: Mapping[str, str] | None = None) -> None:
+        self._extra_env: dict[str, str] = dict(extra_env or {})
+
     def run(
         self,
         command: Command,
@@ -42,7 +45,7 @@ class CommandRunner:
         pass_env: Iterable[str] = (),
     ) -> CommandResult:
         argv = normalize_command(command)
-        environment, secret_values = _build_environment(pass_env)
+        environment, secret_values = _build_environment(pass_env, self._extra_env)
         started = time.monotonic()
         try:
             completed = subprocess.run(
@@ -91,8 +94,11 @@ def normalize_command(command: Command) -> tuple[str, ...]:
     return tuple(arguments)
 
 
-def _build_environment(pass_env: Iterable[str]) -> tuple[dict[str, str], tuple[str, ...]]:
+def _build_environment(
+    pass_env: Iterable[str], extra_env: Mapping[str, str]
+) -> tuple[dict[str, str], tuple[str, ...]]:
     environment = {name: os.environ[name] for name in _SAFE_ENV_NAMES if name in os.environ}
+    environment.update(extra_env)
     secret_values: list[str] = []
     for name in pass_env:
         value = os.environ.get(name)
