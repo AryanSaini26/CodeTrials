@@ -19,6 +19,7 @@ from codetrials.analysis import (
     analyze_trust,
     compare_suite,
 )
+from codetrials.analytics import OrgMetrics, compute_org_metrics
 from codetrials.cost import CostReport, ROIReport, analyze_roi, summarize_costs
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
@@ -119,6 +120,13 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             request=request,
             name="regression.html",
             context={"suite": suite, "baseline_id": baseline, "report": report},
+        )
+
+    @app.get("/org", response_class=HTMLResponse)
+    def org_overview(request: Request) -> HTMLResponse:
+        metrics: OrgMetrics = compute_org_metrics(history)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="org.html", context={"metrics": metrics}
         )
 
     @app.get("/work-items", response_class=HTMLResponse)

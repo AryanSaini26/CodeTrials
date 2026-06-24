@@ -77,6 +77,23 @@ def test_cost_and_regression_pages_render(tmp_path: Path) -> None:
     assert "regression" in regression_page.text.lower()
 
 
+def test_org_dashboard_page(tmp_path: Path) -> None:
+    history = RunRepository(tmp_path)
+    history.insert_suite_run(
+        SuiteRunRecord(
+            id="suite-org", suite_name="Org", suite_path="suite.yaml",
+            repo_root=str(tmp_path), base_commit="abc", started_at="now",
+            finished_at="later", status="passed", total_runs=0, passed_runs=0,
+            failed_runs=0, blocked_runs=0, error_runs=0, average_score=0,
+            artifact_directory=str(tmp_path / ".codetrials/runs/suite-org"),
+            report_json_path=None, report_html_path=None,
+        )
+    )
+    response = TestClient(create_dashboard(tmp_path)).get("/org")
+    assert response.status_code == 200
+    assert "Agent adoption" in response.text
+
+
 def test_work_item_dashboard_page(tmp_path: Path) -> None:
     from codetrials.ingest import IngestStore, ingest_local_diff
 

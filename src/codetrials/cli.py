@@ -2072,6 +2072,54 @@ def github_app_dev(
     uvicorn.run(create_webhook_app(webhook_secret), host=host, port=port, log_level="warning")
 
 
+@app.command("org")
+def org_metrics(
+    json_out: Annotated[
+        Path | None,
+        typer.Option("--json", help="Export org metrics as JSON to this path."),
+    ] = None,
+) -> None:
+    """Show organization-level agent adoption metrics from local history."""
+    import json
+
+    from codetrials.analytics import compute_org_metrics, org_metrics_to_dict
+
+    try:
+        metrics = compute_org_metrics(_history_repository())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if json_out is not None:
+        json_out.resolve().write_text(
+            json.dumps(org_metrics_to_dict(metrics), indent=2) + "\n", encoding="utf-8"
+        )
+        console.print(f"Wrote org metrics: {json_out.resolve()}")
+        return
+    console.print(
+        f"[bold]Agent adoption[/bold] · {metrics.evaluations} evaluation(s), "
+        f"{metrics.suite_runs} suite run(s)"
+    )
+    console.print(
+        f"Trusted {metrics.trusted} · Blocked {metrics.blocked} · "
+        f"policy block rate {metrics.policy_block_rate:.0%} · "
+        f"security finding rate {metrics.security_finding_rate:.0%}"
+    )
+    if metrics.cost_per_trusted_usd is not None:
+        console.print(f"Cost per trusted result: ${metrics.cost_per_trusted_usd:.4f}")
+    table = Table(title="By agent")
+    for column in ("Agent", "Evaluations", "Trusted", "Blocked", "Trust rate"):
+        table.add_column(column)
+    for agent in metrics.by_agent:
+        table.add_row(
+            agent.agent_name,
+            str(agent.evaluations),
+            str(agent.trusted),
+            str(agent.blocked),
+            f"{agent.trust_rate:.0%}",
+        )
+    console.print(table)
+
+
 @app.command("doctor")
 def doctor() -> None:
     """Diagnose the environment and installation; exit non-zero on failures."""
