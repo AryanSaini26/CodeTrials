@@ -1349,6 +1349,68 @@ def ingest_trace_command(
     console.print(f"Normalized {len(events)} activity event(s).")
 
 
+@ingest_app.command("github-pr")
+def ingest_github_pr_command(
+    url: Annotated[str, typer.Argument(help="GitHub pull request URL.")],
+    agent: Annotated[
+        str | None,
+        typer.Option("--agent", help="Agent name (otherwise inferred from the PR)."),
+    ] = None,
+) -> None:
+    """Ingest a GitHub pull request for independent evaluation."""
+    import os
+
+    from codetrials.ingest import IngestStore, ingest_github_pr, normalize_activity
+    from codetrials.mining.github_api import GitHubError as _GitHubError
+
+    try:
+        store = IngestStore(_repo_root())
+        item = ingest_github_pr(
+            store, url, agent_name=agent, token=os.environ.get("GITHUB_TOKEN")
+        )
+        events = normalize_activity(store, item)
+    except (GitError, ValueError, _GitHubError) as error:
+        error_console.print(f"[bold red]Cannot ingest PR[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_work_item(item, "Ingested")
+    console.print(f"Base {item.base_ref} → head {item.head_ref}")
+    console.print(f"Normalized {len(events)} activity event(s).")
+
+
+@app.command("evaluate-pr")
+def evaluate_pr_command(
+    identifier: Annotated[str, typer.Argument(help="Work item ID or latest")] = "latest",
+) -> None:
+    """Run a diff-level security/policy evaluation on an ingested work item."""
+    from codetrials.ingest import IngestStore, evaluate_work_item
+
+    try:
+        store = IngestStore(_repo_root())
+        item = store.resolve(identifier)
+        if item is None:
+            raise ValueError("no matching work item; ingest one first")
+        evaluation = evaluate_work_item(store, item)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot evaluate work[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    console.print(
+        f"[bold]Independent evaluation: {evaluation.verdict.upper()}[/bold]  "
+        f"({evaluation.agent_name}"
+        + (f" / {evaluation.agent_vendor}" if evaluation.agent_vendor else "")
+        + ")"
+    )
+    console.print(
+        f"Source: {evaluation.source_type} · {evaluation.changed_files} changed file(s) · "
+        f"{evaluation.finding_count} finding(s) · "
+        f"{evaluation.injection_signals} injection signal(s)"
+    )
+    if evaluation.recommended_packs:
+        console.print("Recommended packs: " + ", ".join(evaluation.recommended_packs))
+    for reason in evaluation.reasons:
+        console.print(f"• {reason}")
+
+
 @ingest_app.command("list")
 def ingest_list_command() -> None:
     """List ingested work items."""
