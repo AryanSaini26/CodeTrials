@@ -1455,6 +1455,55 @@ def ingest_github_pr_command(
     console.print(f"Normalized {len(events)} activity event(s).")
 
 
+@app.command("verify-work")
+def verify_work_command(
+    identifier: Annotated[str, typer.Argument(help="Work item ID or latest")] = "latest",
+    check: Annotated[
+        list[str] | None,
+        typer.Option("--check", help="Verification command to run; repeat for multiple."),
+    ] = None,
+    base_ref: Annotated[
+        str | None,
+        typer.Option("--base-ref", help="Base ref to apply the diff onto."),
+    ] = None,
+) -> None:
+    """Independently verify ingested work by applying its diff and running checks."""
+    from codetrials.ingest import IngestStore, verify_work
+
+    try:
+        repo_root = _repo_root()
+        store = IngestStore(repo_root)
+        item = store.resolve(identifier)
+        if item is None:
+            raise ValueError("no matching work item; ingest one first")
+        result = verify_work(
+            store,
+            item,
+            repo_root=repo_root,
+            verify_commands=tuple(check or ()),
+            base_ref=base_ref,
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot verify work[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    badge = "[green]PASS[/green]" if result.independent_pass else "[red]FAIL[/red]"
+    console.print(f"[bold]Independent verification ({result.mode}): {badge}[/bold]")
+    console.print(f"Agent claim: {result.claim}")
+    if result.note:
+        console.print(result.note)
+    if result.checks:
+        table = Table(title="Checks")
+        for column in ("Check", "Command", "Result", "Exit"):
+            table.add_column(column)
+        for chk in result.checks:
+            verdict = "[green]pass[/green]" if chk.passed else "[red]fail[/red]"
+            table.add_row(chk.name, chk.command, verdict, str(chk.exit_code))
+        console.print(table)
+    if not result.independent_pass:
+        raise typer.Exit(code=1)
+
+
 @app.command("evaluate-pr")
 def evaluate_pr_command(
     identifier: Annotated[str, typer.Argument(help="Work item ID or latest")] = "latest",

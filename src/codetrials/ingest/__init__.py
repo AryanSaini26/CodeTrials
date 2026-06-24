@@ -19,6 +19,11 @@ from codetrials.ingest.sources import (
     ingest_worktree,
 )
 from codetrials.ingest.store import IngestStore
+from codetrials.ingest.verify_work import (
+    VerifyCheck,
+    VerifyWorkResult,
+    verify_work,
+)
 
 __all__ = [
     "AgentActivityEvent",
@@ -28,6 +33,8 @@ __all__ = [
     "SlackRiskHit",
     "SlackThread",
     "SourceType",
+    "VerifyCheck",
+    "VerifyWorkResult",
     "WorkEvaluation",
     "detect_agent_from_signals",
     "detect_vendor",
@@ -41,4 +48,5 @@ __all__ = [
     "parse_pr_url",
     "parse_slack_thread",
     "scan_thread",
+    "verify_work",
 ]
