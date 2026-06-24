@@ -94,6 +94,7 @@ dataset_app = typer.Typer(help="Export and validate portable benchmark datasets.
 telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
+deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -126,6 +127,7 @@ app.add_typer(dataset_app, name="dataset")
 app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(cloud_app, name="cloud")
 app.add_typer(github_app_app, name="github-app")
+app.add_typer(deploy_app, name="deploy")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1851,6 +1853,69 @@ def cloud_upload(
         error_console.print(f"[bold red]Upload failed[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Uploaded {result.visibility} report: {result.report_id}")
+
+
+def _print_deploy_checks(title: str, checks: object) -> bool:
+    from codetrials.deploy import DeployCheck
+
+    items = cast("tuple[DeployCheck, ...]", checks)
+    table = Table(title=title)
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for item in items:
+        status = "[green]ok[/green]" if item.ok else "[red]missing[/red]"
+        table.add_row(item.name, status, item.detail)
+    console.print(table)
+    return all(item.ok for item in items)
+
+
+@deploy_app.command("init")
+def deploy_init(
+    target: Annotated[
+        str, typer.Option("--target", help="Deployment target: docker-compose or self-hosted."),
+    ] = "self-hosted",
+    out: Annotated[
+        Path, typer.Option("--out", help="Directory to scaffold into."),
+    ] = Path("deploy"),
+) -> None:
+    """Scaffold deployment files for a target."""
+    from codetrials.deploy import init_deployment
+
+    try:
+        directory = init_deployment(target, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot scaffold deployment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Scaffolded {target} deployment in {directory}")
+    console.print("Next: cp example.env .env && docker compose up")
+
+
+@deploy_app.command("check")
+def deploy_check(
+    directory: Annotated[
+        Path, typer.Argument(help="Deployment directory."),
+    ] = Path("deploy/self-hosted"),
+) -> None:
+    """Verify a deployment directory has the required files."""
+    from codetrials.deploy import check_deployment
+
+    ok = _print_deploy_checks(f"Deploy check · {directory}", check_deployment(directory))
+    if not ok:
+        raise typer.Exit(code=1)
+
+
+@deploy_app.command("doctor")
+def deploy_doctor_command(
+    directory: Annotated[
+        Path, typer.Argument(help="Deployment directory."),
+    ] = Path("deploy/self-hosted"),
+) -> None:
+    """Diagnose deployment prerequisites (Docker, compose file, env)."""
+    from codetrials.deploy import deploy_doctor
+
+    ok = _print_deploy_checks(f"Deploy doctor · {directory}", deploy_doctor(directory))
+    if not ok:
+        raise typer.Exit(code=1)
 
 
 @github_app_app.command("handle-event")
