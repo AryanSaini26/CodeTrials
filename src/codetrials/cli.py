@@ -1741,6 +1741,32 @@ def leakage_scan(
         raise typer.Exit(code=1)
 
 
+@app.command("doctor")
+def doctor() -> None:
+    """Diagnose the environment and installation; exit non-zero on failures."""
+    from codetrials.selftest import run_doctor
+
+    repo_root: Path | None = None
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = None
+    report = run_doctor(repo_root)
+    table = Table(title=f"CodeTrials doctor · v{report.version}")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    badge = {"ok": "[green]ok[/green]", "warn": "[yellow]warn[/yellow]", "fail": "[red]fail[/red]"}
+    for result in report.results:
+        table.add_row(result.name, badge.get(result.status, result.status), result.detail)
+    console.print(table)
+    if report.healthy:
+        suffix = f" ({len(report.warnings)} warning(s))" if report.warnings else ""
+        console.print(f"[green]Environment healthy[/green]{suffix}.")
+    else:
+        console.print(f"[red]{len(report.failures)} check(s) failed.[/red]")
+        raise typer.Exit(code=1)
+
+
 @app.command("self-test")
 def self_test() -> None:
     """Run installation health checks; exit non-zero if any check fails."""

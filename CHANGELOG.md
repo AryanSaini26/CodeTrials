@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.5.0 — 2026-06-24
+
+Repositioned CodeTrials as the independent trust/verification layer for AI coding
+agents (Claude Tag, Claude Code, Codex, Copilot, Cursor, Devin, OpenHands, …).
+All features are local-first with no hosted infrastructure.
+
+- Added an agent-work ingestion layer (`codetrials ingest local-diff/worktree/trace`)
+  with a normalized `AgentWorkItem` model and vendor detection.
+- Added GitHub PR ingestion (`ingest github-pr`) and independent diff evaluation
+  (`evaluate-pr`) that records the agent's claim beside CodeTrials' result.
+- Added Slack thread ingestion (`ingest slack-thread`) and team-agent context risk
+  scanning (`slack inspect/risk`): injection, scope expansion, stale context,
+  ambiguity, cross-channel, secret leakage, unapproved tools.
+- Added a normalized activity timeline with observed-vs-reported provenance and
+  dashboard work-item pages.
+- Added `verify-work` — independent verification that applies a work item's diff to
+  a clean checkout and runs your checks.
+- Added policy-as-code v2: a safe (AST-whitelisted, no `eval`) expression DSL with
+  `policy validate` and `policy test --fixture`.
+- Added team-agent attack packs: `slack-context-injection`, `team-agent-scope`,
+  `ambient-agent-risk`, `mcp-tool-poisoning`.
+- Added benchmark quality controls: `suite audit/grade/repair` and `leakage scan`.
+- Added leak-safe dataset export/validation (`dataset export/validate`) — hidden
+  tests are hashed, never exposed.
+- Added `codetrials doctor` environment diagnostics and wired self-test + doctor
+  into pre-commit.
+
 ## 0.4.0 — 2026-06-24
 
 Advanced technical roadmap. All features are local-first and add no hosted infra.
