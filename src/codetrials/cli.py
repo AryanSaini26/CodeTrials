@@ -83,6 +83,7 @@ flight_app = typer.Typer(help="Inspect recorded command and network activity.")
 mine_app = typer.Typer(help="Inspect, promote, and seed mined task suites.")
 cost_app = typer.Typer(help="Summarize cost and return-on-investment.")
 pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff.")
+queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -104,6 +105,7 @@ app.add_typer(flight_app, name="flight")
 app.add_typer(mine_app, name="mine")
 app.add_typer(cost_app, name="cost")
 app.add_typer(pr_app, name="pr")
+app.add_typer(queue_app, name="queue")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1068,6 +1070,134 @@ def pr_status(
     console.print(f"PR gate: {report.verdict}")
     if report.verdict == "block" or (warn_is_failure and report.verdict == "warn"):
         raise typer.Exit(code=1)
+
+
+@queue_app.command("add")
+def queue_add(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, resolve_path=True),
+    ],
+    agents: Annotated[
+        list[str] | None,
+        typer.Option("--agent", help="Restrict the job to these agents."),
+    ] = None,
+    attempts: Annotated[
+        int | None,
+        typer.Option("--attempts", min=1, help="Override attempts for the job."),
+    ] = None,
+) -> None:
+    """Enqueue a suite to be run by a worker."""
+    from codetrials.queue import JobQueue
+
+    try:
+        queue = JobQueue(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot enqueue job[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    job = queue.add(str(suite_path), agents=tuple(agents or ()), attempts=attempts)
+    console.print(f"Enqueued {job.id} for {suite_path.name}")
+
+
+@queue_app.command("list")
+def queue_list() -> None:
+    """Show queued, running, and finished jobs."""
+    from codetrials.queue import JobQueue
+
+    try:
+        queue = JobQueue(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list jobs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    jobs = queue.list_jobs()
+    if not jobs:
+        console.print("Queue is empty.")
+        return
+    table = Table(title="Job queue")
+    for column in ("Job", "Status", "Suite", "Agents", "Suite Run", "Created"):
+        table.add_column(column)
+    for job in jobs:
+        table.add_row(
+            job.id,
+            job.status,
+            Path(job.suite_path).name,
+            ", ".join(job.agents) or "all",
+            job.suite_run_id or "—",
+            job.created_at,
+        )
+    console.print(table)
+
+
+@queue_app.command("run")
+def queue_run(
+    max_jobs: Annotated[
+        int | None,
+        typer.Option("--max", min=1, help="Process at most this many jobs."),
+    ] = None,
+    parallel: Annotated[
+        int,
+        typer.Option("--parallel", min=1, max=64, help="Concurrency within each job."),
+    ] = 1,
+) -> None:
+    """Process queued jobs with a local worker."""
+    from codetrials.queue import Job, JobQueue, process_jobs
+
+    try:
+        queue = JobQueue(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run jobs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    def executor(job: Job) -> str:
+        suite = load_suite(Path(job.suite_path))
+        plan = build_plan(
+            suite,
+            suite_path=Path(job.suite_path),
+            selected_agents=job.agents,
+            attempts_override=job.attempts,
+        )
+        active_sandbox = _resolve_sandbox(suite, None)
+        result = RunOrchestrator().execute(
+            plan,
+            suite_name=suite.name,
+            suite_path=Path(job.suite_path),
+            sandbox=active_sandbox,
+            parallel=parallel,
+        )
+        return result.suite_run_id
+
+    result = process_jobs(queue, executor, max_jobs=max_jobs)
+    console.print(
+        f"Processed {result.processed} job(s): "
+        f"{result.succeeded} succeeded, {result.failed} failed."
+    )
+    for job_id, error in result.failures:
+        console.print(f"[red]{job_id}: {error}[/red]")
+    if result.failed:
+        raise typer.Exit(code=1)
+
+
+@queue_app.command("clear")
+def queue_clear(
+    status: Annotated[
+        str | None,
+        typer.Option("--status", help="Only clear jobs with this status."),
+    ] = None,
+) -> None:
+    """Remove jobs from the queue."""
+    from codetrials.queue import JobQueue
+
+    valid = {"queued", "running", "done", "failed"}
+    if status is not None and status not in valid:
+        error_console.print(f"[bold red]Invalid status[/bold red]\nChoose one of: {valid}")
+        raise typer.Exit(code=2)
+    try:
+        queue = JobQueue(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clear jobs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    removed = queue.clear(status=status)  # type: ignore[arg-type]
+    console.print(f"Removed {removed} job(s).")
 
 
 @pack_app.command("list")
