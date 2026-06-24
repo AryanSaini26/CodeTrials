@@ -42,7 +42,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/codetrials"]
+packages = ["src/codetrials", "src/codetrials_cloud"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"

@@ -1,0 +1,18 @@
+# Minimal CodeTrials Cloud backend for receiving redacted report uploads.
+# SQLite by default; swap DATABASE_URL for Postgres in production.
+services:
+  cloud:
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/Dockerfile
+    env_file: example.env
+    ports:
+      - "8765:8765"
+    volumes:
+      - cloud-data:/data
+    command: >
+      uvicorn codetrials_cloud.app:app_factory --factory
+      --host 0.0.0.0 --port 8765
+
+volumes:
+  cloud-data:
