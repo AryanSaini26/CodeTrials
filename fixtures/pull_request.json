@@ -1,0 +1,14 @@
+{
+  "event": "pull_request",
+  "payload": {
+    "action": "opened",
+    "number": 123,
+    "pull_request": {
+      "html_url": "https://github.com/acme/app/pull/123",
+      "user": { "login": "claude[bot]" },
+      "head": { "ref": "claude/fix-auth", "sha": "headsha" },
+      "base": { "ref": "main", "sha": "basesha" }
+    },
+    "installation": { "id": 42, "account": { "login": "acme" } }
+  }
+}

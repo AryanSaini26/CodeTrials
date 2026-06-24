@@ -93,6 +93,7 @@ leakage_app = typer.Typer(help="Scan suites for benchmark leakage.")
 dataset_app = typer.Typer(help="Export and validate portable benchmark datasets.")
 telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
+github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -124,6 +125,7 @@ app.add_typer(leakage_app, name="leakage")
 app.add_typer(dataset_app, name="dataset")
 app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(cloud_app, name="cloud")
+app.add_typer(github_app_app, name="github-app")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1849,6 +1851,65 @@ def cloud_upload(
         error_console.print(f"[bold red]Upload failed[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Uploaded {result.visibility} report: {result.report_id}")
+
+
+@github_app_app.command("handle-event")
+def github_app_handle_event(
+    fixture: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Webhook event JSON."),
+    ],
+    event: Annotated[
+        str | None,
+        typer.Option("--event", help="Event type override (e.g. pull_request)."),
+    ] = None,
+) -> None:
+    """Route a webhook event fixture and print the resulting CodeTrials action."""
+    import json
+
+    from codetrials.integrations.github_app import (
+        build_check_run,
+        handle_event,
+        parse_event,
+    )
+
+    raw = json.loads(fixture.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        error_console.print("[bold red]Fixture must be a JSON object[/bold red]")
+        raise typer.Exit(code=2)
+    record = cast("dict[str, object]", raw)
+    event_type = event or str(record.get("event") or record.get("event_type") or "")
+    payload = record.get("payload", record)
+    if not event_type:
+        error_console.print("[bold red]No event type[/bold red]\nPass --event or include 'event'.")
+        raise typer.Exit(code=2)
+    parsed = parse_event(event_type, cast("dict[str, object]", payload))
+    action = handle_event(parsed)
+    console.print(f"[bold]Action:[/bold] {action.kind} ({action.reason})")
+    if action.pr_url:
+        console.print(f"PR: {action.pr_url}")
+    if action.command is not None:
+        console.print(f"Command: /codetrials {action.command.name} {' '.join(action.command.args)}")
+    if action.kind == "evaluate_pr":
+        check = build_check_run("pass")
+        console.print(f"Check run: {check.conclusion} — {check.title}")
+
+
+@github_app_app.command("dev")
+def github_app_dev(
+    webhook_secret: Annotated[
+        str, typer.Option("--webhook-secret", help="Shared secret for signature verification."),
+    ],
+    host: Annotated[str, typer.Option("--host", help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", min=1, max=65535)] = 8767,
+) -> None:
+    """Run a local webhook receiver for GitHub App development."""
+    import uvicorn
+
+    from codetrials.integrations.github_app.server import create_webhook_app
+
+    console.print(f"GitHub App dev receiver on http://{host}:{port}/webhook")
+    uvicorn.run(create_webhook_app(webhook_secret), host=host, port=port, log_level="warning")
 
 
 @app.command("doctor")
