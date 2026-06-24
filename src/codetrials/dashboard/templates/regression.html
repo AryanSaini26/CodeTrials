@@ -1,0 +1,14 @@
+{% extends "layout.html" %}{% block title %}Regression · {{ suite.suite_name }}{% endblock %}
+{% block content %}<h1>Regression report</h1>
+<p><a href="/runs/{{ suite.id }}">&larr; {{ suite.suite_name }}</a></p>
+{% if report %}<p>Baseline <code>{{ baseline_id }}</code> &rarr; candidate <code>{{ suite.id }}</code></p>
+{% set counts = report.counts() %}
+<p>Regressions <strong>{{ report.regressions|length }}</strong> ·
+fixes {{ report.fixes|length }} ·
+new {{ counts.get("new", 0) }} ·
+removed {{ counts.get("removed", 0) }}</p>
+<table><thead><tr><th>Agent</th><th>Task</th><th>Transition</th><th>Baseline</th><th>Candidate</th><th>&Delta; score</th></tr></thead><tbody>
+{% for case in report.cases %}{% if case.transition in ("regression", "fix", "new", "removed") %}<tr{% if case.transition == "regression" %} class="severity-error"{% endif %}><td>{{ case.agent_name }}</td><td>{{ case.task_id }}</td><td>{{ case.transition }}</td><td>{% if case.baseline_pass_rate is none %}—{% else %}{{ "%.0f%%"|format(case.baseline_pass_rate * 100) }}{% endif %}</td><td>{% if case.candidate_pass_rate is none %}—{% else %}{{ "%.0f%%"|format(case.candidate_pass_rate * 100) }}{% endif %}</td><td>{% if case.score_delta is none %}—{% else %}{{ "%+.2f"|format(case.score_delta) }}{% endif %}</td></tr>{% endif %}{% endfor %}
+</tbody></table>
+{% else %}<p class="notice">No earlier run of this suite to compare against.</p>{% endif %}
+{% endblock %}

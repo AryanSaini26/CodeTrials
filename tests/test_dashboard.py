@@ -31,6 +31,52 @@ def test_dashboard_lists_runs_and_rejects_path_escape(tmp_path: Path) -> None:
     assert missing.status_code == 404
 
 
+def test_cost_and_regression_pages_render(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from codetrials.results import RunStatus
+    from tests.test_report import sample_result
+
+    history = RunRepository(tmp_path)
+
+    def _suite(suite_id: str, started: str) -> None:
+        history.insert_suite_run(
+            SuiteRunRecord(
+                id=suite_id, suite_name="Bench", suite_path="suite.yaml",
+                repo_root=str(tmp_path), base_commit="abc", started_at=started,
+                finished_at="later", status="passed", total_runs=1, passed_runs=1,
+                failed_runs=0, blocked_runs=0, error_runs=0, average_score=90,
+                artifact_directory=str(tmp_path / ".codetrials/runs" / suite_id),
+                report_json_path=None, report_html_path=None,
+            )
+        )
+
+    def _run(suite_id: str, task: str, status: RunStatus, cost: float | None) -> None:
+        base = sample_result()
+        history.insert_agent_run(
+            suite_id,
+            replace(
+                base, run_id=f"{suite_id}-{task}", suite_run_id=suite_id,
+                agent_name="claude", task_id=task, status=status,
+                estimated_cost_usd=cost, cost_available=cost is not None,
+            ),
+        )
+
+    _suite("base", "2026-01-01T00:00:00")
+    _suite("cand", "2026-02-01T00:00:00")
+    _run("base", "t1", "passed", 0.05)
+    _run("cand", "t1", "failed", 0.05)
+    client = TestClient(create_dashboard(tmp_path))
+
+    cost_page = client.get("/runs/cand/cost")
+    regression_page = client.get("/runs/cand/regression")
+
+    assert cost_page.status_code == 200
+    assert "Cost" in cost_page.text
+    assert regression_page.status_code == 200
+    assert "regression" in regression_page.text.lower()
+
+
 def test_agent_page_shows_timeline_with_contained_artifact_links(tmp_path: Path) -> None:
     history = RunRepository(tmp_path)
     _insert_suite(history, tmp_path)

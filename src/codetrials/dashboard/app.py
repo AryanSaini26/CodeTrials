@@ -19,8 +19,10 @@ from codetrials.analysis import (
     analyze_trust,
     compare_suite,
 )
+from codetrials.cost import CostReport, ROIReport, analyze_roi, summarize_costs
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
+from codetrials.regression import RegressionReport, compare_runs
 from codetrials.trace import TraceParseError, build_timeline, format_elapsed, parse_trace
 
 _TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -91,6 +93,32 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             },
         )
 
+    @app.get("/runs/{suite_run_id}/cost", response_class=HTMLResponse)
+    def suite_cost(request: Request, suite_run_id: str) -> HTMLResponse:
+        suite = history.get_suite_run(suite_run_id)
+        if suite is None:
+            raise HTTPException(status_code=404, detail="Suite run not found")
+        cost, roi = _optional_cost(history, suite.id)
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="cost.html",
+            context={"suite": suite, "cost": cost, "roi": roi},
+        )
+
+    @app.get("/runs/{suite_run_id}/regression", response_class=HTMLResponse)
+    def suite_regression(request: Request, suite_run_id: str) -> HTMLResponse:
+        suite = history.get_suite_run(suite_run_id)
+        if suite is None:
+            raise HTTPException(status_code=404, detail="Suite run not found")
+        previous = history.get_previous_suite_run(suite.suite_name, suite.started_at)
+        baseline = previous.id if previous is not None else None
+        report = _optional_regression(history, baseline, suite.id)
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="regression.html",
+            context={"suite": suite, "baseline_id": baseline, "report": report},
+        )
+
     @app.get("/artifacts/{artifact_path:path}")
     def artifact(artifact_path: str) -> FileResponse:
         candidate = (artifacts_root / artifact_path).resolve()
@@ -122,6 +150,27 @@ def _optional_reliability(
 def _optional_trust(history: RunRepository, suite_run_id: str) -> TrustResult | None:
     try:
         return analyze_trust(history, suite_run_id)
+    except ValueError:
+        return None
+
+
+def _optional_cost(
+    history: RunRepository, suite_run_id: str
+) -> tuple[CostReport | None, ROIReport | None]:
+    try:
+        report = summarize_costs(history, suite_run_id)
+    except ValueError:
+        return None, None
+    return report, analyze_roi(report)
+
+
+def _optional_regression(
+    history: RunRepository, baseline_id: str | None, candidate_id: str
+) -> RegressionReport | None:
+    if baseline_id is None:
+        return None
+    try:
+        return compare_runs(history, baseline_id, candidate_id)
     except ValueError:
         return None
 

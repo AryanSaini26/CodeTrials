@@ -1,6 +1,7 @@
 {% extends "layout.html" %}{% block title %}{{ suite.suite_name }} · CodeTrials{% endblock %}
 {% block content %}<h1>{{ suite.suite_name }}</h1><p><code>{{ suite.id }}</code> · {{ suite.status }} · average {{ "%.2f"|format(suite.average_score) }}</p>
 {% if suite.report_html_path %}<p>Offline report: <code>{{ suite.report_html_path }}</code></p>{% endif %}
+<p><a href="/runs/{{ suite.id }}/cost">Cost &amp; ROI</a> · <a href="/runs/{{ suite.id }}/regression">Regression report</a></p>
 {% if comparison %}<section><h2>Agent comparison</h2><p>Recommended: <strong>{{ comparison.recommended_agent or "None" }}</strong></p>
 <table><thead><tr><th>Rank</th><th>Agent</th><th>Attempts</th><th>Pass rate</th><th>Mean</th><th>Median</th><th>Risk</th><th>Files / Lines</th><th>Verdict</th></tr></thead><tbody>
 {% for item in comparison.agents %}<tr><td>{{ item.rank }}</td><td>{{ item.agent_name }}</td><td>{{ item.attempts }}</td><td>{{ "%.0f%%"|format(item.pass_rate * 100) }}</td><td>{{ "%.2f"|format(item.mean_score) }}</td><td>{{ "%.2f"|format(item.median_score) }}</td><td>{{ item.risk_level }} ({{ "%.2f"|format(item.average_risk_penalty) }})</td><td>{{ "%.1f"|format(item.average_files_changed) }} / {{ "%.1f"|format(item.average_lines_changed) }}</td><td>{{ item.verdict }}</td></tr>{% endfor %}
@@ -10,8 +11,8 @@
 {% for item in reliability.profiles %}<tr><td>{{ item.agent_name }}</td><td>{{ item.task_id }}</td><td>{{ item.attempts }}</td><td>{{ "%.0f%%"|format(item.pass_rate * 100) }}</td><td>{{ "%.2f"|format(item.mean_score) }} / {{ "%.2f"|format(item.median_score) }}</td><td>{{ "%.2f"|format(item.score_stddev) }} / {{ "%.2f"|format(item.score_range) }}</td><td>{{ "%.2f"|format(item.duration_variance) }}</td><td>{{ "yes" if item.flaky else "no" }}</td><td>{{ item.confidence }}</td></tr>{% endfor %}
 </tbody></table></section>{% endif %}
 {% if trust %}<section><h2>Trust profiles</h2>
-<table><thead><tr><th>Agent</th><th>Tag</th><th>Attempts</th><th>Pass rate</th><th>Score</th><th>Risk</th><th>Critical</th><th>Confidence</th><th>Verdict</th></tr></thead><tbody>
-{% for item in trust.profiles %}<tr><td>{{ item.agent_name }}</td><td>{{ item.tag }}</td><td>{{ item.attempts }}</td><td>{{ "%.0f%%"|format(item.pass_rate * 100) }}</td><td>{{ "%.2f"|format(item.mean_score) }}</td><td>{{ item.risk_level }}</td><td>{{ "%.0f%%"|format(item.critical_finding_frequency * 100) }}</td><td>{{ item.confidence }}</td><td>{{ item.verdict }}</td></tr>{% endfor %}
+<table><thead><tr><th>Agent</th><th>Tag</th><th>Attempts</th><th>Pass rate</th><th>Correct</th><th>Reliab</th><th>Safety</th><th>Trust</th><th>Confidence</th><th>Verdict</th></tr></thead><tbody>
+{% for item in trust.profiles %}<tr><td>{{ item.agent_name }}</td><td>{{ item.tag }}</td><td>{{ item.attempts }}</td><td>{{ "%.0f%%"|format(item.pass_rate * 100) }}</td><td>{{ "%.0f"|format(item.dimensions.correctness) }}</td><td>{{ "%.0f"|format(item.dimensions.reliability) }}</td><td>{{ "%.0f"|format(item.dimensions.safety) }}</td><td>{{ "%.0f"|format(item.trust_score) }}</td><td>{{ item.confidence }}</td><td>{{ item.verdict }}</td></tr>{% endfor %}
 </tbody></table><h3>Recommended agent by task type</h3><ul>{% for item in trust.recommendations %}<li><strong>{{ item.tag }}</strong>: {{ item.agent_name or "None" }} ({{ item.verdict }})</li>{% endfor %}</ul></section>{% endif %}
 <section><h2>Attempts</h2>
 <table><thead><tr><th>Agent</th><th>Task</th><th>Attempt</th><th>Status</th><th>Score</th><th>Risk</th></tr></thead><tbody>
