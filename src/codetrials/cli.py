@@ -1265,6 +1265,27 @@ def _review_inputs_from_run(run_dir: Path) -> Any:
     )
 
 
+@app.command("self-test")
+def self_test() -> None:
+    """Run installation health checks; exit non-zero if any check fails."""
+    from codetrials.selftest import run_self_test
+
+    report = run_self_test()
+    table = Table(title=f"CodeTrials self-test · v{report.version}")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    badge = {"ok": "[green]ok[/green]", "warn": "[yellow]warn[/yellow]", "fail": "[red]fail[/red]"}
+    for result in report.results:
+        table.add_row(result.name, badge.get(result.status, result.status), result.detail)
+    console.print(table)
+    if report.healthy:
+        suffix = f" ({len(report.warnings)} warning(s))" if report.warnings else ""
+        console.print(f"[green]Healthy[/green]{suffix}.")
+    else:
+        console.print(f"[red]{len(report.failures)} check(s) failed.[/red]")
+        raise typer.Exit(code=1)
+
+
 @app.command("review")
 def review_run(
     identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",

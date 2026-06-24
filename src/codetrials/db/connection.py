@@ -6,6 +6,8 @@ import sqlite3
 from pathlib import Path
 
 _SCHEMA_VERSION = 2
+#: Public alias of the current history database schema version.
+SCHEMA_VERSION = _SCHEMA_VERSION
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS suite_runs (

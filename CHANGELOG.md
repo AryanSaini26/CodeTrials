@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.4.0 — 2026-06-24
+
+Advanced technical roadmap. All features are local-first and add no hosted infra.
+
+- Added differential probe testing against the reference solution (`codetrials differential`).
+- Added a hardened Docker sandbox (`--sandbox hardened-docker`): cap-drop ALL, no-new-privileges,
+  read-only rootfs, tmpfs, pid/mem/cpu limits, and `--network none`.
+- Added a command/git/network flight recorder via PATH shims (`run --record-commands`,
+  `codetrials flight commands/network`) with secret redaction.
+- Added OTLP and Chrome trace export (`codetrials trace export --format otlp-json|chrome-trace`).
+- Added tamper-evident evidence bundles and provenance (`codetrials evidence build/verify/export`,
+  `provenance verify`).
+- Added an advanced security analyzer (`codetrials security analyze`) with built-in insecure-code
+  patterns plus optional semgrep/bandit/pip-audit/etc. that skip gracefully.
+- Added an adversarial prompt-injection / tool-poisoning harness (`codetrials attack`).
+- Added reference patch-distance analysis (`codetrials patch compare`).
+- Added task mining v2: quality tiers, validation, and changelog/issue seeds (`codetrials mine`,
+  `generate-suite --quality`).
+- Added trust model v2 with decomposed correctness/reliability/safety dimensions, a trust score,
+  `codetrials trust-explain`, and `--security-sensitive` weighting.
+- Added a cost & ROI engine (`codetrials cost latest --by-agent/--by-task-type/--roi`,
+  `cost import`).
+- Added a PR-native gate (`codetrials pr analyze/comment/status`) routing changed files to packs.
+- Added a self-hosted job queue and worker (`codetrials queue add/list/run/clear`).
+- Added an agent adapter SDK (`BaseAgentAdapter`, `register_adapter`, `codetrials adapter list/new`).
+- Added a versioned benchmark registry (`codetrials benchmark register/list/show/remove`).
+- Added a regression lab (`codetrials regression --fail-on-regression`) for case-level pass→fail.
+- Added a safe LLM-as-judge reviewer (`codetrials review`) with a deterministic default judge,
+  injection fencing, redaction, score clamping, and advisory-only verdicts.
+- Added cost/ROI and regression dashboard pages plus decomposed trust dimensions.
+- Added a benchmark report generator (`codetrials benchmark report/data`).
+- Added `codetrials self-test` health checks and a pre-commit config for release hardening.
+
 ## Unreleased
 
 - Added `generate-suite` to mine candidate benchmark tasks from real Git history.

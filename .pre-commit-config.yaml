@@ -1,0 +1,30 @@
+# Pre-commit hooks for CodeTrials. Install with: uv run pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        entry: uv run ruff check --force-exclude
+        language: system
+        types: [python]
+        require_serial: true
+      - id: pyright
+        name: pyright (types)
+        entry: uv run pyright
+        language: system
+        types: [python]
+        pass_filenames: false
+        require_serial: true
+      - id: pytest
+        name: pytest
+        entry: uv run pytest -q
+        language: system
+        types: [python]
+        pass_filenames: false
+        require_serial: true
+      - id: codetrials-self-test
+        name: codetrials self-test
+        entry: uv run codetrials self-test
+        language: system
+        pass_filenames: false
+        require_serial: true
