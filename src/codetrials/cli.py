@@ -1204,6 +1204,65 @@ def queue_clear(
     console.print(f"Removed {removed} job(s).")
 
 
+@app.command("regression")
+def regression_compare(
+    baseline: Annotated[str, typer.Argument(help="Baseline suite run ID.")],
+    candidate: Annotated[
+        str, typer.Argument(help="Candidate suite run ID (default: latest).")
+    ] = "latest",
+    fail_on_regression: Annotated[
+        bool,
+        typer.Option("--fail-on-regression", help="Exit non-zero if any regression is found."),
+    ] = False,
+) -> None:
+    """Compare two suite runs case-by-case and report pass→fail regressions."""
+    from codetrials.regression import compare_runs
+
+    try:
+        history = _history_repository()
+        if candidate == "latest":
+            latest = history.get_latest_suite_run()
+            if latest is None:
+                raise ValueError("no suite runs found")
+            candidate_id = latest.id
+        else:
+            candidate_id = candidate
+        report = compare_runs(history, baseline, candidate_id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot compare runs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    counts = report.counts()
+    console.print(
+        f"[bold]Regression report · {report.suite_name}[/bold]  "
+        f"regressions={len(report.regressions)} fixes={len(report.fixes)} "
+        f"new={counts.get('new', 0)} removed={counts.get('removed', 0)}"
+    )
+    interesting = [
+        case
+        for case in report.cases
+        if case.transition in ("regression", "fix", "new", "removed")
+    ]
+    if interesting:
+        table = Table(title="Changed cases")
+        for column in ("Agent", "Task", "Transition", "Baseline", "Candidate", "Δ score"):
+            table.add_column(column)
+        for case in interesting:
+            table.add_row(
+                case.agent_name,
+                case.task_id,
+                case.transition,
+                "—" if case.baseline_pass_rate is None else f"{case.baseline_pass_rate:.0%}",
+                "—" if case.candidate_pass_rate is None else f"{case.candidate_pass_rate:.0%}",
+                "—" if case.score_delta is None else f"{case.score_delta:+.2f}",
+            )
+        console.print(table)
+    else:
+        console.print("No case-level changes.")
+    if fail_on_regression and report.has_regressions:
+        raise typer.Exit(code=1)
+
+
 @benchmark_app.command("register")
 def benchmark_register(
     name: Annotated[str, typer.Argument(help="Benchmark name.")],
