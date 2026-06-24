@@ -95,6 +95,7 @@ telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
+partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -128,6 +129,7 @@ app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(cloud_app, name="cloud")
 app.add_typer(github_app_app, name="github-app")
 app.add_typer(deploy_app, name="deploy")
+app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1867,6 +1869,97 @@ def _print_deploy_checks(title: str, checks: object) -> bool:
         table.add_row(item.name, status, item.detail)
     console.print(table)
     return all(item.ok for item in items)
+
+
+@partner_app.command("init")
+def partner_init(
+    name: Annotated[str, typer.Argument(help="Partner name (lowercase, dashes).")],
+) -> None:
+    """Create a partner workspace for a private benchmark engagement."""
+    from codetrials.partner import init_partner
+
+    try:
+        workspace = init_partner(_repo_root(), name)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot init partner[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created partner workspace: {workspace.directory}")
+    console.print(f"Fill in the intake checklist: {workspace.directory / 'REPO-INFO.md'}")
+
+
+@partner_app.command("collect-repo-info")
+def partner_collect_repo_info(
+    name: Annotated[str, typer.Argument(help="Partner name.")],
+) -> None:
+    """Print the repository intake checklist for a partner."""
+    from codetrials.partner import collect_repo_info_template
+
+    typer.echo(collect_repo_info_template(name))
+
+
+@partner_app.command("report")
+def partner_report(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    name: Annotated[str, typer.Option("--name", help="Partner name for the report.")] = "partner",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write the HTML report here."),
+    ] = None,
+) -> None:
+    """Generate a polished private benchmark report (HTML)."""
+    from codetrials.partner import build_partner_report_html
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        html_report = build_partner_report_html(history, suite.id, name)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(html_report)
+    else:
+        out.resolve().write_text(html_report, encoding="utf-8")
+        console.print(f"Wrote partner report: {out.resolve()}")
+
+
+@partner_app.command("anonymize")
+def partner_anonymize(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write anonymized JSON here."),
+    ] = None,
+) -> None:
+    """Produce an anonymized summary safe to share (no repo names, paths, or secrets)."""
+    import json
+
+    from codetrials.benchmark import build_benchmark_report, report_to_dict
+    from codetrials.partner import anonymize
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        data = report_to_dict(build_benchmark_report(history, suite.id))
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot anonymize[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    cleaned = json.dumps(anonymize(data), indent=2)
+    if out is None:
+        typer.echo(cleaned)
+    else:
+        out.resolve().write_text(cleaned + "\n", encoding="utf-8")
+        console.print(f"Wrote anonymized summary: {out.resolve()}")
 
 
 @deploy_app.command("init")
