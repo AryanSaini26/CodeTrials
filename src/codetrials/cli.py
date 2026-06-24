@@ -90,6 +90,7 @@ ingest_app = typer.Typer(help="Ingest agent work produced outside CodeTrials.")
 slack_app = typer.Typer(help="Inspect and risk-scan Slack thread exports.")
 suite_app = typer.Typer(help="Audit, grade, and repair benchmark suites.")
 leakage_app = typer.Typer(help="Scan suites for benchmark leakage.")
+dataset_app = typer.Typer(help="Export and validate portable benchmark datasets.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -118,6 +119,7 @@ app.add_typer(ingest_app, name="ingest")
 app.add_typer(slack_app, name="slack")
 app.add_typer(suite_app, name="suite")
 app.add_typer(leakage_app, name="leakage")
+app.add_typer(dataset_app, name="dataset")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1663,6 +1665,48 @@ def suite_repair(
     else:
         out.resolve().write_text(content, encoding="utf-8")
         console.print(f"Repaired suite ({len(report.rejected)} dropped): {out.resolve()}")
+
+
+@dataset_app.command("export")
+def dataset_export(
+    suite_path: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Suite YAML."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Dataset output directory."),
+    ],
+) -> None:
+    """Export a suite as a portable dataset (hidden tests are hashed, not exposed)."""
+    from codetrials.dataset import export_dataset
+
+    try:
+        suite = load_suite(suite_path)
+        result = export_dataset(suite, out)
+    except (ConfigError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export dataset[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Exported {result.task_count} task(s) to {result.directory}")
+
+
+@dataset_app.command("validate")
+def dataset_validate(
+    directory: Annotated[
+        Path,
+        typer.Argument(exists=True, file_okay=False, help="Dataset directory."),
+    ],
+) -> None:
+    """Validate a dataset's structure and confirm hidden tests are not leaked."""
+    from codetrials.dataset import validate_dataset
+
+    problems = validate_dataset(directory)
+    if problems:
+        error_console.print(f"[bold red]{len(problems)} problem(s):[/bold red]")
+        for problem in problems:
+            error_console.print(f"• {problem}")
+        raise typer.Exit(code=1)
+    console.print("[green]Dataset is valid.[/green]")
 
 
 @leakage_app.command("scan")
