@@ -86,6 +86,7 @@ pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff
 queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
+ingest_app = typer.Typer(help="Ingest agent work produced outside CodeTrials.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -110,6 +111,7 @@ app.add_typer(pr_app, name="pr")
 app.add_typer(queue_app, name="queue")
 app.add_typer(adapter_app, name="adapter")
 app.add_typer(benchmark_app, name="benchmark")
+app.add_typer(ingest_app, name="ingest")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1263,6 +1265,116 @@ def _review_inputs_from_run(run_dir: Path) -> Any:
         diff_lines_changed=lines_changed,
         touches_tests=touches_tests,
     )
+
+
+def _print_work_item(item: object, label: str) -> None:
+    from codetrials.ingest import AgentWorkItem
+
+    assert isinstance(item, AgentWorkItem)
+    console.print(
+        f"{label} [bold]{item.id}[/bold] · {item.source_type} · "
+        f"agent {item.agent_name}"
+        + (f" ({item.agent_vendor})" if item.agent_vendor else "")
+    )
+
+
+@ingest_app.command("local-diff")
+def ingest_local_diff_command(
+    diff: Annotated[
+        Path,
+        typer.Option("--diff", exists=True, dir_okay=False, readable=True, help="Diff file."),
+    ],
+    agent: Annotated[str, typer.Option("--agent", help="Agent that produced the work.")],
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the diff applies to."),
+    ] = None,
+) -> None:
+    """Ingest a unified diff produced by an external agent."""
+    from codetrials.ingest import IngestStore, ingest_local_diff, normalize_activity
+
+    try:
+        store = IngestStore(_repo_root())
+        item = ingest_local_diff(store, diff_path=diff, agent_name=agent, repo_path=repo)
+        events = normalize_activity(store, item)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot ingest diff[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_work_item(item, "Ingested")
+    console.print(f"Normalized {len(events)} activity event(s).")
+
+
+@ingest_app.command("worktree")
+def ingest_worktree_command(
+    path: Annotated[
+        Path,
+        typer.Option("--path", exists=True, file_okay=False, help="Agent worktree path."),
+    ],
+    agent: Annotated[str, typer.Option("--agent", help="Agent that produced the work.")],
+    base_ref: Annotated[str, typer.Option("--base-ref", help="Base ref to diff against.")] = "HEAD",
+) -> None:
+    """Ingest uncommitted changes from an agent's worktree."""
+    from codetrials.ingest import IngestStore, ingest_worktree, normalize_activity
+
+    try:
+        store = IngestStore(_repo_root())
+        item = ingest_worktree(store, path=path, agent_name=agent, base_ref=base_ref)
+        events = normalize_activity(store, item)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot ingest worktree[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_work_item(item, "Ingested")
+    console.print(f"Normalized {len(events)} activity event(s).")
+
+
+@ingest_app.command("trace")
+def ingest_trace_command(
+    trace: Annotated[
+        Path,
+        typer.Option("--trace", exists=True, dir_okay=False, readable=True, help="Trace/log file."),
+    ],
+    agent: Annotated[str, typer.Option("--agent", help="Agent that produced the work.")],
+) -> None:
+    """Ingest a vendor trace/log for normalization."""
+    from codetrials.ingest import IngestStore, ingest_trace, normalize_activity
+
+    try:
+        store = IngestStore(_repo_root())
+        item = ingest_trace(store, trace_path=trace, agent_name=agent)
+        events = normalize_activity(store, item)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot ingest trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_work_item(item, "Ingested")
+    console.print(f"Normalized {len(events)} activity event(s).")
+
+
+@ingest_app.command("list")
+def ingest_list_command() -> None:
+    """List ingested work items."""
+    from codetrials.ingest import IngestStore
+
+    try:
+        store = IngestStore(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list work items[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    items = store.list_work_items()
+    if not items:
+        console.print("No ingested work items.")
+        return
+    table = Table(title="Ingested work items")
+    for column in ("ID", "Source", "Agent", "Vendor", "Created"):
+        table.add_column(column)
+    for item in items:
+        table.add_row(
+            item.id,
+            item.source_type,
+            item.agent_name,
+            item.agent_vendor or "—",
+            item.created_at,
+        )
+    console.print(table)
 
 
 @app.command("self-test")
