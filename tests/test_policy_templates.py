@@ -15,12 +15,11 @@ from codetrials.policy.templates import get_template
 
 
 def _load_policy(text: str) -> PolicyConfig:
-    document = yaml.safe_load(text)
-    body: object = (
-        cast("dict[str, object]", document).get("policy", document)
-        if isinstance(document, dict)
-        else document
-    )
+    document: object = yaml.safe_load(text)
+    body: object = document
+    if isinstance(document, dict):
+        mapping = cast("dict[str, object]", document)
+        body = mapping.get("policy", mapping)
     return PolicyConfig.model_validate(body)
 
 
