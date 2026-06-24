@@ -88,6 +88,8 @@ pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff
 queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
+campaign_app = typer.Typer(help="Public benchmark campaigns.")
+benchmark_app.add_typer(campaign_app, name="campaign")
 ingest_app = typer.Typer(help="Ingest agent work produced outside CodeTrials.")
 slack_app = typer.Typer(help="Inspect and risk-scan Slack thread exports.")
 suite_app = typer.Typer(help="Audit, grade, and repair benchmark suites.")
@@ -2276,6 +2278,91 @@ def _benchmark_report_data(identifier: str) -> Any:
     if suite is None:
         raise ValueError("no matching suite run found")
     return build_benchmark_report(history, suite.id)
+
+
+@campaign_app.command("create")
+def campaign_create(
+    name: Annotated[str, typer.Argument(help="Campaign name (lowercase, dashes).")],
+    agents: Annotated[
+        str | None, typer.Option("--agents", help="Comma-separated agent names.")
+    ] = None,
+    attempts: Annotated[int, typer.Option("--attempts", min=1)] = 3,
+) -> None:
+    """Create a public benchmark campaign."""
+    from codetrials.benchmark import CampaignStore
+
+    agent_tuple = tuple(a.strip() for a in (agents or "").split(",") if a.strip())
+    try:
+        store = CampaignStore(_repo_root())
+        campaign = store.create(name, agents=agent_tuple, attempts=attempts)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot create campaign[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created campaign '{campaign.name}'.")
+
+
+@campaign_app.command("add-result")
+def campaign_add_result(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+    suite_run: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+) -> None:
+    """Link a suite run's results into a campaign."""
+    from codetrials.benchmark import CampaignStore
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if suite_run == "latest"
+            else history.get_suite_run(suite_run)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        campaign = CampaignStore(_repo_root()).add_result(name, suite.id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot add result[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Campaign '{name}' now has {len(campaign.results)} result(s).")
+
+
+@campaign_app.command("report")
+def campaign_report(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+    fmt: Annotated[
+        str, typer.Option("--format", help="markdown or json."),
+    ] = "markdown",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write here instead of stdout."),
+    ] = None,
+) -> None:
+    """Generate the public report for a campaign."""
+    import json
+
+    from codetrials.benchmark import (
+        CampaignStore,
+        build_campaign_report,
+        render_campaign_markdown,
+    )
+
+    try:
+        history = _history_repository()
+        campaign = CampaignStore(_repo_root()).load(name)
+        if campaign is None:
+            raise ValueError(f"unknown campaign: {name}")
+        report = build_campaign_report(history, campaign)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build campaign report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    content = (
+        json.dumps(report, indent=2)
+        if fmt == "json"
+        else render_campaign_markdown(report)
+    )
+    if out is None:
+        typer.echo(content)
+    else:
+        out.resolve().write_text(content + "\n", encoding="utf-8")
+        console.print(f"Wrote campaign report: {out.resolve()}")
 
 
 @benchmark_app.command("report")

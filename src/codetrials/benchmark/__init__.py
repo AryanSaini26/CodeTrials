@@ -1,5 +1,11 @@
 """Local versioned registry of benchmark suites."""
 
+from codetrials.benchmark.campaign import (
+    Campaign,
+    CampaignStore,
+    build_campaign_report,
+    render_campaign_markdown,
+)
 from codetrials.benchmark.models import BenchmarkEntry
 from codetrials.benchmark.registry import BenchmarkRegistry, count_tasks
 from codetrials.benchmark.report import (
@@ -15,8 +21,12 @@ __all__ = [
     "BenchmarkEntry",
     "BenchmarkRegistry",
     "BenchmarkReportData",
+    "Campaign",
+    "CampaignStore",
     "build_benchmark_report",
+    "build_campaign_report",
     "count_tasks",
+    "render_campaign_markdown",
     "render_markdown",
     "report_to_dict",
 ]
