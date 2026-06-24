@@ -101,6 +101,7 @@ github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands
 demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
 approvals_app = typer.Typer(help="Review and resolve approvals for risky changes.")
 rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
+audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -138,6 +139,7 @@ app.add_typer(github_app_app, name="github-app")
 app.add_typer(demo_app, name="demo")
 app.add_typer(approvals_app, name="approvals")
 app.add_typer(rollout_app, name="rollout")
+app.add_typer(audit_app, name="audit")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2440,6 +2442,50 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@audit_app.command("export")
+def audit_export(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    fmt: Annotated[
+        str, typer.Option("--format", help="markdown, json, or zip."),
+    ] = "markdown",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write here instead of stdout."),
+    ] = None,
+) -> None:
+    """Export a versioned audit record for a suite run."""
+    import json
+
+    from codetrials.compliance import build_audit_record, render_markdown, write_zip
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        export = build_audit_record(history, suite.id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export audit[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    if fmt == "zip":
+        destination = (out or Path(f"audit-{export.suite_run_id}.zip")).resolve()
+        write_zip(export, destination)
+        console.print(f"Wrote audit bundle: {destination}")
+        return
+    content = (
+        json.dumps(export.record, indent=2) if fmt == "json" else render_markdown(export)
+    )
+    if out is None:
+        typer.echo(content)
+    else:
+        out.resolve().write_text(content + "\n", encoding="utf-8")
+        console.print(f"Wrote audit {fmt}: {out.resolve()}")
 
 
 @rollout_app.command("plan")
