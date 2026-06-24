@@ -79,3 +79,18 @@ def test_summary_endpoint(tmp_path: Path) -> None:
 
 def test_missing_report_404(tmp_path: Path) -> None:
     assert _client(tmp_path).get("/api/v1/reports/nope").status_code == 404
+
+
+def test_lead_capture(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    response = client.post(
+        "/api/v1/leads",
+        json={"name": "Dana", "email": "dana@acme.test", "company": "Acme", "team_size": "20"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "received"
+
+
+def test_lead_requires_email(tmp_path: Path) -> None:
+    response = _client(tmp_path).post("/api/v1/leads", json={"name": "No Email"})
+    assert response.status_code == 422

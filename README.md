@@ -241,6 +241,12 @@ Running AI coding agents heavily and want to know which ones to trust? CodeTrial
 local benchmark on your repository and produce a reliability report comparing pass rate, cost, and
 risk across agents — with no data leaving your machine. See [docs/design-partners.md](docs/design-partners.md).
 
+> **Interested in a private benchmark report for your team?**
+> CodeTrials compares Claude, Codex, Copilot, Cursor, OpenHands, and internal agents on your real
+> engineering tasks, then tells you which agents are safe to trust. Open an issue with the
+> **`private-benchmark`** label or email **aryan.26.saini@gmail.com**.
+> See [docs/request-private-benchmark.md](docs/request-private-benchmark.md).
+
 ## Roadmap
 
 The local CodeTrials reliability/security engine is feature-complete: trace timelines,

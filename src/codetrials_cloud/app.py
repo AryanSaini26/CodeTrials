@@ -84,6 +84,31 @@ def create_cloud_app(db_path: Path) -> FastAPI:
         summary = body.get("summary", {})
         return cast("dict[str, object]", summary if isinstance(summary, dict) else {})
 
+    @app.post("/api/v1/leads")
+    async def create_lead(request: Request) -> JSONResponse:
+        payload = cast("dict[str, Any]", await request.json())
+        email = str(payload.get("email", "")).strip()
+        if not email:
+            raise HTTPException(status_code=422, detail="email is required")
+        lead_id = f"lead-{uuid.uuid4().hex[:12]}"
+        with connect(db_path) as connection:
+            connection.execute(
+                "INSERT INTO leads (id, name, email, company, repo_hosting, agents_used, "
+                "team_size, interest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    lead_id,
+                    str(payload.get("name", "")),
+                    email,
+                    str(payload.get("company", "")),
+                    str(payload.get("repo_hosting", "")),
+                    str(payload.get("agents_used", "")),
+                    str(payload.get("team_size", "")),
+                    str(payload.get("interest", "")),
+                    datetime.now(UTC).isoformat(),
+                ),
+            )
+        return JSONResponse({"id": lead_id, "status": "received"})
+
     @app.get("/api/v1/public/reports/{slug}", response_class=HTMLResponse)
     def get_public_report(slug: str) -> HTMLResponse:
         with connect(db_path) as connection:

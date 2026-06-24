@@ -34,6 +34,17 @@ CREATE TABLE IF NOT EXISTS uploaded_reports (
     evidence_manifest_json TEXT,
     public_slug TEXT UNIQUE
 );
+CREATE TABLE IF NOT EXISTS leads (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    email TEXT,
+    company TEXT,
+    repo_hosting TEXT,
+    agents_used TEXT,
+    team_size TEXT,
+    interest TEXT,
+    created_at TEXT NOT NULL
+);
 """
 
 

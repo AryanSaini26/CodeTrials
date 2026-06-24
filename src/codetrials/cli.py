@@ -2074,6 +2074,28 @@ def github_app_dev(
     uvicorn.run(create_webhook_app(webhook_secret), host=host, port=port, log_level="warning")
 
 
+@app.command("edition")
+def edition() -> None:
+    """Show the current edition and the feature matrix across packages."""
+    from codetrials.edition import current_edition, feature_matrix
+
+    active = current_edition()
+    console.print(f"Active edition: [bold]{active.name}[/bold] (licensing is not enforced)")
+    matrix = feature_matrix()
+    editions = list(matrix)
+    table = Table(title="Feature matrix")
+    table.add_column("Feature")
+    for name in editions:
+        table.add_column(name)
+    features = sorted({feature for values in matrix.values() for feature in values})
+    for feature in features:
+        row = [feature]
+        for name in editions:
+            row.append("✓" if matrix[name].get(feature) else "—")
+        table.add_row(*row)
+    console.print(table)
+
+
 @app.command("org")
 def org_metrics(
     json_out: Annotated[

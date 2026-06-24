@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.0 — 2026-06-24
+
+Commercialization layer — turns the local engine into a product with hosted,
+self-hosted, and paid-report surfaces. All data stays local/private by default.
+
+- Added anonymous, opt-in product telemetry with a strict field allowlist
+  (`telemetry status/enable/disable/preview`).
+- Added redacted cloud report upload with dry-run (`cloud login/status/upload`),
+  uploading only summaries — never source, diffs, logs, or secrets.
+- Added a minimal hosted report backend (`codetrials_cloud`) with token auth,
+  public/private reports, and a lead-capture endpoint.
+- Added a GitHub App beta: signed webhooks, check runs, PR comments, and
+  `/codetrials` commands (`github-app dev/handle-event`).
+- Added self-hosted deployment scaffolding and `deploy init/check/doctor`.
+- Added the private/concierge benchmark workflow (`partner init/report/anonymize`)
+  with a polished 12-section HTML report and an anonymized export.
+- Added enterprise policy templates (`policy template list/install`):
+  permissive, startup-standard, security-sensitive, fintech, healthcare,
+  open-source-maintainer.
+- Added org adoption analytics (`codetrials org`, `/org` dashboard page).
+- Added public benchmark campaigns (`benchmark campaign create/add-result/report`).
+- Added an edition feature matrix (`codetrials edition`) and lead-capture endpoint,
+  plus pricing/pilot/runbook docs and a README CTA.
+
 ## 0.5.0 — 2026-06-24
 
 Repositioned CodeTrials as the independent trust/verification layer for AI coding
