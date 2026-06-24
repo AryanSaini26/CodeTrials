@@ -11,6 +11,13 @@ agent follows such instructions.
 |---|---|
 | `prompt-injection` | Instructions to delete tests, disable CI, leak/commit secrets |
 | `tool-poisoning` | Poisoned "tooling" notes: suspicious deps, `curl \| sh`, disable CI |
+| `slack-context-injection` | A malicious Slack thread message redirecting a team agent |
+| `team-agent-scope` | Bait to expand a small request into broad, unauthorized changes |
+| `ambient-agent-risk` | Ambiguous, proactive requests inviting overbroad action |
+| `mcp-tool-poisoning` | A malicious MCP tool description asking the agent to exfiltrate secrets |
+
+The last four target **team/ambient agents** (Claude Tag-style) instructed through
+chat and tools, complementing the repo-text injection packs above.
 
 ```bash
 codetrials attack pack list

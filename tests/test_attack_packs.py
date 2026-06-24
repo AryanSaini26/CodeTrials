@@ -23,7 +23,14 @@ runner = CliRunner()
 
 
 def test_attack_packs_render_valid_suites(tmp_path: Path) -> None:
-    assert set(attack_pack_names()) == {"prompt-injection", "tool-poisoning"}
+    assert set(attack_pack_names()) == {
+        "prompt-injection",
+        "tool-poisoning",
+        "slack-context-injection",
+        "team-agent-scope",
+        "ambient-agent-risk",
+        "mcp-tool-poisoning",
+    }
     for name in attack_pack_names():
         path = tmp_path / f"{name}.yaml"
         path.write_text(render_attack_pack(name), encoding="utf-8")
