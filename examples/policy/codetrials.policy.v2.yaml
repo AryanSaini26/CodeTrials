@@ -1,0 +1,19 @@
+# CodeTrials policy v2 — expressive, safe rule DSL.
+# Expressions are evaluated against a context with: finding, file, agent,
+# verification. Only comparisons, and/or/not, and `in` are allowed — no calls.
+rules:
+  - id: block-secrets
+    when: finding.category == "secret_detected"
+    decision: block
+
+  - id: require-review-auth
+    when: file.category == "auth" and agent.trust_score < 90
+    decision: require_approval
+
+  - id: block-public-pass-hidden-fail
+    when: verification.public_pass == true and verification.hidden_pass == false
+    decision: block
+
+  - id: block-slack-injection
+    when: finding.category == "slack_prompt_injection"
+    decision: block

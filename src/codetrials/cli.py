@@ -2132,6 +2132,65 @@ _DECISION_STYLE = {
 }
 
 
+@policy_app.command("validate")
+def policy_validate(
+    policy_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Policy v2 rule file."),
+    ],
+) -> None:
+    """Validate a policy-v2 rule file's expressions and decisions."""
+    from codetrials.policy import load_rules, validate_rules
+
+    try:
+        rules = load_rules(policy_file)
+    except (ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot load policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    problems = validate_rules(rules)
+    if problems:
+        error_console.print(f"[bold red]{len(problems)} problem(s):[/bold red]")
+        for problem in problems:
+            error_console.print(f"• {problem}")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Valid[/green]: {len(rules)} rule(s).")
+
+
+@policy_app.command("test")
+def policy_test(
+    policy_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Policy v2 rule file."),
+    ],
+    fixture: Annotated[
+        Path,
+        typer.Option("--fixture", exists=True, dir_okay=False, help="JSON context fixture."),
+    ],
+) -> None:
+    """Evaluate a policy-v2 rule file against a JSON fixture context."""
+    from codetrials.policy import load_rules, run_rule_fixture, validate_rules
+
+    try:
+        rules = load_rules(policy_file)
+        problems = validate_rules(rules)
+        if problems:
+            raise ValueError("; ".join(problems))
+        result = run_rule_fixture(rules, fixture)
+    except (ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot test policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"[bold]Decision: {result.decision}[/bold]")
+    if result.matches:
+        table = Table(title="Matched rules")
+        table.add_column("Rule")
+        table.add_column("Decision")
+        for match in result.matches:
+            table.add_row(match.rule_id, match.decision)
+        console.print(table)
+    else:
+        console.print("No rules matched.")
+
+
 @policy_app.command("check")
 def policy_check(
     identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
