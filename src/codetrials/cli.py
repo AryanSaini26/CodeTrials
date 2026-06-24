@@ -82,6 +82,7 @@ patch_app = typer.Typer(help="Compare an agent patch to the reference solution."
 flight_app = typer.Typer(help="Inspect recorded command and network activity.")
 mine_app = typer.Typer(help="Inspect, promote, and seed mined task suites.")
 cost_app = typer.Typer(help="Summarize cost and return-on-investment.")
+pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -102,6 +103,7 @@ app.add_typer(patch_app, name="patch")
 app.add_typer(flight_app, name="flight")
 app.add_typer(mine_app, name="mine")
 app.add_typer(cost_app, name="cost")
+app.add_typer(pr_app, name="pr")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -955,6 +957,117 @@ def cost_import(
     )
     if result.missing:
         console.print("Unmatched run IDs: " + ", ".join(result.missing[:10]))
+
+
+def _load_pr_diff(diff_file: Path | None, from_git: str | None) -> str:
+    from codetrials.pr import diff_text_from_git
+
+    if diff_file is not None:
+        return diff_file.read_text(encoding="utf-8")
+    if from_git is not None:
+        base, _, head = from_git.partition("..")
+        return diff_text_from_git(_repo_root(), base, head or "HEAD")
+    raise ValueError("provide a diff file argument or --from-git BASE..HEAD")
+
+
+@pr_app.command("analyze")
+def pr_analyze(
+    diff_file: Annotated[
+        Path | None,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Unified diff file."),
+    ] = None,
+    from_git: Annotated[
+        str | None,
+        typer.Option("--from-git", help="Compute the diff from git, e.g. main..HEAD."),
+    ] = None,
+) -> None:
+    """Route a PR diff to relevant packs and report insecure-code findings."""
+    from codetrials.pr import analyze_pr
+
+    try:
+        diff_text = _load_pr_diff(diff_file, from_git)
+        report = analyze_pr(diff_text)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot analyze PR[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    console.print(f"[bold]PR gate: {report.verdict.upper()}[/bold]")
+    console.print(
+        f"{len(report.changed_files)} changed file(s)"
+        + (f" · areas: {', '.join(report.route.areas)}" if report.route.areas else "")
+    )
+    if report.route.recommended_packs:
+        console.print("Recommended packs: " + ", ".join(report.route.recommended_packs))
+    if report.findings:
+        table = Table(title="Insecure-code findings")
+        for column in ("Severity", "Category", "File"):
+            table.add_column(column)
+        for finding in report.findings:
+            table.add_row(finding.severity, finding.category, finding.file)
+        console.print(table)
+    for reason in report.reasons:
+        console.print(f"• {reason}")
+
+
+@pr_app.command("comment")
+def pr_comment(
+    diff_file: Annotated[
+        Path | None,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Unified diff file."),
+    ] = None,
+    from_git: Annotated[
+        str | None,
+        typer.Option("--from-git", help="Compute the diff from git, e.g. main..HEAD."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the Markdown comment here instead of stdout."),
+    ] = None,
+) -> None:
+    """Render a Markdown PR comment from the gate report."""
+    from codetrials.pr import analyze_pr, render_pr_comment
+
+    try:
+        diff_text = _load_pr_diff(diff_file, from_git)
+        report = analyze_pr(diff_text)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot render PR comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    markdown = render_pr_comment(report)
+    if out is None:
+        typer.echo(markdown)
+    else:
+        out.resolve().write_text(markdown + "\n", encoding="utf-8")
+        console.print(f"Wrote PR comment: {out.resolve()}")
+
+
+@pr_app.command("status")
+def pr_status(
+    diff_file: Annotated[
+        Path | None,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Unified diff file."),
+    ] = None,
+    from_git: Annotated[
+        str | None,
+        typer.Option("--from-git", help="Compute the diff from git, e.g. main..HEAD."),
+    ] = None,
+    warn_is_failure: Annotated[
+        bool,
+        typer.Option("--warn-is-failure", help="Exit non-zero on warnings too, not just blocks."),
+    ] = False,
+) -> None:
+    """Exit non-zero when the PR gate blocks (CI-friendly status check)."""
+    from codetrials.pr import analyze_pr
+
+    try:
+        diff_text = _load_pr_diff(diff_file, from_git)
+        report = analyze_pr(diff_text)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot compute PR status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"PR gate: {report.verdict}")
+    if report.verdict == "block" or (warn_is_failure and report.verdict == "warn"):
+        raise typer.Exit(code=1)
 
 
 @pack_app.command("list")
