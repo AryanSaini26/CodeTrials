@@ -92,6 +92,7 @@ suite_app = typer.Typer(help="Audit, grade, and repair benchmark suites.")
 leakage_app = typer.Typer(help="Scan suites for benchmark leakage.")
 dataset_app = typer.Typer(help="Export and validate portable benchmark datasets.")
 telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
+cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -122,6 +123,7 @@ app.add_typer(suite_app, name="suite")
 app.add_typer(leakage_app, name="leakage")
 app.add_typer(dataset_app, name="dataset")
 app.add_typer(telemetry_app, name="telemetry")
+app.add_typer(cloud_app, name="cloud")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1782,6 +1784,71 @@ def telemetry_preview() -> None:
     payload = TelemetryClient().preview()
     console.print("Example telemetry payload (this is the complete set of fields):")
     console.print(json.dumps(payload, indent=2))
+
+
+@cloud_app.command("login")
+def cloud_login(
+    url: Annotated[str, typer.Option("--url", help="Backend base URL.")],
+    token: Annotated[
+        str | None, typer.Option("--token", help="API token for private uploads.")
+    ] = None,
+) -> None:
+    """Configure the cloud backend URL and token."""
+    from codetrials.cloud import CloudConfig, save_config
+
+    save_config(CloudConfig(url=url, token=token))
+    console.print(f"Configured cloud backend: {url}")
+
+
+@cloud_app.command("status")
+def cloud_status() -> None:
+    """Show the configured cloud backend."""
+    from codetrials.cloud import CloudClient
+
+    console.print(CloudClient().status())
+
+
+@cloud_app.command("upload")
+def cloud_upload(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    public: Annotated[bool, typer.Option("--public", help="Upload as a public report.")] = False,
+    private: Annotated[
+        bool, typer.Option("--private", help="Upload as a private report (default).")
+    ] = False,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Show the exact redacted payload, send nothing."),
+    ] = False,
+) -> None:
+    """Upload a redacted report summary (never source, diffs, logs, or secrets)."""
+    import json
+
+    from codetrials.cloud import CloudClient, CloudError, build_upload_payload
+
+    visibility = "public" if public else "private"
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        payload = build_upload_payload(history, suite.id, visibility=visibility)  # type: ignore[arg-type]
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot prepare upload[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    if dry_run:
+        console.print("[bold]Dry run — this redacted payload would be uploaded:[/bold]")
+        console.print(json.dumps(payload.body, indent=2))
+        return
+    try:
+        result = CloudClient().upload(payload)
+    except CloudError as error:
+        error_console.print(f"[bold red]Upload failed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Uploaded {result.visibility} report: {result.report_id}")
 
 
 @app.command("doctor")
