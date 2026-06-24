@@ -98,6 +98,7 @@ dataset_app = typer.Typer(help="Export and validate portable benchmark datasets.
 telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
+demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -132,6 +133,7 @@ app.add_typer(dataset_app, name="dataset")
 app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(cloud_app, name="cloud")
 app.add_typer(github_app_app, name="github-app")
+app.add_typer(demo_app, name="demo")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2072,6 +2074,80 @@ def github_app_dev(
 
     console.print(f"GitHub App dev receiver on http://{host}:{port}/webhook")
     uvicorn.run(create_webhook_app(webhook_secret), host=host, port=port, log_level="warning")
+
+
+@app.command("quickstart")
+def quickstart() -> None:
+    """Print a guided first-run walkthrough."""
+    console.print("[bold]Welcome to CodeTrials[/bold] — independent verification for AI agents.\n")
+    console.print("Try the demo (no API keys, ~1 minute):")
+    console.print("  codetrials demo run --scenario risky-pr")
+    console.print("  codetrials demo open\n")
+    console.print("Set up your repo:")
+    console.print("  codetrials onboarding")
+    console.print("  codetrials run suites/first-eval.yaml\n")
+    console.print("Evaluate an agent PR:")
+    console.print("  codetrials ingest github-pr <PR_URL> --agent claude")
+    console.print("  codetrials verify-work latest --check \"pytest -q\"\n")
+    console.print("Check your environment:")
+    console.print("  codetrials doctor")
+
+
+@demo_app.command("run")
+def demo_run(
+    scenario: Annotated[
+        str, typer.Option("--scenario", help="Demo scenario name."),
+    ] = "risky-pr",
+) -> None:
+    """Run a self-contained demo and write a report."""
+    from codetrials.demo import run_scenario
+
+    try:
+        result = run_scenario(_repo_root(), scenario)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run demo[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    verdict_style = {"pass": "[green]pass[/green]", "warn": "[yellow]warn[/yellow]"}.get(
+        result.verdict, "[red]block[/red]"
+    )
+    console.print(f"[bold]{result.title}[/bold]")
+    console.print(f"Verdict: {verdict_style} · {result.summary}")
+    console.print(f"Report: {result.report_path}")
+    console.print("Open it with: codetrials demo open")
+
+
+@demo_app.command("open")
+def demo_open() -> None:
+    """Open the most recent demo report in a browser."""
+    import webbrowser
+
+    from codetrials.demo import latest_report
+
+    try:
+        report = latest_report(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot open demo[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if report is None:
+        error_console.print(
+            "[bold yellow]No demo report yet[/bold yellow]\nRun: codetrials demo run"
+        )
+        raise typer.Exit(code=1)
+    webbrowser.open(report.resolve().as_uri())
+    console.print(f"Opened {report}")
+
+
+@demo_app.command("reset")
+def demo_reset() -> None:
+    """Remove all demo output."""
+    from codetrials.demo import reset_demos
+
+    try:
+        cleared = reset_demos(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot reset demos[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Cleared {cleared} demo(s).")
 
 
 @app.command("edition")
