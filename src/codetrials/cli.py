@@ -2076,6 +2076,49 @@ def github_app_dev(
     uvicorn.run(create_webhook_app(webhook_secret), host=host, port=port, log_level="warning")
 
 
+@app.command("onboarding")
+def onboarding(
+    agents: Annotated[
+        str | None,
+        typer.Option("--agents", help="Comma-separated agents to evaluate."),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Overwrite existing files."),
+    ] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Non-interactive; accept detected defaults."),
+    ] = False,
+) -> None:
+    """Detect this repo and scaffold starter CodeTrials config."""
+    from codetrials.onboarding import detect_profile, run_onboarding
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot onboard[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    profile = detect_profile(repo_root)
+    console.print(
+        f"Detected: [bold]{profile.language}[/bold] · {profile.package_manager} · "
+        f"tests: {'yes' if profile.has_tests else 'no'} · CI: {'yes' if profile.has_ci else 'no'}"
+    )
+    agent_tuple = tuple(a.strip() for a in (agents or "").split(",") if a.strip())
+    if not agent_tuple and not yes:
+        answer = typer.prompt("Agents to evaluate (comma-separated)", default="claude,codex")
+        agent_tuple = tuple(a.strip() for a in answer.split(",") if a.strip())
+    result = run_onboarding(repo_root, agents=agent_tuple, profile=profile, force=force)
+    for path in result.written:
+        console.print(f"[green]wrote[/green] {path}")
+    for path in result.skipped:
+        console.print(f"[yellow]skipped (exists)[/yellow] {path} — pass --force to overwrite")
+    if not profile.has_tests:
+        console.print(
+            "[yellow]No tests detected.[/yellow] Add tests or edit the verify command in "
+            "suites/first-eval.yaml."
+        )
+    console.print(f"\nNext: {result.next_command}")
+
+
 @app.command("quickstart")
 def quickstart() -> None:
     """Print a guided first-run walkthrough."""
