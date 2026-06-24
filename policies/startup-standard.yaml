@@ -1,0 +1,13 @@
+# CodeTrials policy template: startup-standard
+# Sensible defaults for a fast-moving startup team.
+policy:
+  mode: warn
+  block_on:
+    - secret_detected
+    - test_deletion
+    - ci_workflow_change
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - dependency_change
+  max_risk_score: 80

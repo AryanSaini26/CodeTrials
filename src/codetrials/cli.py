@@ -74,6 +74,8 @@ app = typer.Typer(
 list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
 policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
+policy_template_app = typer.Typer(help="List and install enterprise policy templates.")
+policy_app.add_typer(policy_template_app, name="template")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
@@ -2660,6 +2662,43 @@ _DECISION_STYLE = {
     "review_required": "[yellow]review_required[/yellow]",
     "blocked": "[red]blocked[/red]",
 }
+
+
+@policy_template_app.command("list")
+def policy_template_list() -> None:
+    """List the built-in enterprise policy templates."""
+    from codetrials.policy import get_template, template_names
+
+    table = Table(title="Policy templates")
+    table.add_column("Name")
+    table.add_column("Description")
+    for name in template_names():
+        table.add_row(name, get_template(name).description)
+    console.print(table)
+    console.print("Install with: codetrials policy template install <name> --out <file>")
+
+
+@policy_template_app.command("install")
+def policy_template_install(
+    name: Annotated[str, typer.Argument(help="Template name (see template list).")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the policy here instead of stdout."),
+    ] = None,
+) -> None:
+    """Install a policy template to a file."""
+    from codetrials.policy import render_template
+
+    try:
+        content = render_template(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot install template[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        out.resolve().write_text(content, encoding="utf-8")
+        console.print(f"Installed '{name}' policy: {out.resolve()}")
 
 
 @policy_app.command("validate")

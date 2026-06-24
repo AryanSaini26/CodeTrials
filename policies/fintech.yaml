@@ -1,0 +1,17 @@
+# CodeTrials policy template: fintech
+# Block-mode policy tuned for financial services.
+policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - ci_workflow_change
+    - public_pass_hidden_fail
+    - reference_divergence
+    - dangerous_command
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 50

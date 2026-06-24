@@ -1,0 +1,8 @@
+# CodeTrials policy template: permissive
+# Warn-only; blocks just secret leaks. For low-risk experimentation.
+policy:
+  mode: warn
+  block_on:
+    - secret_detected
+  require_approval_on: []
+  max_risk_score: null

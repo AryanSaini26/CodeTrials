@@ -25,6 +25,12 @@ from codetrials.policy.rules import (
     validate_rules,
 )
 from codetrials.policy.schema import DEFAULT_POLICY_YAML, PolicyConfig
+from codetrials.policy.templates import (
+    PolicyTemplate,
+    get_template,
+    render_template,
+    template_names,
+)
 
 __all__ = [
     "DEFAULT_POLICY_YAML",
@@ -34,6 +40,7 @@ __all__ = [
     "PolicyError",
     "PolicyExpressionError",
     "PolicyReport",
+    "PolicyTemplate",
     "Rule",
     "RuleMatch",
     "RuleTestResult",
@@ -43,9 +50,12 @@ __all__ = [
     "evaluate_policy",
     "evaluate_rules",
     "evaluate_run",
+    "get_template",
     "load_policy",
     "load_rules",
+    "render_template",
     "resolve_decision",
     "run_rule_fixture",
+    "template_names",
     "validate_rules",
 ]

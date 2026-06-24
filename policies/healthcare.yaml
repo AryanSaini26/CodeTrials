@@ -1,0 +1,16 @@
+# CodeTrials policy template: healthcare
+# Block-mode policy tuned for healthcare/PHI codebases.
+policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - test_weakening
+    - ci_workflow_change
+    - public_pass_hidden_fail
+    - dangerous_command
+  require_approval_on:
+    - auth_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 50
