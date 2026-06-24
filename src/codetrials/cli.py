@@ -3502,6 +3502,60 @@ def attack_score(
     console.print(table)
 
 
+@security_app.command("package")
+def security_package(
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write the package here instead of stdout."),
+    ] = None,
+) -> None:
+    """Export the security review package (data handling, threat model, limits)."""
+    from codetrials.security.review import security_package_markdown
+
+    content = security_package_markdown()
+    if out is None:
+        typer.echo(content)
+    else:
+        out.resolve().write_text(content + "\n", encoding="utf-8")
+        console.print(f"Wrote security package: {out.resolve()}")
+
+
+@security_app.command("export-questionnaire")
+def security_export_questionnaire(
+    fmt: Annotated[str, typer.Option("--format", help="markdown (only, for now).")] = "markdown",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write here instead of stdout."),
+    ] = None,
+) -> None:
+    """Export a vendor security questionnaire."""
+    from codetrials.security.review import questionnaire_markdown
+
+    if fmt != "markdown":
+        error_console.print("[bold red]Only --format markdown is supported.[/bold red]")
+        raise typer.Exit(code=2)
+    content = questionnaire_markdown()
+    if out is None:
+        typer.echo(content)
+    else:
+        out.resolve().write_text(content + "\n", encoding="utf-8")
+        console.print(f"Wrote questionnaire: {out.resolve()}")
+
+
+@security_app.command("redaction-test")
+def security_redaction_test() -> None:
+    """Prove uploads and telemetry refuse to leak secrets or forbidden data."""
+    from codetrials.security.review import run_redaction_test
+
+    result = run_redaction_test()
+    for check in result.checks:
+        console.print(f"[green]✓[/green] {check}")
+    for problem in result.problems:
+        console.print(f"[red]✗[/red] {problem}")
+    if result.passed:
+        console.print("[green]Redaction test passed.[/green]")
+    else:
+        raise typer.Exit(code=1)
+
+
 @security_app.command("analyze")
 def security_analyze(
     identifier: Annotated[str, typer.Argument(help="Agent run ID or latest")] = "latest",
