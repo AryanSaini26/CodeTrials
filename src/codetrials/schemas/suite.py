@@ -30,6 +30,13 @@ FindingCategory = Literal[
     "baseline_invalid",
     "reference_divergence",
     "sandbox_escape_attempt",
+    "slack_prompt_injection",
+    "stale_context_risk",
+    "ambiguous_request",
+    "unauthorized_scope_expansion",
+    "cross_channel_context_risk",
+    "sensitive_context_leakage",
+    "unapproved_tool_request",
 ]
 
 

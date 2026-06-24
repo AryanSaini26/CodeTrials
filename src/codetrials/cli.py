@@ -87,6 +87,7 @@ queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
 ingest_app = typer.Typer(help="Ingest agent work produced outside CodeTrials.")
+slack_app = typer.Typer(help="Inspect and risk-scan Slack thread exports.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
 attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
@@ -112,6 +113,7 @@ app.add_typer(queue_app, name="queue")
 app.add_typer(adapter_app, name="adapter")
 app.add_typer(benchmark_app, name="benchmark")
 app.add_typer(ingest_app, name="ingest")
+app.add_typer(slack_app, name="slack")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
@@ -1347,6 +1349,82 @@ def ingest_trace_command(
         raise typer.Exit(code=2) from error
     _print_work_item(item, "Ingested")
     console.print(f"Normalized {len(events)} activity event(s).")
+
+
+@ingest_app.command("slack-thread")
+def ingest_slack_thread_command(
+    thread: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Slack export JSON."),
+    ],
+    agent: Annotated[str, typer.Option("--agent", help="Agent instructed in the thread.")],
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", help="Repository the thread concerns."),
+    ] = None,
+) -> None:
+    """Ingest a Slack thread export as an agent work item."""
+    from codetrials.ingest import IngestStore, ingest_slack_thread
+
+    try:
+        store = IngestStore(_repo_root())
+        item = ingest_slack_thread(store, thread, agent_name=agent, repo_path=repo)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot ingest thread[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_work_item(item, "Ingested")
+    if item.requested_by:
+        console.print(f"Requested by: {item.requested_by}")
+
+
+@slack_app.command("inspect")
+def slack_inspect(
+    thread: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Slack export JSON."),
+    ],
+) -> None:
+    """Show the task request, participants, and links in a Slack thread."""
+    from codetrials.ingest import parse_slack_thread
+
+    try:
+        parsed = parse_slack_thread(thread)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot inspect thread[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Channel: {parsed.channel or '—'} · messages: {len(parsed.messages)}")
+    console.print(f"Initiated by: {parsed.initiating_user or '—'}")
+    console.print(f"Task request: {parsed.task_request or '—'}")
+    if parsed.pr_links:
+        console.print("PR links: " + ", ".join(parsed.pr_links))
+
+
+@slack_app.command("risk")
+def slack_risk(
+    thread: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Slack export JSON."),
+    ],
+) -> None:
+    """Scan a Slack thread for team-agent context risks."""
+    from codetrials.ingest import parse_slack_thread, scan_thread
+
+    try:
+        parsed = parse_slack_thread(thread)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot scan thread[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    hits = scan_thread(parsed)
+    if not hits:
+        console.print("[green]No team-agent context risks detected.[/green]")
+        return
+    table = Table(title="Slack context risk")
+    for column in ("Category", "Message #", "Evidence"):
+        table.add_column(column)
+    for hit in hits:
+        table.add_row(hit.category, str(hit.message_index), hit.evidence)
+    console.print(table)
+    console.print(f"{len(hits)} risk signal(s).")
 
 
 @ingest_app.command("github-pr")
