@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -71,8 +72,7 @@ def test_jira_issue_uses_basic_auth() -> None:
         "https://acme.atlassian.net", "a@b.com", "tok", "ENG", "Sum", "Desc",
         transport=transport,
     )
-    headers = transport.calls[0]["headers"]
-    assert isinstance(headers, dict)
+    headers = cast("dict[str, str]", transport.calls[0]["headers"])
     assert headers["Authorization"].startswith("Basic ")
 
 

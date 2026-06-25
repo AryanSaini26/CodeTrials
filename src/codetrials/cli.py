@@ -125,6 +125,9 @@ retention_app = typer.Typer(help="Data retention policy and pruning.")
 data_app = typer.Typer(help="Data deletion (irreversible) and export.")
 findings_app = typer.Typer(help="Collaborate on findings: assign, comment, accept risk.")
 exceptions_app = typer.Typer(help="Time-boxed policy exceptions.")
+site_app = typer.Typer(help="Generate a static marketing/demo site.")
+company_app = typer.Typer(help="Company/data-room exports.")
+founder_app = typer.Typer(help="Founder operating metrics.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -190,6 +193,9 @@ app.add_typer(retention_app, name="retention")
 app.add_typer(data_app, name="data")
 app.add_typer(findings_app, name="findings")
 app.add_typer(exceptions_app, name="exceptions")
+app.add_typer(site_app, name="site")
+app.add_typer(company_app, name="company")
+app.add_typer(founder_app, name="founder")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -3799,6 +3805,86 @@ def exceptions_list() -> None:
         state = "[red]expired[/red]" if e.is_expired() else "[green]active[/green]"
         table.add_row(e.scope, e.reason, e.expires, state)
     console.print(table)
+
+
+# --- Public site, data room, founder metrics -----------------------------
+
+
+@site_app.command("generate")
+def site_generate(
+    out: Annotated[Path, typer.Option("--out", help="Output site directory.")] = Path("site"),
+    screenshots: Annotated[
+        bool, typer.Option("--screenshots", help="Copy demo screenshots if present.")
+    ] = False,
+) -> None:
+    """Generate a static marketing/demo/benchmark site."""
+    from codetrials.site import generate_site
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    result = generate_site(repo_root, out, screenshots=screenshots)
+    console.print(
+        f"Generated {len(result.pages)} page(s)"
+        + (f" and {result.screenshots} screenshot(s)" if screenshots else "")
+        + f" in {result.out_dir.resolve()}."
+    )
+    console.print("Deploy to GitHub Pages, Vercel, or Netlify.")
+
+
+@company_app.command("data-room")
+def company_data_room(
+    out: Annotated[Path, typer.Option("--out")] = Path("data-room.zip"),
+) -> None:
+    """Export an investor/acquirer data room (real local metrics; no fakes)."""
+    from codetrials.company import build_data_room
+
+    try:
+        path = build_data_room(_repo_root(), out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build data room[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote data room: {path.resolve()}")
+    console.print("[dim]Traction is pulled from local data; unknowns are labeled, not faked.[/dim]")
+
+
+@founder_app.command("metrics")
+def founder_metrics() -> None:
+    """Show founder operating metrics from local data."""
+    from codetrials.company import collect_founder_metrics
+
+    try:
+        metrics = collect_founder_metrics(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot collect metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Founder metrics")
+    for column in ("Metric", "Value", "Next action"):
+        table.add_column(column)
+    for metric in metrics.metrics:
+        value = "[dim]unknown[/dim]" if metric.value is None else str(metric.value)
+        table.add_row(metric.label, value, metric.next_action)
+    console.print(table)
+
+
+@founder_app.command("weekly-report")
+def founder_weekly_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a weekly founder report (Markdown)."""
+    from codetrials.company import collect_founder_metrics, render_weekly_report
+
+    try:
+        text = render_weekly_report(collect_founder_metrics(_repo_root()))
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote weekly report to {out}.")
+    else:
+        console.print(text)
 
 
 @leads_app.command("add")

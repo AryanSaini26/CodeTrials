@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.9.0 — 2026-06-25
+
+Enterprise and revenue engine — turns CodeTrials into something that can run paid
+pilots, pass procurement, anchor a benchmark moat, and be shown as a company. All
+local-first by default.
+
+- Added a full pilot lifecycle (`pilot create/intake/configure/run/report/status/
+  close`) with buyer-ready proposal, invoice-draft, and renewal generators and
+  configurable pricing presets.
+- Added Stripe **test-mode** billing (`billing checkout/portal/webhook replay/
+  subscription`) with soft entitlements that never block local/OSS use, plus an
+  enterprise procurement package export.
+- Added an OIDC auth beta (`auth configure/doctor/login/whoami`) and an
+  append-only enterprise audit log (`audit-log list/record/export`) with a
+  forbidden-key guard.
+- Added eight versioned policy packs (`policy pack list/install/test/explain`)
+  surfaced on the dashboard and in PR comments.
+- Added the Agent Trust Index (`trust-index`) with anti-overclaiming, a benchmark
+  warehouse (`warehouse`) with four redaction levels, and an opt-in data moat
+  (`customer-data`).
+- Added an integration registry plus Slack/Teams/Linear/Jira/Datadog and
+  operational agent-risk alerting (`alerts test/send`), all redacted.
+- Added SOC 2 readiness mapping (`soc2`), retention/deletion (`retention`,
+  `data delete-*`), team collaboration (`findings`, `exceptions`), enterprise
+  exports (`export --format sarif|junit|csv|splunk-hec|datadog-event`) and
+  third-party importers (`import`).
+- Added a public website generator (`site generate`), an investor/acquirer data
+  room (`company data-room`), and a founder operating dashboard (`founder
+  metrics/weekly-report`, `/founder`) — real local metrics, unknowns labeled, no
+  fabricated traction.
+
 ## 0.8.0 — 2026-06-25
 
 Company-ready layer — hosted multi-tenancy, billing readiness, premium outputs,

@@ -141,6 +141,15 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             },
         )
 
+    @app.get("/founder", response_class=HTMLResponse)
+    def founder_overview(request: Request) -> HTMLResponse:
+        from codetrials.company import collect_founder_metrics
+
+        metrics = collect_founder_metrics(root)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="founder.html", context={"metrics": metrics}
+        )
+
     @app.get("/work-items", response_class=HTMLResponse)
     def work_items(request: Request) -> HTMLResponse:
         return _TEMPLATES.TemplateResponse(

@@ -1,0 +1,18 @@
+{% extends "layout.html" %}{% block title %}Founder · CodeTrials{% endblock %}
+{% block content %}<h1>Founder operating dashboard</h1>
+<p><a href="/">&larr; Runs</a></p>
+<p class="muted">Generated {{ metrics.generated_at }}. Values come from local data;
+unknowns are labeled, never fabricated.</p>
+<table>
+<thead><tr><th>Metric</th><th>Value</th><th>Next action</th></tr></thead>
+<tbody>
+{% for metric in metrics.metrics %}
+<tr>
+  <td>{{ metric.label }}</td>
+  <td>{% if metric.value is none %}<em>unknown (not tracked locally)</em>{% else %}{{ metric.value }}{% endif %}</td>
+  <td>{{ metric.next_action }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}
