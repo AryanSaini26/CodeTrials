@@ -110,6 +110,8 @@ billing_app = typer.Typer(help="Plans and entitlements (beta packaging, not enfo
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
+monthly_app = typer.Typer(help="Recurring monthly trust/risk report.")
+alerts_app = typer.Typer(help="Configure drift/security/cost alerts.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -156,6 +158,8 @@ app.add_typer(billing_app, name="billing")
 app.add_typer(leads_app, name="leads")
 app.add_typer(pilot_app, name="pilot")
 app.add_typer(enterprise_app, name="enterprise")
+app.add_typer(monthly_app, name="monthly")
+app.add_typer(alerts_app, name="alerts")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2611,6 +2615,87 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@monthly_app.command("report")
+def monthly_report(
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write the report here instead of stdout."),
+    ] = None,
+) -> None:
+    """Generate the recurring monthly trust/risk report."""
+    from codetrials.retention import build_monthly_report
+
+    try:
+        repo_root = _repo_root()
+        report = build_monthly_report(_history_repository(), repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build monthly report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(report)
+    else:
+        out.resolve().write_text(report + "\n", encoding="utf-8")
+        console.print(f"Wrote monthly report: {out.resolve()}")
+
+
+@alerts_app.command("list")
+def alerts_list() -> None:
+    """Show the alert configuration and any currently-triggered alerts."""
+    from codetrials.analytics import compute_org_metrics
+    from codetrials.retention import evaluate_alerts, load_alert_config
+
+    try:
+        repo_root = _repo_root()
+        config = load_alert_config(repo_root)
+        metrics = compute_org_metrics(_history_repository())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read alerts[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Thresholds — security finding rate: {config.security_finding_rate_max:.0%}, "
+        f"block rate: {config.policy_block_rate_max:.0%}, "
+        f"min trust rate: {config.min_trust_rate:.0%}"
+    )
+    alerts = evaluate_alerts(metrics, config)
+    if not alerts:
+        console.print("[green]No alerts triggered.[/green]")
+        return
+    for alert in alerts:
+        console.print(f"[yellow]⚠ {alert.code}[/yellow]: {alert.message}")
+
+
+@alerts_app.command("configure")
+def alerts_configure(
+    security_finding_rate_max: Annotated[
+        float | None, typer.Option("--security-finding-rate-max", min=0.0, max=1.0),
+    ] = None,
+    policy_block_rate_max: Annotated[
+        float | None, typer.Option("--policy-block-rate-max", min=0.0, max=1.0),
+    ] = None,
+    min_trust_rate: Annotated[
+        float | None, typer.Option("--min-trust-rate", min=0.0, max=1.0),
+    ] = None,
+) -> None:
+    """Update alert thresholds."""
+    from dataclasses import replace
+
+    from codetrials.retention import load_alert_config, save_alert_config
+
+    try:
+        repo_root = _repo_root()
+        config = load_alert_config(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot configure alerts[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if security_finding_rate_max is not None:
+        config = replace(config, security_finding_rate_max=security_finding_rate_max)
+    if policy_block_rate_max is not None:
+        config = replace(config, policy_block_rate_max=policy_block_rate_max)
+    if min_trust_rate is not None:
+        config = replace(config, min_trust_rate=min_trust_rate)
+    save_alert_config(repo_root, config)
+    console.print("Updated alert thresholds.")
 
 
 @enterprise_app.command("evidence-room")
