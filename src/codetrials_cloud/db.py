@@ -15,8 +15,30 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS organizations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT UNIQUE,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS memberships (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    user_id TEXT,
+    role TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    repo_host TEXT,
+    repo_full_name TEXT,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS api_tokens (
     id TEXT PRIMARY KEY,
+    org_id TEXT,
     user_id TEXT,
     token_hash TEXT NOT NULL UNIQUE,
     name TEXT,
@@ -25,6 +47,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 );
 CREATE TABLE IF NOT EXISTS uploaded_reports (
     id TEXT PRIMARY KEY,
+    org_id TEXT,
+    project_id TEXT,
     user_id TEXT,
     visibility TEXT NOT NULL,
     title TEXT,
