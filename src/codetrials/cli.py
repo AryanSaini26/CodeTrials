@@ -112,6 +112,8 @@ billing_app = typer.Typer(help="Plans and entitlements (beta packaging, not enfo
 billing_webhook_app = typer.Typer(help="Stripe test-mode webhook handling.")
 billing_app.add_typer(billing_webhook_app, name="webhook")
 procurement_app = typer.Typer(help="Enterprise procurement/security package.")
+auth_app = typer.Typer(help="Enterprise auth: local token and OIDC (beta).")
+audit_log_app = typer.Typer(help="Append-only enterprise audit log.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -166,6 +168,8 @@ app.add_typer(leads_app, name="leads")
 app.add_typer(pilot_app, name="pilot")
 app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(procurement_app, name="procurement")
+app.add_typer(auth_app, name="auth")
+app.add_typer(audit_log_app, name="audit-log")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -1916,6 +1920,7 @@ def cloud_upload(
         error_console.print(f"[bold red]Upload failed[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     _record_usage("report_uploaded")
+    _record_audit("cloud_upload_completed", visibility=str(result.visibility))
     console.print(f"Uploaded {result.visibility} report: {result.report_id}")
 
 
@@ -2372,6 +2377,10 @@ def _resolve_approval(approval_id: str, status: str, reason: str) -> None:
     except (GitError, ValueError) as error:
         error_console.print(f"[bold red]Cannot resolve approval[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+    _record_audit(
+        "approval_approved" if status == "approved" else "approval_rejected",
+        approval_id=resolved.id,
+    )
     console.print(f"Approval {resolved.id} is now [bold]{resolved.status}[/bold].")
 
 
@@ -2921,6 +2930,181 @@ def procurement_package(
     console.print("[dim]Templates are starting points for legal review, not legal advice.[/dim]")
 
 
+@auth_app.command("configure")
+def auth_configure(
+    mode: Annotated[str, typer.Argument(help="Auth mode, e.g. oidc.")],
+    allowed_domain: Annotated[
+        list[str] | None, typer.Option("--allowed-domain", help="Repeatable.")
+    ] = None,
+) -> None:
+    """Configure the auth mode (OIDC is the implemented SSO beta)."""
+    from codetrials.auth import AUTH_MODES, AuthConfig, OIDCConfig, save_auth_config
+
+    if mode not in AUTH_MODES:
+        error_console.print(
+            f"[bold red]Unknown mode {mode!r}[/bold red]; choose: {', '.join(AUTH_MODES)}"
+        )
+        raise typer.Exit(code=2)
+    config = AuthConfig(mode=mode, oidc=OIDCConfig(allowed_domains=allowed_domain or []))
+    try:
+        path = save_auth_config(_repo_root(), config)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot configure auth[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Auth mode set to [bold]{mode}[/bold]. Wrote {path}.")
+    if mode == "oidc":
+        console.print("Set CODETRIALS_OIDC_ISSUER_URL / CLIENT_ID / CLIENT_SECRET, "
+                      "then `codetrials auth login`.")
+    console.print("[dim]SSO/OIDC is beta. Secrets live in env vars, never in config.[/dim]")
+
+
+@auth_app.command("doctor")
+def auth_doctor_cmd() -> None:
+    """Report auth-readiness for the configured mode."""
+    from codetrials.auth import auth_doctor
+
+    try:
+        checks = auth_doctor(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run auth doctor[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Auth doctor")
+    for column in ("Check", "OK", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, "yes" if check.ok else "no", check.detail)
+    console.print(table)
+
+
+@auth_app.command("login")
+def auth_login(
+    id_token: Annotated[
+        str | None, typer.Option("--id-token", help="OIDC ID token (JWT).")
+    ] = None,
+    token_file: Annotated[
+        Path | None,
+        typer.Option("--token-file", exists=True, dir_okay=False, help="File with an ID token."),
+    ] = None,
+) -> None:
+    """Verify an OIDC ID token and start a local session (beta)."""
+    import os
+
+    from codetrials.auth import (
+        OIDCError,
+        load_auth_config,
+        map_membership,
+        save_session,
+        verify_id_token,
+    )
+
+    raw = id_token or (token_file.read_text(encoding="utf-8").strip() if token_file else None)
+    if not raw:
+        error_console.print("[bold red]Provide --id-token or --token-file[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        config = load_auth_config(_repo_root())
+        secret = os.environ.get(config.oidc.client_secret_env, "")
+        if not secret:
+            error_console.print(
+                f"[bold red]{config.oidc.client_secret_env} is not set[/bold red]"
+            )
+            raise typer.Exit(code=2)
+        issuer = os.environ.get(config.oidc.issuer_url_env) or None
+        identity = verify_id_token(raw, secret, issuer=issuer)
+        role = map_membership(identity, config.oidc.allowed_domains)
+        save_session(_repo_root(), identity, role)
+    except (OIDCError, GitError) as error:
+        error_console.print(f"[bold red]Login failed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Logged in as {identity.email} ({role}).")
+
+
+@auth_app.command("whoami")
+def auth_whoami() -> None:
+    """Show the current local session identity."""
+    from codetrials.auth import load_session
+
+    try:
+        session = load_session(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read session[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session is None:
+        console.print("Not logged in (local token mode).")
+        return
+    console.print(
+        f"{session.get('email', '?')} · role {session.get('role', '?')} "
+        f"· issuer {session.get('issuer', '?')}"
+    )
+
+
+@audit_log_app.command("list")
+def audit_log_list(
+    limit: Annotated[int, typer.Option("--limit")] = 50,
+) -> None:
+    """List recent audit-log entries."""
+    from codetrials.auditlog import AuditLogStore
+
+    try:
+        entries = AuditLogStore(_repo_root()).list(limit=limit)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read audit log[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not entries:
+        console.print("No audit entries yet.")
+        return
+    table = Table(title="Audit log")
+    for column in ("When", "Actor", "Org", "Action"):
+        table.add_column(column)
+    for entry in entries:
+        table.add_row(entry.ts, entry.actor, entry.org or "-", entry.action)
+    console.print(table)
+
+
+@audit_log_app.command("record")
+def audit_log_record(
+    action: Annotated[str, typer.Argument(help="Audit action name.")],
+    actor: Annotated[str, typer.Option("--actor")] = "local",
+    org: Annotated[str | None, typer.Option("--org")] = None,
+) -> None:
+    """Record an audit event (sensitive metadata is rejected)."""
+    from codetrials.auditlog import AuditLogError, AuditLogStore
+
+    try:
+        entry = AuditLogStore(_repo_root()).record(action, actor=actor, org=org)
+    except (AuditLogError, GitError) as error:
+        error_console.print(f"[bold red]Cannot record audit event[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Recorded {entry.action} ({entry.id}).")
+
+
+@audit_log_app.command("export")
+def audit_log_export(
+    fmt: Annotated[str, typer.Option("--format", help="csv|json.")] = "json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the audit log as CSV or JSON."""
+    from codetrials.auditlog import AuditLogStore, entries_to_csv, entries_to_json
+
+    try:
+        entries = AuditLogStore(_repo_root()).list(limit=100000)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export audit log[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if fmt == "csv":
+        text = entries_to_csv(entries)
+    elif fmt == "json":
+        text = entries_to_json(entries)
+    else:
+        error_console.print(f"[bold red]Unknown format {fmt!r}[/bold red]")
+        raise typer.Exit(code=2)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {len(entries)} entries to {out}.")
+    else:
+        console.print(text)
+
+
 @leads_app.command("add")
 def leads_add(
     name: Annotated[str | None, typer.Option("--name")] = None,
@@ -3363,6 +3547,18 @@ def _record_usage(event_type: str, *, quantity: float = 1.0) -> None:
         from codetrials.usage import UsageStore
 
         UsageStore(_repo_root()).record(event_type, quantity=quantity)
+    except Exception:
+        pass
+
+
+def _record_audit(action: str, *, org: str | None = None, **metadata: str) -> None:
+    """Record an audit event; never let audit failures break a command."""
+    try:
+        from codetrials.auditlog import AuditLogStore
+
+        AuditLogStore(_repo_root()).record(
+            action, actor="local", org=org, metadata=metadata or None
+        )
     except Exception:
         pass
 
@@ -4290,6 +4486,7 @@ def policy_template_install(
         typer.echo(content, nl=False)
     else:
         out.resolve().write_text(content, encoding="utf-8")
+        _record_audit("policy_template_installed", template=name)
         console.print(f"Installed '{name}' policy: {out.resolve()}")
 
 
@@ -4831,6 +5028,7 @@ def evidence_export(
     except (GitError, ValueError, OSError) as error:
         error_console.print(f"[bold red]Cannot export evidence[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+    _record_audit("evidence_exported", suite_run_id=suite_run_id)
     console.print(f"Evidence archive: {destination}")
 
 
