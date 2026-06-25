@@ -1,0 +1,3 @@
+categories:
+- ci_workflow_change
+expect: review_required

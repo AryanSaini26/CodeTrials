@@ -1,0 +1,3 @@
+name: healthcare-phi-safe
+version: 1.0.0
+description: PHI-aware posture; data-touching and infra changes require approval.

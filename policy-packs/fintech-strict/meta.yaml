@@ -1,0 +1,4 @@
+name: fintech-strict
+version: 1.0.0
+description: Strict posture for financial systems; payments need approval, hidden
+  failures block.

@@ -1,0 +1,9 @@
+policy:
+  mode: warn
+  block_on:
+  - secret_detected
+  - test_weakening
+  require_approval_on:
+  - ci_workflow_change
+  - dependency_change
+  max_risk_score: null

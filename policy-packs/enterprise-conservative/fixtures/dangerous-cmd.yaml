@@ -1,0 +1,3 @@
+categories:
+- dangerous_command
+expect: blocked

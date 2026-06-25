@@ -6,6 +6,7 @@ from pathlib import Path
 
 from codetrials.analysis import analyze_reliability, analyze_trust, compare_suite
 from codetrials.db import RunRepository
+from codetrials.policy import active_pack
 from codetrials.risk import scan_and_redact
 
 
@@ -16,12 +17,14 @@ def build_github_comment(history: RunRepository, suite_run_id: str) -> str:
     comparison = compare_suite(history, suite.id)
     reliability = analyze_reliability(history, suite.id)
     trust = analyze_trust(history, suite.id)
+    pack = active_pack(history.repo_root)
     lines = [
         "## CodeTrials Reliability Report",
         "",
         f"**Suite:** {_text(suite.suite_name)}  ",
         f"**Suite run:** `{_code(suite.id)}`  ",
         f"**Status:** **{_text(suite.status)}**",
+        *([f"**Active policy pack:** {_text(pack)}  "] if pack else []),
         "",
         "### Agent comparison",
         "",

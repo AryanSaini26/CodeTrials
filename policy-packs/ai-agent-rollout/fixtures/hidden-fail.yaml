@@ -1,0 +1,3 @@
+categories:
+- public_pass_hidden_fail
+expect: blocked

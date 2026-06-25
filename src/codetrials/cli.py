@@ -78,6 +78,8 @@ agent_app = typer.Typer(help="Inspect and generate agent configuration.")
 policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 policy_template_app = typer.Typer(help="List and install enterprise policy templates.")
 policy_app.add_typer(policy_template_app, name="template")
+policy_pack_app = typer.Typer(help="Versioned enterprise policy packs.")
+policy_app.add_typer(policy_pack_app, name="pack")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
@@ -4488,6 +4490,84 @@ def policy_template_install(
         out.resolve().write_text(content, encoding="utf-8")
         _record_audit("policy_template_installed", template=name)
         console.print(f"Installed '{name}' policy: {out.resolve()}")
+
+
+@policy_pack_app.command("list")
+def policy_pack_list() -> None:
+    """List available enterprise policy packs."""
+    from codetrials.policy import POLICY_PACKS
+
+    table = Table(title="Policy packs")
+    for column in ("Pack", "Version", "Description"):
+        table.add_column(column)
+    for pack in POLICY_PACKS.values():
+        table.add_row(pack.name, pack.version, pack.description)
+    console.print(table)
+
+
+@policy_pack_app.command("install")
+def policy_pack_install(
+    name: Annotated[str, typer.Argument(help="Pack name (see pack list).")],
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Destination policy file.")
+    ] = None,
+) -> None:
+    """Install a policy pack's policy.yaml (and record the active pack)."""
+    from codetrials.policy import POLICY_FILENAME, get_pack, install_pack, set_active_pack
+
+    try:
+        repo_root = _repo_root()
+        pack = get_pack(name)
+        dest = out or (repo_root / POLICY_FILENAME)
+        install_pack(pack, dest)
+        set_active_pack(repo_root, name)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot install pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _record_audit("policy_template_installed", template=f"pack:{name}")
+    console.print(f"Installed pack [bold]{name}[/bold] (v{pack.version}): {dest}")
+
+
+@policy_pack_app.command("test")
+def policy_pack_test(
+    name: Annotated[str, typer.Argument(help="Pack name.")],
+) -> None:
+    """Validate a pack's policy and run its decision fixtures."""
+    from codetrials.policy import get_pack, run_pack_fixtures
+
+    try:
+        pack = get_pack(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot test pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    results = run_pack_fixtures(pack)
+    table = Table(title=f"Pack {name} fixtures")
+    for column in ("Fixture", "Expected", "Actual", "OK"):
+        table.add_column(column)
+    for result in results:
+        table.add_row(
+            result.fixture, result.expected, result.actual, "yes" if result.ok else "no"
+        )
+    console.print(table)
+    if any(not r.ok for r in results):
+        raise typer.Exit(code=1)
+
+
+@policy_pack_app.command("explain")
+def policy_pack_explain(
+    name: Annotated[str, typer.Argument(help="Pack name.")],
+) -> None:
+    """Show a pack's README and policy."""
+    from codetrials.policy import get_pack
+
+    try:
+        pack = get_pack(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(pack.readme)
+    console.print("[bold]policy.yaml[/bold]:")
+    console.print(pack.policy_yaml)
 
 
 @policy_app.command("validate")

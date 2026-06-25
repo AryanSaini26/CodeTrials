@@ -124,9 +124,13 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     @app.get("/org", response_class=HTMLResponse)
     def org_overview(request: Request) -> HTMLResponse:
+        from codetrials.policy import active_pack
+
         metrics: OrgMetrics = compute_org_metrics(history)
         return _TEMPLATES.TemplateResponse(
-            request=request, name="org.html", context={"metrics": metrics}
+            request=request,
+            name="org.html",
+            context={"metrics": metrics, "active_pack": active_pack(root)},
         )
 
     @app.get("/work-items", response_class=HTMLResponse)

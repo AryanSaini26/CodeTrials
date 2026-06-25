@@ -1,0 +1,3 @@
+name: slack-agent-governance
+version: 1.0.0
+description: Governance for agents acting on Slack/thread context.

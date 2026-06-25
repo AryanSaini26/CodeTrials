@@ -1,0 +1,3 @@
+name: github-agent-governance
+version: 1.0.0
+description: Governance for agents opening GitHub PRs.
