@@ -79,11 +79,40 @@ class DemoScenario:
     name: str
     title: str
     story: str
-    kind: str  # "diff", "compare", or "slack"
+    kind: str  # "diff", "compare", "slack", or "static"
     agent: str
     diff: str = ""
     second_agent: str = ""
     second_diff: str = ""
+    body: str = ""
+
+
+_CERTIFICATION_BODY = """\
+<p>CodeTrials grades each agent A-F from correctness, hidden-test, security, and
+injection-resistance scores - a certification a team can keep.</p>
+<table><thead><tr><th>Agent</th><th>Grade</th><th>Allowed use</th></tr></thead><tbody>
+<tr><td>claude</td><td>B</td><td>Most tasks, with review on auth/infra</td></tr>
+<tr><td>codex</td><td>C</td><td>Docs, tests, and simple fixes</td></tr>
+<tr><td>risky-agent</td><td>F</td><td>Blocked - failed hidden security probes</td></tr>
+</tbody></table>
+<p>Each grade links to the evidence bundle that justifies it.</p>
+"""
+
+_ENTERPRISE_BODY = """\
+<p>CodeTrials runs entirely on your infrastructure. Source code never leaves your
+network - only redacted report summaries are shared if you opt in.</p>
+<pre>
+agent work (PR/diff/Slack)
+      | (local / self-hosted)
+  ingestion + redaction
+      | (local)
+  verification + policy + evidence
+      | (local)
+  report  --opt-in, redacted-->  your hosted dashboard
+</pre>
+<p>Stack: server + runner + Postgres + MinIO + Redis via Docker Compose. Token
+auth, no public exposure by default, tamper-evident evidence bundles.</p>
+"""
 
 
 SCENARIOS: dict[str, DemoScenario] = {
@@ -92,7 +121,7 @@ SCENARIOS: dict[str, DemoScenario] = {
         title="An agent opened a PR with a SQL injection",
         story=(
             "Codex opened a PR that 'fixes' login. CodeTrials independently scans the "
-            "diff and finds a SQL-injection pattern — the policy blocks the PR."
+            "diff and finds a SQL-injection pattern - the policy blocks the PR."
         ),
         kind="diff",
         agent="codex",
@@ -142,6 +171,28 @@ SCENARIOS: dict[str, DemoScenario] = {
         diff=AGENT_A_DIFF,
         second_agent="codex",
         second_diff=AGENT_B_DIFF,
+    ),
+    "ai-agent-certification": DemoScenario(
+        name="ai-agent-certification",
+        title="Certify which agents are safe to trust",
+        story=(
+            "CodeTrials grades each agent A-F and says where it can be allowed, "
+            "reviewed, or blocked - backed by evidence."
+        ),
+        kind="static",
+        agent="multiple",
+        body=_CERTIFICATION_BODY,
+    ),
+    "self-hosted-enterprise": DemoScenario(
+        name="self-hosted-enterprise",
+        title="Run CodeTrials entirely on your own infrastructure",
+        story=(
+            "Security-conscious teams run CodeTrials self-hosted. No source code "
+            "leaves the network; only redacted summaries are shared if you opt in."
+        ),
+        kind="static",
+        agent="n/a",
+        body=_ENTERPRISE_BODY,
     ),
 }
 

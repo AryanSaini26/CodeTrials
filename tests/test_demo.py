@@ -20,7 +20,17 @@ def test_scenario_names() -> None:
         "ci-weakening",
         "slack-injection",
         "agent-comparison",
+        "ai-agent-certification",
+        "self-hosted-enterprise",
     }
+
+
+def test_static_scenarios_render(tmp_path: Path) -> None:
+    cert = run_scenario(tmp_path, "ai-agent-certification")
+    assert cert.report_path.is_file()
+    assert "Grade" in cert.report_path.read_text(encoding="utf-8")
+    ent = run_scenario(tmp_path, "self-hosted-enterprise")
+    assert "self-hosted" in ent.report_path.read_text(encoding="utf-8").lower()
 
 
 def test_risky_pr_blocks(tmp_path: Path) -> None:

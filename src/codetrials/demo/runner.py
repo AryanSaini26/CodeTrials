@@ -52,9 +52,17 @@ def run_scenario(repo_root: Path, name: str) -> DemoResult:
         result = _run_slack(scenario, directory)
     elif scenario.kind == "compare":
         result = _run_compare(scenario, directory)
+    elif scenario.kind == "static":
+        result = _run_static(scenario, directory)
     else:
         result = _run_diff(scenario, directory)
     return result
+
+
+def _run_static(scenario: DemoScenario, directory: Path) -> DemoResult:
+    body = f"<p>{html.escape(scenario.story)}</p>{scenario.body}"
+    path = _write(directory, scenario, body)
+    return DemoResult(scenario.name, scenario.title, "pass", "narrative demo", path)
 
 
 def _run_diff(scenario: DemoScenario, directory: Path) -> DemoResult:
