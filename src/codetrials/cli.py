@@ -104,6 +104,7 @@ rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
+roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -144,6 +145,7 @@ app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
 app.add_typer(certification_app, name="certification")
+app.add_typer(roi_app, name="roi")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2597,6 +2599,61 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@roi_app.command("worksheet")
+def roi_worksheet(
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write the worksheet here instead of stdout."),
+    ] = None,
+) -> None:
+    """Emit an editable ROI worksheet."""
+    from codetrials.roi import worksheet_template
+
+    content = worksheet_template()
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        out.resolve().write_text(content, encoding="utf-8")
+        console.print(f"Wrote ROI worksheet: {out.resolve()}")
+
+
+@roi_app.command("calculate")
+def roi_calculate(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    worksheet: Annotated[
+        Path | None,
+        typer.Option("--worksheet", exists=True, dir_okay=False, help="ROI assumptions YAML."),
+    ] = None,
+) -> None:
+    """Estimate ROI, optionally grounded in a run's block/security rates."""
+    from dataclasses import replace
+
+    from codetrials.analytics import compute_org_metrics
+    from codetrials.roi import ROIInputs, calculate_roi, load_inputs
+
+    inputs = load_inputs(worksheet) if worksheet is not None else ROIInputs()
+    try:
+        history = _history_repository()
+        metrics = compute_org_metrics(history)
+        if metrics.evaluations:
+            inputs = replace(
+                inputs,
+                blocked_rate=metrics.policy_block_rate,
+                security_finding_rate=metrics.security_finding_rate,
+            )
+    except GitError:
+        pass
+    result = calculate_roi(inputs)
+    console.print("[bold]CodeTrials ROI estimate[/bold]")
+    console.print(f"Estimated time saved: {result.estimated_time_saved_hours:.1f} hours/month")
+    console.print(f"Monthly review cost (agent PRs): ${result.estimated_review_cost:,.2f}")
+    console.print(f"Cost per trusted PR: ${result.cost_per_trusted_pr:,.2f}")
+    console.print(f"Wasted agent spend (blocked): ${result.wasted_agent_spend:,.2f}")
+    if result.payback_period_months is not None:
+        console.print(f"Payback period: {result.payback_period_months:.2f} month(s)")
+    console.print(result.risk_reduction_summary)
+    console.print(f"[dim]{result.note}[/dim]")
 
 
 @certification_app.command("generate")
