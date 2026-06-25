@@ -120,6 +120,9 @@ trust_index_app = typer.Typer(help="The CodeTrials Agent Trust Index.")
 warehouse_app = typer.Typer(help="Benchmark data warehouse.")
 customer_data_app = typer.Typer(help="Opt-in anonymized aggregate contributions.")
 integrations_app = typer.Typer(help="Configure and test integrations.")
+soc2_app = typer.Typer(help="SOC 2 readiness mapping (not certification).")
+retention_app = typer.Typer(help="Data retention policy and pruning.")
+data_app = typer.Typer(help="Data deletion (irreversible) and export.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -180,6 +183,9 @@ app.add_typer(trust_index_app, name="trust-index")
 app.add_typer(warehouse_app, name="warehouse")
 app.add_typer(customer_data_app, name="customer-data")
 app.add_typer(integrations_app, name="integrations")
+app.add_typer(soc2_app, name="soc2")
+app.add_typer(retention_app, name="retention")
+app.add_typer(data_app, name="data")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -3461,6 +3467,205 @@ def alerts_send(
         console.print("No suite runs to alert on.")
         return
     _send_alert(channel, build_alert_text(event))
+
+
+# --- SOC 2 readiness -----------------------------------------------------
+
+
+@soc2_app.command("readiness")
+def soc2_readiness() -> None:
+    """Show a SOC 2 readiness checklist (CodeTrials is not certified)."""
+    from codetrials.compliance.soc2 import CONTROLS, readiness_summary
+
+    summary = readiness_summary()
+    console.print("[bold]CodeTrials SOC 2 readiness[/bold] (not certified)")
+    console.print(
+        f"Covered: {summary['covered']} · Partial: {summary['partial']} · "
+        f"Gaps: {summary['gap']}"
+    )
+    table = Table(title="Controls")
+    for column in ("Area", "Status", "Evidence"):
+        table.add_column(column)
+    for control in CONTROLS:
+        table.add_row(control.area, control.status, control.evidence)
+    console.print(table)
+
+
+@soc2_app.command("export-controls")
+def soc2_export_controls(
+    out: Annotated[Path, typer.Option("--out")] = Path("soc2-controls.md"),
+) -> None:
+    """Export the controls mapping as Markdown."""
+    from codetrials.compliance.soc2 import render_readiness_markdown
+
+    out.write_text(render_readiness_markdown(), encoding="utf-8")
+    console.print(f"Wrote SOC 2 controls mapping to {out}.")
+
+
+# --- Retention -----------------------------------------------------------
+
+
+@retention_app.command("status")
+def retention_status() -> None:
+    """Show the current retention policy."""
+    from codetrials.retention import load_retention_policy
+
+    try:
+        policy = load_retention_policy(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read retention[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    def _fmt(days: int) -> str:
+        return "keep forever" if days <= 0 else f"{days} days"
+
+    console.print(
+        f"Retention — reports: {_fmt(policy.reports_days)}, "
+        f"artifacts: {_fmt(policy.artifacts_days)}"
+    )
+
+
+@retention_app.command("set")
+def retention_set(
+    reports_days: Annotated[int | None, typer.Option("--reports-days")] = None,
+    artifacts_days: Annotated[int | None, typer.Option("--artifacts-days")] = None,
+) -> None:
+    """Set retention windows (0 = keep forever)."""
+    from dataclasses import replace
+
+    from codetrials.retention import load_retention_policy, save_retention_policy
+
+    try:
+        repo_root = _repo_root()
+        policy = load_retention_policy(repo_root)
+        if reports_days is not None:
+            policy = replace(policy, reports_days=reports_days)
+        if artifacts_days is not None:
+            policy = replace(policy, artifacts_days=artifacts_days)
+        save_retention_policy(repo_root, policy)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot set retention[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Retention set — reports: {policy.reports_days}d, "
+        f"artifacts: {policy.artifacts_days}d."
+    )
+
+
+@retention_app.command("run")
+def retention_run(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show, delete nothing.")] = False,
+) -> None:
+    """Prune reports/artifacts beyond the retention windows."""
+    from codetrials.retention import load_retention_policy, plan_prune, run_prune
+
+    try:
+        repo_root = _repo_root()
+        policy = load_retention_policy(repo_root)
+        plan = (
+            plan_prune(repo_root, policy) if dry_run else run_prune(repo_root, policy)
+        )
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run retention[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    verb = "Would delete" if dry_run else "Deleted"
+    console.print(
+        f"{verb} {len(plan.reports)} report file(s) and {len(plan.artifacts)} "
+        f"artifact dir(s)."
+    )
+    if not dry_run and plan.total:
+        _record_audit("report_deleted", count=str(plan.total))
+
+
+# --- Data deletion -------------------------------------------------------
+
+
+def _cloud_db_path() -> Path:
+    import os
+
+    override = os.environ.get("CODETRIALS_CLOUD_DB")
+    if override:
+        return Path(override)
+    return _repo_root() / ".codetrials" / "cloud.db"
+
+
+@data_app.command("delete-report")
+def data_delete_report(
+    report_id: Annotated[str, typer.Argument(help="Report ID.")],
+    out: Annotated[
+        Path | None, typer.Option("--export", help="Export the report here before delete.")
+    ] = None,
+    confirm: Annotated[bool, typer.Option("--confirm", help="Required to delete.")] = False,
+) -> None:
+    """Delete a hosted report (irreversible)."""
+    import json as _json
+
+    from codetrials_cloud.db import connect
+    from codetrials_cloud.retention import delete_report, export_report
+
+    try:
+        db_path = _cloud_db_path()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot resolve cloud DB[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not db_path.is_file():
+        error_console.print(f"[bold red]No cloud DB at {db_path}[/bold red]")
+        raise typer.Exit(code=2)
+    with connect(db_path) as conn:
+        record = export_report(conn, report_id)
+        if record is None:
+            error_console.print(f"[bold red]No report {report_id}[/bold red]")
+            raise typer.Exit(code=1)
+        if out is not None:
+            out.write_text(_json.dumps(record, indent=2), encoding="utf-8")
+            console.print(f"Exported report to {out}.")
+        if not confirm:
+            console.print("[yellow]Dry run: pass --confirm to delete.[/yellow]")
+            return
+        result = delete_report(conn, report_id)
+    _record_audit("report_deleted", report_id=report_id)
+    console.print(f"Deleted {result.reports} report(s).")
+
+
+@data_app.command("delete-org")
+def data_delete_org(
+    org_id: Annotated[str, typer.Argument(help="Org ID.")],
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show, delete nothing.")] = False,
+    out: Annotated[
+        Path | None, typer.Option("--export", help="Export org data here before delete.")
+    ] = None,
+    confirm: Annotated[bool, typer.Option("--confirm", help="Required to delete.")] = False,
+) -> None:
+    """Delete an org and all its data (irreversible)."""
+    import json as _json
+
+    from codetrials_cloud.db import connect
+    from codetrials_cloud.retention import count_org, delete_org, export_org
+
+    try:
+        db_path = _cloud_db_path()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot resolve cloud DB[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not db_path.is_file():
+        error_console.print(f"[bold red]No cloud DB at {db_path}[/bold red]")
+        raise typer.Exit(code=2)
+    with connect(db_path) as conn:
+        planned = count_org(conn, org_id)
+        console.print(
+            f"Org {org_id}: {planned.reports} report(s), {planned.projects} project(s), "
+            f"{planned.tokens} token(s), {planned.memberships} membership(s)."
+        )
+        if out is not None:
+            out.write_text(_json.dumps(export_org(conn, org_id), indent=2), encoding="utf-8")
+            console.print(f"Exported org data to {out}.")
+        if dry_run or not confirm:
+            console.print("[yellow]Dry run: pass --confirm (and not --dry-run) to "
+                          "delete.[/yellow]")
+            return
+        delete_org(conn, org_id)
+    _record_audit("report_deleted", org_id=org_id)
+    console.print(f"Deleted org {org_id} and all its data.")
 
 
 @leads_app.command("add")

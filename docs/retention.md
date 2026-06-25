@@ -1,30 +1,29 @@
-# Monthly reports & alerts
+# Data retention and deletion
 
-Make CodeTrials valuable every month, not just once — recurring reports and
-configurable alerts that flag when agents get riskier.
+Make hosted/self-hosted deployments safer for pilots with configurable retention
+and irreversible deletion.
+
+## Retention
 
 ```bash
-codetrials monthly report --out monthly.md
-codetrials alerts list
-codetrials alerts configure --security-finding-rate-max 0.15 --policy-block-rate-max 0.25
+codetrials retention status
+codetrials retention set --reports-days 90 --artifacts-days 30
+codetrials retention run --dry-run     # show what would be pruned
+codetrials retention run               # prune; records an audit event (no content)
 ```
 
-## Monthly report
+`0` means keep forever. Pruning removes local report files and artifact
+directories older than the windows.
 
-A recurring summary of adoption and risk: evaluations, trusted vs blocked,
-policy block rate, security finding rate, cost per trusted result, per-agent
-trust, any triggered alerts, and a recommendation to re-run the benchmark to
-catch drift and new model versions.
+## Deletion
 
-## Alerts
+```bash
+codetrials data delete-report REPORT_ID --export report.json --confirm
+codetrials data delete-org ORG_ID --dry-run
+codetrials data delete-org ORG_ID --export org.json --confirm
+```
 
-Configurable thresholds, evaluated against your local metrics:
-
-| Alert | Fires when |
-|---|---|
-| `high-security-finding-rate` | security finding rate exceeds the threshold |
-| `high-block-rate` | policy block rate exceeds the threshold |
-| `low-trust-rate` | trusted share drops below the minimum |
-
-Thresholds live in `.codetrials/alerts.json`. `alerts list` shows the config and
-any currently-triggered alerts; everything is computed from local history.
+Deletion targets the hosted backend DB (`CODETRIALS_CLOUD_DB` or
+`.codetrials/cloud.db`). It is **irreversible** and requires `--confirm`; export
+before delete is supported. The audit log records the deletion request by ID
+only — never the deleted content.
