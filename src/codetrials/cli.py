@@ -109,6 +109,9 @@ certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
 billing_app = typer.Typer(help="Plans and entitlements (beta packaging, not enforced).")
+billing_webhook_app = typer.Typer(help="Stripe test-mode webhook handling.")
+billing_app.add_typer(billing_webhook_app, name="webhook")
+procurement_app = typer.Typer(help="Enterprise procurement/security package.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -162,6 +165,7 @@ app.add_typer(billing_app, name="billing")
 app.add_typer(leads_app, name="leads")
 app.add_typer(pilot_app, name="pilot")
 app.add_typer(enterprise_app, name="enterprise")
+app.add_typer(procurement_app, name="procurement")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -2903,6 +2907,20 @@ def enterprise_evidence_room(
     console.print(f"Wrote evidence room ({len(room.entries)} files): {Path(room.path).resolve()}")
 
 
+@procurement_app.command("package")
+def procurement_package(
+    out: Annotated[
+        Path, typer.Option("--out", help="Output zip path."),
+    ] = Path("procurement-package.zip"),
+) -> None:
+    """Export a procurement/security package zip for enterprise buyers."""
+    from codetrials.procurement import build_procurement_package
+
+    path = build_procurement_package(out)
+    console.print(f"Wrote procurement package: {path.resolve()}")
+    console.print("[dim]Templates are starting points for legal review, not legal advice.[/dim]")
+
+
 @leads_app.command("add")
 def leads_add(
     name: Annotated[str | None, typer.Option("--name")] = None,
@@ -3254,6 +3272,89 @@ def billing_check() -> None:
     status = "[green]within limit[/green]" if ok else "[red]over limit[/red]"
     console.print(f"Plan: {plan.name} · reports this month: {reports}/{limit} · {status}")
     console.print("[dim]Advisory only; nothing is blocked.[/dim]")
+
+
+@billing_app.command("checkout")
+def billing_checkout(
+    plan: Annotated[str, typer.Option("--plan", help="Plan to subscribe to.")],
+    org: Annotated[str, typer.Option("--org", help="Org id.")] = "local",
+) -> None:
+    """Create a Stripe test-mode checkout session (no real charge)."""
+    from codetrials.billing import BillingStore, get_plan
+
+    try:
+        get_plan(plan)
+        session = BillingStore(_repo_root()).create_checkout_session(plan, org)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot start checkout[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("[bold]Stripe test-mode checkout[/bold] (no real charge)")
+    console.print(f"Session: {session.session_id}")
+    console.print(f"URL: {session.url}")
+    console.print("[dim]Test mode only; complete with a webhook replay.[/dim]")
+
+
+@billing_app.command("portal")
+def billing_portal(
+    org: Annotated[str, typer.Option("--org", help="Org id.")] = "local",
+) -> None:
+    """Show the Stripe test-mode billing portal URL."""
+    from codetrials.billing import BillingStore
+
+    try:
+        url = BillingStore(_repo_root()).portal_url(org)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot open portal[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Billing portal (test mode): {url}")
+
+
+@billing_webhook_app.command("replay")
+def billing_webhook_replay(
+    fixture: Annotated[
+        Path, typer.Argument(exists=True, dir_okay=False, help="Stripe event JSON fixture.")
+    ],
+) -> None:
+    """Apply a Stripe webhook fixture to local subscription state."""
+    import json
+
+    from codetrials.billing import BillingStore
+
+    try:
+        raw = cast("dict[str, object]", json.loads(fixture.read_text(encoding="utf-8")))
+        description = BillingStore(_repo_root()).apply_webhook_event(raw)
+    except (json.JSONDecodeError, GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot replay webhook[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Applied: {description}")
+
+
+@billing_app.command("subscription")
+def billing_subscription(
+    org: Annotated[str, typer.Option("--org", help="Org id.")] = "local",
+) -> None:
+    """Show the current subscription and entitlement level."""
+    from codetrials.billing import (
+        BillingStore,
+        current_plan_name,
+        evaluate_entitlement,
+        get_plan,
+    )
+    from codetrials.usage import UsageStore
+
+    try:
+        repo_root = _repo_root()
+        sub = BillingStore(repo_root).get_subscription(org)
+        plan = get_plan(sub.plan_id if sub else current_plan_name(repo_root))
+        reports = int(UsageStore(repo_root).monthly_summary().get("report_uploaded", 0))
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot read subscription[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    status = sub.status if sub else "none"
+    decision = evaluate_entitlement(plan, reports, subscription_status=sub.status if sub else None)
+    console.print(f"Org: {org} · plan: {plan.name} · subscription: {status}")
+    console.print(f"Entitlement: {decision.level} — {decision.reason}")
+    console.print("[dim]Advisory only; hosted features are not blocked by default.[/dim]")
 
 
 def _record_usage(event_type: str, *, quantity: float = 1.0) -> None:
