@@ -113,6 +113,7 @@ enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 monthly_app = typer.Typer(help="Recurring monthly trust/risk report.")
 alerts_app = typer.Typer(help="Configure drift/security/cost alerts.")
 badge_app = typer.Typer(help="Generate and verify shareable trust badges.")
+public_benchmark_app = typer.Typer(help="Public benchmark campaigns and static site.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -162,6 +163,7 @@ app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
+app.add_typer(public_benchmark_app, name="public-benchmark")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2617,6 +2619,103 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@public_benchmark_app.command("create")
+def public_benchmark_create(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+    agents: Annotated[
+        str | None, typer.Option("--agents", help="Comma-separated agents."),
+    ] = None,
+) -> None:
+    """Create a public benchmark campaign."""
+    from codetrials.benchmark import CampaignStore
+
+    agent_tuple = tuple(a.strip() for a in (agents or "").split(",") if a.strip())
+    try:
+        CampaignStore(_repo_root()).create(name, agents=agent_tuple)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot create campaign[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created public benchmark '{name}'.")
+
+
+@public_benchmark_app.command("run")
+def public_benchmark_run(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+    suite_run: Annotated[
+        str, typer.Option("--link", help="Suite run ID to link (or 'latest').")
+    ] = "latest",
+) -> None:
+    """Link the latest (or given) suite run's results into the campaign."""
+    from codetrials.benchmark import CampaignStore
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if suite_run == "latest"
+            else history.get_suite_run(suite_run)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        campaign = CampaignStore(_repo_root()).add_result(name, suite.id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run campaign[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Campaign '{name}' now has {len(campaign.results)} result(s).")
+
+
+@public_benchmark_app.command("report")
+def public_benchmark_report(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+) -> None:
+    """Print the campaign's Markdown report."""
+    from codetrials.benchmark import (
+        CampaignStore,
+        build_campaign_report,
+        render_campaign_markdown,
+    )
+
+    try:
+        history = _history_repository()
+        campaign = CampaignStore(_repo_root()).load(name)
+        if campaign is None:
+            raise ValueError(f"unknown campaign: {name}")
+        report = build_campaign_report(history, campaign)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    typer.echo(render_campaign_markdown(report))
+
+
+@public_benchmark_app.command("publish")
+def public_benchmark_publish(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+    out: Annotated[
+        Path, typer.Option("--out", help="Static site output directory."),
+    ] = Path("site"),
+) -> None:
+    """Publish the campaign as a static site (index.html, data.json, report.md)."""
+    from codetrials.benchmark import (
+        CampaignStore,
+        build_campaign_report,
+        publish_site,
+    )
+
+    try:
+        history = _history_repository()
+        campaign = CampaignStore(_repo_root()).load(name)
+        if campaign is None:
+            raise ValueError(f"unknown campaign: {name}")
+        report = build_campaign_report(history, campaign)
+        site = publish_site(report, out)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot publish[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Published static site ({len(site.files)} files): {Path(site.directory).resolve()}"
+    )
 
 
 @badge_app.command("generate")
