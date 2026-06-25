@@ -103,6 +103,7 @@ approvals_app = typer.Typer(help="Review and resolve approvals for risky changes
 rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
+certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -142,6 +143,7 @@ app.add_typer(approvals_app, name="approvals")
 app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
+app.add_typer(certification_app, name="certification")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2595,6 +2597,64 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@certification_app.command("generate")
+def certification_generate(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    agent: Annotated[
+        str | None, typer.Option("--agent", help="Certify this agent."),
+    ] = None,
+    all_agents: Annotated[
+        bool, typer.Option("--all-agents", help="Certify every evaluated agent."),
+    ] = False,
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write HTML here (single-agent only)."),
+    ] = None,
+) -> None:
+    """Generate A-F risk certification(s) for evaluated agents."""
+    from codetrials.certification import (
+        build_certification,
+        certified_agents,
+        render_certification_html,
+    )
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        if all_agents:
+            agents = certified_agents(history, suite.id)
+        elif agent:
+            agents = (agent,)
+        else:
+            raise ValueError("pass --agent <name> or --all-agents")
+        certs = [build_certification(history, suite.id, name) for name in agents]
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot certify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    if out is not None and len(certs) == 1:
+        out.resolve().write_text(render_certification_html(certs[0]), encoding="utf-8")
+        console.print(f"Wrote certification: {out.resolve()}")
+        return
+    table = Table(title=f"Agent certifications · {suite.suite_name}")
+    for column in ("Agent", "Grade", "Trust", "Security", "Level"):
+        table.add_column(column)
+    for cert in certs:
+        table.add_row(
+            cert.agent,
+            cert.grade,
+            f"{cert.trust_score:.0f}",
+            f"{cert.security:.0f}",
+            cert.level_description,
+        )
+    console.print(table)
 
 
 @release_app.command("check")
