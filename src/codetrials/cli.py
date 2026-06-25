@@ -123,6 +123,8 @@ integrations_app = typer.Typer(help="Configure and test integrations.")
 soc2_app = typer.Typer(help="SOC 2 readiness mapping (not certification).")
 retention_app = typer.Typer(help="Data retention policy and pruning.")
 data_app = typer.Typer(help="Data deletion (irreversible) and export.")
+findings_app = typer.Typer(help="Collaborate on findings: assign, comment, accept risk.")
+exceptions_app = typer.Typer(help="Time-boxed policy exceptions.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -186,6 +188,8 @@ app.add_typer(integrations_app, name="integrations")
 app.add_typer(soc2_app, name="soc2")
 app.add_typer(retention_app, name="retention")
 app.add_typer(data_app, name="data")
+app.add_typer(findings_app, name="findings")
+app.add_typer(exceptions_app, name="exceptions")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -3666,6 +3670,135 @@ def data_delete_org(
         delete_org(conn, org_id)
     _record_audit("report_deleted", org_id=org_id)
     console.print(f"Deleted org {org_id} and all its data.")
+
+
+# --- Team collaboration --------------------------------------------------
+
+
+@findings_app.command("assign")
+def findings_assign(
+    finding_id: Annotated[str, typer.Argument(help="Finding id (e.g. run:category).")],
+    to: Annotated[str, typer.Option("--to", help="Assignee.")],
+) -> None:
+    """Assign a finding to someone."""
+    from codetrials.collaboration import CollaborationError, CollaborationStore
+
+    try:
+        CollaborationStore(_repo_root()).assign(finding_id, to)
+    except (CollaborationError, GitError) as error:
+        error_console.print(f"[bold red]Cannot assign[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Assigned {finding_id} to {to}.")
+
+
+@findings_app.command("comment")
+def findings_comment(
+    finding_id: Annotated[str, typer.Argument(help="Finding id.")],
+    body: Annotated[str, typer.Option("--body", help="Comment text.")],
+    author: Annotated[str, typer.Option("--author")] = "local",
+) -> None:
+    """Comment on a finding."""
+    from codetrials.collaboration import CollaborationError, CollaborationStore
+
+    try:
+        CollaborationStore(_repo_root()).comment(finding_id, author, body)
+    except (CollaborationError, GitError) as error:
+        error_console.print(f"[bold red]Cannot comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Comment added to {finding_id}.")
+
+
+@findings_app.command("accept-risk")
+def findings_accept_risk(
+    finding_id: Annotated[str, typer.Argument(help="Finding id.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why the risk is accepted.")],
+    expires: Annotated[str, typer.Option("--expires", help="YYYY-MM-DD expiry.")],
+    accepted_by: Annotated[str, typer.Option("--by")] = "local",
+) -> None:
+    """Accept a finding's risk (requires a reason and an expiry)."""
+    from codetrials.collaboration import CollaborationError, CollaborationStore
+
+    try:
+        CollaborationStore(_repo_root()).accept_risk(finding_id, reason, expires, accepted_by)
+    except (CollaborationError, GitError) as error:
+        error_console.print(f"[bold red]Cannot accept risk[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _record_audit("policy_changed", finding_id=finding_id)
+    console.print(f"Accepted risk for {finding_id} until {expires}.")
+
+
+@findings_app.command("list")
+def findings_list() -> None:
+    """Show finding assignments, comments, and risk acceptances."""
+    from codetrials.collaboration import CollaborationStore
+
+    try:
+        store = CollaborationStore(_repo_root())
+        assignments = store.list_assignments()
+        acceptances = store.list_risk_acceptances()
+        comments = store.list_comments()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read findings[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if assignments:
+        table = Table(title="Assignments")
+        for column in ("Finding", "Assignee", "When"):
+            table.add_column(column)
+        for a in assignments:
+            table.add_row(a.finding_id, a.assignee, a.assigned_at)
+        console.print(table)
+    if acceptances:
+        table = Table(title="Accepted risks")
+        for column in ("Finding", "Reason", "Expires", "State"):
+            table.add_column(column)
+        for r in acceptances:
+            state = "[red]expired[/red]" if r.is_expired() else "[green]active[/green]"
+            table.add_row(r.finding_id, r.reason, r.expires, state)
+        console.print(table)
+    console.print(f"{len(comments)} comment(s) recorded.")
+    if not assignments and not acceptances and not comments:
+        console.print("No collaboration recorded yet.")
+
+
+@exceptions_app.command("add")
+def exceptions_add(
+    scope: Annotated[str, typer.Argument(help="Rule/category the exception covers.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why.")],
+    expires: Annotated[str, typer.Option("--expires", help="YYYY-MM-DD expiry.")],
+    created_by: Annotated[str, typer.Option("--by")] = "local",
+) -> None:
+    """Add a time-boxed policy exception."""
+    from codetrials.collaboration import CollaborationError, CollaborationStore
+
+    try:
+        CollaborationStore(_repo_root()).add_exception(scope, reason, expires, created_by)
+    except (CollaborationError, GitError) as error:
+        error_console.print(f"[bold red]Cannot add exception[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _record_audit("policy_changed", scope=scope)
+    console.print(f"Added policy exception for {scope} until {expires}.")
+
+
+@exceptions_app.command("list")
+def exceptions_list() -> None:
+    """List policy exceptions and whether they are still active."""
+    from codetrials.collaboration import CollaborationStore
+
+    try:
+        exceptions = CollaborationStore(_repo_root()).list_exceptions()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list exceptions[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not exceptions:
+        console.print("No policy exceptions.")
+        return
+    table = Table(title="Policy exceptions")
+    for column in ("Scope", "Reason", "Expires", "State"):
+        table.add_column(column)
+    for e in exceptions:
+        state = "[red]expired[/red]" if e.is_expired() else "[green]active[/green]"
+        table.add_row(e.scope, e.reason, e.expires, state)
+    console.print(table)
 
 
 @leads_app.command("add")

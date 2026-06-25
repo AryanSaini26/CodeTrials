@@ -3,6 +3,8 @@
 <p><a href="/">&larr; Runs</a></p>
 <p>{{ metrics.evaluations }} evaluation(s) across {{ metrics.suite_runs }} suite run(s).</p>
 <p>Active policy pack: <strong>{{ active_pack if active_pack else "none" }}</strong></p>
+<p>Finding assignments: <strong>{{ assignments }}</strong> · Active accepted risks:
+<strong>{{ active_risks }}</strong></p>
 <ul>
 <li>Trusted: <strong>{{ metrics.trusted }}</strong> · Blocked: <strong>{{ metrics.blocked }}</strong> · Failed: {{ metrics.failed }}</li>
 <li>Policy block rate: {{ "%.0f%%"|format(metrics.policy_block_rate * 100) }}</li>

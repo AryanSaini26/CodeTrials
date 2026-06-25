@@ -124,13 +124,21 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     @app.get("/org", response_class=HTMLResponse)
     def org_overview(request: Request) -> HTMLResponse:
+        from codetrials.collaboration import CollaborationStore
         from codetrials.policy import active_pack
 
         metrics: OrgMetrics = compute_org_metrics(history)
+        collab = CollaborationStore(root)
+        active_risks = sum(1 for r in collab.list_risk_acceptances() if not r.is_expired())
         return _TEMPLATES.TemplateResponse(
             request=request,
             name="org.html",
-            context={"metrics": metrics, "active_pack": active_pack(root)},
+            context={
+                "metrics": metrics,
+                "active_pack": active_pack(root),
+                "assignments": len(collab.list_assignments()),
+                "active_risks": active_risks,
+            },
         )
 
     @app.get("/work-items", response_class=HTMLResponse)
