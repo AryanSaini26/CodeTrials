@@ -113,11 +113,13 @@ runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
 runtime_budget_app = typer.Typer(help="Inspect runtime blast-radius budgets.")
 runtime_policy_app = typer.Typer(help="Validate pre-action Runtime policies.")
 runtime_approvals_app = typer.Typer(help="Review Runtime approval requests.")
+runtime_gateway_app = typer.Typer(help="Validate and proxy Runtime tool calls.")
 runtime_app.add_typer(runtime_session_app, name="session")
 runtime_app.add_typer(runtime_proxy_app, name="proxy")
 runtime_app.add_typer(runtime_budget_app, name="budget")
 runtime_app.add_typer(runtime_policy_app, name="policy")
 runtime_app.add_typer(runtime_approvals_app, name="approvals")
+runtime_app.add_typer(runtime_gateway_app, name="gateway")
 intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
 stage_app = typer.Typer(help="Inspect and resolve Runtime staged actions.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
@@ -6895,6 +6897,147 @@ def _resolve_runtime_approval(approval_id: str, status: str, reason: str) -> Non
         runtime_action_id=resolved.runtime_action_id or "",
     )
     console.print(f"Runtime approval {resolved.id} is now [bold]{resolved.status}[/bold].")
+
+
+@runtime_gateway_app.command("validate")
+def runtime_gateway_validate(
+    tools_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="tools.yaml."),
+    ],
+) -> None:
+    """Validate a Runtime tool gateway config."""
+    from codetrials.runtime.tool_gateway import load_tool_gateway_config
+
+    try:
+        config = load_tool_gateway_config(tools_file)
+    except Exception as error:
+        error_console.print(f"[bold red]Invalid tools.yaml[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Tool gateway config is valid: {len(config.tools)} tool(s).")
+
+
+@runtime_gateway_app.command("http")
+def runtime_gateway_http(
+    tools_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="tools.yaml."),
+    ],
+    tool_name: Annotated[str, typer.Argument(help="Configured tool name.")],
+    payload: Annotated[
+        str,
+        typer.Option("--payload", help="JSON object payload for the tool call."),
+    ] = "{}",
+    session: Annotated[
+        str | None,
+        typer.Option("--session", help="Optional gateway session ID for replay."),
+    ] = None,
+) -> None:
+    """Proxy one configured HTTP tool call."""
+    from codetrials.runtime.tool_gateway import load_tool_gateway_config, proxy_http_tool
+
+    try:
+        config = load_tool_gateway_config(tools_file)
+        record = proxy_http_tool(
+            _repo_root(),
+            config,
+            tool_name=tool_name,
+            payload=_json_mapping(payload),
+            session_id=session,
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot proxy tool call[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_gateway_record(record)
+    if record.status == "blocked":
+        raise typer.Exit(code=1)
+    if record.status == "error":
+        raise typer.Exit(code=2)
+
+
+@runtime_gateway_app.command("jsonrpc")
+def runtime_gateway_jsonrpc(
+    tools_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="tools.yaml."),
+    ],
+    request_json: Annotated[str, typer.Argument(help="JSON-RPC request object.")],
+    session: Annotated[
+        str | None,
+        typer.Option("--session", help="Optional gateway session ID for replay."),
+    ] = None,
+) -> None:
+    """Proxy one MCP-style JSON-RPC tool call."""
+    from codetrials.runtime.tool_gateway import load_tool_gateway_config, proxy_jsonrpc_tool
+
+    try:
+        config = load_tool_gateway_config(tools_file)
+        record = proxy_jsonrpc_tool(
+            _repo_root(),
+            config,
+            request=_json_mapping(request_json),
+            session_id=session,
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot proxy JSON-RPC tool call[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_gateway_record(record)
+    if record.status == "blocked":
+        raise typer.Exit(code=1)
+    if record.status == "error":
+        raise typer.Exit(code=2)
+
+
+@runtime_gateway_app.command("replay")
+def runtime_gateway_replay(
+    session_id: Annotated[str, typer.Argument(help="Gateway session ID.")],
+) -> None:
+    """Replay recorded Runtime gateway decisions."""
+    from codetrials.runtime.tool_gateway import replay_gateway_session
+
+    try:
+        records = replay_gateway_session(_repo_root(), session_id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot replay gateway session[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Tool gateway replay · {session_id}")
+    for column in ("#", "Protocol", "Tool", "Decision", "Status", "HTTP"):
+        table.add_column(column, overflow="fold")
+    for record in records:
+        table.add_row(
+            str(record.sequence),
+            record.protocol,
+            record.tool_name or "—",
+            record.decision,
+            record.status,
+            str(record.status_code) if record.status_code is not None else "—",
+        )
+    console.print(table)
+
+
+def _json_mapping(raw: str) -> dict[str, object]:
+    import json
+
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"invalid JSON: {error}") from error
+    if not isinstance(value, dict):
+        raise ValueError("JSON payload must be an object")
+    return cast("dict[str, object]", value)
+
+
+def _print_gateway_record(record: Any) -> None:
+    console.print(
+        f"{record.status}: {record.protocol} {record.tool_name or '—'} "
+        f"decision={record.decision} session={record.session_id}"
+    )
+    if record.status_code is not None:
+        console.print(f"HTTP status: {record.status_code}")
+    if record.response_text:
+        console.print(record.response_text)
+    if record.error:
+        console.print(f"Error: {record.error}")
 
 
 @runtime_proxy_app.command("start")

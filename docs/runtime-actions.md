@@ -93,3 +93,10 @@ Runtime approvals include the session ID, action ID, compact action summary,
 policy/reason code, risk score, and human resolution. The decision is also added
 to the audit log. The dashboard runtime session page shows these approvals next
 to the action timeline and staged action queue.
+
+## Tool gateway
+
+For HTTP and MCP-style JSON-RPC tools, use the local
+[Runtime tool gateway](runtime-tool-gateway.md) to validate `tools.yaml`, block
+unauthorized tool names before forwarding, record redacted gateway JSONL, and
+replay a gateway session.

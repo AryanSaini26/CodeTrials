@@ -350,6 +350,63 @@ def test_runtime_approvals_cli_lists_shows_and_resolves(
     assert final.reason == "Reviewed locally"
 
 
+def test_runtime_gateway_cli_validates_blocks_and_replays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+    tools_file = root / "tools.yaml"
+    tools_file.write_text(
+        yaml.safe_dump(
+            {
+                "tools": [
+                    {
+                        "name": "safe.echo",
+                        "protocol": "http",
+                        "url": "http://127.0.0.1:9/tool",
+                    },
+                    {
+                        "name": "danger.delete",
+                        "protocol": "http",
+                        "url": "http://127.0.0.1:9/tool",
+                    },
+                ],
+                "policy": {
+                    "default": "block",
+                    "allow": ["safe.echo"],
+                    "block": ["danger.delete"],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    validated = runner.invoke(app, ["runtime", "gateway", "validate", str(tools_file)])
+    blocked = runner.invoke(
+        app,
+        [
+            "runtime",
+            "gateway",
+            "http",
+            str(tools_file),
+            "danger.delete",
+            "--payload",
+            '{"path":"README.md"}',
+            "--session",
+            "gateway-cli",
+        ],
+    )
+    replayed = runner.invoke(app, ["runtime", "gateway", "replay", "gateway-cli"])
+
+    assert validated.exit_code == 0
+    assert "2 tool" in validated.stdout
+    assert blocked.exit_code == 1
+    assert "blocked" in blocked.stdout
+    assert replayed.exit_code == 0
+    assert "danger.delete" in replayed.stdout
+    assert "block" in replayed.stdout
+
+
 def test_stage_cli_write_approve_commit_and_rollback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

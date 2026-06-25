@@ -167,6 +167,8 @@ Advanced technical roadmap. All features are local-first and add no hosted infra
   observe/warn/enforce proxy state, intent certificates, blast-radius budgets, pre-action
   runtime policy rules, staged file write/delete transactions, and Runtime approval
   queue/audit trail integration.
+- Added the Runtime tool gateway: `tools.yaml` validation, HTTP/JSON-RPC tool
+  proxying, allow/block enforcement, redacted gateway logs, and session replay.
 - Added `generate-suite` to mine candidate benchmark tasks from real Git history.
 - Added baseline/reference validation (`base_ref`, `reference_ref`, `baseline_verify`) so agents
   cannot get credit for already-passing tasks; invalid baselines block the run.
