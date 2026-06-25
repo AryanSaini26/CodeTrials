@@ -105,6 +105,7 @@ audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
+usage_app = typer.Typer(help="Local usage metering (billing readiness).")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -146,6 +147,7 @@ app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
+app.add_typer(usage_app, name="usage")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -263,6 +265,7 @@ def run_suite(
         parallel=parallel,
         record_commands=record_commands,
     )
+    _record_usage("agent_run_recorded", quantity=float(len(suite_result.runs)))
     table = Table(title=f"CodeTrials · {suite.name}")
     table.add_column("Agent")
     table.add_column("Task")
@@ -1890,6 +1893,7 @@ def cloud_upload(
     except CloudError as error:
         error_console.print(f"[bold red]Upload failed[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+    _record_usage("report_uploaded")
     console.print(f"Uploaded {result.visibility} report: {result.report_id}")
 
 
@@ -2599,6 +2603,68 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+def _record_usage(event_type: str, *, quantity: float = 1.0) -> None:
+    """Record a usage event; never let metering failures break a command."""
+    try:
+        from codetrials.usage import UsageStore
+
+        UsageStore(_repo_root()).record(event_type, quantity=quantity)
+    except Exception:
+        pass
+
+
+@usage_app.command("latest")
+def usage_latest() -> None:
+    """Show recent usage events."""
+    from codetrials.usage import UsageStore
+
+    try:
+        events = UsageStore(_repo_root()).recent()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read usage[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not events:
+        console.print("No usage events recorded.")
+        return
+    table = Table(title="Recent usage")
+    for column in ("Event", "Quantity", "When"):
+        table.add_column(column)
+    for event in events:
+        table.add_row(event.event_type, f"{event.quantity:g}", event.created_at)
+    console.print(table)
+
+
+@usage_app.command("month")
+def usage_month(
+    json_out: Annotated[
+        Path | None, typer.Option("--json", help="Export the monthly summary as JSON."),
+    ] = None,
+) -> None:
+    """Summarize this month's usage by event type."""
+    import json
+
+    from codetrials.usage import UsageStore
+
+    try:
+        summary = UsageStore(_repo_root()).monthly_summary()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot summarize usage[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if json_out is not None:
+        json_out.resolve().write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote usage summary: {json_out.resolve()}")
+        return
+    if not summary:
+        console.print("No usage this month.")
+        return
+    table = Table(title="This month's usage")
+    table.add_column("Event")
+    table.add_column("Total", justify="right")
+    for event_type, total in sorted(summary.items()):
+        table.add_row(event_type, f"{total:g}")
+    console.print(table)
 
 
 @roi_app.command("worksheet")
