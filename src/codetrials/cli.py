@@ -106,6 +106,7 @@ release_app = typer.Typer(help="Release-readiness checks for launch.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
+billing_app = typer.Typer(help="Plans and entitlements (beta packaging, not enforced).")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -148,6 +149,7 @@ app.add_typer(release_app, name="release")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
+app.add_typer(billing_app, name="billing")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2603,6 +2605,64 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@billing_app.command("plans")
+def billing_plans() -> None:
+    """List available plans and their limits."""
+    from codetrials.billing import PLANS, UNLIMITED
+
+    def _lim(value: int) -> str:
+        return "unlimited" if value == UNLIMITED else str(value)
+
+    table = Table(title="Plans")
+    for column in ("Plan", "Reports/mo", "Projects", "Users", "Cloud", "GitHub App"):
+        table.add_column(column)
+    for plan in PLANS.values():
+        table.add_row(
+            plan.name,
+            _lim(plan.reports_per_month),
+            _lim(plan.projects),
+            _lim(plan.users),
+            "yes" if plan.cloud_upload else "-",
+            "yes" if plan.github_app else "-",
+        )
+    console.print(table)
+
+
+@billing_app.command("status")
+def billing_status() -> None:
+    """Show the current plan."""
+    from codetrials.billing import current_plan_name, get_plan
+
+    try:
+        plan = get_plan(current_plan_name(_repo_root()))
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Current plan: [bold]{plan.name}[/bold] — {plan.description}")
+    console.print("[dim]Beta packaging; billing is not enforced.[/dim]")
+
+
+@billing_app.command("check")
+def billing_check() -> None:
+    """Check this month's usage against the current plan's limits."""
+    from codetrials.billing import UNLIMITED, current_plan_name, get_plan, within_limit
+    from codetrials.usage import UsageStore
+
+    try:
+        repo_root = _repo_root()
+        plan = get_plan(current_plan_name(repo_root))
+        usage = UsageStore(repo_root).monthly_summary()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot check billing[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    reports = int(usage.get("report_uploaded", 0))
+    ok = within_limit(plan, "reports_per_month", reports)
+    limit = "∞" if plan.reports_per_month == UNLIMITED else str(plan.reports_per_month)
+    status = "[green]within limit[/green]" if ok else "[red]over limit[/red]"
+    console.print(f"Plan: {plan.name} · reports this month: {reports}/{limit} · {status}")
+    console.print("[dim]Advisory only; nothing is blocked.[/dim]")
 
 
 def _record_usage(event_type: str, *, quantity: float = 1.0) -> None:
