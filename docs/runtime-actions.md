@@ -1,0 +1,34 @@
+# Runtime actions
+
+CodeTrials Runtime records proposed agent behavior as versioned actions before the
+behavior is executed. Batch 2 supports deterministic local normalization for:
+
+- shell commands and argv lists;
+- file writes and deletes;
+- Git commands such as `git status`, `git diff`, `git commit`, and `git push`;
+- network requests and network-capable command shims;
+- generic tool calls;
+- unknown sources, which are captured safely as `unknown`.
+
+Each action stores:
+
+- `schema_version`;
+- `action_id`;
+- `session_id`;
+- `action_type`;
+- `actor`;
+- optional `target`;
+- normalized `payload`;
+- original `raw_source`;
+- ISO-UTC `timestamp`.
+
+The local proxy has three modes:
+
+- `observe`: record every action and allow it;
+- `warn`: record risky actions but allow them;
+- `enforce`: block or require approval according to deterministic built-in rules.
+
+Current built-in enforcement is intentionally conservative: CI workflow writes,
+network attempts, and dangerous shell patterns are blocked in enforce mode. Unknown
+actions require approval. Safe actions are allowed and still persisted with a stable
+reason code for auditability.

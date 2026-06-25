@@ -109,7 +109,9 @@ audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
+runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
 runtime_app.add_typer(runtime_session_app, name="session")
+runtime_app.add_typer(runtime_proxy_app, name="proxy")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -6450,6 +6452,74 @@ def _resolve_runtime_intent(intent: str | None, intent_file: Path | None) -> str
         )
         raise typer.Exit(code=2)
     return raw.strip()
+
+
+@runtime_proxy_app.command("start")
+def runtime_proxy_start(
+    mode: Annotated[
+        str,
+        typer.Option("--mode", help="Proxy mode: observe, warn, or enforce."),
+    ] = "observe",
+    session_id: Annotated[
+        str | None,
+        typer.Option("--session", help="Optional runtime session to associate with the proxy."),
+    ] = None,
+) -> None:
+    """Start the local Runtime proxy state."""
+    if mode not in ("observe", "warn", "enforce"):
+        error_console.print(
+            "[bold red]Cannot start runtime proxy[/bold red]\n"
+            "--mode must be observe, warn, or enforce."
+        )
+        raise typer.Exit(code=2)
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start runtime proxy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is not None and history.get_runtime_session(session_id) is None:
+        error_console.print(
+            f"[bold red]Cannot start runtime proxy[/bold red]\n"
+            f"Unknown runtime session: {session_id}"
+        )
+        raise typer.Exit(code=1)
+    from codetrials.runtime.proxy import start_proxy
+
+    state = start_proxy(history.repo_root, mode=mode, session_id=session_id)
+    console.print(f"Runtime proxy started in [bold]{state.mode}[/bold] mode.")
+
+
+@runtime_proxy_app.command("status")
+def runtime_proxy_status() -> None:
+    """Show local Runtime proxy status."""
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read runtime proxy status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    from codetrials.runtime.proxy import read_proxy_state
+
+    state = read_proxy_state(history.repo_root)
+    if state is None:
+        console.print("Runtime proxy has not been started.")
+        return
+    console.print(f"Runtime proxy: {state.status} · mode={state.mode}")
+    if state.session_id:
+        console.print(f"Session: {state.session_id}")
+
+
+@runtime_proxy_app.command("stop")
+def runtime_proxy_stop() -> None:
+    """Stop the local Runtime proxy state."""
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot stop runtime proxy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    from codetrials.runtime.proxy import stop_proxy
+
+    state = stop_proxy(history.repo_root)
+    console.print(f"Runtime proxy stopped. Last mode was {state.mode}.")
 
 
 @app.command("dashboard")

@@ -283,6 +283,15 @@ class RunRepository:
                 tuple(values.values()),
             )
 
+    def next_runtime_sequence(self, session_id: str) -> int:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(sequence_number), 0) + 1 FROM runtime_actions "
+                "WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()
+        return int(row[0])
+
     def insert_runtime_decision(self, record: RuntimeDecisionRecord) -> None:
         values = asdict(record)
         columns = ", ".join(values)

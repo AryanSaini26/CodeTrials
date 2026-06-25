@@ -202,3 +202,24 @@ def test_runtime_session_cli_creates_lists_shows_and_closes(
     closed_session = RunRepository(root).get_runtime_session(session.id)
     assert closed_session is not None
     assert closed_session.status == "closed"
+
+
+def test_runtime_proxy_cli_start_status_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+
+    started = runner.invoke(app, ["runtime", "proxy", "start", "--mode", "enforce"])
+    status = runner.invoke(app, ["runtime", "proxy", "status"])
+    stopped = runner.invoke(app, ["runtime", "proxy", "stop"])
+    stopped_status = runner.invoke(app, ["runtime", "proxy", "status"])
+
+    assert started.exit_code == 0
+    assert "enforce" in started.stdout
+    assert status.exit_code == 0
+    assert "running" in status.stdout
+    assert "mode=enforce" in status.stdout
+    assert stopped.exit_code == 0
+    assert stopped_status.exit_code == 0
+    assert "stopped" in stopped_status.stdout
