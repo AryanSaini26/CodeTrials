@@ -12,6 +12,11 @@ from codetrials.integrations.github_app.installation import (
     Installation,
     parse_installation,
 )
+from codetrials.integrations.github_app.manifest import (
+    AppDoctorCheck,
+    app_doctor,
+    app_manifest,
+)
 from codetrials.integrations.github_app.webhooks import (
     HANDLED_EVENTS,
     WebhookEvent,
@@ -24,10 +29,13 @@ __all__ = [
     "HANDLED_EVENTS",
     "KNOWN_COMMANDS",
     "AppAction",
+    "AppDoctorCheck",
     "CheckRun",
     "Installation",
     "ParsedCommand",
     "WebhookEvent",
+    "app_doctor",
+    "app_manifest",
     "build_app_comment",
     "build_check_run",
     "handle_event",

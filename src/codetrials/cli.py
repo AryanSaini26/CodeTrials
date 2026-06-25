@@ -2023,6 +2023,47 @@ def deploy_doctor_command(
         raise typer.Exit(code=1)
 
 
+@github_app_app.command("create-manifest")
+def github_app_create_manifest(
+    webhook_url: Annotated[
+        str, typer.Option("--webhook-url", help="Public webhook URL (ngrok/cloudflared)."),
+    ] = "https://example.invalid/webhook",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write manifest JSON here."),
+    ] = None,
+) -> None:
+    """Generate a GitHub App registration manifest."""
+    import json
+
+    from codetrials.integrations.github_app import app_manifest
+
+    manifest = json.dumps(app_manifest(webhook_url=webhook_url), indent=2)
+    if out is None:
+        typer.echo(manifest)
+    else:
+        out.resolve().write_text(manifest + "\n", encoding="utf-8")
+        console.print(f"Wrote GitHub App manifest: {out.resolve()}")
+
+
+@github_app_app.command("doctor")
+def github_app_doctor() -> None:
+    """Diagnose local GitHub App development prerequisites."""
+    from codetrials.integrations.github_app import app_doctor
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    checks = app_doctor(repo_root)
+    table = Table(title="GitHub App doctor")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        status = "[green]ok[/green]" if check.ok else "[yellow]warn[/yellow]"
+        table.add_row(check.name, status, check.detail)
+    console.print(table)
+
+
 @github_app_app.command("handle-event")
 def github_app_handle_event(
     fixture: Annotated[
@@ -2035,6 +2076,25 @@ def github_app_handle_event(
     ] = None,
 ) -> None:
     """Route a webhook event fixture and print the resulting CodeTrials action."""
+    _github_app_route(fixture, event)
+
+
+@github_app_app.command("replay")
+def github_app_replay(
+    fixture: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Webhook event JSON."),
+    ],
+    event: Annotated[
+        str | None,
+        typer.Option("--event", help="Event type override (e.g. pull_request)."),
+    ] = None,
+) -> None:
+    """Replay a saved webhook event fixture (alias of handle-event)."""
+    _github_app_route(fixture, event)
+
+
+def _github_app_route(fixture: Path, event: str | None) -> None:
     import json
 
     from codetrials.integrations.github_app import (
