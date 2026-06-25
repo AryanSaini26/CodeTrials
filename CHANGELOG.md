@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0 — 2026-06-25
+
+Revenue-ready product layer — makes CodeTrials installable, demoable, and
+pilot-ready while staying local-first.
+
+- Added `codetrials quickstart` and a `demo` group with five self-contained,
+  no-API-key scenarios (`demo run/open/reset`).
+- Added `codetrials onboarding`: detects language/package manager/tests/CI and
+  scaffolds starter config without overwriting.
+- Added an approval workflow for risky AI changes (`approvals
+  list/show/approve/reject`).
+- Added a conservative rollout planner (`rollout plan`).
+- Added audit/compliance export (`audit export --format markdown/json/zip`) with
+  a versioned schema.
+- Added a security review package (`security package`), vendor questionnaire
+  (`security export-questionnaire`), a redaction self-test (`security
+  redaction-test`), and `docs/security/`.
+- Added GitHub App setup helpers: `github-app create-manifest/doctor/replay`.
+- Added `cloud open`, `campaign run`, and partner
+  `intake/checklist/generate-suite/run`.
+- Added `codetrials release check` plus launch-checklist and demo-video-script
+  docs.
+
 ## 0.6.0 — 2026-06-24
 
 Commercialization layer — turns the local engine into a product with hosted,

@@ -102,6 +102,7 @@ demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
 approvals_app = typer.Typer(help="Review and resolve approvals for risky changes.")
 rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
+release_app = typer.Typer(help="Release-readiness checks for launch.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -140,6 +141,7 @@ app.add_typer(demo_app, name="demo")
 app.add_typer(approvals_app, name="approvals")
 app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
+app.add_typer(release_app, name="release")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2593,6 +2595,30 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@release_app.command("check")
+def release_check() -> None:
+    """Validate the project is ready to show users; exit non-zero on failure."""
+    from codetrials.release import run_release_check
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    report = run_release_check(repo_root)
+    table = Table(title="Release check")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in report.checks:
+        status = "[green]ok[/green]" if check.ok else "[red]fail[/red]"
+        table.add_row(check.name, status, check.detail)
+    console.print(table)
+    if report.ok:
+        console.print("[green]Release checks passed.[/green]")
+    else:
+        console.print(f"[red]{len(report.failures)} check(s) failed.[/red]")
+        raise typer.Exit(code=1)
 
 
 @audit_app.command("export")
