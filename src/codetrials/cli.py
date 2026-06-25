@@ -116,6 +116,9 @@ billing_app.add_typer(billing_webhook_app, name="webhook")
 procurement_app = typer.Typer(help="Enterprise procurement/security package.")
 auth_app = typer.Typer(help="Enterprise auth: local token and OIDC (beta).")
 audit_log_app = typer.Typer(help="Append-only enterprise audit log.")
+trust_index_app = typer.Typer(help="The CodeTrials Agent Trust Index.")
+warehouse_app = typer.Typer(help="Benchmark data warehouse.")
+customer_data_app = typer.Typer(help="Opt-in anonymized aggregate contributions.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -172,6 +175,9 @@ app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(procurement_app, name="procurement")
 app.add_typer(auth_app, name="auth")
 app.add_typer(audit_log_app, name="audit-log")
+app.add_typer(trust_index_app, name="trust-index")
+app.add_typer(warehouse_app, name="warehouse")
+app.add_typer(customer_data_app, name="customer-data")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -3105,6 +3111,220 @@ def audit_log_export(
         console.print(f"Wrote {len(entries)} entries to {out}.")
     else:
         console.print(text)
+
+
+# --- Benchmark warehouse -------------------------------------------------
+
+
+@warehouse_app.command("ingest")
+def warehouse_ingest(
+    target: Annotated[str, typer.Argument(help="latest | all")] = "latest",
+) -> None:
+    """Ingest local history into the benchmark warehouse."""
+    from codetrials.warehouse import WarehouseError, WarehouseStore
+
+    try:
+        history = _history_repository()
+        store = WarehouseStore(_repo_root())
+        count = store.ingest_all(history) if target == "all" else store.ingest_latest(history)
+    except (WarehouseError, GitError) as error:
+        error_console.print(f"[bold red]Cannot ingest[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Ingested {count} result(s) into the warehouse.")
+
+
+@warehouse_app.command("stats")
+def warehouse_stats() -> None:
+    """Show warehouse table counts."""
+    from codetrials.warehouse import WarehouseStore
+
+    try:
+        stats = WarehouseStore(_repo_root()).stats()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read warehouse[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Warehouse")
+    table.add_column("Table")
+    table.add_column("Rows", justify="right")
+    for name, count in stats.items():
+        table.add_row(name, str(count))
+    console.print(table)
+
+
+@warehouse_app.command("export")
+def warehouse_export(
+    fmt: Annotated[str, typer.Option("--format", help="jsonl | parquet")] = "jsonl",
+    level: Annotated[
+        str, typer.Option("--level", help="raw-local|redacted-private|anonymous-aggregate|"
+                          "public-aggregate")
+    ] = "anonymous-aggregate",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export warehouse rows, honoring a redaction level."""
+    from codetrials.warehouse import WarehouseError, WarehouseStore, rows_to_jsonl
+
+    try:
+        rows = WarehouseStore(_repo_root()).export_rows(level)
+    except (WarehouseError, GitError) as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if fmt == "jsonl":
+        text = rows_to_jsonl(rows)
+        target = out or Path(f"warehouse-{level}.jsonl")
+        target.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {len(rows)} row(s) to {target} ({level}).")
+    elif fmt == "parquet":
+        try:
+            import pyarrow as pa  # type: ignore[import-untyped]
+            import pyarrow.parquet as pq  # type: ignore[import-untyped]
+        except ImportError:
+            error_console.print(
+                "[bold red]parquet needs pyarrow[/bold red]; install it or use --format jsonl"
+            )
+            raise typer.Exit(code=2) from None
+        target = out or Path(f"warehouse-{level}.parquet")
+        pq.write_table(pa.Table.from_pylist(rows), str(target))  # type: ignore[no-untyped-call]
+        console.print(f"Wrote {len(rows)} row(s) to {target} ({level}).")
+    else:
+        error_console.print(f"[bold red]Unknown format {fmt!r}[/bold red]")
+        raise typer.Exit(code=2)
+
+
+# --- Agent Trust Index ---------------------------------------------------
+
+
+@trust_index_app.command("create")
+def trust_index_create(
+    edition: Annotated[str, typer.Argument(help="Edition, e.g. 2026-q3.")],
+) -> None:
+    """Create a Trust Index edition workspace."""
+    from codetrials.trust_index import TrustIndexWorkspace
+
+    try:
+        TrustIndexWorkspace(_repo_root(), edition).create()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create edition[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created Trust Index edition {edition}.")
+
+
+@trust_index_app.command("run")
+def trust_index_run(
+    edition: Annotated[str, typer.Argument(help="Edition.")],
+) -> None:
+    """Ingest the warehouse and snapshot aggregates for the edition."""
+    from codetrials.trust_index import TrustIndexWorkspace
+    from codetrials.warehouse import WarehouseError, WarehouseStore
+
+    try:
+        repo_root = _repo_root()
+        store = WarehouseStore(repo_root)
+        store.ingest_all(_history_repository())
+        workspace = TrustIndexWorkspace(repo_root, edition)
+        if not workspace.exists():
+            workspace.create()
+        workspace.save_aggregates(store.aggregate_rows())
+    except (WarehouseError, GitError) as error:
+        error_console.print(f"[bold red]Cannot run edition[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Ran Trust Index {edition}; aggregates snapshotted.")
+
+
+@trust_index_app.command("report")
+def trust_index_report(
+    edition: Annotated[str, typer.Argument(help="Edition.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the Trust Index report (Markdown)."""
+    from codetrials.trust_index import TrustIndexWorkspace, render_index_markdown
+
+    try:
+        report = TrustIndexWorkspace(_repo_root(), edition).report()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report edition[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = render_index_markdown(report)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote Trust Index report to {out}.")
+    else:
+        console.print(text)
+
+
+@trust_index_app.command("publish")
+def trust_index_publish(
+    edition: Annotated[str, typer.Argument(help="Edition.")],
+    out: Annotated[Path, typer.Option("--out", help="Output site dir.")] = Path("site"),
+) -> None:
+    """Publish a static Trust Index site (index.html, data.json, report.md)."""
+    from codetrials.trust_index import TrustIndexWorkspace
+
+    try:
+        site = TrustIndexWorkspace(_repo_root(), edition).publish(out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot publish edition[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Published Trust Index site to {site.resolve()}.")
+
+
+# --- Customer data moat --------------------------------------------------
+
+
+@customer_data_app.command("anonymize")
+def customer_data_anonymize(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    level: Annotated[str, typer.Option("--level")] = "aggregate",
+) -> None:
+    """Show the anonymized aggregate payload that could be contributed."""
+    import json as _json
+
+    from codetrials.customer_data import ContributionError, build_contribution
+
+    try:
+        payload = build_contribution(_history_repository(), level)
+    except (ContributionError, GitError) as error:
+        error_console.print(f"[bold red]Cannot anonymize[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(payload, indent=2))
+
+
+@customer_data_app.command("contribute")
+def customer_data_contribute(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show payload, send nothing.")] = False,
+    opt_in: Annotated[bool, typer.Option("--opt-in", help="Record explicit opt-in.")] = False,
+) -> None:
+    """Contribute anonymized aggregates (explicit opt-in; payload shown first)."""
+    import json as _json
+
+    from codetrials.customer_data import (
+        ContributionError,
+        build_contribution,
+        is_opted_in,
+        set_opt_in,
+    )
+
+    try:
+        repo_root = _repo_root()
+        payload = build_contribution(_history_repository(), "aggregate")
+        if opt_in:
+            set_opt_in(repo_root, True)
+        opted = is_opted_in(repo_root)
+    except (ContributionError, GitError) as error:
+        error_console.print(f"[bold red]Cannot contribute[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("[bold]Exact contribution payload (aggregates + finding categories only):"
+                  "[/bold]")
+    console.print(_json.dumps(payload, indent=2))
+    if dry_run:
+        console.print("[dim]--dry-run: nothing was sent.[/dim]")
+        return
+    if not opted:
+        console.print("[yellow]Not opted in. Re-run with --opt-in to enable "
+                      "contribution.[/yellow]")
+        return
+    console.print("[green]Opt-in recorded.[/green] Contribution is local-first; no data "
+                  "leaves your machine until you wire an explicit endpoint.")
 
 
 @leads_app.command("add")

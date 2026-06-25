@@ -28,8 +28,8 @@ from codetrials.policy.packs import (
     get_pack,
     install_pack,
     list_pack_names,
-    set_active_pack,
     run_pack_fixtures,
+    set_active_pack,
     write_pack_files,
 )
 from codetrials.policy.rules import (
@@ -78,10 +78,10 @@ __all__ = [
     "load_rules",
     "render_template",
     "resolve_decision",
+    "run_pack_fixtures",
     "run_rule_fixture",
     "set_active_pack",
     "template_names",
-    "run_pack_fixtures",
     "validate_rules",
     "write_pack_files",
 ]
