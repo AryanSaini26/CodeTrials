@@ -165,7 +165,8 @@ Advanced technical roadmap. All features are local-first and add no hosted infra
 
 - Added CodeTrials Runtime foundations: sessions/actions/decisions, action normalization,
   observe/warn/enforce proxy state, intent certificates, blast-radius budgets, pre-action
-  runtime policy rules, and staged file write/delete transactions.
+  runtime policy rules, staged file write/delete transactions, and Runtime approval
+  queue/audit trail integration.
 - Added `generate-suite` to mine candidate benchmark tasks from real Git history.
 - Added baseline/reference validation (`base_ref`, `reference_ref`, `baseline_verify`) so agents
   cannot get credit for already-passing tasks; invalid baselines block the run.

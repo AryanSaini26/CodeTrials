@@ -49,4 +49,8 @@ REASONS: dict[str, Reason] = {
 
 
 def reason(code: str) -> Reason:
-    return REASONS[code]
+    if code in REASONS:
+        return REASONS[code]
+    if code.startswith("runtime.policy."):
+        return Reason(code, f"Runtime policy matched: {code}.", "require_approval")
+    return Reason(code, f"Runtime decision reason: {code}.", "require_approval")

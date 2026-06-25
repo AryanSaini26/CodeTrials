@@ -112,10 +112,12 @@ runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
 runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
 runtime_budget_app = typer.Typer(help="Inspect runtime blast-radius budgets.")
 runtime_policy_app = typer.Typer(help="Validate pre-action Runtime policies.")
+runtime_approvals_app = typer.Typer(help="Review Runtime approval requests.")
 runtime_app.add_typer(runtime_session_app, name="session")
 runtime_app.add_typer(runtime_proxy_app, name="proxy")
 runtime_app.add_typer(runtime_budget_app, name="budget")
 runtime_app.add_typer(runtime_policy_app, name="policy")
+runtime_app.add_typer(runtime_approvals_app, name="approvals")
 intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
 stage_app = typer.Typer(help="Inspect and resolve Runtime staged actions.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
@@ -6788,6 +6790,111 @@ def runtime_policy_validate(
         error_console.print(f"[bold red]Invalid runtime policy[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Runtime policy is valid: {len(policy.rules)} rule(s).")
+
+
+@runtime_approvals_app.command("list")
+def runtime_approvals_list(
+    pending: Annotated[
+        bool, typer.Option("--pending", help="Show only pending Runtime approvals."),
+    ] = False,
+) -> None:
+    """List Runtime approval requests."""
+    from codetrials.approvals import ApprovalStore
+
+    try:
+        store = ApprovalStore(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list Runtime approvals[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    approvals = tuple(
+        item
+        for item in store.list_approvals(status="pending" if pending else None)
+        if item.source == "runtime"
+    )
+    if not approvals:
+        console.print("No Runtime approvals.")
+        return
+    table = Table(title="Runtime approvals")
+    for column in ("ID", "Status", "Session", "Action", "Rule", "Recommended"):
+        table.add_column(column, overflow="fold")
+    for item in approvals:
+        table.add_row(
+            item.id,
+            item.status,
+            item.runtime_session_id or "—",
+            item.action_summary or item.runtime_action_id or "—",
+            item.policy_rule or "—",
+            item.recommended_decision or "—",
+        )
+    console.print(table)
+    console.print("Approval IDs: " + ", ".join(item.id for item in approvals))
+
+
+@runtime_approvals_app.command("show")
+def runtime_approvals_show(
+    approval_id: Annotated[str, typer.Argument(help="Runtime approval ID.")],
+) -> None:
+    """Show one Runtime approval request."""
+    from codetrials.approvals import ApprovalStore
+
+    try:
+        item = ApprovalStore(_repo_root()).get(approval_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show Runtime approval[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if item is None or item.source != "runtime":
+        error_console.print(f"[bold red]No Runtime approval[/bold red]\n{approval_id} not found.")
+        raise typer.Exit(code=1)
+    console.print(f"[bold]{item.id}[/bold] · {item.status}")
+    console.print(f"Session: {item.runtime_session_id or '—'}")
+    console.print(f"Action: {item.action_summary or item.runtime_action_id or '—'}")
+    console.print(f"Risk score: {item.risk_score if item.risk_score is not None else '—'}")
+    console.print(f"Policy rule: {item.policy_rule or '—'}")
+    console.print(f"Recommended: {item.recommended_decision or '—'}")
+    console.print(f"Risk findings: {item.risk_findings or '—'}")
+    if item.reason:
+        console.print(f"Resolution reason: {item.reason}")
+
+
+@runtime_approvals_app.command("approve")
+def runtime_approvals_approve(
+    approval_id: Annotated[str, typer.Argument(help="Runtime approval ID.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why you approved.")],
+) -> None:
+    """Approve a pending Runtime request."""
+    _resolve_runtime_approval(approval_id, "approved", reason)
+
+
+@runtime_approvals_app.command("reject")
+def runtime_approvals_reject(
+    approval_id: Annotated[str, typer.Argument(help="Runtime approval ID.")],
+    reason: Annotated[str, typer.Option("--reason", help="Why you rejected.")],
+) -> None:
+    """Reject a pending Runtime request."""
+    _resolve_runtime_approval(approval_id, "rejected", reason)
+
+
+def _resolve_runtime_approval(approval_id: str, status: str, reason: str) -> None:
+    from codetrials.approvals import ApprovalStatus, ApprovalStore
+
+    try:
+        store = ApprovalStore(_repo_root())
+        item = store.get(approval_id)
+        if item is None or item.source != "runtime":
+            raise ValueError(f"unknown Runtime approval: {approval_id}")
+        resolved = store.resolve(
+            approval_id, status=cast("ApprovalStatus", status), reason=reason
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot resolve Runtime approval[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _record_audit(
+        "runtime_approval_approved" if status == "approved" else "runtime_approval_rejected",
+        approval_id=resolved.id,
+        runtime_session_id=resolved.runtime_session_id or "",
+        runtime_action_id=resolved.runtime_action_id or "",
+    )
+    console.print(f"Runtime approval {resolved.id} is now [bold]{resolved.status}[/bold].")
 
 
 @runtime_proxy_app.command("start")

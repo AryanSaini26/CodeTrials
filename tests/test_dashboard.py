@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from codetrials.approvals import ApprovalStore
 from codetrials.dashboard import create_dashboard
 from codetrials.db import RunRepository
 from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
@@ -221,6 +222,17 @@ def test_runtime_session_dashboard_page(tmp_path: Path) -> None:
         file_path="src/auth/session.py",
         content="print('<script>alert(1)</script>')\n",
     )
+    approval = ApprovalStore(tmp_path).create(
+        agent="codex",
+        source="runtime",
+        risk_findings="Review <script>alert(1)</script>",
+        policy_rule="runtime.policy.review_auth",
+        recommended_decision="require_approval",
+        runtime_session_id=session.id,
+        runtime_action_id="action-1",
+        action_summary="write_file src/auth/session.py",
+        risk_score=0.75,
+    )
 
     client = TestClient(create_dashboard(tmp_path))
     index = client.get("/")
@@ -233,8 +245,11 @@ def test_runtime_session_dashboard_page(tmp_path: Path) -> None:
     assert session.id in sessions.text
     assert detail.status_code == 200
     assert "Runtime action timeline" in detail.text
+    assert "Runtime approvals" in detail.text
+    assert approval.id in detail.text
     assert "Staged actions" in detail.text
     assert "write_file" in detail.text
+    assert "runtime.policy.review_auth" in detail.text
     assert "runtime.intent.in_scope" in detail.text
     assert "src/auth/session.py" in detail.text
     assert "<script>alert(1)</script>" not in detail.text

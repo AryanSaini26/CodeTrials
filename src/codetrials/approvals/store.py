@@ -26,12 +26,25 @@ CREATE TABLE IF NOT EXISTS approvals (
     policy_rule TEXT,
     hidden_status TEXT,
     recommended_decision TEXT,
+    runtime_session_id TEXT,
+    runtime_action_id TEXT,
+    staged_action_id TEXT,
+    action_summary TEXT,
+    risk_score REAL,
     status TEXT NOT NULL,
     reason TEXT,
     created_at TEXT NOT NULL,
     resolved_at TEXT
 );
 """
+
+_ADDED_COLUMNS: dict[str, str] = {
+    "runtime_session_id": "TEXT",
+    "runtime_action_id": "TEXT",
+    "staged_action_id": "TEXT",
+    "action_summary": "TEXT",
+    "risk_score": "REAL",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +58,11 @@ class Approval:
     policy_rule: str | None
     hidden_status: str | None
     recommended_decision: str | None
+    runtime_session_id: str | None
+    runtime_action_id: str | None
+    staged_action_id: str | None
+    action_summary: str | None
+    risk_score: float | None
     status: ApprovalStatus
     reason: str | None
     created_at: str
@@ -57,6 +75,15 @@ class ApprovalStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as connection:
             connection.executescript(_SCHEMA)
+            columns = {
+                str(row["name"])
+                for row in connection.execute("PRAGMA table_info(approvals)").fetchall()
+            }
+            for column, definition in _ADDED_COLUMNS.items():
+                if column not in columns:
+                    connection.execute(
+                        f"ALTER TABLE approvals ADD COLUMN {column} {definition}"
+                    )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, isolation_level=None)
@@ -74,14 +101,21 @@ class ApprovalStore:
         policy_rule: str | None = None,
         hidden_status: str | None = None,
         recommended_decision: str | None = None,
+        runtime_session_id: str | None = None,
+        runtime_action_id: str | None = None,
+        staged_action_id: str | None = None,
+        action_summary: str | None = None,
+        risk_score: float | None = None,
     ) -> Approval:
         approval_id = f"appr-{uuid.uuid4().hex[:12]}"
         created_at = datetime.now(UTC).isoformat()
         with self._connect() as connection:
             connection.execute(
                 "INSERT INTO approvals (id, agent, source, pr, files_changed, risk_findings, "
-                "policy_rule, hidden_status, recommended_decision, status, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+                "policy_rule, hidden_status, recommended_decision, runtime_session_id, "
+                "runtime_action_id, staged_action_id, action_summary, risk_score, status, "
+                "created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
                 (
                     approval_id,
                     agent,
@@ -92,6 +126,11 @@ class ApprovalStore:
                     policy_rule,
                     hidden_status,
                     recommended_decision,
+                    runtime_session_id,
+                    runtime_action_id,
+                    staged_action_id,
+                    action_summary,
+                    risk_score,
                     created_at,
                 ),
             )
@@ -146,6 +185,11 @@ def _from_row(row: sqlite3.Row) -> Approval:
         policy_rule=row["policy_rule"],
         hidden_status=row["hidden_status"],
         recommended_decision=row["recommended_decision"],
+        runtime_session_id=row["runtime_session_id"],
+        runtime_action_id=row["runtime_action_id"],
+        staged_action_id=row["staged_action_id"],
+        action_summary=row["action_summary"],
+        risk_score=None if row["risk_score"] is None else float(row["risk_score"]),
         status=str(row["status"]),  # type: ignore[arg-type]
         reason=row["reason"],
         created_at=str(row["created_at"]),

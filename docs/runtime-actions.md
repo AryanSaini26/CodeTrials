@@ -75,3 +75,21 @@ codetrials stage rollback latest
 Staged actions store the proposed text, original text, status transitions, and a
 unified diff. The dashboard runtime session page shows the staged diff, with
 Jinja autoescaping intact.
+
+## Runtime approvals
+
+When the Runtime proxy runs in `enforce` mode and a built-in rule or policy rule
+returns `require_approval`, CodeTrials records a pending approval before the
+action is allowed:
+
+```bash
+codetrials runtime approvals list --pending
+codetrials runtime approvals show APPROVAL_ID
+codetrials runtime approvals approve APPROVAL_ID --reason "Reviewed blast radius"
+codetrials runtime approvals reject  APPROVAL_ID --reason "Outside declared intent"
+```
+
+Runtime approvals include the session ID, action ID, compact action summary,
+policy/reason code, risk score, and human resolution. The decision is also added
+to the audit log. The dashboard runtime session page shows these approvals next
+to the action timeline and staged action queue.

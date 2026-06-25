@@ -6,6 +6,7 @@ import yaml
 from click import unstyle
 from typer.testing import CliRunner
 
+from codetrials.approvals import ApprovalStore
 from codetrials.cli import app
 from codetrials.db import RunRepository
 from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
@@ -295,6 +296,58 @@ def test_runtime_policy_validate_cli(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert status.exit_code == 0
     assert "Policy:" in status.stdout
     assert ".yaml" in status.stdout
+
+
+def test_runtime_approvals_cli_lists_shows_and_resolves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+    created_session = runner.invoke(
+        app,
+        [
+            "runtime",
+            "session",
+            "create",
+            "--agent",
+            "codex",
+            "--intent",
+            "Review risky test edit",
+        ],
+    )
+    assert created_session.exit_code == 0
+    session_id = created_session.stdout.strip().split()[-1]
+    approval = ApprovalStore(root).create(
+        agent="codex",
+        source="runtime",
+        risk_findings="Review required",
+        policy_rule="runtime.policy.review_tests",
+        recommended_decision="require_approval",
+        runtime_session_id=session_id,
+        runtime_action_id="action-1",
+        action_summary="modify_test tests/test_auth.py",
+        risk_score=0.75,
+    )
+
+    listed = runner.invoke(app, ["runtime", "approvals", "list", "--pending"])
+    shown = runner.invoke(app, ["runtime", "approvals", "show", approval.id])
+    approved = runner.invoke(
+        app,
+        ["runtime", "approvals", "approve", approval.id, "--reason", "Reviewed locally"],
+    )
+    final = ApprovalStore(root).get(approval.id)
+
+    assert listed.exit_code == 0
+    assert approval.id in listed.stdout
+    assert shown.exit_code == 0
+    assert "modify_test tests/test_auth.py" in shown.stdout
+    assert "runtime.policy.review_tests" in shown.stdout
+    assert "0.75" in shown.stdout
+    assert approved.exit_code == 0
+    assert "approved" in approved.stdout
+    assert final is not None
+    assert final.status == "approved"
+    assert final.reason == "Reviewed locally"
 
 
 def test_stage_cli_write_approve_commit_and_rollback(

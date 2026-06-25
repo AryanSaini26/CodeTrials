@@ -20,6 +20,7 @@ from codetrials.analysis import (
     compare_suite,
 )
 from codetrials.analytics import OrgMetrics, compute_org_metrics
+from codetrials.approvals import ApprovalStore
 from codetrials.cost import CostReport, ROIReport, analyze_roi, summarize_costs
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
@@ -48,6 +49,7 @@ class DashboardTimelineEntry:
 def create_dashboard(repo_root: Path) -> FastAPI:
     root = repo_root.resolve()
     history = RunRepository(root)
+    approval_store = ApprovalStore(root)
     ingest_store = IngestStore(root)
     artifacts_root = (root / ".codetrials" / "runs").resolve()
     app = FastAPI(title="CodeTrials", docs_url=None, redoc_url=None)
@@ -190,6 +192,11 @@ def create_dashboard(repo_root: Path) -> FastAPI:
                 "session": session,
                 "timeline": history.list_runtime_actions(session.id),
                 "staged_actions": history.list_runtime_staged_actions(session.id),
+                "approvals": tuple(
+                    item
+                    for item in approval_store.list_approvals()
+                    if item.runtime_session_id == session.id
+                ),
             },
         )
 

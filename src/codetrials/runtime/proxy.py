@@ -125,6 +125,20 @@ class RuntimeProxy:
                 created_at=utc_now(),
             )
         )
+        if enforced and decision == "require_approval":
+            from codetrials.approvals import ApprovalStore
+
+            ApprovalStore(self.repo_root).create(
+                agent=session.agent_name,
+                source="runtime",
+                risk_findings=reason_record.title,
+                policy_rule=reason_code,
+                recommended_decision=decision,
+                runtime_session_id=session_id,
+                runtime_action_id=action.action_id,
+                action_summary=_action_summary(action),
+                risk_score=_risk_score(action, base_decision),
+            )
         return RuntimePreflightDecision(
             action=action,
             decision=decision,
@@ -295,6 +309,11 @@ def _risk_score(action: RuntimeAction, decision: RuntimeDecision) -> float:
     if action.action_type in {"modify_test", "install_dependency", "git_push"}:
         return 0.35
     return 0.05
+
+
+def _action_summary(action: RuntimeAction) -> str:
+    target = f" {action.target}" if action.target else ""
+    return f"{action.action_type}{target}".strip()
 
 
 def _action_status(decision: RuntimeDecision, enforced: bool) -> str:
