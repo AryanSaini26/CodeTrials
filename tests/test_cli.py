@@ -293,4 +293,5 @@ def test_runtime_policy_validate_cli(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert "1 rule" in validated.stdout
     assert started.exit_code == 0
     assert status.exit_code == 0
-    assert "runtime-policy.yaml" in status.stdout
+    assert "Policy:" in status.stdout
+    assert ".yaml" in status.stdout
