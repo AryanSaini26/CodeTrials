@@ -65,6 +65,22 @@ def collect_repo_info_template(name: str) -> str:
     )
 
 
+def delivery_checklist() -> str:
+    """Return the private-benchmark delivery checklist."""
+    return (
+        "Delivery checklist:\n"
+        "- [ ] Suite audited (gold/silver) and leakage-scanned\n"
+        "- [ ] 20+ tasks, 3+ agents, 3 attempts each\n"
+        "- [ ] Ran under hardened-docker with policy applied\n"
+        "- [ ] Public and hidden checks present\n"
+        "- [ ] Evidence built and verified\n"
+        "- [ ] Report: safest agent named, recommendations specific\n"
+        "- [ ] 30-day rollout plan included\n"
+        "- [ ] Anonymized export reviewed (no repo names, paths, secrets)\n"
+        "- [ ] Walkthrough call booked\n"
+    )
+
+
 def _read_created(config: Path) -> str:
     try:
         data = json.loads(config.read_text(encoding="utf-8"))

@@ -63,6 +63,14 @@ def test_collect_repo_info_template_has_checklist() -> None:
     assert "Which agents do you use" in template
 
 
+def test_delivery_checklist() -> None:
+    from codetrials.partner import delivery_checklist
+
+    text = delivery_checklist()
+    assert "Delivery checklist" in text
+    assert "Anonymized export reviewed" in text
+
+
 def test_partner_report_html_has_sections(tmp_path: Path) -> None:
     html_report = build_partner_report_html(_history(tmp_path), "suite-p", "Acme")
     assert "Executive summary" in html_report

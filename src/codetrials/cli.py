@@ -1826,6 +1826,24 @@ def cloud_status() -> None:
     console.print(CloudClient().status())
 
 
+@cloud_app.command("open")
+def cloud_open() -> None:
+    """Open the configured cloud backend in a browser."""
+    import webbrowser
+
+    from codetrials.cloud import load_config
+
+    config = load_config()
+    if not config.configured or config.url is None:
+        error_console.print(
+            "[bold yellow]No backend configured.[/bold yellow]\n"
+            "Run: codetrials cloud login --url <backend>"
+        )
+        raise typer.Exit(code=1)
+    webbrowser.open(config.url)
+    console.print(f"Opened {config.url}")
+
+
 @cloud_app.command("upload")
 def cloud_upload(
     identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
@@ -1907,6 +1925,79 @@ def partner_collect_repo_info(
     from codetrials.partner import collect_repo_info_template
 
     typer.echo(collect_repo_info_template(name))
+
+
+@partner_app.command("intake")
+def partner_intake(
+    name: Annotated[str, typer.Argument(help="Partner name.")] = "partner",
+) -> None:
+    """Print the repository intake checklist (alias of collect-repo-info)."""
+    from codetrials.partner import collect_repo_info_template
+
+    typer.echo(collect_repo_info_template(name))
+
+
+@partner_app.command("checklist")
+def partner_checklist() -> None:
+    """Print the private-benchmark delivery checklist."""
+    from codetrials.partner import delivery_checklist
+
+    typer.echo(delivery_checklist())
+
+
+@partner_app.command("generate-suite")
+def partner_generate_suite(
+    from_github: Annotated[
+        str, typer.Option("--from-github", help="Mine merged PRs from owner/name."),
+    ],
+    name: Annotated[str, typer.Option("--name", help="Partner name.")] = "partner",
+    quality: Annotated[
+        str, typer.Option("--quality", help="Minimum quality tier."),
+    ] = "gold",
+    limit: Annotated[int, typer.Option("--limit", min=1, max=200)] = 30,
+) -> None:
+    """Generate a quality-filtered suite for a partner from GitHub history."""
+    from codetrials.mining import render_suite_yaml
+
+    try:
+        repo_root = _repo_root()
+        suite = _generate_from_github(from_github, limit, f"partner-{name}", "..")
+    except (GitError, GitHubError) as error:
+        error_console.print(f"[bold red]Cannot generate suite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    kept = tuple(t for t in suite.tasks if f"quality:{quality}" in t.tags) or suite.tasks
+    from codetrials.mining.models import GeneratedSuite
+
+    filtered = GeneratedSuite(name=suite.name, repo_path=suite.repo_path, tasks=kept)
+    destination = repo_root / "suites" / f"partner-{name}.yaml"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(render_suite_yaml(filtered), encoding="utf-8")
+    console.print(f"Wrote {len(kept)} task(s): {destination}")
+
+
+@partner_app.command("run")
+def partner_run(
+    suite_path: Annotated[
+        Path,
+        typer.Option("--suite", exists=True, dir_okay=False, help="Suite to run."),
+    ],
+    agents: Annotated[
+        str | None, typer.Option("--agents", help="Comma-separated agents."),
+    ] = None,
+    attempts: Annotated[int | None, typer.Option("--attempts", min=1)] = None,
+) -> None:
+    """Run a partner benchmark suite."""
+    selected = tuple(a.strip() for a in (agents or "").split(",") if a.strip())
+    try:
+        suite = load_suite(suite_path)
+        plan = build_plan(
+            suite, suite_path=suite_path, selected_agents=selected, attempts_override=attempts
+        )
+    except (ConfigError, PlanningError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run partner benchmark[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    result = RunOrchestrator().execute(plan, suite_name=suite.name, suite_path=suite_path)
+    console.print(f"Ran partner benchmark: {result.suite_run_id} ({result.status})")
 
 
 @partner_app.command("report")
@@ -2664,6 +2755,46 @@ def campaign_create(
         error_console.print(f"[bold red]Cannot create campaign[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Created campaign '{campaign.name}'.")
+
+
+@campaign_app.command("run")
+def campaign_run(
+    name: Annotated[str, typer.Argument(help="Campaign name.")],
+) -> None:
+    """Run the campaign's configured suites and record their results."""
+    from codetrials.benchmark import CampaignStore
+
+    try:
+        repo_root = _repo_root()
+        store = CampaignStore(repo_root)
+        campaign = store.load(name)
+        if campaign is None:
+            raise ValueError(f"unknown campaign: {name}")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run campaign[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not campaign.suites:
+        console.print(
+            "No suites configured for this campaign. Run your suites and link them with:\n"
+            f"  codetrials benchmark campaign add-result {name} <suite_run_id>"
+        )
+        return
+    ran = 0
+    for suite_path in campaign.suites:
+        try:
+            suite = load_suite(Path(suite_path))
+            plan = build_plan(
+                suite, suite_path=Path(suite_path), selected_agents=campaign.agents,
+                attempts_override=campaign.attempts,
+            )
+            result = RunOrchestrator().execute(
+                plan, suite_name=suite.name, suite_path=Path(suite_path)
+            )
+            store.add_result(name, result.suite_run_id)
+            ran += 1
+        except (ConfigError, PlanningError, ValueError) as error:
+            error_console.print(f"[yellow]Skipped {suite_path}: {error}[/yellow]")
+    console.print(f"Ran {ran} suite(s) for campaign '{name}'.")
 
 
 @campaign_app.command("add-result")
