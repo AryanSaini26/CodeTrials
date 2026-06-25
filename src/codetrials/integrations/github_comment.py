@@ -108,6 +108,13 @@ def build_github_comment(history: RunRepository, suite_run_id: str) -> str:
             f"- {_text(run.agent_name)} / {_text(run.task_id)} / attempt {run.attempt}: "
             f"`{_code(str(report))}`"
         )
+    imported = _imported_findings(history.repo_root)
+    if imported:
+        lines.extend(("", "### Third-party findings (imported)", ""))
+        lines.extend(
+            f"- **{_text(tool)} / {_text(rule)}** ({_text(severity)}): {_text(message)}"
+            for tool, rule, severity, message in imported
+        )
     lines.extend(
         (
             "",
@@ -117,6 +124,18 @@ def build_github_comment(history: RunRepository, suite_run_id: str) -> str:
     )
     markdown = "\n".join(lines)
     return scan_and_redact(markdown, "github-comment.md").text
+
+
+def _imported_findings(repo_root: Path) -> tuple[tuple[str, str, str, str], ...]:
+    from codetrials.importers import ImportsStore
+
+    try:
+        findings = ImportsStore(repo_root).list()
+    except Exception:
+        return ()
+    return tuple(
+        (f.source_tool, f.rule_id, f.severity, f.message) for f in findings[:20]
+    )
 
 
 def write_github_comment(path: Path, content: str, *, force: bool = False) -> Path:

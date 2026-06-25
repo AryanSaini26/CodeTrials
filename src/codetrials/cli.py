@@ -5104,13 +5104,18 @@ def drift(
 
 @app.command("export")
 def export_suite(
-    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")],
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
     static_site: Annotated[
-        Path,
+        Path | None,
         typer.Option("--static-site", help="Empty destination directory for offline export."),
-    ],
+    ] = None,
+    fmt: Annotated[
+        str | None,
+        typer.Option("--format", help="sarif|junit|csv|splunk-hec|datadog-event"),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output file for --format.")] = None,
 ) -> None:
-    """Export a sanitized suite report for direct offline browsing."""
+    """Export a suite report: a sanitized static site or an enterprise format."""
     try:
         history = _history_repository()
         suite = (
@@ -5120,12 +5125,118 @@ def export_suite(
         )
         if suite is None:
             raise ValueError("no matching suite run found")
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    if fmt is not None:
+        from codetrials.export_formats import render_suite_export
+
+        try:
+            text = render_suite_export(history, suite.id, fmt)
+        except ValueError as error:
+            error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        if out is not None:
+            out.write_text(text, encoding="utf-8")
+            console.print(f"Wrote {fmt} export to {out}.")
+        else:
+            console.print(text)
+        return
+
+    if static_site is None:
+        error_console.print("[bold red]Provide --format or --static-site[/bold red]")
+        raise typer.Exit(code=2)
+    try:
         result = export_static_site(history, suite.id, static_site)
-    except (GitError, ValueError, OSError) as error:
+    except (ValueError, OSError) as error:
         error_console.print(f"[bold red]Cannot export static site[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Static site: {result.destination / 'index.html'}")
     console.print(f"Exported {len(result.files)} sanitized file(s).")
+
+
+import_app = typer.Typer(help="Import third-party results (marked third-party).")
+app.add_typer(import_app, name="import")
+
+
+def _import_findings(tool: str, path: Path) -> None:
+    from codetrials.importers import (
+        ImportsStore,
+        parse_github_checks,
+        parse_junit,
+        parse_sarif,
+        parse_semgrep,
+        parse_snyk,
+    )
+
+    parsers = {
+        "github-checks": parse_github_checks,
+        "junit": parse_junit,
+        "sarif": parse_sarif,
+        "semgrep": parse_semgrep,
+        "snyk": parse_snyk,
+    }
+    try:
+        findings = parsers[tool](path)
+        count = ImportsStore(_repo_root()).add_many(findings)
+    except (ValueError, OSError, GitError) as error:
+        error_console.print(f"[bold red]Cannot import {tool}[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Imported {count} third-party finding(s) from {tool}.")
+
+
+@import_app.command("github-checks")
+def import_github_checks(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Import a GitHub check-runs JSON dump."""
+    _import_findings("github-checks", path)
+
+
+@import_app.command("junit")
+def import_junit(path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
+    """Import a JUnit XML results file."""
+    _import_findings("junit", path)
+
+
+@import_app.command("sarif")
+def import_sarif(path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
+    """Import a SARIF results file."""
+    _import_findings("sarif", path)
+
+
+@import_app.command("semgrep")
+def import_semgrep(path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
+    """Import a Semgrep JSON results file."""
+    _import_findings("semgrep", path)
+
+
+@import_app.command("snyk")
+def import_snyk(path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)]) -> None:
+    """Import a Snyk JSON results file."""
+    _import_findings("snyk", path)
+
+
+@import_app.command("list")
+def import_list() -> None:
+    """List imported third-party findings."""
+    from codetrials.importers import ImportsStore
+
+    try:
+        findings = ImportsStore(_repo_root()).list()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list imports[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not findings:
+        console.print("No imported findings.")
+        return
+    table = Table(title="Imported findings (third-party)")
+    for column in ("Tool", "Rule", "Severity", "Message"):
+        table.add_column(column)
+    for f in findings:
+        table.add_row(f.source_tool, f.rule_id, f.severity, f.message[:60])
+    console.print(table)
 
 
 def _policy_report(identifier: str) -> PolicyReport:
