@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 
+from codetrials.agents import route_agents
 from codetrials.benchmark import BenchmarkReportData, build_benchmark_report
 from codetrials.db import RunRepository
 
@@ -32,6 +33,7 @@ def build_partner_report_html(
         [
             _executive(data, partner_name),
             _leaderboard(data),
+            _routing(history, suite_run_id),
             _narrative(data),
         ]
     )
@@ -65,6 +67,31 @@ def _leaderboard(data: BenchmarkReportData) -> str:
         "<h2>2. Agents tested</h2>"
         "<table><thead><tr><th>Rank</th><th>Agent</th><th>Pass rate</th>"
         "<th>Mean</th><th>Trust</th><th>Cost/pass</th><th>Verdict</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
+    )
+
+
+def _routing(history: RunRepository, suite_run_id: str) -> str:
+    try:
+        recommendations = route_agents(history, suite_run_id)
+    except ValueError:
+        return (
+            "<h2>Agent routing recommendations</h2>"
+            "<p>Routing recommendations need completed trust profiles.</p>"
+        )
+    rows = ""
+    for item in recommendations:
+        rows += (
+            f"<tr><td>{html.escape(item.task_tag)}</td>"
+            f"<td>{html.escape(item.agent_name)}</td>"
+            f"<td>{html.escape(item.verdict)}</td>"
+            f"<td>{item.score:.2f}</td>"
+            f"<td>{html.escape(item.reason)}</td></tr>"
+        )
+    return (
+        "<h2>Agent routing recommendations</h2>"
+        "<table><thead><tr><th>Task type</th><th>Agent</th><th>Verdict</th>"
+        "<th>Route score</th><th>Reason</th></tr></thead>"
         f"<tbody>{rows}</tbody></table>"
     )
 

@@ -74,6 +74,7 @@ def test_delivery_checklist() -> None:
 def test_partner_report_html_has_sections(tmp_path: Path) -> None:
     html_report = build_partner_report_html(_history(tmp_path), "suite-p", "Acme")
     assert "Executive summary" in html_report
+    assert "Agent routing recommendations" in html_report
     assert "Next 30-day rollout plan" in html_report
     assert "claude" in html_report
 

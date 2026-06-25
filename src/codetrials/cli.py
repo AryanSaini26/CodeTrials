@@ -75,6 +75,8 @@ app = typer.Typer(
 )
 list_app = typer.Typer(help="List historical CodeTrials records.")
 agent_app = typer.Typer(help="Inspect and generate agent configuration.")
+agent_passport_app = typer.Typer(help="Create, verify, and explain agent passports.")
+agent_app.add_typer(agent_passport_app, name="passport")
 policy_app = typer.Typer(help="Apply the CodeTrials risk gate to a run.")
 policy_template_app = typer.Typer(help="List and install enterprise policy templates.")
 policy_app.add_typer(policy_template_app, name="template")
@@ -5073,6 +5075,144 @@ def agent_preset(
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(content, encoding="utf-8")
     console.print(f"Wrote preset: {destination}")
+
+
+@agent_passport_app.command("create")
+def agent_passport_create(
+    identity: Annotated[str, typer.Argument(help="Stable agent identity.")],
+    version: Annotated[str, typer.Option("--version", help="Agent version.")] = "unknown",
+    capability: Annotated[
+        list[str] | None,
+        typer.Option("--capability", help="Capability tag; repeat as needed."),
+    ] = None,
+    trust_profile: Annotated[
+        str,
+        typer.Option("--trust-profile", help="trusted, needs_review, or blocked."),
+    ] = "needs_review",
+    cost_per_minute_usd: Annotated[
+        float | None,
+        typer.Option("--cost-per-minute-usd", min=0.0, help="Optional cost hint."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write passport JSON here."),
+    ] = None,
+) -> None:
+    """Create a local agent passport JSON document."""
+    from codetrials.agents import create_passport, write_passport
+
+    if trust_profile not in ("trusted", "needs_review", "blocked"):
+        error_console.print("[bold red]Cannot create passport[/bold red]\nInvalid trust profile.")
+        raise typer.Exit(code=2)
+    passport = create_passport(
+        identity=identity,
+        version=version,
+        capabilities=tuple(capability or ()),
+        trust_profile=cast("Any", trust_profile),
+        cost_per_minute_usd=cost_per_minute_usd,
+    )
+    if out is None:
+        typer.echo(passport.model_dump_json(indent=2) + "\n", nl=False)
+    else:
+        write_passport(passport, out)
+        console.print(f"Wrote passport: {out}")
+
+
+@agent_passport_app.command("verify")
+def agent_passport_verify(
+    passport_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Passport JSON."),
+    ],
+) -> None:
+    """Verify a local agent passport."""
+    from codetrials.agents import load_passport, verify_passport
+
+    try:
+        problems = verify_passport(load_passport(passport_file))
+    except Exception as error:
+        error_console.print(f"[bold red]Invalid passport[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if problems:
+        error_console.print("[bold red]Passport failed verification[/bold red]")
+        for problem in problems:
+            error_console.print(f"- {problem}")
+        raise typer.Exit(code=1)
+    console.print("Passport is valid.")
+
+
+@agent_passport_app.command("explain")
+def agent_passport_explain(
+    passport_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Passport JSON."),
+    ],
+) -> None:
+    """Explain a local agent passport."""
+    from codetrials.agents import explain_passport, load_passport
+
+    try:
+        lines = explain_passport(load_passport(passport_file))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot explain passport[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for line in lines:
+        console.print(line)
+
+
+@agent_app.command("route")
+def agent_route(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    task_tag: Annotated[
+        str | None,
+        typer.Option("--task-tag", help="Limit routing to one task tag."),
+    ] = None,
+    max_cost_per_minute_usd: Annotated[
+        float | None,
+        typer.Option("--max-cost-per-minute-usd", min=0.0, help="Optional cost cap."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write routing recommendation JSON here."),
+    ] = None,
+) -> None:
+    """Recommend agents for task tags using trust, risk, and cost signals."""
+    from codetrials.agents import route_agents, routing_report_json
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError(f"unknown suite run: {identifier}")
+        recommendations = route_agents(
+            history,
+            suite.id,
+            task_tag=task_tag,
+            max_cost_per_minute_usd=max_cost_per_minute_usd,
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot route agents[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Agent routing · {suite.id}")
+    for column in ("Task tag", "Agent", "Verdict", "Score", "Reason"):
+        table.add_column(column, overflow="fold")
+    for recommendation in recommendations:
+        table.add_row(
+            recommendation.task_tag,
+            recommendation.agent_name,
+            recommendation.verdict,
+            f"{recommendation.score:.2f}",
+            recommendation.reason,
+        )
+    console.print(table)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(routing_report_json(recommendations), encoding="utf-8")
+        console.print(f"Routing report: {out}")
 
 
 @app.command("github-comment")

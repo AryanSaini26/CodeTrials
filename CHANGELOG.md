@@ -169,6 +169,8 @@ Advanced technical roadmap. All features are local-first and add no hosted infra
   queue/audit trail integration.
 - Added the Runtime tool gateway: `tools.yaml` validation, HTTP/JSON-RPC tool
   proxying, allow/block enforcement, redacted gateway logs, and session replay.
+- Added agent passports and trust-aware routing recommendations via
+  `codetrials agent passport ...` and `codetrials agent route`.
 - Added `generate-suite` to mine candidate benchmark tasks from real Git history.
 - Added baseline/reference validation (`base_ref`, `reference_ref`, `baseline_verify`) so agents
   cannot get credit for already-passing tasks; invalid baselines block the run.
