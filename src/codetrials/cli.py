@@ -119,6 +119,7 @@ audit_log_app = typer.Typer(help="Append-only enterprise audit log.")
 trust_index_app = typer.Typer(help="The CodeTrials Agent Trust Index.")
 warehouse_app = typer.Typer(help="Benchmark data warehouse.")
 customer_data_app = typer.Typer(help="Opt-in anonymized aggregate contributions.")
+integrations_app = typer.Typer(help="Configure and test integrations.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -178,6 +179,7 @@ app.add_typer(audit_log_app, name="audit-log")
 app.add_typer(trust_index_app, name="trust-index")
 app.add_typer(warehouse_app, name="warehouse")
 app.add_typer(customer_data_app, name="customer-data")
+app.add_typer(integrations_app, name="integrations")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
 app.add_typer(badge_app, name="badge")
@@ -3325,6 +3327,140 @@ def customer_data_contribute(
         return
     console.print("[green]Opt-in recorded.[/green] Contribution is local-first; no data "
                   "leaves your machine until you wire an explicit endpoint.")
+
+
+# --- Integrations --------------------------------------------------------
+
+
+@integrations_app.command("list")
+def integrations_list() -> None:
+    """List integrations and whether they are implemented."""
+    from codetrials.integrations import integration_status, list_integrations
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    table = Table(title="Integrations")
+    for column in ("Name", "Category", "Implemented", "Configured", "Description"):
+        table.add_column(column)
+    for spec in list_integrations():
+        status = integration_status(repo_root, spec.name)
+        table.add_row(
+            spec.name, spec.category, "yes" if spec.implemented else "stub",
+            "yes" if status.configured else "no", spec.description,
+        )
+    console.print(table)
+
+
+@integrations_app.command("configure")
+def integrations_configure(
+    name: Annotated[str, typer.Argument(help="Integration name.")],
+    set_value: Annotated[
+        list[str] | None,
+        typer.Option("--set", help="key=value (repeatable). Store config, not secrets."),
+    ] = None,
+) -> None:
+    """Record non-secret config for an integration (secrets stay in env vars)."""
+    from codetrials.integrations import configure, get_integration
+
+    settings: dict[str, str] = {}
+    for item in set_value or []:
+        if "=" not in item:
+            error_console.print(f"[bold red]--set must be key=value[/bold red]: {item}")
+            raise typer.Exit(code=2)
+        key, value = item.split("=", 1)
+        settings[key.strip()] = value.strip()
+    try:
+        spec = get_integration(name)
+        configure(_repo_root(), name, settings)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot configure[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    envs = ", ".join(spec.config_env) or "none"
+    console.print(f"Configured {name}. Secrets read from env: {envs}.")
+
+
+@integrations_app.command("test")
+def integrations_test(
+    name: Annotated[str, typer.Argument(help="Integration name.")],
+) -> None:
+    """Check whether an integration is ready (config + required env vars)."""
+    from codetrials.integrations import get_integration, integration_status
+
+    try:
+        spec = get_integration(name)
+        status = integration_status(_repo_root(), name)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot test integration[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not spec.implemented:
+        console.print(f"[yellow]{name} is a stub; not implemented yet.[/yellow]")
+        return
+    if status.missing_env:
+        error_console.print(
+            f"[bold red]{name} not ready[/bold red]; set: {', '.join(status.missing_env)}"
+        )
+        raise typer.Exit(code=1)
+    console.print(f"[green]{name} is configured and ready.[/green]")
+
+
+def _alert_webhook(channel: str) -> str | None:
+    import os
+
+    env = "CODETRIALS_SLACK_WEBHOOK_URL" if channel == "slack" else "CODETRIALS_TEAMS_WEBHOOK_URL"
+    return os.environ.get(env)
+
+
+def _send_alert(channel: str, text: str) -> None:
+    from codetrials.integrations import send_slack_alert, send_teams_alert
+
+    webhook = _alert_webhook(channel)
+    if not webhook:
+        console.print(text)
+        console.print(
+            f"[dim]No webhook configured for {channel}; printed above (dry run). "
+            f"Set CODETRIALS_{channel.upper()}_WEBHOOK_URL to send.[/dim]"
+        )
+        return
+    sender = send_slack_alert if channel == "slack" else send_teams_alert
+    response = sender(webhook, text)
+    console.print(f"Sent {channel} alert (HTTP {response.status}).")
+
+
+@alerts_app.command("test")
+def alerts_test(
+    channel: Annotated[str, typer.Option("--channel", help="slack|teams")] = "slack",
+) -> None:
+    """Send (or print) a sample agent-risk alert."""
+    from codetrials.integrations import build_alert_text, sample_alert_event
+
+    if channel not in ("slack", "teams"):
+        error_console.print("[bold red]--channel must be slack or teams[/bold red]")
+        raise typer.Exit(code=2)
+    _send_alert(channel, build_alert_text(sample_alert_event()))
+
+
+@alerts_app.command("send")
+def alerts_send(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    channel: Annotated[str, typer.Option("--channel", help="slack|teams")] = "slack",
+) -> None:
+    """Send an alert for the latest suite run."""
+    from codetrials.integrations import build_alert_text, latest_alert_event
+
+    if channel not in ("slack", "teams"):
+        error_console.print("[bold red]--channel must be slack or teams[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        event = latest_alert_event(_history_repository())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build alert[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if event is None:
+        console.print("No suite runs to alert on.")
+        return
+    _send_alert(channel, build_alert_text(event))
 
 
 @leads_app.command("add")
