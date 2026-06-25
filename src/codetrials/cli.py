@@ -54,7 +54,7 @@ from codetrials.policy import (
     evaluate_policy,
     load_policy,
 )
-from codetrials.runtime import CommandRunner
+from codetrials.runtime import CommandRunner, create_runtime_session_record
 from codetrials.sandbox import Sandbox, create_sandbox
 from codetrials.schemas import SandboxConfig, SuiteConfig
 from codetrials.schemas.suite import Command
@@ -107,6 +107,9 @@ approvals_app = typer.Typer(help="Review and resolve approvals for risky changes
 rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
+runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
+runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
+runtime_app.add_typer(runtime_session_app, name="session")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -174,6 +177,7 @@ app.add_typer(approvals_app, name="approvals")
 app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
+app.add_typer(runtime_app, name="runtime")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -6271,6 +6275,181 @@ def mine_seeds(
         )
     console.print(table)
     console.print(f"{min(len(seeds), limit)} seed(s).")
+
+
+@runtime_app.command("init")
+def runtime_init() -> None:
+    """Initialize repository-local Runtime storage."""
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot initialize runtime[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Runtime storage ready: {history.database_path}")
+
+
+@runtime_session_app.command("create")
+def runtime_session_create(
+    agent: Annotated[str, typer.Option("--agent", help="Agent identity for the session.")],
+    intent: Annotated[
+        str | None,
+        typer.Option("--intent", help="Raw user intent for this bounded session."),
+    ] = None,
+    intent_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--intent-file",
+            exists=True,
+            dir_okay=False,
+            readable=True,
+            help="Read raw intent text from a file.",
+        ),
+    ] = None,
+    agent_version: Annotated[
+        str | None,
+        typer.Option("--agent-version", help="Optional agent version/fingerprint."),
+    ] = None,
+    requester: Annotated[
+        str | None,
+        typer.Option("--requester", help="Optional human or system requester."),
+    ] = None,
+    org_id: Annotated[str | None, typer.Option("--org-id")] = None,
+    project_id: Annotated[str | None, typer.Option("--project-id")] = None,
+    repo_id: Annotated[
+        str | None,
+        typer.Option("--repo-id", help="Repository identifier; defaults to current Git root."),
+    ] = None,
+    policy_id: Annotated[str | None, typer.Option("--policy-id")] = None,
+    sandbox_id: Annotated[str | None, typer.Option("--sandbox-id")] = None,
+) -> None:
+    """Create a bounded Runtime session."""
+    raw_intent = _resolve_runtime_intent(intent, intent_file)
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create runtime session[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = create_runtime_session_record(
+        agent_name=agent,
+        raw_intent=raw_intent,
+        repo_id=repo_id or str(history.repo_root),
+        agent_version=agent_version,
+        requester=requester,
+        org_id=org_id,
+        project_id=project_id,
+        policy_id=policy_id,
+        sandbox_id=sandbox_id,
+    )
+    history.insert_runtime_session(record)
+    console.print(f"Created runtime session: [bold]{record.id}[/bold]")
+
+
+@runtime_session_app.command("list")
+def runtime_session_list(
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 20,
+) -> None:
+    """List recent Runtime sessions."""
+    try:
+        sessions = _history_repository().list_runtime_sessions(limit)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list runtime sessions[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not sessions:
+        console.print("No runtime sessions yet.")
+        return
+    table = Table(title="Runtime sessions")
+    table.add_column("Session", overflow="fold")
+    for column in ("Agent", "Status", "Actions", "Created"):
+        table.add_column(column)
+    history = _history_repository()
+    for session in sessions:
+        actions = history.list_runtime_actions(session.id)
+        table.add_row(
+            session.id,
+            session.agent_name,
+            session.status,
+            str(len(actions)),
+            session.created_at,
+        )
+    console.print(table)
+    console.print("Session IDs: " + ", ".join(session.id for session in sessions))
+
+
+@runtime_session_app.command("show")
+def runtime_session_show(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID.")],
+) -> None:
+    """Show a Runtime session and its action timeline."""
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show runtime session[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    session = history.get_runtime_session(session_id)
+    if session is None:
+        error_console.print(f"[bold red]Unknown runtime session[/bold red]\n{session_id}")
+        raise typer.Exit(code=1)
+    console.print(f"[bold]{session.id}[/bold] · {session.status}")
+    console.print(f"Agent: {session.agent_name}")
+    console.print(f"Intent: {session.raw_intent}")
+    actions = history.list_runtime_actions(session.id)
+    table = Table(title="Runtime action timeline")
+    for column in ("#", "Action", "Status", "Risk", "Decision", "Reason"):
+        table.add_column(column)
+    for entry in actions:
+        latest_decision = entry.decisions[-1] if entry.decisions else None
+        table.add_row(
+            str(entry.action.sequence_number),
+            entry.action.action_type,
+            entry.action.status,
+            f"{entry.action.risk_score:.2f}",
+            latest_decision.decision if latest_decision else "—",
+            latest_decision.reason_code if latest_decision else "—",
+        )
+    if actions:
+        console.print(table)
+    else:
+        console.print("No actions recorded yet.")
+
+
+@runtime_session_app.command("close")
+def runtime_session_close(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID.")],
+    status: Annotated[
+        str,
+        typer.Option("--status", help="Final session status to store."),
+    ] = "closed",
+) -> None:
+    """Close a Runtime session."""
+    try:
+        updated = _history_repository().close_runtime_session(session_id, status=status)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot close runtime session[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if updated == 0:
+        error_console.print(
+            f"[bold red]Cannot close runtime session[/bold red]\n"
+            f"Unknown or already closed session: {session_id}"
+        )
+        raise typer.Exit(code=1)
+    console.print(f"Closed runtime session: {session_id}")
+
+
+def _resolve_runtime_intent(intent: str | None, intent_file: Path | None) -> str:
+    if intent is not None and intent_file is not None:
+        error_console.print(
+            "[bold red]Cannot create runtime session[/bold red]\n"
+            "Pass either --intent or --intent-file, not both."
+        )
+        raise typer.Exit(code=2)
+    raw = intent_file.read_text(encoding="utf-8") if intent_file is not None else intent
+    if raw is None or not raw.strip():
+        error_console.print(
+            "[bold red]Cannot create runtime session[/bold red]\n"
+            "Pass a non-empty --intent or --intent-file."
+        )
+        raise typer.Exit(code=2)
+    return raw.strip()
 
 
 @app.command("dashboard")

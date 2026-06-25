@@ -8,7 +8,8 @@ from typer.testing import CliRunner
 
 from codetrials.cli import app
 from codetrials.db import RunRepository
-from codetrials.db.models import SuiteRunRecord
+from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
+from codetrials.runtime import utc_now
 from tests.git_helpers import create_repository, git
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -133,3 +134,71 @@ def test_list_and_show_read_sqlite_history(
     assert "suite-demo" in listed.stdout
     assert shown.exit_code == 0
     assert "Average score: 95.00" in shown.stdout
+
+
+def test_runtime_session_cli_creates_lists_shows_and_closes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+
+    initialized = runner.invoke(app, ["runtime", "init"])
+    created = runner.invoke(
+        app,
+        [
+            "runtime",
+            "session",
+            "create",
+            "--agent",
+            "claude-code",
+            "--intent",
+            "Fix auth bug without changing CI",
+            "--requester",
+            "Aryan",
+        ],
+    )
+
+    assert initialized.exit_code == 0
+    assert created.exit_code == 0
+    session_id = created.stdout.strip().split()[-1]
+    history = RunRepository(root)
+    session = history.get_runtime_session(session_id)
+    assert session is not None
+    history.insert_runtime_action(
+        RuntimeActionRecord(
+            id="action-1",
+            session_id=session.id,
+            sequence_number=1,
+            action_type="write_file",
+            proposed_payload_json="{}",
+            normalized_payload_json="{}",
+            risk_score=0.1,
+            status="proposed",
+            created_at=utc_now(),
+        )
+    )
+    history.insert_runtime_decision(
+        RuntimeDecisionRecord(
+            id="decision-1",
+            action_id="action-1",
+            decision="allow",
+            reason_code="demo.allow",
+            policy_rules_json="[]",
+            explanation="demo",
+            created_at=utc_now(),
+        )
+    )
+
+    listed = runner.invoke(app, ["runtime", "session", "list"])
+    shown = runner.invoke(app, ["runtime", "session", "show", session.id])
+    closed = runner.invoke(app, ["runtime", "session", "close", session.id])
+
+    assert listed.exit_code == 0
+    assert session.id in listed.stdout
+    assert shown.exit_code == 0
+    assert "write_file" in shown.stdout
+    assert "demo.allow" in shown.stdout
+    assert closed.exit_code == 0
+    closed_session = RunRepository(root).get_runtime_session(session.id)
+    assert closed_session is not None
+    assert closed_session.status == "closed"

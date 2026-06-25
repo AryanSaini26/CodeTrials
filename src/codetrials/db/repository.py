@@ -6,11 +6,20 @@ import json
 import sqlite3
 import uuid
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from codetrials.db.connection import connect_database, initialize_database
-from codetrials.db.models import AgentRunRecord, FindingRecord, SuiteRunRecord
+from codetrials.db.models import (
+    AgentRunRecord,
+    FindingRecord,
+    RuntimeActionRecord,
+    RuntimeDecisionRecord,
+    RuntimeSessionRecord,
+    RuntimeTimelineEntry,
+    SuiteRunRecord,
+)
 from codetrials.results import RunResult
 
 
@@ -223,6 +232,94 @@ class RunRepository:
             for row in rows
         )
 
+    def insert_runtime_session(self, record: RuntimeSessionRecord) -> None:
+        values = asdict(record)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        with self.connect() as connection:
+            connection.execute(
+                f"INSERT INTO runtime_sessions ({columns}) VALUES ({placeholders})",
+                tuple(values.values()),
+            )
+
+    def list_runtime_sessions(self, limit: int = 20) -> tuple[RuntimeSessionRecord, ...]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM runtime_sessions ORDER BY created_at DESC, id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return tuple(runtime_session_record_from_row(row) for row in rows)
+
+    def get_runtime_session(self, session_id: str) -> RuntimeSessionRecord | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM runtime_sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+        return None if row is None else runtime_session_record_from_row(row)
+
+    def get_latest_runtime_session(self) -> RuntimeSessionRecord | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM runtime_sessions ORDER BY created_at DESC, id DESC LIMIT 1"
+            ).fetchone()
+        return None if row is None else runtime_session_record_from_row(row)
+
+    def close_runtime_session(self, session_id: str, status: str = "closed") -> int:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE runtime_sessions SET status = ?, closed_at = ? "
+                "WHERE id = ? AND closed_at IS NULL",
+                (status, datetime.now(UTC).isoformat(), session_id),
+            )
+            return cursor.rowcount
+
+    def insert_runtime_action(self, record: RuntimeActionRecord) -> None:
+        values = asdict(record)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        with self.connect() as connection:
+            connection.execute(
+                f"INSERT INTO runtime_actions ({columns}) VALUES ({placeholders})",
+                tuple(values.values()),
+            )
+
+    def insert_runtime_decision(self, record: RuntimeDecisionRecord) -> None:
+        values = asdict(record)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        with self.connect() as connection:
+            connection.execute(
+                f"INSERT INTO runtime_decisions ({columns}) VALUES ({placeholders})",
+                tuple(values.values()),
+            )
+
+    def list_runtime_actions(
+        self, session_id: str
+    ) -> tuple[RuntimeTimelineEntry, ...]:
+        with self.connect() as connection:
+            action_rows = connection.execute(
+                "SELECT * FROM runtime_actions WHERE session_id = ? "
+                "ORDER BY sequence_number ASC",
+                (session_id,),
+            ).fetchall()
+            decision_rows = connection.execute(
+                "SELECT * FROM runtime_decisions WHERE action_id IN "
+                "(SELECT id FROM runtime_actions WHERE session_id = ?) "
+                "ORDER BY created_at ASC, rowid ASC",
+                (session_id,),
+            ).fetchall()
+        decisions_by_action: dict[str, list[RuntimeDecisionRecord]] = {}
+        for row in decision_rows:
+            decision = runtime_decision_record_from_row(row)
+            decisions_by_action.setdefault(decision.action_id, []).append(decision)
+        return tuple(
+            RuntimeTimelineEntry(
+                action=runtime_action_record_from_row(row),
+                decisions=tuple(decisions_by_action.get(str(row["id"]), ())),
+            )
+            for row in action_rows
+        )
+
 
 def _suite_record(row: sqlite3.Row | None) -> SuiteRunRecord | None:
     return None if row is None else _suite_record_required(row)
@@ -239,3 +336,15 @@ def agent_record_from_row(row: sqlite3.Row) -> AgentRunRecord:
     tags = json.loads(str(values.pop("task_tags_json")))
     values["task_tags"] = tuple(str(tag) for tag in tags)
     return AgentRunRecord(**values)
+
+
+def runtime_session_record_from_row(row: sqlite3.Row) -> RuntimeSessionRecord:
+    return RuntimeSessionRecord(**dict(row))
+
+
+def runtime_action_record_from_row(row: sqlite3.Row) -> RuntimeActionRecord:
+    return RuntimeActionRecord(**dict(row))
+
+
+def runtime_decision_record_from_row(row: sqlite3.Row) -> RuntimeDecisionRecord:
+    return RuntimeDecisionRecord(**dict(row))

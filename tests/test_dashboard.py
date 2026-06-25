@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 
 from codetrials.dashboard import create_dashboard
 from codetrials.db import RunRepository
-from codetrials.db.models import SuiteRunRecord
+from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
+from codetrials.runtime import create_runtime_session_record, utc_now
 from codetrials.trace import TraceRecorder
 
 
@@ -179,6 +180,56 @@ def test_agent_page_explains_trace_unavailable(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     assert "may predate v0.3 tracing" in response.text
+
+
+def test_runtime_session_dashboard_page(tmp_path: Path) -> None:
+    history = RunRepository(tmp_path)
+    session = create_runtime_session_record(
+        agent_name="codex",
+        raw_intent="Fix auth without touching payments",
+        repo_id=str(tmp_path),
+    )
+    history.insert_runtime_session(session)
+    history.insert_runtime_action(
+        RuntimeActionRecord(
+            id="action-1",
+            session_id=session.id,
+            sequence_number=1,
+            action_type="write_file",
+            proposed_payload_json='{"path":"src/auth/session.py"}',
+            normalized_payload_json='{"path":"src/auth/session.py"}',
+            risk_score=0.25,
+            status="proposed",
+            created_at=utc_now(),
+        )
+    )
+    history.insert_runtime_decision(
+        RuntimeDecisionRecord(
+            id="decision-1",
+            action_id="action-1",
+            decision="allow",
+            reason_code="runtime.intent.in_scope",
+            policy_rules_json='["allow-auth"]',
+            explanation="<script>alert(1)</script>",
+            created_at=utc_now(),
+        )
+    )
+
+    client = TestClient(create_dashboard(tmp_path))
+    index = client.get("/")
+    sessions = client.get("/runtime/sessions")
+    detail = client.get(f"/runtime/sessions/{session.id}")
+
+    assert index.status_code == 200
+    assert "Runtime sessions" in index.text
+    assert sessions.status_code == 200
+    assert session.id in sessions.text
+    assert detail.status_code == 200
+    assert "Runtime action timeline" in detail.text
+    assert "write_file" in detail.text
+    assert "runtime.intent.in_scope" in detail.text
+    assert "<script>alert(1)</script>" not in detail.text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in detail.text
 
 
 def _insert_suite(history: RunRepository, root: Path) -> None:

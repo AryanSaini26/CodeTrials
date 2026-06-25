@@ -1,0 +1,6 @@
+{% extends "layout.html" %}{% block title %}Runtime sessions · CodeTrials{% endblock %}
+{% block content %}<h1>Runtime sessions</h1>
+<p class="notice">Runtime sessions are the pre-action enforcement timeline for bounded agent work.</p>
+<table><thead><tr><th>Session</th><th>Agent</th><th>Status</th><th>Repo</th><th>Created</th></tr></thead><tbody>
+{% for session in sessions %}<tr><td><a href="/runtime/sessions/{{ session.id }}"><code>{{ session.id }}</code></a></td><td>{{ session.agent_name }}</td><td><span class="badge">{{ session.status }}</span></td><td><code>{{ session.repo_id }}</code></td><td>{{ session.created_at }}</td></tr>{% else %}<tr><td colspan="5">No runtime sessions yet.</td></tr>{% endfor %}
+</tbody></table>{% endblock %}

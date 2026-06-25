@@ -1,0 +1,15 @@
+{% extends "layout.html" %}{% block title %}{{ session.id }} · CodeTrials Runtime{% endblock %}
+{% block content %}<h1>Runtime session</h1>
+<p><code>{{ session.id }}</code></p>
+<dl>
+<dt>Agent</dt><dd>{{ session.agent_name }}{% if session.agent_version %} <code>{{ session.agent_version }}</code>{% endif %}</dd>
+<dt>Status</dt><dd><span class="badge">{{ session.status }}</span></dd>
+<dt>Intent</dt><dd>{{ session.raw_intent }}</dd>
+<dt>Repo</dt><dd><code>{{ session.repo_id }}</code></dd>
+<dt>Created</dt><dd>{{ session.created_at }}</dd>
+{% if session.closed_at %}<dt>Closed</dt><dd>{{ session.closed_at }}</dd>{% endif %}
+</dl>
+<section id="runtime-timeline"><h2>Runtime action timeline</h2>
+<table><thead><tr><th>#</th><th>Action</th><th>Status</th><th>Risk</th><th>Decisions</th></tr></thead><tbody>
+{% for entry in timeline %}<tr><td>{{ entry.action.sequence_number }}</td><td><code>{{ entry.action.action_type }}</code></td><td>{{ entry.action.status }}</td><td>{{ "%.2f"|format(entry.action.risk_score) }}</td><td>{% for decision in entry.decisions %}<code>{{ decision.decision }}</code> · {{ decision.reason_code }}{% if decision.explanation %}: {{ decision.explanation }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td></tr>{% else %}<tr><td colspan="5">No actions recorded yet.</td></tr>{% endfor %}
+</tbody></table></section>{% endblock %}

@@ -57,3 +57,51 @@ class FindingRecord:
     message: str
     blocking: bool
     file_path: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeSessionRecord:
+    id: str
+    org_id: str | None
+    project_id: str | None
+    repo_id: str
+    agent_name: str
+    agent_version: str | None
+    requester: str | None
+    raw_intent: str
+    normalized_intent_json: str
+    status: str
+    policy_id: str | None
+    sandbox_id: str | None
+    created_at: str
+    closed_at: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeActionRecord:
+    id: str
+    session_id: str
+    sequence_number: int
+    action_type: str
+    proposed_payload_json: str
+    normalized_payload_json: str
+    risk_score: float
+    status: str
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeDecisionRecord:
+    id: str
+    action_id: str
+    decision: str
+    reason_code: str
+    policy_rules_json: str
+    explanation: str
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeTimelineEntry:
+    action: RuntimeActionRecord
+    decisions: tuple[RuntimeDecisionRecord, ...]

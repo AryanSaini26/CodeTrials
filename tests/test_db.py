@@ -3,7 +3,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from codetrials.db import RunRepository, connect_database, initialize_database
-from codetrials.db.models import SuiteRunRecord
+from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
+from codetrials.runtime import create_runtime_session_record, utc_now
 
 
 def _suite_record(root: Path) -> SuiteRunRecord:
@@ -43,7 +44,7 @@ def test_initializes_schema_idempotently(tmp_path: Path) -> None:
         }
         version = connection.execute("PRAGMA user_version").fetchone()[0]
 
-    assert version == 2
+    assert version == 3
     assert {
         "suite_runs",
         "agent_runs",
@@ -51,6 +52,9 @@ def test_initializes_schema_idempotently(tmp_path: Path) -> None:
         "diff_summaries",
         "changed_files",
         "risk_findings",
+        "runtime_sessions",
+        "runtime_actions",
+        "runtime_decisions",
     } <= tables
 
 
@@ -85,5 +89,50 @@ def test_migrates_v1_database_with_empty_task_tags(tmp_path: Path) -> None:
             row[1]: row[4]
             for row in connection.execute("PRAGMA table_info(agent_runs)").fetchall()
         }
-    assert version == 2
+    assert version == 3
     assert columns["task_tags_json"] == "'[]'"
+
+
+def test_persists_runtime_sessions_actions_and_decisions(tmp_path: Path) -> None:
+    repository = RunRepository(tmp_path)
+    session = create_runtime_session_record(
+        agent_name="claude-code",
+        raw_intent="Fix auth bug without changing CI",
+        repo_id="repo",
+    )
+    repository.insert_runtime_session(session)
+    action = RuntimeActionRecord(
+        id="action-1",
+        session_id=session.id,
+        sequence_number=1,
+        action_type="write_file",
+        proposed_payload_json='{"path":"src/auth/session.py"}',
+        normalized_payload_json='{"path":"src/auth/session.py","category":"auth"}',
+        risk_score=0.2,
+        status="proposed",
+        created_at=utc_now(),
+    )
+    decision = RuntimeDecisionRecord(
+        id="decision-1",
+        action_id=action.id,
+        decision="allow",
+        reason_code="intent.auth.in_scope",
+        policy_rules_json='["allow-auth"]',
+        explanation="Auth file is in scope for auth intent.",
+        created_at=utc_now(),
+    )
+
+    repository.insert_runtime_action(action)
+    repository.insert_runtime_decision(decision)
+
+    assert repository.get_runtime_session(session.id) == session
+    assert repository.get_latest_runtime_session() == session
+    assert repository.list_runtime_sessions() == (session,)
+    timeline = repository.list_runtime_actions(session.id)
+    assert timeline[0].action == action
+    assert timeline[0].decisions == (decision,)
+    assert repository.close_runtime_session(session.id) == 1
+    closed = repository.get_runtime_session(session.id)
+    assert closed is not None
+    assert closed.status == "closed"
+    assert closed.closed_at is not None

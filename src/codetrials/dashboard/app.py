@@ -170,6 +170,28 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             context={"item": item, "events": events},
         )
 
+    @app.get("/runtime/sessions", response_class=HTMLResponse)
+    def runtime_sessions(request: Request) -> HTMLResponse:
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="runtime_sessions.html",
+            context={"sessions": history.list_runtime_sessions(100)},
+        )
+
+    @app.get("/runtime/sessions/{session_id}", response_class=HTMLResponse)
+    def runtime_session(request: Request, session_id: str) -> HTMLResponse:
+        session = history.get_runtime_session(session_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail="Runtime session not found")
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="runtime_session.html",
+            context={
+                "session": session,
+                "timeline": history.list_runtime_actions(session.id),
+            },
+        )
+
     @app.get("/artifacts/{artifact_path:path}")
     def artifact(artifact_path: str) -> FileResponse:
         candidate = (artifacts_root / artifact_path).resolve()

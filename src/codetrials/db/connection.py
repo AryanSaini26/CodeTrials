@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 #: Public alias of the current history database schema version.
 SCHEMA_VERSION = _SCHEMA_VERSION
 
@@ -92,6 +92,50 @@ CREATE INDEX IF NOT EXISTS idx_changed_files_agent ON changed_files(agent_run_id
 CREATE INDEX IF NOT EXISTS idx_findings_agent ON risk_findings(agent_run_id);
 """
 
+_RUNTIME_SCHEMA = """
+CREATE TABLE IF NOT EXISTS runtime_sessions (
+  id TEXT PRIMARY KEY,
+  org_id TEXT,
+  project_id TEXT,
+  repo_id TEXT NOT NULL,
+  agent_name TEXT NOT NULL,
+  agent_version TEXT,
+  requester TEXT,
+  raw_intent TEXT NOT NULL,
+  normalized_intent_json TEXT NOT NULL,
+  status TEXT NOT NULL,
+  policy_id TEXT,
+  sandbox_id TEXT,
+  created_at TEXT NOT NULL,
+  closed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS runtime_actions (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES runtime_sessions(id) ON DELETE CASCADE,
+  sequence_number INTEGER NOT NULL,
+  action_type TEXT NOT NULL,
+  proposed_payload_json TEXT NOT NULL,
+  normalized_payload_json TEXT NOT NULL,
+  risk_score REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(session_id, sequence_number)
+);
+CREATE TABLE IF NOT EXISTS runtime_decisions (
+  id TEXT PRIMARY KEY,
+  action_id TEXT NOT NULL REFERENCES runtime_actions(id) ON DELETE CASCADE,
+  decision TEXT NOT NULL,
+  reason_code TEXT NOT NULL,
+  policy_rules_json TEXT NOT NULL,
+  explanation TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_runtime_sessions_created ON runtime_sessions(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_runtime_actions_session
+  ON runtime_actions(session_id, sequence_number);
+CREATE INDEX IF NOT EXISTS idx_runtime_decisions_action ON runtime_decisions(action_id);
+"""
+
 
 def initialize_database(repo_root: Path) -> Path:
     """Create or upgrade the repository-local database idempotently."""
@@ -105,12 +149,16 @@ def initialize_database(repo_root: Path) -> Path:
             )
         if version < 1:
             connection.executescript(_SCHEMA)
+            connection.executescript(_RUNTIME_SCHEMA)
             version = _SCHEMA_VERSION
-        elif version < 2:
+        if version < 2:
             connection.execute(
                 "ALTER TABLE agent_runs ADD COLUMN task_tags_json TEXT NOT NULL DEFAULT '[]'"
             )
             version = 2
+        if version < 3:
+            connection.executescript(_RUNTIME_SCHEMA)
+            version = 3
         connection.execute(f"PRAGMA user_version = {version}")
         connection.commit()
     return database_path
