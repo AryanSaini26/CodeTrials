@@ -109,6 +109,7 @@ usage_app = typer.Typer(help="Local usage metering (billing readiness).")
 billing_app = typer.Typer(help="Plans and entitlements (beta packaging, not enforced).")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
+enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -154,6 +155,7 @@ app.add_typer(usage_app, name="usage")
 app.add_typer(billing_app, name="billing")
 app.add_typer(leads_app, name="leads")
 app.add_typer(pilot_app, name="pilot")
+app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2609,6 +2611,19 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@enterprise_app.command("evidence-room")
+def enterprise_evidence_room(
+    out: Annotated[
+        Path, typer.Option("--out", help="Output zip path."),
+    ] = Path("evidence-room.zip"),
+) -> None:
+    """Export a security evidence-room zip for enterprise buyers."""
+    from codetrials.enterprise import build_evidence_room
+
+    room = build_evidence_room(out)
+    console.print(f"Wrote evidence room ({len(room.entries)} files): {Path(room.path).resolve()}")
 
 
 @leads_app.command("add")
