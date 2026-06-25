@@ -16,6 +16,7 @@ from codetrials.runtime.actions import RuntimeAction
 from codetrials.runtime.budget import budget_from_intent, evaluate_budget
 from codetrials.runtime.intent import intent_from_session_json
 from codetrials.runtime.normalizer import normalize_runtime_source
+from codetrials.runtime.policy import RuntimePolicyConfig, evaluate_runtime_policy
 from codetrials.runtime.reasons import reason
 from codetrials.runtime.sessions import utc_now
 
@@ -34,6 +35,7 @@ _DANGEROUS_PATTERNS = (
 class RuntimeProxyState:
     mode: ProxyMode
     session_id: str | None
+    policy_path: str | None
     started_at: str
     status: Literal["running", "stopped"]
 
@@ -55,9 +57,16 @@ class RuntimePreflightDecision:
 class RuntimeProxy:
     """Evaluate and persist pre-action Runtime decisions."""
 
-    def __init__(self, repo_root: Path, *, mode: ProxyMode = "observe") -> None:
+    def __init__(
+        self,
+        repo_root: Path,
+        *,
+        mode: ProxyMode = "observe",
+        policy: RuntimePolicyConfig | None = None,
+    ) -> None:
         self.repo_root = repo_root.resolve()
         self.mode: ProxyMode = mode
+        self.policy = policy
         self.history = RunRepository(self.repo_root)
 
     def preflight(
@@ -76,6 +85,16 @@ class RuntimeProxy:
             else normalize_runtime_source(source, session_id=session_id)
         )
         base_decision, base_reason = _session_decision(self.history, session, action)
+        if self.policy is not None:
+            policy_decision = evaluate_runtime_policy(
+                self.policy,
+                action=action,
+                session=session,
+            )
+            base_decision, base_reason = _most_restrictive(
+                (base_decision, base_reason),
+                (policy_decision.decision, policy_decision.reason_code),
+            )
         decision, reason_code = _apply_mode(self.mode, base_decision, base_reason)
         latency_ms = round((time.monotonic() - started) * 1000)
         enforced = self.mode == "enforce"
@@ -117,10 +136,18 @@ class RuntimeProxy:
 
 
 def start_proxy(
-    repo_root: Path, *, mode: ProxyMode, session_id: str | None = None
+    repo_root: Path,
+    *,
+    mode: ProxyMode,
+    session_id: str | None = None,
+    policy_path: Path | None = None,
 ) -> RuntimeProxyState:
     state = RuntimeProxyState(
-        mode=mode, session_id=session_id, started_at=utc_now(), status="running"
+        mode=mode,
+        session_id=session_id,
+        policy_path=str(policy_path) if policy_path is not None else None,
+        started_at=utc_now(),
+        status="running",
     )
     _write_state(repo_root, state)
     return state
@@ -131,6 +158,7 @@ def stop_proxy(repo_root: Path) -> RuntimeProxyState:
     state = RuntimeProxyState(
         mode=current.mode if current is not None else "observe",
         session_id=current.session_id if current is not None else None,
+        policy_path=current.policy_path if current is not None else None,
         started_at=current.started_at if current is not None else utc_now(),
         status="stopped",
     )
@@ -152,9 +180,13 @@ def read_proxy_state(repo_root: Path) -> RuntimeProxyState | None:
     session_id = data.get("session_id")
     if not isinstance(session_id, str):
         session_id = None
+    policy_path = data.get("policy_path")
+    if not isinstance(policy_path, str):
+        policy_path = None
     return RuntimeProxyState(
         mode=mode,
         session_id=session_id,
+        policy_path=policy_path,
         started_at=str(data.get("started_at", "")),
         status=status,
     )
@@ -213,6 +245,20 @@ def _apply_mode(
     if mode == "warn" and decision != "allow":
         return "allow", "runtime.warn.allow"
     return decision, reason_code
+
+
+def _most_restrictive(
+    first: tuple[RuntimeDecision, str], second: tuple[RuntimeDecision, str]
+) -> tuple[RuntimeDecision, str]:
+    order: dict[RuntimeDecision, int] = {
+        "allow": 0,
+        "defer": 1,
+        "rewrite": 2,
+        "stage": 3,
+        "require_approval": 4,
+        "block": 5,
+    }
+    return second if order[second[0]] > order[first[0]] else first
 
 
 def _dangerous_command(action: RuntimeAction) -> bool:

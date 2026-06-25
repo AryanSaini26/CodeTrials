@@ -268,3 +268,29 @@ def test_intent_and_runtime_budget_cli(
     budget = runner.invoke(app, ["runtime", "budget", "explain", session_id])
     assert budget.exit_code == 0
     assert "Budget is within limits" in budget.stdout
+
+
+def test_runtime_policy_validate_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+    policy = root / "runtime-policy.yaml"
+    policy.write_text(
+        "runtime_policy:\n"
+        "  rules:\n"
+        "    - id: block-ci\n"
+        '      when: action.type == "modify_ci"\n'
+        "      decision: block\n",
+        encoding="utf-8",
+    )
+
+    validated = runner.invoke(app, ["runtime", "policy", "validate", str(policy)])
+    started = runner.invoke(
+        app, ["runtime", "proxy", "start", "--mode", "enforce", "--policy", str(policy)]
+    )
+    status = runner.invoke(app, ["runtime", "proxy", "status"])
+
+    assert validated.exit_code == 0
+    assert "1 rule" in validated.stdout
+    assert started.exit_code == 0
+    assert status.exit_code == 0
+    assert "runtime-policy.yaml" in status.stdout

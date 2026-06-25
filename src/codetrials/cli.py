@@ -111,9 +111,11 @@ runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
 runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
 runtime_budget_app = typer.Typer(help="Inspect runtime blast-radius budgets.")
+runtime_policy_app = typer.Typer(help="Validate pre-action Runtime policies.")
 runtime_app.add_typer(runtime_session_app, name="session")
 runtime_app.add_typer(runtime_proxy_app, name="proxy")
 runtime_app.add_typer(runtime_budget_app, name="budget")
+runtime_app.add_typer(runtime_policy_app, name="policy")
 intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
@@ -6593,6 +6595,24 @@ def _runtime_session_or_latest(
     return history.get_runtime_session(session_id)
 
 
+@runtime_policy_app.command("validate")
+def runtime_policy_validate(
+    policy_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Runtime policy YAML."),
+    ],
+) -> None:
+    """Validate a Runtime pre-action policy."""
+    from codetrials.runtime.policy import load_runtime_policy
+
+    try:
+        policy = load_runtime_policy(policy_file)
+    except Exception as error:
+        error_console.print(f"[bold red]Invalid runtime policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Runtime policy is valid: {len(policy.rules)} rule(s).")
+
+
 @runtime_proxy_app.command("start")
 def runtime_proxy_start(
     mode: Annotated[
@@ -6602,6 +6622,16 @@ def runtime_proxy_start(
     session_id: Annotated[
         str | None,
         typer.Option("--session", help="Optional runtime session to associate with the proxy."),
+    ] = None,
+    policy: Annotated[
+        Path | None,
+        typer.Option(
+            "--policy",
+            exists=True,
+            dir_okay=False,
+            readable=True,
+            help="Optional runtime policy YAML.",
+        ),
     ] = None,
 ) -> None:
     """Start the local Runtime proxy state."""
@@ -6622,9 +6652,17 @@ def runtime_proxy_start(
             f"Unknown runtime session: {session_id}"
         )
         raise typer.Exit(code=1)
+    if policy is not None:
+        from codetrials.runtime.policy import load_runtime_policy
+
+        try:
+            load_runtime_policy(policy)
+        except Exception as error:
+            error_console.print(f"[bold red]Cannot start runtime proxy[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
     from codetrials.runtime.proxy import start_proxy
 
-    state = start_proxy(history.repo_root, mode=mode, session_id=session_id)
+    state = start_proxy(history.repo_root, mode=mode, session_id=session_id, policy_path=policy)
     console.print(f"Runtime proxy started in [bold]{state.mode}[/bold] mode.")
 
 
@@ -6645,6 +6683,8 @@ def runtime_proxy_status() -> None:
     console.print(f"Runtime proxy: {state.status} · mode={state.mode}")
     if state.session_id:
         console.print(f"Session: {state.session_id}")
+    if state.policy_path:
+        console.print(f"Policy: {state.policy_path}")
 
 
 @runtime_proxy_app.command("stop")

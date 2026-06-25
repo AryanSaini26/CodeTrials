@@ -32,3 +32,28 @@ Current built-in enforcement is intentionally conservative: CI workflow writes,
 network attempts, and dangerous shell patterns are blocked in enforce mode. Unknown
 actions require approval. Safe actions are allowed and still persisted with a stable
 reason code for auditability.
+
+## Runtime policy rules
+
+Runtime policies add a safe expression layer on top of built-in enforcement:
+
+```yaml
+runtime_policy:
+  rules:
+    - id: block-ci-edit
+      when: action.type == "modify_ci" and file.category == "ci"
+      decision: block
+
+    - id: require-test-edit-approval
+      when: action.type == "modify_test"
+      decision: require_approval
+```
+
+Expressions use the same allowlisted DSL as policy-as-code v2: no imports,
+function calls, or arbitrary Python evaluation. Validate before starting the
+proxy:
+
+```bash
+codetrials runtime policy validate runtime-policy.yaml
+codetrials runtime proxy start --mode enforce --policy runtime-policy.yaml
+```
