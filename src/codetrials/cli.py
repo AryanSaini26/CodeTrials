@@ -107,6 +107,8 @@ certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
 billing_app = typer.Typer(help="Plans and entitlements (beta packaging, not enforced).")
+leads_app = typer.Typer(help="Track design-partner leads locally.")
+pilot_app = typer.Typer(help="Track pilot accounts locally.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -150,6 +152,8 @@ app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
 app.add_typer(billing_app, name="billing")
+app.add_typer(leads_app, name="leads")
+app.add_typer(pilot_app, name="pilot")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2605,6 +2609,130 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@leads_app.command("add")
+def leads_add(
+    name: Annotated[str | None, typer.Option("--name")] = None,
+    email: Annotated[str | None, typer.Option("--email")] = None,
+    company: Annotated[str | None, typer.Option("--company")] = None,
+    team_size: Annotated[str | None, typer.Option("--team-size")] = None,
+    agents_used: Annotated[str | None, typer.Option("--agents-used")] = None,
+    repo_host: Annotated[str | None, typer.Option("--repo-host")] = None,
+    notes: Annotated[str | None, typer.Option("--notes")] = None,
+) -> None:
+    """Add a lead."""
+    from codetrials.crm import CrmStore
+
+    try:
+        lead = CrmStore(_repo_root()).add_lead(
+            name=name, email=email, company=company, team_size=team_size,
+            agents_used=agents_used, repo_host=repo_host, notes=notes,
+        )
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot add lead[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Added lead {lead.id} ({lead.company or lead.email or 'unknown'}).")
+
+
+@leads_app.command("list")
+def leads_list() -> None:
+    """List leads."""
+    from codetrials.crm import CrmStore
+
+    try:
+        leads = CrmStore(_repo_root()).list_leads()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list leads[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not leads:
+        console.print("No leads yet.")
+        return
+    table = Table(title="Leads")
+    for column in ("ID", "Company", "Email", "Status", "Created"):
+        table.add_column(column)
+    for lead in leads:
+        table.add_row(lead.id, lead.company or "—", lead.email or "—", lead.status, lead.created_at)
+    console.print(table)
+
+
+@leads_app.command("update")
+def leads_update(
+    lead_id: Annotated[str, typer.Argument(help="Lead ID.")],
+    status: Annotated[str | None, typer.Option("--status")] = None,
+    notes: Annotated[str | None, typer.Option("--notes")] = None,
+) -> None:
+    """Update a lead's status or notes."""
+    from codetrials.crm import CrmStore
+
+    try:
+        lead = CrmStore(_repo_root()).update_lead(lead_id, status=status, notes=notes)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot update lead[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Updated {lead.id} → {lead.status}.")
+
+
+@pilot_app.command("create")
+def pilot_create(
+    company: Annotated[str, typer.Argument(help="Company name.")],
+    plan: Annotated[str | None, typer.Option("--plan")] = None,
+    success_criteria: Annotated[str | None, typer.Option("--success-criteria")] = None,
+    next_step: Annotated[str | None, typer.Option("--next-step")] = None,
+) -> None:
+    """Create a pilot account."""
+    from codetrials.crm import CrmStore
+
+    try:
+        pilot = CrmStore(_repo_root()).create_pilot(
+            company, plan=plan, success_criteria=success_criteria, next_step=next_step
+        )
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create pilot[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created pilot {pilot.id} for {pilot.company}.")
+
+
+@pilot_app.command("status")
+def pilot_status() -> None:
+    """List pilot accounts."""
+    from codetrials.crm import CrmStore
+
+    try:
+        pilots = CrmStore(_repo_root()).list_pilots()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list pilots[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not pilots:
+        console.print("No pilots yet.")
+        return
+    table = Table(title="Pilots")
+    for column in ("ID", "Company", "Status", "Plan", "Next step"):
+        table.add_column(column)
+    for pilot in pilots:
+        table.add_row(
+            pilot.id, pilot.company, pilot.status, pilot.plan or "—", pilot.next_step or "—"
+        )
+    console.print(table)
+
+
+@pilot_app.command("report")
+def pilot_report() -> None:
+    """Summarize pilots and their next steps."""
+    from codetrials.crm import CrmStore
+
+    try:
+        pilots = CrmStore(_repo_root()).list_pilots()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report pilots[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    active = [p for p in pilots if p.status == "active"]
+    console.print(f"[bold]Pilots: {len(pilots)} total, {len(active)} active[/bold]")
+    for pilot in pilots:
+        console.print(
+            f"• {pilot.company} ({pilot.status}) — next: {pilot.next_step or 'TBD'}"
+            + (f" · success: {pilot.success_criteria}" if pilot.success_criteria else "")
+        )
 
 
 @billing_app.command("plans")
