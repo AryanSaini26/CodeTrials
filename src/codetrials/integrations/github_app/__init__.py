@@ -16,6 +16,8 @@ from codetrials.integrations.github_app.manifest import (
     AppDoctorCheck,
     app_doctor,
     app_manifest,
+    first_run_checklist,
+    install_url,
 )
 from codetrials.integrations.github_app.webhooks import (
     HANDLED_EVENTS,
@@ -38,7 +40,9 @@ __all__ = [
     "app_manifest",
     "build_app_comment",
     "build_check_run",
+    "first_run_checklist",
     "handle_event",
+    "install_url",
     "parse_comment_command",
     "parse_event",
     "parse_installation",

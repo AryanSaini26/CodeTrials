@@ -31,6 +31,10 @@ def test_all_templates_listed() -> None:
         "fintech",
         "healthcare",
         "open-source-maintainer",
+        "ai-agent-strict",
+        "enterprise-conservative",
+        "docs-only-agents",
+        "security-sensitive-repos",
     }
 
 

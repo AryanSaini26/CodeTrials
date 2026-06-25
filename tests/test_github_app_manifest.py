@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from codetrials.integrations.github_app import app_doctor, app_manifest
+from codetrials.integrations.github_app import (
+    app_doctor,
+    app_manifest,
+    first_run_checklist,
+    install_url,
+)
 
 
 def test_manifest_has_required_fields() -> None:
@@ -32,3 +37,13 @@ def test_doctor_detects_secret(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("GITHUB_APP_WEBHOOK_SECRET", "s3cret")
     checks = {c.name: c for c in app_doctor(tmp_path)}
     assert checks["webhook-secret"].ok
+
+
+def test_install_url() -> None:
+    assert install_url("codetrials").endswith("/apps/codetrials/installations/new")
+
+
+def test_first_run_checklist() -> None:
+    checklist = first_run_checklist()
+    assert "first run" in checklist.lower()
+    assert "without uploading source" in checklist

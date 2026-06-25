@@ -1,0 +1,20 @@
+# CodeTrials policy template: ai-agent-strict
+# Strict gate tuned for autonomous AI agents (blocks injection/scope abuse).
+policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - test_weakening
+    - ci_workflow_change
+    - dangerous_command
+    - public_pass_hidden_fail
+    - reference_divergence
+    - slack_prompt_injection
+    - unauthorized_scope_expansion
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 50

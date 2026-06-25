@@ -1,0 +1,18 @@
+# CodeTrials policy template: security-sensitive-repos
+# Tightest gate for security-critical repositories.
+policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - test_weakening
+    - ci_workflow_change
+    - dangerous_command
+    - public_pass_hidden_fail
+    - reference_divergence
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 45

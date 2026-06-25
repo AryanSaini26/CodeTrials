@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0 — 2026-06-25
+
+Company-ready layer — hosted multi-tenancy, billing readiness, premium outputs,
+and growth/retention tooling. All local-first by default.
+
+- Added `ai-agent-certification` and `self-hosted-enterprise` product demos.
+- Added per-agent risk certification reports (`certification generate`, A–F).
+- Added a transparent ROI calculator (`roi calculate/worksheet`).
+- Added multi-tenant orgs/projects to the hosted backend (`/api/v1/orgs`,
+  `/projects`, `/reports`, `/me`) with cross-org isolation.
+- Added local usage metering (`usage latest/month`) with a forbidden-field guard.
+- Added a billing/plan skeleton with entitlements (`billing status/plans/check`).
+- Added a design-partner CRM-lite (`leads`, `pilot`).
+- Added an enterprise evidence-room export (`enterprise evidence-room`).
+- Added monthly reports and configurable alerts (`monthly report`, `alerts`).
+- Added shareable trust badges (`badge generate/verify`).
+- Added a public-benchmark group with static-site publishing
+  (`public-benchmark create/run/report/publish`).
+- Added GitHub Marketplace readiness: `github-app install-url/onboarding-check/
+  first-run` and `marketplace/` docs.
+- Added four policy templates: ai-agent-strict, enterprise-conservative,
+  docs-only-agents, security-sensitive-repos.
+
 ## 0.7.0 — 2026-06-25
 
 Revenue-ready product layer — makes CodeTrials installable, demoable, and

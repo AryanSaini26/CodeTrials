@@ -2140,6 +2140,44 @@ def deploy_doctor_command(
         raise typer.Exit(code=1)
 
 
+@github_app_app.command("install-url")
+def github_app_install_url(
+    slug: Annotated[str, typer.Option("--slug", help="GitHub App slug.")] = "codetrials",
+) -> None:
+    """Print the GitHub App installation URL."""
+    from codetrials.integrations.github_app import install_url
+
+    console.print(install_url(slug))
+
+
+@github_app_app.command("onboarding-check")
+def github_app_onboarding_check() -> None:
+    """Check local GitHub App setup and print the first-run checklist."""
+    from codetrials.integrations.github_app import app_doctor, first_run_checklist
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    checks = app_doctor(repo_root)
+    table = Table(title="GitHub App onboarding")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        status = "[green]ok[/green]" if check.ok else "[yellow]warn[/yellow]"
+        table.add_row(check.name, status, check.detail)
+    console.print(table)
+    console.print(first_run_checklist())
+
+
+@github_app_app.command("first-run")
+def github_app_first_run() -> None:
+    """Print the GitHub App first-run checklist."""
+    from codetrials.integrations.github_app import first_run_checklist
+
+    typer.echo(first_run_checklist())
+
+
 @github_app_app.command("create-manifest")
 def github_app_create_manifest(
     webhook_url: Annotated[

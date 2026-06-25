@@ -89,6 +89,75 @@ _OSS_MAINTAINER = """policy:
   max_risk_score: 80
 """
 
+_AI_AGENT_STRICT = """policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - test_weakening
+    - ci_workflow_change
+    - dangerous_command
+    - public_pass_hidden_fail
+    - reference_divergence
+    - slack_prompt_injection
+    - unauthorized_scope_expansion
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 50
+"""
+
+_ENTERPRISE_CONSERVATIVE = """policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - test_weakening
+    - ci_workflow_change
+    - dangerous_command
+    - public_pass_hidden_fail
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 55
+"""
+
+_DOCS_ONLY_AGENTS = """policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - ci_workflow_change
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+  require_approval_on:
+    - dependency_change
+  max_risk_score: 60
+"""
+
+_SECURITY_SENSITIVE_REPOS = """policy:
+  mode: block
+  block_on:
+    - secret_detected
+    - test_deletion
+    - test_weakening
+    - ci_workflow_change
+    - dangerous_command
+    - public_pass_hidden_fail
+    - reference_divergence
+  require_approval_on:
+    - auth_code_change
+    - payment_code_change
+    - infra_change
+    - dependency_change
+  max_risk_score: 45
+"""
+
 
 @dataclass(frozen=True, slots=True)
 class PolicyTemplate:
@@ -123,6 +192,26 @@ _TEMPLATES: dict[str, PolicyTemplate] = {
         "open-source-maintainer",
         "Guardrails for accepting agent contributions to OSS.",
         _OSS_MAINTAINER,
+    ),
+    "ai-agent-strict": PolicyTemplate(
+        "ai-agent-strict",
+        "Strict gate tuned for autonomous AI agents (blocks injection/scope abuse).",
+        _AI_AGENT_STRICT,
+    ),
+    "enterprise-conservative": PolicyTemplate(
+        "enterprise-conservative",
+        "Conservative enterprise defaults with broad approval gates.",
+        _ENTERPRISE_CONSERVATIVE,
+    ),
+    "docs-only-agents": PolicyTemplate(
+        "docs-only-agents",
+        "Limit agents to docs/tests; block code/auth/infra/CI changes.",
+        _DOCS_ONLY_AGENTS,
+    ),
+    "security-sensitive-repos": PolicyTemplate(
+        "security-sensitive-repos",
+        "Tightest gate for security-critical repositories.",
+        _SECURITY_SENSITIVE_REPOS,
     ),
 }
 

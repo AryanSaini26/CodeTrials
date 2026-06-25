@@ -36,6 +36,25 @@ def app_manifest(
     }
 
 
+def install_url(app_slug: str = "codetrials") -> str:
+    """Return the GitHub App installation URL for a given app slug."""
+    return f"https://github.com/apps/{app_slug}/installations/new"
+
+
+def first_run_checklist() -> str:
+    """Return the first-run onboarding checklist for a newly installed app."""
+    return (
+        "CodeTrials GitHub App — first run:\n"
+        "1. Install the app and select repositories.\n"
+        "2. Create a project (hosted or self-hosted).\n"
+        "3. Install a policy template (e.g. startup-standard).\n"
+        "4. Choose which agents to evaluate.\n"
+        "5. Open or sync a PR to trigger the first evaluation.\n"
+        "6. Review the PR comment and check status.\n"
+        "CodeTrials evaluates agent-generated PRs without uploading source by default.\n"
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class AppDoctorCheck:
     name: str
