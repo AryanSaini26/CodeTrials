@@ -14,6 +14,7 @@ from codetrials.analysis import (
     analyze_trust,
     compare_suite,
 )
+from codetrials.analytics import OrgMetrics
 from codetrials.config import ConfigError, load_suite
 from codetrials.cost import CostBucket, ROIEntry
 from codetrials.db import RunRepository
@@ -44,6 +45,7 @@ from codetrials.mining.seeds import TaskSeed
 from codetrials.oracle import run_mutation_testing
 from codetrials.orchestrator import RunOrchestrator
 from codetrials.packs import get_pack, pack_names, render_pack
+from codetrials.pilot import PilotWorkspace
 from codetrials.planner import PlannedRun, PlanningError, build_plan
 from codetrials.policy import (
     DEFAULT_POLICY_YAML,
@@ -2963,66 +2965,237 @@ def leads_update(
     console.print(f"Updated {lead.id} → {lead.status}.")
 
 
-@pilot_app.command("create")
-def pilot_create(
-    company: Annotated[str, typer.Argument(help="Company name.")],
-    plan: Annotated[str | None, typer.Option("--plan")] = None,
-    success_criteria: Annotated[str | None, typer.Option("--success-criteria")] = None,
-    next_step: Annotated[str | None, typer.Option("--next-step")] = None,
-) -> None:
-    """Create a pilot account."""
-    from codetrials.crm import CrmStore
+def _pilot_workspace(pilot_id: str) -> PilotWorkspace:
+    return PilotWorkspace(_repo_root(), pilot_id)
+
+
+def _pilot_metrics() -> OrgMetrics | None:
+    from codetrials.analytics import compute_org_metrics
 
     try:
-        pilot = CrmStore(_repo_root()).create_pilot(
-            company, plan=plan, success_criteria=success_criteria, next_step=next_step
-        )
-    except GitError as error:
+        return compute_org_metrics(_history_repository())
+    except GitError:
+        return None
+
+
+@pilot_app.command("create")
+def pilot_create(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id/slug, e.g. acme.")],
+    company: Annotated[str | None, typer.Option("--company", help="Display name.")] = None,
+) -> None:
+    """Create a pilot workspace under .codetrials/pilots/<id>/."""
+    from codetrials.crm import CrmStore
+
+    workspace = _pilot_workspace(pilot_id)
+    try:
+        record = workspace.create(company)
+        CrmStore(_repo_root()).create_pilot(record.company, next_step="intake")
+    except (ValueError, GitError) as error:
         error_console.print(f"[bold red]Cannot create pilot[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
-    console.print(f"Created pilot {pilot.id} for {pilot.company}.")
+    console.print(f"Created pilot [bold]{record.pilot_id}[/bold] for {record.company}.")
+    console.print(f"Workspace: {workspace.root}")
+    console.print("Next: edit intake.yaml, then `codetrials pilot intake "
+                  f"{record.pilot_id}`.")
+
+
+@pilot_app.command("intake")
+def pilot_intake(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+) -> None:
+    """Mark intake started and show the intake file to complete."""
+    workspace = _pilot_workspace(pilot_id)
+    try:
+        record = workspace.set_state("intake_started")
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot start intake[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Intake started for {record.company}.")
+    console.print(f"Complete: {workspace.root / 'intake.yaml'}")
+    console.print(f"Success criteria: {workspace.root / 'success-criteria.yaml'}")
+
+
+@pilot_app.command("configure")
+def pilot_configure(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    pricing: Annotated[str | None, typer.Option("--pricing", help="Pricing preset.")] = None,
+) -> None:
+    """Mark the pilot configured and optionally set a pricing preset."""
+    from codetrials.pilot import get_pricing_preset
+
+    workspace = _pilot_workspace(pilot_id)
+    try:
+        if pricing is not None:
+            get_pricing_preset(pricing)
+            workspace.set_pricing(pricing)
+        record = workspace.set_state("configured")
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot configure pilot[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Configured {record.company}"
+                  + (f" · pricing {pricing}" if pricing else "") + ".")
+
+
+@pilot_app.command("run")
+def pilot_run(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+) -> None:
+    """Run the pilot: ground a report in local results and mark it ready."""
+    from codetrials.pilot import build_pilot_report
+    from codetrials.pilot.report import render_pilot_markdown
+
+    workspace = _pilot_workspace(pilot_id)
+    try:
+        workspace.set_state("running")
+        record = workspace.set_state("report_ready")
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot run pilot[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_pilot_report(record, _pilot_metrics())
+    out = workspace.root / "reports" / "pilot-report.md"
+    out.write_text(render_pilot_markdown(report), encoding="utf-8")
+    console.print(f"Pilot {record.pilot_id} is report_ready.")
+    console.print(f"Report: {out}")
+
+
+@pilot_app.command("report")
+def pilot_report(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    out: Annotated[Path | None, typer.Option("--out", help="Output file or dir.")] = None,
+    fmt: Annotated[str, typer.Option("--format", help="html|markdown|zip.")] = "html",
+) -> None:
+    """Render a buyer-ready pilot report."""
+    import zipfile
+
+    from codetrials.pilot import build_pilot_report, render_pilot_html
+    from codetrials.pilot.report import render_pilot_markdown
+
+    workspace = _pilot_workspace(pilot_id)
+    try:
+        record = workspace.load()
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot report pilot[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_pilot_report(record, _pilot_metrics())
+    if fmt == "markdown":
+        target = out or workspace.root / "reports" / "pilot-report.md"
+        target.write_text(render_pilot_markdown(report), encoding="utf-8")
+    elif fmt == "zip":
+        target = out or workspace.root / "reports" / "pilot-report.zip"
+        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("pilot-report.html", render_pilot_html(report))
+            archive.writestr("pilot-report.md", render_pilot_markdown(report))
+    elif fmt == "html":
+        target = out or workspace.root / "reports" / "pilot-report.html"
+        target.write_text(render_pilot_html(report), encoding="utf-8")
+    else:
+        error_console.print(f"[bold red]Unknown format {fmt!r}[/bold red]")
+        raise typer.Exit(code=2)
+    console.print(f"Wrote {fmt} pilot report to {target}.")
 
 
 @pilot_app.command("status")
-def pilot_status() -> None:
-    """List pilot accounts."""
-    from codetrials.crm import CrmStore
+def pilot_status(
+    pilot_id: Annotated[str | None, typer.Argument(help="Pilot id, or omit for all.")] = None,
+) -> None:
+    """Show one pilot's lifecycle state, or list all pilots."""
+    from codetrials.pilot.workspace import list_pilots
 
     try:
-        pilots = CrmStore(_repo_root()).list_pilots()
-    except GitError as error:
-        error_console.print(f"[bold red]Cannot list pilots[/bold red]\n{error}")
+        if pilot_id is not None:
+            record = _pilot_workspace(pilot_id).load()
+            records = [record]
+        else:
+            records = list_pilots(_repo_root())
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot read pilots[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
-    if not pilots:
-        console.print("No pilots yet.")
+    if not records:
+        console.print("No pilots yet. Create one with `codetrials pilot create <id>`.")
         return
     table = Table(title="Pilots")
-    for column in ("ID", "Company", "Status", "Plan", "Next step"):
+    for column in ("ID", "Company", "State", "Pricing"):
         table.add_column(column)
-    for pilot in pilots:
+    for record in records:
         table.add_row(
-            pilot.id, pilot.company, pilot.status, pilot.plan or "—", pilot.next_step or "—"
+            record.pilot_id, record.company, record.state, record.pricing_preset or "-"
         )
     console.print(table)
 
 
-@pilot_app.command("report")
-def pilot_report() -> None:
-    """Summarize pilots and their next steps."""
-    from codetrials.crm import CrmStore
+@pilot_app.command("close")
+def pilot_close(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    outcome: Annotated[
+        str, typer.Option("--outcome", help="converted|lost|paused.")
+    ] = "converted",
+) -> None:
+    """Close a pilot with a terminal outcome."""
+    from codetrials.pilot.workspace import PilotState
 
+    if outcome not in ("converted", "lost", "paused"):
+        error_console.print("[bold red]--outcome must be converted, lost, or paused[/bold red]")
+        raise typer.Exit(code=2)
+    workspace = _pilot_workspace(pilot_id)
     try:
-        pilots = CrmStore(_repo_root()).list_pilots()
-    except GitError as error:
-        error_console.print(f"[bold red]Cannot report pilots[/bold red]\n{error}")
+        record = workspace.set_state(cast("PilotState", outcome))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot close pilot[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
-    active = [p for p in pilots if p.status == "active"]
-    console.print(f"[bold]Pilots: {len(pilots)} total, {len(active)} active[/bold]")
-    for pilot in pilots:
-        console.print(
-            f"• {pilot.company} ({pilot.status}) — next: {pilot.next_step or 'TBD'}"
-            + (f" · success: {pilot.success_criteria}" if pilot.success_criteria else "")
-        )
+    console.print(f"Pilot {record.pilot_id} closed: {record.state}.")
+
+
+def _write_pilot_document(pilot_id: str, kind: str, out: Path | None) -> None:
+    from codetrials.pilot import (
+        get_pricing_preset,
+        invoice_draft_markdown,
+        proposal_markdown,
+        renewal_plan_markdown,
+    )
+
+    workspace = _pilot_workspace(pilot_id)
+    try:
+        record = workspace.load()
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot load pilot[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    preset = get_pricing_preset(record.pricing_preset) if record.pricing_preset else None
+    if kind == "proposal":
+        text, default = proposal_markdown(record, preset), "proposal.md"
+    elif kind == "invoice":
+        text, default = invoice_draft_markdown(record, preset), "invoice-draft.md"
+    else:
+        text, default = renewal_plan_markdown(record, preset), "renewal.md"
+    target = out or workspace.root / default
+    target.write_text(text, encoding="utf-8")
+    console.print(f"Wrote {kind} to {target}.")
+
+
+@pilot_app.command("proposal")
+def pilot_proposal(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a pilot proposal from intake state."""
+    _write_pilot_document(pilot_id, "proposal", out)
+
+
+@pilot_app.command("invoice-draft")
+def pilot_invoice_draft(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an invoice draft (not a tax document)."""
+    _write_pilot_document(pilot_id, "invoice", out)
+
+
+@pilot_app.command("renewal-plan")
+def pilot_renewal_plan(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a renewal plan referencing pilot results."""
+    _write_pilot_document(pilot_id, "renewal", out)
 
 
 @billing_app.command("plans")
