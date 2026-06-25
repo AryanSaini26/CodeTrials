@@ -223,3 +223,48 @@ def test_runtime_proxy_cli_start_status_stop(
     assert stopped.exit_code == 0
     assert stopped_status.exit_code == 0
     assert "stopped" in stopped_status.stdout
+
+
+def test_intent_and_runtime_budget_cli(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+    intent_file = root / "intent.json"
+
+    created_intent = runner.invoke(
+        app,
+        [
+            "intent",
+            "create",
+            "--raw",
+            "Fix auth token expiry without changing CI or dependencies",
+            "--repo",
+            str(root),
+            "--out",
+            str(intent_file),
+        ],
+    )
+    explained = runner.invoke(app, ["intent", "explain", str(intent_file)])
+    created_session = runner.invoke(
+        app,
+        [
+            "runtime",
+            "session",
+            "create",
+            "--agent",
+            "codex",
+            "--intent-file",
+            str(intent_file),
+        ],
+    )
+    assert created_intent.exit_code == 0
+    assert explained.exit_code == 0
+    assert "auth" in explained.stdout
+    assert "ci" in explained.stdout
+    assert created_session.exit_code == 0
+
+    session_id = created_session.stdout.strip().split()[-1]
+    budget = runner.invoke(app, ["runtime", "budget", "explain", session_id])
+    assert budget.exit_code == 0
+    assert "Budget is within limits" in budget.stdout

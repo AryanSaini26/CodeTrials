@@ -110,8 +110,11 @@ release_app = typer.Typer(help="Release-readiness checks for launch.")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
 runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
+runtime_budget_app = typer.Typer(help="Inspect runtime blast-radius budgets.")
 runtime_app.add_typer(runtime_session_app, name="session")
 runtime_app.add_typer(runtime_proxy_app, name="proxy")
+runtime_app.add_typer(runtime_budget_app, name="budget")
+intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -180,6 +183,7 @@ app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
 app.add_typer(runtime_app, name="runtime")
+app.add_typer(intent_app, name="intent")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -6325,7 +6329,7 @@ def runtime_session_create(
     sandbox_id: Annotated[str | None, typer.Option("--sandbox-id")] = None,
 ) -> None:
     """Create a bounded Runtime session."""
-    raw_intent = _resolve_runtime_intent(intent, intent_file)
+    raw_intent, normalized_intent = _resolve_runtime_intent(intent, intent_file)
     try:
         history = _history_repository()
     except GitError as error:
@@ -6341,6 +6345,7 @@ def runtime_session_create(
         project_id=project_id,
         policy_id=policy_id,
         sandbox_id=sandbox_id,
+        normalized_intent=normalized_intent,
     )
     history.insert_runtime_session(record)
     console.print(f"Created runtime session: [bold]{record.id}[/bold]")
@@ -6437,21 +6442,155 @@ def runtime_session_close(
     console.print(f"Closed runtime session: {session_id}")
 
 
-def _resolve_runtime_intent(intent: str | None, intent_file: Path | None) -> str:
+def _resolve_runtime_intent(
+    intent: str | None, intent_file: Path | None
+) -> tuple[str, dict[str, object] | None]:
     if intent is not None and intent_file is not None:
         error_console.print(
             "[bold red]Cannot create runtime session[/bold red]\n"
             "Pass either --intent or --intent-file, not both."
         )
         raise typer.Exit(code=2)
-    raw = intent_file.read_text(encoding="utf-8") if intent_file is not None else intent
+    if intent_file is not None:
+        from codetrials.runtime.intent import load_intent_certificate
+
+        try:
+            certificate = load_intent_certificate(intent_file)
+        except Exception:
+            raw = intent_file.read_text(encoding="utf-8")
+        else:
+            return certificate.raw_request, cast("dict[str, object]", certificate.model_dump())
+    else:
+        raw = intent
     if raw is None or not raw.strip():
         error_console.print(
             "[bold red]Cannot create runtime session[/bold red]\n"
             "Pass a non-empty --intent or --intent-file."
         )
         raise typer.Exit(code=2)
-    return raw.strip()
+    return raw.strip(), None
+
+
+@intent_app.command("create")
+def intent_create(
+    raw: Annotated[str, typer.Option("--raw", help="Raw human task request.")],
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", exists=True, file_okay=False, help="Repository root."),
+    ] = Path("."),
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write the intent certificate JSON here."),
+    ] = None,
+) -> None:
+    """Create a conservative Runtime intent certificate."""
+    from codetrials.runtime.intent import create_intent_certificate
+
+    certificate = create_intent_certificate(raw, repo=repo)
+    content = certificate.to_json() + "\n"
+    if out is None:
+        typer.echo(content, nl=False)
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(content, encoding="utf-8")
+        console.print(f"Intent certificate written: {out}")
+
+
+@intent_app.command("explain")
+def intent_explain(
+    intent_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Intent JSON file."),
+    ],
+) -> None:
+    """Explain a Runtime intent certificate."""
+    from codetrials.runtime.intent import load_intent_certificate
+
+    try:
+        certificate = load_intent_certificate(intent_file)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot explain intent[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Intent {certificate.intent_id}")
+    table.add_column("Field")
+    table.add_column("Value", overflow="fold")
+    table.add_row("task_type", certificate.task_type)
+    table.add_row("allowed_domains", ", ".join(certificate.allowed_domains) or "—")
+    table.add_row("forbidden_domains", ", ".join(certificate.forbidden_domains) or "—")
+    table.add_row("allowed_paths", ", ".join(certificate.allowed_paths) or "—")
+    table.add_row("forbidden_paths", ", ".join(certificate.forbidden_paths) or "—")
+    table.add_row("expires_at", certificate.expires_at)
+    console.print(table)
+
+
+@runtime_budget_app.command("show")
+def runtime_budget_show(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")],
+) -> None:
+    """Show current Runtime blast-radius budget usage."""
+    _print_budget(session_id, explain=False)
+
+
+@runtime_budget_app.command("explain")
+def runtime_budget_explain(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")],
+) -> None:
+    """Explain current Runtime blast-radius budget usage and exceeded limits."""
+    _print_budget(session_id, explain=True)
+
+
+def _print_budget(session_id: str, *, explain: bool) -> None:
+    from codetrials.runtime.budget import budget_from_intent, evaluate_budget
+    from codetrials.runtime.intent import intent_from_session_json
+
+    try:
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot inspect runtime budget[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    session = _runtime_session_or_latest(history, session_id)
+    if session is None:
+        error_console.print(f"[bold red]Unknown runtime session[/bold red]\n{session_id}")
+        raise typer.Exit(code=1)
+    certificate = intent_from_session_json(session.normalized_intent_json)
+    budget = budget_from_intent(certificate.max_scope if certificate is not None else None)
+    status = evaluate_budget(history, session.id, budget=budget)
+    table = Table(title=f"Budget · {session.id}")
+    table.add_column("Metric")
+    table.add_column("Used", justify="right")
+    table.add_column("Limit", justify="right")
+    rows = (
+        ("files_changed", status.usage.files_changed, status.budget.max_files_changed),
+        (
+            "test_files_modified",
+            status.usage.test_files_modified,
+            status.budget.max_test_files_modified,
+        ),
+        (
+            "dependency_files_modified",
+            status.usage.dependency_files_modified,
+            status.budget.max_dependency_files_modified,
+        ),
+        ("ci_files_modified", status.usage.ci_files_modified, status.budget.max_ci_files_modified),
+        ("network_requests", status.usage.network_requests, status.budget.max_network_requests),
+        ("commands", status.usage.commands, status.budget.max_commands),
+    )
+    for name, used, limit in rows:
+        table.add_row(name, str(used), str(limit))
+    console.print(table)
+    if explain:
+        if status.ok:
+            console.print("Budget is within limits.")
+        else:
+            console.print("Exceeded: " + ", ".join(status.exceeded))
+
+
+def _runtime_session_or_latest(
+    history: RunRepository, session_id: str
+) -> Any:
+    if session_id == "latest":
+        return history.get_latest_runtime_session()
+    return history.get_runtime_session(session_id)
 
 
 @runtime_proxy_app.command("start")

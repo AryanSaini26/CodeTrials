@@ -34,6 +34,17 @@ REASONS: dict[str, Reason] = {
     "runtime.unknown.review": Reason(
         "runtime.unknown.review", "Unknown action type requires human review.", "require_approval"
     ),
+    "runtime.intent.forbidden": Reason(
+        "runtime.intent.forbidden",
+        "Action targets a domain forbidden by the session intent.",
+        "block",
+    ),
+    "runtime.intent.out_of_scope": Reason(
+        "runtime.intent.out_of_scope", "Action is outside the session intent scope.", "block"
+    ),
+    "runtime.budget.exceeded": Reason(
+        "runtime.budget.exceeded", "Action would exceed the session blast-radius budget.", "block"
+    ),
 }
 
 

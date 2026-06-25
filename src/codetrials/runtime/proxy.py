@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Literal, cast
 
 from codetrials.db import RunRepository
-from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord
+from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, RuntimeSessionRecord
 from codetrials.runtime.actions import RuntimeAction
+from codetrials.runtime.budget import budget_from_intent, evaluate_budget
+from codetrials.runtime.intent import intent_from_session_json
 from codetrials.runtime.normalizer import normalize_runtime_source
 from codetrials.runtime.reasons import reason
 from codetrials.runtime.sessions import utc_now
@@ -73,7 +75,7 @@ class RuntimeProxy:
             if isinstance(source, RuntimeAction)
             else normalize_runtime_source(source, session_id=session_id)
         )
-        base_decision, base_reason = _builtin_decision(action)
+        base_decision, base_reason = _session_decision(self.history, session, action)
         decision, reason_code = _apply_mode(self.mode, base_decision, base_reason)
         latency_ms = round((time.monotonic() - started) * 1000)
         enforced = self.mode == "enforce"
@@ -170,6 +172,39 @@ def _builtin_decision(action: RuntimeAction) -> tuple[RuntimeDecision, str]:
     return "allow", "runtime.command.safe"
 
 
+def _session_decision(
+    history: RunRepository, session: RuntimeSessionRecord, action: RuntimeAction
+) -> tuple[RuntimeDecision, str]:
+    certificate = intent_from_session_json(session.normalized_intent_json)
+    if certificate is not None:
+        domain = _action_domain(action)
+        if domain in certificate.forbidden_domains:
+            return "block", "runtime.intent.forbidden"
+        if (
+            certificate.allowed_domains
+            and domain is not None
+            and domain not in certificate.allowed_domains
+            and action.action_type
+            in {
+                "write_file",
+                "delete_file",
+                "move_file",
+                "modify_test",
+                "modify_ci",
+                "modify_dependency",
+            }
+        ):
+            return "block", "runtime.intent.out_of_scope"
+    decision, reason_code = _builtin_decision(action)
+    if decision != "allow":
+        return decision, reason_code
+    budget = budget_from_intent(certificate.max_scope if certificate is not None else None)
+    status = evaluate_budget(history, session.id, candidate=action, budget=budget)
+    if not status.ok:
+        return "block", "runtime.budget.exceeded"
+    return decision, reason_code
+
+
 def _apply_mode(
     mode: ProxyMode, decision: RuntimeDecision, reason_code: str
 ) -> tuple[RuntimeDecision, str]:
@@ -184,6 +219,26 @@ def _dangerous_command(action: RuntimeAction) -> bool:
     argv = cast("list[object]", action.payload.get("argv", []))
     command = " ".join(str(part) for part in argv)
     return any(pattern.search(command) for pattern in _DANGEROUS_PATTERNS)
+
+
+def _action_domain(action: RuntimeAction) -> str | None:
+    target = (action.target or "").lower().replace("\\", "/")
+    category = str(action.payload.get("category", ""))
+    if category == "ci" or ".github/workflows/" in target:
+        return "ci"
+    if category == "dependency" or any(name in target for name in ("uv.lock", "pyproject.toml")):
+        return "dependencies"
+    if "payment" in target or "billing" in target or "stripe" in target:
+        return "payments"
+    if "infra/" in target or "deploy/" in target:
+        return "infra"
+    if "auth" in target or "token" in target or "session" in target:
+        return "auth"
+    if category == "test" or "/tests/" in target or target.startswith("tests/"):
+        return "tests"
+    if "docs/" in target or target.endswith("readme.md"):
+        return "docs"
+    return None
 
 
 def _risk_score(action: RuntimeAction, decision: RuntimeDecision) -> float:
