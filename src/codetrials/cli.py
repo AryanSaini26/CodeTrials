@@ -112,6 +112,7 @@ pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 monthly_app = typer.Typer(help="Recurring monthly trust/risk report.")
 alerts_app = typer.Typer(help="Configure drift/security/cost alerts.")
+badge_app = typer.Typer(help="Generate and verify shareable trust badges.")
 deploy_app = typer.Typer(help="Scaffold and check self-hosted deployments.")
 partner_app = typer.Typer(help="Private/concierge benchmark workflow.")
 attack_app = typer.Typer(help="Adversarial prompt-injection / tool-poisoning testing.")
@@ -160,6 +161,7 @@ app.add_typer(pilot_app, name="pilot")
 app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(monthly_app, name="monthly")
 app.add_typer(alerts_app, name="alerts")
+app.add_typer(badge_app, name="badge")
 app.add_typer(deploy_app, name="deploy")
 app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
@@ -2615,6 +2617,57 @@ def review_run(
     for flag in verdict.flags:
         console.print(f"[yellow]⚠ {flag}[/yellow]")
     console.print("[dim]Advisory only — does not change pass/fail.[/dim]")
+
+
+@badge_app.command("generate")
+def badge_generate(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path | None, typer.Option("--out", help="Write the SVG badge here."),
+    ] = None,
+) -> None:
+    """Generate a shareable trust badge for a suite run."""
+    from codetrials.badge import build_badge
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        badge = build_badge(history, suite.id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate badge[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("Markdown:")
+    console.print(badge.markdown)
+    console.print(f"Verification token: {badge.token}")
+    if out is not None:
+        out.resolve().write_text(badge.svg(), encoding="utf-8")
+        console.print(f"Wrote SVG badge: {out.resolve()}")
+
+
+@badge_app.command("verify")
+def badge_verify(
+    report_id: Annotated[str, typer.Argument(help="Suite run ID.")],
+    token: Annotated[str, typer.Option("--token", help="Badge verification token.")],
+) -> None:
+    """Verify a badge token against a suite run."""
+    from codetrials.badge import verify_badge
+
+    try:
+        ok = verify_badge(_history_repository(), report_id, token)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify badge[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if ok:
+        console.print("[green]Badge verified.[/green]")
+    else:
+        console.print("[red]Badge does not match.[/red]")
+        raise typer.Exit(code=1)
 
 
 @monthly_app.command("report")
