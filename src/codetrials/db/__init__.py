@@ -7,6 +7,7 @@ from codetrials.db.models import (
     RuntimeActionRecord,
     RuntimeDecisionRecord,
     RuntimeSessionRecord,
+    RuntimeStagedActionRecord,
     RuntimeTimelineEntry,
     SuiteRunRecord,
 )
@@ -19,6 +20,7 @@ __all__ = [
     "RuntimeActionRecord",
     "RuntimeDecisionRecord",
     "RuntimeSessionRecord",
+    "RuntimeStagedActionRecord",
     "RuntimeTimelineEntry",
     "SuiteRunRecord",
     "connect_database",

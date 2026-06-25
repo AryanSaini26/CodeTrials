@@ -7,6 +7,7 @@ from codetrials.dashboard import create_dashboard
 from codetrials.db import RunRepository
 from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
 from codetrials.runtime import create_runtime_session_record, utc_now
+from codetrials.runtime.staging import stage_file_write
 from codetrials.trace import TraceRecorder
 
 
@@ -214,6 +215,12 @@ def test_runtime_session_dashboard_page(tmp_path: Path) -> None:
             created_at=utc_now(),
         )
     )
+    stage_file_write(
+        history,
+        session_id=session.id,
+        file_path="src/auth/session.py",
+        content="print('<script>alert(1)</script>')\n",
+    )
 
     client = TestClient(create_dashboard(tmp_path))
     index = client.get("/")
@@ -226,8 +233,10 @@ def test_runtime_session_dashboard_page(tmp_path: Path) -> None:
     assert session.id in sessions.text
     assert detail.status_code == 200
     assert "Runtime action timeline" in detail.text
+    assert "Staged actions" in detail.text
     assert "write_file" in detail.text
     assert "runtime.intent.in_scope" in detail.text
+    assert "src/auth/session.py" in detail.text
     assert "<script>alert(1)</script>" not in detail.text
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in detail.text
 

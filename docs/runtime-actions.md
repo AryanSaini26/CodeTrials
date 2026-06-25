@@ -57,3 +57,21 @@ proxy:
 codetrials runtime policy validate runtime-policy.yaml
 codetrials runtime proxy start --mode enforce --policy runtime-policy.yaml
 ```
+
+## Staged actions
+
+Risky file changes can be held as staged Runtime actions instead of being applied
+immediately:
+
+```bash
+codetrials stage file-write latest src/auth/session.py --content-file proposed.py
+codetrials stage list latest
+codetrials stage show STAGED_ACTION_ID
+codetrials stage approve STAGED_ACTION_ID
+codetrials stage commit latest
+codetrials stage rollback latest
+```
+
+Staged actions store the proposed text, original text, status transitions, and a
+unified diff. The dashboard runtime session page shows the staged diff, with
+Jinja autoescaping intact.

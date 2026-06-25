@@ -5,6 +5,7 @@ from pathlib import Path
 from codetrials.db import RunRepository, connect_database, initialize_database
 from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
 from codetrials.runtime import create_runtime_session_record, utc_now
+from codetrials.runtime.staging import stage_file_write
 
 
 def _suite_record(root: Path) -> SuiteRunRecord:
@@ -44,7 +45,7 @@ def test_initializes_schema_idempotently(tmp_path: Path) -> None:
         }
         version = connection.execute("PRAGMA user_version").fetchone()[0]
 
-    assert version == 3
+    assert version == 4
     assert {
         "suite_runs",
         "agent_runs",
@@ -55,6 +56,7 @@ def test_initializes_schema_idempotently(tmp_path: Path) -> None:
         "runtime_sessions",
         "runtime_actions",
         "runtime_decisions",
+        "runtime_staged_actions",
     } <= tables
 
 
@@ -89,7 +91,7 @@ def test_migrates_v1_database_with_empty_task_tags(tmp_path: Path) -> None:
             row[1]: row[4]
             for row in connection.execute("PRAGMA table_info(agent_runs)").fetchall()
         }
-    assert version == 3
+    assert version == 4
     assert columns["task_tags_json"] == "'[]'"
 
 
@@ -136,3 +138,28 @@ def test_persists_runtime_sessions_actions_and_decisions(tmp_path: Path) -> None
     assert closed is not None
     assert closed.status == "closed"
     assert closed.closed_at is not None
+
+
+def test_persists_runtime_staged_actions(tmp_path: Path) -> None:
+    repository = RunRepository(tmp_path)
+    session = create_runtime_session_record(
+        agent_name="codex",
+        raw_intent="Fix docs",
+        repo_id="repo",
+    )
+    repository.insert_runtime_session(session)
+
+    record = stage_file_write(
+        repository,
+        session_id=session.id,
+        file_path="README.md",
+        content="hello\n",
+    )
+
+    assert repository.get_runtime_staged_action(record.id) == record
+    assert repository.list_runtime_staged_actions(session.id) == (record,)
+    assert repository.update_runtime_staged_action_status(record.id, "approved") == 1
+    approved = repository.get_runtime_staged_action(record.id)
+    assert approved is not None
+    assert approved.status == "approved"
+    assert approved.resolved_at is not None

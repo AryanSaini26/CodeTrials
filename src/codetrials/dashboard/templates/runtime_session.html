@@ -12,4 +12,8 @@
 <section id="runtime-timeline"><h2>Runtime action timeline</h2>
 <table><thead><tr><th>#</th><th>Action</th><th>Status</th><th>Risk</th><th>Decisions</th></tr></thead><tbody>
 {% for entry in timeline %}<tr><td>{{ entry.action.sequence_number }}</td><td><code>{{ entry.action.action_type }}</code></td><td>{{ entry.action.status }}</td><td>{{ "%.2f"|format(entry.action.risk_score) }}</td><td>{% for decision in entry.decisions %}<code>{{ decision.decision }}</code> · {{ decision.reason_code }}{% if decision.explanation %}: {{ decision.explanation }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td></tr>{% else %}<tr><td colspan="5">No actions recorded yet.</td></tr>{% endfor %}
+</tbody></table></section>
+<section id="staged-actions"><h2>Staged actions</h2>
+<table><thead><tr><th>ID</th><th>Type</th><th>Path</th><th>Status</th><th>Diff</th></tr></thead><tbody>
+{% for action in staged_actions %}<tr><td><code>{{ action.id }}</code></td><td><code>{{ action.action_type }}</code></td><td><code>{{ action.file_path }}</code></td><td>{{ action.status }}</td><td><pre>{{ action.diff_text }}</pre></td></tr>{% else %}<tr><td colspan="5">No staged actions.</td></tr>{% endfor %}
 </tbody></table></section>{% endblock %}

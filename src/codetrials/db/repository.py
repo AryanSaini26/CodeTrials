@@ -17,6 +17,7 @@ from codetrials.db.models import (
     RuntimeActionRecord,
     RuntimeDecisionRecord,
     RuntimeSessionRecord,
+    RuntimeStagedActionRecord,
     RuntimeTimelineEntry,
     SuiteRunRecord,
 )
@@ -329,6 +330,52 @@ class RunRepository:
             for row in action_rows
         )
 
+    def insert_runtime_staged_action(self, record: RuntimeStagedActionRecord) -> None:
+        values = asdict(record)
+        values["original_existed"] = int(record.original_existed)
+        columns = ", ".join(values)
+        placeholders = ", ".join("?" for _ in values)
+        with self.connect() as connection:
+            connection.execute(
+                f"INSERT INTO runtime_staged_actions ({columns}) VALUES ({placeholders})",
+                tuple(values.values()),
+            )
+
+    def get_runtime_staged_action(
+        self, staged_action_id: str
+    ) -> RuntimeStagedActionRecord | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM runtime_staged_actions WHERE id = ?",
+                (staged_action_id,),
+            ).fetchone()
+        return None if row is None else runtime_staged_action_record_from_row(row)
+
+    def list_runtime_staged_actions(
+        self, session_id: str, *, include_resolved: bool = True
+    ) -> tuple[RuntimeStagedActionRecord, ...]:
+        where = "session_id = ?"
+        params: tuple[object, ...] = (session_id,)
+        if not include_resolved:
+            where += " AND status IN ('proposed', 'staged', 'approved')"
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM runtime_staged_actions WHERE "
+                f"{where} ORDER BY created_at ASC, id ASC",
+                params,
+            ).fetchall()
+        return tuple(runtime_staged_action_record_from_row(row) for row in rows)
+
+    def update_runtime_staged_action_status(
+        self, staged_action_id: str, status: str
+    ) -> int:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE runtime_staged_actions SET status = ?, resolved_at = ? WHERE id = ?",
+                (status, datetime.now(UTC).isoformat(), staged_action_id),
+            )
+            return cursor.rowcount
+
 
 def _suite_record(row: sqlite3.Row | None) -> SuiteRunRecord | None:
     return None if row is None else _suite_record_required(row)
@@ -357,3 +404,9 @@ def runtime_action_record_from_row(row: sqlite3.Row) -> RuntimeActionRecord:
 
 def runtime_decision_record_from_row(row: sqlite3.Row) -> RuntimeDecisionRecord:
     return RuntimeDecisionRecord(**dict(row))
+
+
+def runtime_staged_action_record_from_row(row: sqlite3.Row) -> RuntimeStagedActionRecord:
+    values: dict[str, Any] = dict(row)
+    values["original_existed"] = bool(values["original_existed"])
+    return RuntimeStagedActionRecord(**values)

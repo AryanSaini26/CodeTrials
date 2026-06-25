@@ -189,6 +189,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             context={
                 "session": session,
                 "timeline": history.list_runtime_actions(session.id),
+                "staged_actions": history.list_runtime_staged_actions(session.id),
             },
         )
 

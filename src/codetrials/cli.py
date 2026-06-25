@@ -117,6 +117,7 @@ runtime_app.add_typer(runtime_proxy_app, name="proxy")
 runtime_app.add_typer(runtime_budget_app, name="budget")
 runtime_app.add_typer(runtime_policy_app, name="policy")
 intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
+stage_app = typer.Typer(help="Inspect and resolve Runtime staged actions.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -186,6 +187,7 @@ app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
 app.add_typer(runtime_app, name="runtime")
 app.add_typer(intent_app, name="intent")
+app.add_typer(stage_app, name="stage")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -6593,6 +6595,181 @@ def _runtime_session_or_latest(
     if session_id == "latest":
         return history.get_latest_runtime_session()
     return history.get_runtime_session(session_id)
+
+
+@stage_app.command("file-write")
+def stage_file_write_command(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")],
+    file_path: Annotated[str, typer.Argument(help="Repository-relative file path.")],
+    content: Annotated[
+        str | None,
+        typer.Option("--content", help="Text content to stage."),
+    ] = None,
+    content_file: Annotated[
+        Path | None,
+        typer.Option("--content-file", exists=True, dir_okay=False, readable=True),
+    ] = None,
+) -> None:
+    """Stage a file write without applying it."""
+    from codetrials.runtime.staging import stage_file_write
+
+    text = _stage_content(content, content_file)
+    history = _stage_history()
+    session = _runtime_session_or_latest(history, session_id)
+    if session is None:
+        error_console.print(
+            f"[bold red]Cannot stage action[/bold red]\nUnknown session: {session_id}"
+        )
+        raise typer.Exit(code=1)
+    try:
+        record = stage_file_write(
+            history, session_id=session.id, file_path=file_path, content=text
+        )
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot stage action[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Staged file write: {record.id}")
+
+
+@stage_app.command("file-delete")
+def stage_file_delete_command(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")],
+    file_path: Annotated[str, typer.Argument(help="Repository-relative file path.")],
+) -> None:
+    """Stage a file deletion without applying it."""
+    from codetrials.runtime.staging import stage_file_delete
+
+    history = _stage_history()
+    session = _runtime_session_or_latest(history, session_id)
+    if session is None:
+        error_console.print(
+            f"[bold red]Cannot stage action[/bold red]\nUnknown session: {session_id}"
+        )
+        raise typer.Exit(code=1)
+    try:
+        record = stage_file_delete(history, session_id=session.id, file_path=file_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot stage action[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Staged file delete: {record.id}")
+
+
+@stage_app.command("list")
+def stage_list(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")],
+) -> None:
+    """List staged actions for a session."""
+    history = _stage_history()
+    session = _runtime_session_or_latest(history, session_id)
+    if session is None:
+        error_console.print(f"[bold red]Unknown runtime session[/bold red]\n{session_id}")
+        raise typer.Exit(code=1)
+    records = history.list_runtime_staged_actions(session.id)
+    table = Table(title=f"Staged actions · {session.id}")
+    for column in ("ID", "Type", "Path", "Status"):
+        table.add_column(column, overflow="fold")
+    for record in records:
+        table.add_row(record.id, record.action_type, record.file_path, record.status)
+    console.print(table)
+    if records:
+        console.print("Stage IDs: " + ", ".join(record.id for record in records))
+
+
+@stage_app.command("show")
+def stage_show(
+    staged_action_id: Annotated[str, typer.Argument(help="Staged action ID.")],
+) -> None:
+    """Show a staged action and its proposed diff."""
+    history = _stage_history()
+    record = history.get_runtime_staged_action(staged_action_id)
+    if record is None:
+        error_console.print(f"[bold red]Unknown staged action[/bold red]\n{staged_action_id}")
+        raise typer.Exit(code=1)
+    console.print(f"[bold]{record.id}[/bold] · {record.status} · {record.action_type}")
+    console.print(f"Path: {record.file_path}")
+    console.print(record.diff_text or "(no textual diff)")
+
+
+@stage_app.command("approve")
+def stage_approve(staged_action_id: Annotated[str, typer.Argument()]) -> None:
+    """Approve a staged action for commit."""
+    _resolve_stage_action(staged_action_id, "approve")
+
+
+@stage_app.command("reject")
+def stage_reject(staged_action_id: Annotated[str, typer.Argument()]) -> None:
+    """Reject a staged action."""
+    _resolve_stage_action(staged_action_id, "reject")
+
+
+@stage_app.command("commit")
+def stage_commit(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")]
+) -> None:
+    """Apply approved staged actions for a session."""
+    from codetrials.runtime.staging import commit_session_staged_actions
+
+    history = _stage_history()
+    session = _runtime_session_or_latest(history, session_id)
+    if session is None:
+        error_console.print(f"[bold red]Unknown runtime session[/bold red]\n{session_id}")
+        raise typer.Exit(code=1)
+    result = commit_session_staged_actions(history, session.id)
+    console.print(f"Committed {result.committed} staged action(s).")
+
+
+@stage_app.command("rollback")
+def stage_rollback(
+    session_id: Annotated[str, typer.Argument(help="Runtime session ID or latest.")]
+) -> None:
+    """Rollback committed staged actions for a session."""
+    from codetrials.runtime.staging import rollback_session_staged_actions
+
+    history = _stage_history()
+    session = _runtime_session_or_latest(history, session_id)
+    if session is None:
+        error_console.print(f"[bold red]Unknown runtime session[/bold red]\n{session_id}")
+        raise typer.Exit(code=1)
+    result = rollback_session_staged_actions(history, session.id)
+    console.print(f"Rolled back {result.rolled_back} staged action(s).")
+
+
+def _stage_content(content: str | None, content_file: Path | None) -> str:
+    if content is not None and content_file is not None:
+        error_console.print("[bold red]Cannot stage action[/bold red]\nPass one content source.")
+        raise typer.Exit(code=2)
+    if content_file is not None:
+        return content_file.read_text(encoding="utf-8")
+    if content is not None:
+        return content
+    error_console.print(
+        "[bold red]Cannot stage action[/bold red]\nPass --content or --content-file."
+    )
+    raise typer.Exit(code=2)
+
+
+def _stage_history() -> RunRepository:
+    try:
+        return _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot inspect staged actions[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _resolve_stage_action(staged_action_id: str, action: str) -> None:
+    from codetrials.runtime.staging import approve_staged_action, reject_staged_action
+
+    history = _stage_history()
+    try:
+        record = (
+            approve_staged_action(history, staged_action_id)
+            if action == "approve"
+            else reject_staged_action(history, staged_action_id)
+        )
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot {action} staged action[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"{action.title()}d staged action: {record.id}")
 
 
 @runtime_policy_app.command("validate")

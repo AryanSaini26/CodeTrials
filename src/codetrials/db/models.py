@@ -105,3 +105,18 @@ class RuntimeDecisionRecord:
 class RuntimeTimelineEntry:
     action: RuntimeActionRecord
     decisions: tuple[RuntimeDecisionRecord, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeStagedActionRecord:
+    id: str
+    session_id: str
+    action_type: str
+    file_path: str
+    status: str
+    proposed_content: str | None
+    original_content: str | None
+    original_existed: bool
+    diff_text: str
+    created_at: str
+    resolved_at: str | None

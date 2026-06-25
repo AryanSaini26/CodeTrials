@@ -295,3 +295,55 @@ def test_runtime_policy_validate_cli(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert status.exit_code == 0
     assert "Policy:" in status.stdout
     assert ".yaml" in status.stdout
+
+
+def test_stage_cli_write_approve_commit_and_rollback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+    target = root / "README.md"
+    target.write_text("before\n", encoding="utf-8")
+    created_session = runner.invoke(
+        app,
+        [
+            "runtime",
+            "session",
+            "create",
+            "--agent",
+            "codex",
+            "--intent",
+            "Fix docs",
+        ],
+    )
+    assert created_session.exit_code == 0
+    session_id = created_session.stdout.strip().split()[-1]
+
+    staged = runner.invoke(
+        app,
+        [
+            "stage",
+            "file-write",
+            session_id,
+            "README.md",
+            "--content",
+            "after\n",
+        ],
+    )
+    assert staged.exit_code == 0
+    stage_id = staged.stdout.strip().split()[-1]
+    listed = runner.invoke(app, ["stage", "list", session_id])
+    shown = runner.invoke(app, ["stage", "show", stage_id])
+    approved = runner.invoke(app, ["stage", "approve", stage_id])
+    committed = runner.invoke(app, ["stage", "commit", session_id])
+    rolled_back = runner.invoke(app, ["stage", "rollback", session_id])
+
+    assert listed.exit_code == 0
+    assert stage_id in listed.stdout
+    assert shown.exit_code == 0
+    assert "+after" in shown.stdout
+    assert approved.exit_code == 0
+    assert committed.exit_code == 0
+    assert "Committed 1" in committed.stdout
+    assert rolled_back.exit_code == 0
+    assert target.read_text(encoding="utf-8") == "before\n"

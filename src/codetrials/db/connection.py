@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-_SCHEMA_VERSION = 3
+_SCHEMA_VERSION = 4
 #: Public alias of the current history database schema version.
 SCHEMA_VERSION = _SCHEMA_VERSION
 
@@ -136,6 +136,24 @@ CREATE INDEX IF NOT EXISTS idx_runtime_actions_session
 CREATE INDEX IF NOT EXISTS idx_runtime_decisions_action ON runtime_decisions(action_id);
 """
 
+_RUNTIME_STAGING_SCHEMA = """
+CREATE TABLE IF NOT EXISTS runtime_staged_actions (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES runtime_sessions(id) ON DELETE CASCADE,
+  action_type TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  status TEXT NOT NULL,
+  proposed_content TEXT,
+  original_content TEXT,
+  original_existed INTEGER NOT NULL DEFAULT 0,
+  diff_text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_runtime_staged_session
+  ON runtime_staged_actions(session_id, status, created_at);
+"""
+
 
 def initialize_database(repo_root: Path) -> Path:
     """Create or upgrade the repository-local database idempotently."""
@@ -150,6 +168,7 @@ def initialize_database(repo_root: Path) -> Path:
         if version < 1:
             connection.executescript(_SCHEMA)
             connection.executescript(_RUNTIME_SCHEMA)
+            connection.executescript(_RUNTIME_STAGING_SCHEMA)
             version = _SCHEMA_VERSION
         if version < 2:
             connection.execute(
@@ -159,6 +178,9 @@ def initialize_database(repo_root: Path) -> Path:
         if version < 3:
             connection.executescript(_RUNTIME_SCHEMA)
             version = 3
+        if version < 4:
+            connection.executescript(_RUNTIME_STAGING_SCHEMA)
+            version = 4
         connection.execute(f"PRAGMA user_version = {version}")
         connection.commit()
     return database_path
