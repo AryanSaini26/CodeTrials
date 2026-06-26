@@ -204,6 +204,12 @@ app.add_typer(probes_app, name="probes")
 app.add_typer(graph_app, name="graph")
 app.add_typer(risk_app, name="risk")
 app.add_typer(simulation_app, name="simulation")
+control_plane_app = typer.Typer(help="Org-wide AI-agent discovery and governance.")
+agents_app = typer.Typer(help="Org-wide agent inventory.")
+agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
+agents_app.add_typer(agents_inventory_app, name="inventory")
+app.add_typer(control_plane_app, name="control-plane")
+app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -7746,3 +7752,171 @@ def simulation_compare(
         f"Candidate newly blocks {comparison.newly_blocked} and newly allows "
         f"{comparison.newly_allowed} action(s)."
     )
+
+
+# --- Enterprise Control Plane: discovery & inventory ---------------------
+
+
+@control_plane_app.command("discover")
+def control_plane_discover(
+    github_org: Annotated[str | None, typer.Option("--github-org")] = None,
+    github_repo: Annotated[str | None, typer.Option("--github-repo")] = None,
+    local_repo: Annotated[Path | None, typer.Option("--local-repo")] = None,
+    slack_export: Annotated[
+        Path | None, typer.Option("--slack-export", exists=True, dir_okay=False)
+    ] = None,
+    jira_project: Annotated[str | None, typer.Option("--jira-project")] = None,
+    linear_team: Annotated[str | None, typer.Option("--linear-team")] = None,
+    since: Annotated[str, typer.Option("--since")] = "30d",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Discover AI-agent activity across engineering systems."""
+    import os
+
+    from codetrials.control_plane import (
+        AgentActivity,
+        dedup,
+        discover_github_repo,
+        discover_local_git,
+        discover_slack_export,
+        write_discovery,
+    )
+    from codetrials.mining import GitHubError
+
+    found: list[AgentActivity] = []
+    try:
+        if local_repo is not None:
+            found += discover_local_git(local_repo, since=since)
+        if slack_export is not None:
+            found += discover_slack_export(slack_export)
+        token = os.environ.get("GITHUB_TOKEN")
+        if github_repo is not None:
+            found += discover_github_repo(github_repo, token=token)
+        if github_org is not None:
+            error_console.print(
+                "[yellow]--github-org enumerates repos via the API; pass --github-repo "
+                "for offline-friendly discovery.[/yellow]"
+            )
+    except GitHubError as error:
+        error_console.print(f"[bold red]Discovery failed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if jira_project or linear_team:
+        console.print("[dim]Jira/Linear discovery requires a configured token (stub).[/dim]")
+    deduped = dedup(found)
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    target = out or (repo_root / ".codetrials" / "discovery" / "org-agent-activity.json")
+    write_discovery(deduped, target)
+    agents = sorted({a.agent_name for a in deduped if a.agent_name})
+    console.print(
+        f"Discovered {len(deduped)} agent activity(ies) across {len(agents)} agent(s). "
+        f"Wrote {target}."
+    )
+
+
+@control_plane_app.command("classify")
+def control_plane_classify(
+    discovery_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Classify discovered activities by agent and activity type."""
+    from codetrials.control_plane import load_discovery
+
+    activities = load_discovery(discovery_file)
+    if not activities:
+        console.print("No activities to classify.")
+        return
+    table = Table(title="Agent activity classification")
+    for column in ("Source", "Type", "Agent", "Confidence", "Evidence"):
+        table.add_column(column)
+    for activity in activities[:200]:
+        table.add_row(
+            activity.source, activity.activity_type, activity.agent_name or "unknown_agent",
+            f"{activity.confidence:.2f}",
+            "; ".join(activity.evidence[:2]) or "-",
+        )
+    console.print(table)
+
+
+def _latest_discovery() -> Path | None:
+    base = _repo_root() / ".codetrials" / "discovery"
+    if not base.is_dir():
+        return None
+    candidates = sorted(base.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0] if candidates else None
+
+
+@agents_inventory_app.command("build")
+def agents_inventory_build() -> None:
+    """Build the agent inventory from the latest discovery output."""
+    from codetrials.control_plane import build_inventory, load_discovery, save_inventory
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build inventory[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    discovery = _latest_discovery()
+    activities = load_discovery(discovery) if discovery else []
+    entries = build_inventory(activities)
+    path = save_inventory(repo_root, entries)
+    console.print(f"Built inventory of {len(entries)} agent(s). Wrote {path}.")
+
+
+@agents_inventory_app.command("list")
+def agents_inventory_list() -> None:
+    """List agents in the inventory."""
+    from codetrials.control_plane import load_inventory
+
+    entries = load_inventory(_repo_root())
+    if not entries:
+        console.print("No inventory. Run `codetrials agents inventory build`.")
+        return
+    table = Table(title="Agent inventory")
+    for column in ("Agent", "Vendor", "Sources", "Activities", "Confidence"):
+        table.add_column(column)
+    for entry in entries:
+        table.add_row(
+            entry.agent_name, entry.vendor or "-", ", ".join(entry.source_systems) or "-",
+            str(entry.activity_count), f"{entry.confidence:.2f}",
+        )
+    console.print(table)
+
+
+@agents_inventory_app.command("show")
+def agents_inventory_show(
+    agent_id: Annotated[str, typer.Argument(help="Agent id or name.")],
+) -> None:
+    """Show one agent's inventory entry."""
+    from codetrials.control_plane import load_inventory
+
+    entries = load_inventory(_repo_root())
+    entry = next(
+        (e for e in entries if agent_id in (e.agent_id, e.agent_name)), None
+    )
+    if entry is None:
+        error_console.print(f"[bold red]No agent {agent_id}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print(f"[bold]{entry.agent_name}[/bold] ({entry.vendor or 'unknown vendor'})")
+    console.print(f"Sources: {', '.join(entry.source_systems) or '-'}")
+    console.print(f"Repos: {', '.join(entry.repos_seen) or '-'}")
+    console.print(
+        f"Activities: {entry.activity_count} (PRs {entry.pr_count}, commits {entry.commit_count})"
+    )
+    console.print(f"Seen: {entry.first_seen or '?'} -> {entry.last_seen or '?'}")
+
+
+@agents_inventory_app.command("report")
+def agents_inventory_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the agent inventory report."""
+    from codetrials.control_plane import inventory_report_markdown, load_inventory
+
+    text = inventory_report_markdown(load_inventory(_repo_root()))
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote inventory report to {out}.")
+    else:
+        console.print(text)
