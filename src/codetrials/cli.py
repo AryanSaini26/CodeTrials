@@ -219,6 +219,8 @@ acquisition_app = typer.Typer(help="Strategic acquirer map.")
 fundraising_app = typer.Typer(help="Fundraising milestone tracker.")
 data_contribution_app = typer.Typer(help="Consent-gated anonymized data contribution.")
 backup_app = typer.Typer(help="Backup CodeTrials metadata.")
+v1_app = typer.Typer(help="v1.0 readiness.")
+changelog_app = typer.Typer(help="Generate a changelog from commits.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
@@ -237,6 +239,8 @@ app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(fundraising_app, name="fundraising")
 app.add_typer(data_contribution_app, name="data-contribution")
 app.add_typer(backup_app, name="backup")
+app.add_typer(v1_app, name="v1")
+app.add_typer(changelog_app, name="changelog")
 app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -8795,3 +8799,65 @@ def restore(
     for line in results[:50]:
         console.print(f"  {line}")
     console.print(f"{'Would restore' if dry_run else 'Restored'} {len(results)} entry(ies).")
+
+
+# --- v1 readiness, changelog, release package ----------------------------
+
+
+@v1_app.command("readiness")
+def v1_readiness_cmd() -> None:
+    """Run the v1.0 readiness checklist."""
+    from codetrials.release import readiness_summary, v1_readiness
+
+    try:
+        checks = v1_readiness(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = readiness_summary(checks)
+    table = Table(title="v1.0 readiness")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@changelog_app.command("generate")
+def changelog_generate(
+    since: Annotated[str | None, typer.Option("--since", help="Git ref to start from.")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a changelog draft from commit subjects."""
+    from codetrials.release import generate_changelog
+
+    try:
+        text = generate_changelog(_repo_root(), since_ref=since)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate changelog[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote changelog draft to {out}.")
+    else:
+        console.print(text)
+
+
+@release_app.command("package")
+def release_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("codetrials-release.zip"),
+) -> None:
+    """Build a release package (notes, readiness, changelog, docs)."""
+    from codetrials.release import build_release_package
+
+    try:
+        path = build_release_package(_repo_root(), out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build release package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote release package: {path.resolve()}")

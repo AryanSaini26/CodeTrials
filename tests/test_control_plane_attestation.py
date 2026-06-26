@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 from codetrials.control_plane import (
     ai_sbom_json,
@@ -76,7 +77,7 @@ def test_ai_sbom_generate_and_verify(tmp_path: Path) -> None:
     history = RunRepository(tmp_path)
     sbom = generate_ai_sbom(history, session_id)
     assert sbom.agent_name == "claude-code"
-    assert sbom.payload["files_changed"] >= 1
+    assert int(cast("int", sbom.payload["files_changed"])) >= 1
     assert "evidence_manifest_sha256" in sbom.payload
     out = write_ai_sbom(sbom, tmp_path / "ai-sbom.json")
     assert verify_ai_sbom(history, out) is True
@@ -104,5 +105,5 @@ def test_ai_sbom_verify_fails_on_tamper(tmp_path: Path) -> None:
 
 
 def test_evidence_manifest_is_stable() -> None:
-    actions = [{"action_type": "run_command", "status": "allowed"}]
+    actions: list[dict[str, object]] = [{"action_type": "run_command", "status": "allowed"}]
     assert evidence_manifest_sha256(actions) == evidence_manifest_sha256(actions)

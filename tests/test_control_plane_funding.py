@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -39,7 +40,7 @@ def test_fundraising_defaults_and_update(tmp_path: Path) -> None:
     updated = update_milestone(tmp_path, "public-benchmark-published", "done")
     assert updated.status == "done"
     status = fundraising_status(tmp_path)
-    assert status["done"] >= 6
+    assert int(cast("int", status["done"])) >= 6
 
 
 def test_update_rejects_unknown(tmp_path: Path) -> None:

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.0.0 — 2026-06-26
+
+CodeTrials Enterprise Control Plane — govern every AI-agent contribution across
+an engineering organization. Builds on the v0.10 Runtime layer; additive, with
+no breaking changes. Local-first by default.
+
+- Added org-wide agent activity discovery (`control-plane discover` for local
+  Git/GitHub/Slack) with metadata-only detection heuristics, confidence, and
+  evidence, plus an agent inventory (`agents inventory`).
+- Added a PR classifier (`pr classify`: human/agent/hybrid/unknown) and an
+  org-wide agent risk map (`control-plane risk-map`) with a dashboard page.
+- Added a non-destructive GitHub enforcement installer and doctor (`enforcement
+  install/doctor/uninstall`), CODEOWNERS routing (`owners`, `approvals route`),
+  and an agent PR gate (`pr gate`).
+- Added signed agent attestations (`attest`) and an AI-SBOM (`ai-sbom`) for
+  agent-generated changes.
+- Added a rollout readiness scorecard (`rollout scorecard`) and board/CISO/
+  engineering reports.
+- Added a funding proof pack (`funding proof-pack`), competitor comparison
+  (`market compare`), acquisition map (`acquisition map`), and a fundraising
+  tracker (`fundraising`).
+- Added pilot instrumentation (`pilot metrics`/`investor-summary`) and
+  required-check adoption analytics (`adoption`) with a dashboard page.
+- Added consent-gated anonymized data contribution (`data-contribution`), an
+  enterprise gap scan (`enterprise gap-scan`), and metadata backup/restore
+  (`backup`, `restore`).
+- Added v1 readiness (`v1 readiness`), changelog generation (`changelog
+  generate`), a release package (`release package`), and a v0.10->v1 migration
+  guide. Hardened a latent results<->runtime<->db import cycle.
+
 ## 0.10.0 — 2026-06-26
 
 CodeTrials Runtime — the pre-action enforcement layer for AI coding agents. Moves
