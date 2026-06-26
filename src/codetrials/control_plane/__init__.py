@@ -24,6 +24,12 @@ from codetrials.control_plane.attestation import (
     load_attestation,
     verify_attestation,
 )
+from codetrials.control_plane.backup import (
+    BackupEntry,
+    create_backup,
+    restore_backup,
+    verify_backup,
+)
 from codetrials.control_plane.classifier import (
     PR_CLASSIFICATIONS,
     PRClassification,
@@ -55,6 +61,12 @@ from codetrials.control_plane.fundraising import (
     fundraising_status_markdown,
     list_milestones,
     update_milestone,
+)
+from codetrials.control_plane.gap_scan import (
+    GapCheck,
+    gap_scan_markdown,
+    gap_scan_summary,
+    run_gap_scan,
 )
 from codetrials.control_plane.inventory import (
     AgentInventoryEntry,
@@ -112,9 +124,11 @@ __all__ = [
     "AgentInventoryEntry",
     "Attestation",
     "AttestationError",
+    "BackupEntry",
     "CodeownersRules",
     "EnforcementCheck",
     "EnforcementPlan",
+    "GapCheck",
     "Milestone",
     "OwnerRouting",
     "PRClassification",
@@ -138,6 +152,7 @@ __all__ = [
     "compute_adoption",
     "compute_pilot_metrics",
     "create_attestation",
+    "create_backup",
     "dedup",
     "detect_agent",
     "discover_github_repo",
@@ -148,6 +163,8 @@ __all__ = [
     "evidence_manifest_sha256",
     "fundraising_status",
     "fundraising_status_markdown",
+    "gap_scan_markdown",
+    "gap_scan_summary",
     "generate_ai_sbom",
     "inventory_report_markdown",
     "investor_summary_markdown",
@@ -162,17 +179,20 @@ __all__ = [
     "render_competitor_comparison",
     "render_report_html",
     "render_report_markdown",
+    "restore_backup",
     "risk_map_csv",
     "risk_map_json",
     "risk_map_markdown",
     "risk_map_payload",
     "route_owner",
     "route_paths",
+    "run_gap_scan",
     "save_inventory",
     "scorecard_markdown",
     "update_milestone",
     "verify_ai_sbom",
     "verify_attestation",
+    "verify_backup",
     "write_ai_sbom",
     "write_discovery",
 ]

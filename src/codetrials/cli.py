@@ -217,6 +217,8 @@ adoption_app = typer.Typer(help="Required-check adoption analytics.")
 market_app = typer.Typer(help="Competitive positioning.")
 acquisition_app = typer.Typer(help="Strategic acquirer map.")
 fundraising_app = typer.Typer(help="Fundraising milestone tracker.")
+data_contribution_app = typer.Typer(help="Consent-gated anonymized data contribution.")
+backup_app = typer.Typer(help="Backup CodeTrials metadata.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
@@ -233,6 +235,8 @@ app.add_typer(adoption_app, name="adoption")
 app.add_typer(market_app, name="market")
 app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(fundraising_app, name="fundraising")
+app.add_typer(data_contribution_app, name="data-contribution")
+app.add_typer(backup_app, name="backup")
 app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -8639,3 +8643,155 @@ def adoption_report(
         console.print(f"Wrote adoption report to {out}.")
     else:
         console.print(text)
+
+
+# --- Control Plane: data contribution, gap scan, backup/restore ----------
+
+
+@data_contribution_app.command("preview")
+def data_contribution_preview(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+) -> None:
+    """Show the exact anonymized payload that would be contributed."""
+    import json as _json
+
+    from codetrials.customer_data import ContributionError, build_contribution
+
+    try:
+        payload = build_contribution(_history_repository())
+    except (ContributionError, GitError) as error:
+        error_console.print(f"[bold red]Cannot preview[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("[bold]Exact payload (aggregate metrics + finding categories only):[/bold]")
+    console.print(_json.dumps(payload, indent=2))
+    console.print("[dim]No repo/company names, file paths, source, diffs, logs, or secrets.[/dim]")
+
+
+@data_contribution_app.command("contribute")
+def data_contribution_contribute(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    consent: Annotated[bool, typer.Option("--consent", help="Explicit consent to contribute.")]
+    = False,
+) -> None:
+    """Contribute anonymized aggregates (requires explicit consent)."""
+    import json as _json
+
+    from codetrials.customer_data import (
+        ContributionError,
+        build_contribution,
+        is_opted_in,
+        set_opt_in,
+    )
+
+    try:
+        repo_root = _repo_root()
+        payload = build_contribution(_history_repository())
+        if consent:
+            set_opt_in(repo_root, True)
+        opted = is_opted_in(repo_root)
+    except (ContributionError, GitError) as error:
+        error_console.print(f"[bold red]Cannot contribute[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(payload, indent=2))
+    if not opted:
+        console.print("[yellow]No consent recorded. Re-run with --consent.[/yellow]")
+        return
+    console.print("[green]Consent recorded.[/green] Contribution is local-first; nothing leaves "
+                  "your machine until an explicit endpoint is wired.")
+
+
+@data_contribution_app.command("revoke")
+def data_contribution_revoke() -> None:
+    """Revoke data contribution consent."""
+    from codetrials.customer_data import set_opt_in
+
+    try:
+        set_opt_in(_repo_root(), False)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot revoke[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("Data contribution consent revoked.")
+
+
+@enterprise_app.command("gap-scan")
+def enterprise_gap_scan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Scan for enterprise deployment hardening gaps."""
+    from codetrials.control_plane import gap_scan_markdown, gap_scan_summary, run_gap_scan
+
+    try:
+        checks = run_gap_scan(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run gap scan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        out.write_text(gap_scan_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote gap scan to {out}.")
+        return
+    summary = gap_scan_summary(checks)
+    console.print(
+        f"[bold]Gap scan[/bold] — pass {summary['pass']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}"
+    )
+    table = Table(title="Enterprise gap scan")
+    for column in ("Area", "Status", "Remediation"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.area, check.status, check.remediation)
+    console.print(table)
+
+
+@backup_app.command("create")
+def backup_create(
+    out: Annotated[Path, typer.Option("--out")] = Path("backup.zip"),
+) -> None:
+    """Create a backup of CodeTrials metadata."""
+    from codetrials.control_plane import create_backup
+
+    try:
+        path, entries = create_backup(_repo_root(), out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create backup[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote backup ({len(entries)} file(s)): {path.resolve()}")
+    console.print("[dim]Metadata only; raw secrets are not included.[/dim]")
+
+
+@backup_app.command("verify")
+def backup_verify(
+    backup_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Verify a backup's integrity."""
+    from codetrials.control_plane import verify_backup
+
+    ok, problems = verify_backup(backup_file)
+    if ok:
+        console.print("[green]Backup verified[/green] (all hashes match).")
+    else:
+        error_console.print("[bold red]Backup verification failed:[/bold red]")
+        for problem in problems:
+            error_console.print(f"  - {problem}")
+        raise typer.Exit(code=1)
+
+
+@app.command("restore")
+def restore(
+    backup_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show what would restore.")] = False,
+    overwrite: Annotated[bool, typer.Option("--overwrite", help="Overwrite existing files.")]
+    = False,
+) -> None:
+    """Restore CodeTrials metadata from a backup."""
+    from codetrials.control_plane import restore_backup
+
+    try:
+        results = restore_backup(
+            backup_file, _repo_root(), dry_run=dry_run, overwrite=overwrite
+        )
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot restore[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for line in results[:50]:
+        console.print(f"  {line}")
+    console.print(f"{'Would restore' if dry_run else 'Restored'} {len(results)} entry(ies).")
