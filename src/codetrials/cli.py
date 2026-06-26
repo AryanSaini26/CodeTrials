@@ -212,6 +212,10 @@ ai_sbom_app = typer.Typer(help="AI Software Bill of Materials for agent changes.
 board_app = typer.Typer(help="Board-level AI-agent risk reports.")
 ciso_app = typer.Typer(help="CISO security reports.")
 engineering_app = typer.Typer(help="Engineering performance reports.")
+funding_app = typer.Typer(help="Funding proof pack.")
+market_app = typer.Typer(help="Competitive positioning.")
+acquisition_app = typer.Typer(help="Strategic acquirer map.")
+fundraising_app = typer.Typer(help="Fundraising milestone tracker.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
@@ -223,6 +227,10 @@ app.add_typer(ai_sbom_app, name="ai-sbom")
 app.add_typer(board_app, name="board")
 app.add_typer(ciso_app, name="ciso")
 app.add_typer(engineering_app, name="engineering")
+app.add_typer(funding_app, name="funding")
+app.add_typer(market_app, name="market")
+app.add_typer(acquisition_app, name="acquisition")
+app.add_typer(fundraising_app, name="fundraising")
 app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -8452,3 +8460,103 @@ def engineering_report(
 ) -> None:
     """Generate an engineering performance report."""
     _write_report("engineering", out, since)
+
+
+# --- Control Plane: funding, market, acquisition, fundraising -------------
+
+
+@funding_app.command("proof-pack")
+def funding_proof_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("funding-proof-pack.zip"),
+) -> None:
+    """Export a funding-ready proof pack from real product data."""
+    from codetrials.control_plane import build_proof_pack
+
+    try:
+        path = build_proof_pack(_repo_root(), out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build proof pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote funding proof pack: {path.resolve()}")
+    console.print("[dim]Real traction is from local data; unknowns are labeled, not faked.[/dim]")
+
+
+@market_app.command("compare")
+def market_compare(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a conservative competitor comparison."""
+    from codetrials.control_plane import render_competitor_comparison
+
+    text = render_competitor_comparison()
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote competitor comparison to {out}.")
+    else:
+        console.print(text)
+
+
+@acquisition_app.command("map")
+def acquisition_map(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a strategic acquirer map."""
+    from codetrials.control_plane import render_acquisition_map
+
+    text = render_acquisition_map()
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote acquisition map to {out}.")
+    else:
+        console.print(text)
+
+
+@fundraising_app.command("status")
+def fundraising_status_cmd() -> None:
+    """Show fundraising milestone progress."""
+    from codetrials.control_plane import fundraising_status
+
+    try:
+        status = fundraising_status(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read fundraising[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Fundraising: {status['done']}/{status['total']} milestones done "
+        f"({float(cast('float', status['progress'])):.0%})."
+    )
+
+
+@fundraising_app.command("milestones")
+def fundraising_milestones(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """List fundraising milestones and their status."""
+    from codetrials.control_plane import fundraising_status_markdown
+
+    try:
+        text = fundraising_status_markdown(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list milestones[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote milestones to {out}.")
+    else:
+        console.print(text)
+
+
+@fundraising_app.command("update")
+def fundraising_update(
+    milestone: Annotated[str, typer.Option("--milestone", help="Milestone key.")],
+    status: Annotated[str, typer.Option("--status", help="todo|in_progress|done.")],
+) -> None:
+    """Update a fundraising milestone status."""
+    from codetrials.control_plane import update_milestone
+
+    try:
+        updated = update_milestone(_repo_root(), milestone, status)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot update milestone[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"{updated.key} -> {updated.status}")

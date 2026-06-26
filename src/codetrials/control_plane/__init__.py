@@ -44,12 +44,23 @@ from codetrials.control_plane.enforcement import (
     enforcement_report_markdown,
     plan_github_enforcement,
 )
+from codetrials.control_plane.fundraising import (
+    Milestone,
+    fundraising_status,
+    fundraising_status_markdown,
+    list_milestones,
+    update_milestone,
+)
 from codetrials.control_plane.inventory import (
     AgentInventoryEntry,
     build_inventory,
     inventory_report_markdown,
     load_inventory,
     save_inventory,
+)
+from codetrials.control_plane.market import (
+    render_acquisition_map,
+    render_competitor_comparison,
 )
 from codetrials.control_plane.owners import (
     CodeownersRules,
@@ -59,6 +70,7 @@ from codetrials.control_plane.owners import (
     route_owner,
     route_paths,
 )
+from codetrials.control_plane.proof_pack import build_proof_pack
 from codetrials.control_plane.reports import (
     ReportData,
     render_report_html,
@@ -91,6 +103,7 @@ __all__ = [
     "CodeownersRules",
     "EnforcementCheck",
     "EnforcementPlan",
+    "Milestone",
     "OwnerRouting",
     "PRClassification",
     "ReportData",
@@ -102,6 +115,7 @@ __all__ = [
     "attach_pr_comment",
     "attestation_to_json",
     "build_inventory",
+    "build_proof_pack",
     "build_risk_map",
     "build_scorecard",
     "category_owner_hint",
@@ -116,13 +130,18 @@ __all__ = [
     "doctor_github_enforcement",
     "enforcement_report_markdown",
     "evidence_manifest_sha256",
+    "fundraising_status",
+    "fundraising_status_markdown",
     "generate_ai_sbom",
     "inventory_report_markdown",
+    "list_milestones",
     "load_attestation",
     "load_discovery",
     "load_inventory",
     "parse_codeowners",
     "plan_github_enforcement",
+    "render_acquisition_map",
+    "render_competitor_comparison",
     "render_report_html",
     "render_report_markdown",
     "risk_map_csv",
@@ -133,6 +152,7 @@ __all__ = [
     "route_paths",
     "save_inventory",
     "scorecard_markdown",
+    "update_milestone",
     "verify_ai_sbom",
     "verify_attestation",
     "write_ai_sbom",
