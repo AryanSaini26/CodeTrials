@@ -25,3 +25,17 @@ and stored under `.codetrials/discovery/`.
 `agents inventory build` aggregates discovered activity into per-agent entries
 (sources, repos, activity/PR/commit counts, confidence) and renders a report of
 which agents are active and where. No source code is uploaded.
+
+## PR classification & risk map
+
+```bash
+codetrials pr classify https://github.com/org/repo/pull/123 --branch claude/fix
+codetrials pr classify --repo owner/repo --since 30d
+codetrials control-plane risk-map --since 30d --format markdown
+```
+
+`pr classify` labels a PR **human / agent / hybrid / unknown** with confidence and
+evidence (hybrid = both agent- and human-authored commits). `control-plane
+risk-map` aggregates discovered agent activity, repo-graph criticality, and local
+findings into top risky agents, file categories, and repos — rendered as
+markdown/JSON/CSV and on the `/control-plane/risk-map` dashboard page.

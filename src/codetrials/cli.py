@@ -7920,3 +7920,93 @@ def agents_inventory_report(
         console.print(f"Wrote inventory report to {out}.")
     else:
         console.print(text)
+
+
+# --- Control Plane: PR classification & risk map -------------------------
+
+
+@pr_app.command("classify")
+def pr_classify(
+    url: Annotated[str | None, typer.Argument(help="PR URL.")] = None,
+    repo: Annotated[str | None, typer.Option("--repo", help="owner/repo for bulk.")] = None,
+    since: Annotated[str, typer.Option("--since")] = "30d",
+    author: Annotated[str | None, typer.Option("--author", help="Override author.")] = None,
+    branch: Annotated[str | None, typer.Option("--branch")] = None,
+    title: Annotated[str | None, typer.Option("--title")] = None,
+    body: Annotated[str | None, typer.Option("--body")] = None,
+) -> None:
+    """Classify a PR (or recent repo PRs) as human/agent/hybrid/unknown."""
+    import json as _json
+    import os
+
+    from codetrials.control_plane import classification_payload, classify_pr
+    from codetrials.mining import GitHubError
+
+    if repo is not None:
+        from codetrials.control_plane.discovery import discover_github_repo
+
+        try:
+            activities = discover_github_repo(repo, token=os.environ.get("GITHUB_TOKEN"))
+        except GitHubError as error:
+            error_console.print(f"[bold red]Cannot classify[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        table = Table(title=f"Agent PRs in {repo} (last {since})")
+        for column in ("PR", "Agent", "Confidence"):
+            table.add_column(column)
+        for activity in activities:
+            table.add_row(activity.source_ref, activity.agent_name or "?",
+                          f"{activity.confidence:.2f}")
+        console.print(table)
+        if not activities:
+            console.print("No agent-authored PRs detected.")
+        return
+
+    if url is None:
+        error_console.print("[bold red]Provide a PR URL or --repo[/bold red]")
+        raise typer.Exit(code=2)
+    result = classify_pr(
+        author=author, branch=branch or _branch_from_url(url), title=title, body=body
+    )
+    console.print(_json.dumps(classification_payload(url, result), indent=2))
+
+
+def _branch_from_url(url: str) -> str | None:
+    return None
+
+
+@control_plane_app.command("risk-map")
+def control_plane_risk_map(
+    since: Annotated[str, typer.Option("--since")] = "30d",
+    fmt: Annotated[str, typer.Option("--format", help="markdown|json|csv")] = "markdown",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an org-wide agent risk map."""
+    from codetrials.control_plane import (
+        build_risk_map,
+        load_inventory,
+        risk_map_csv,
+        risk_map_json,
+        risk_map_markdown,
+    )
+
+    try:
+        repo_root = _repo_root()
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build risk map[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    risk_map = build_risk_map(history, load_inventory(repo_root), window=since)
+    if fmt == "json":
+        text = risk_map_json(risk_map)
+    elif fmt == "csv":
+        text = risk_map_csv(risk_map)
+    elif fmt == "markdown":
+        text = risk_map_markdown(risk_map)
+    else:
+        error_console.print(f"[bold red]Unknown format {fmt!r}[/bold red]")
+        raise typer.Exit(code=2)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote risk map ({fmt}) to {out}.")
+    else:
+        console.print(text)

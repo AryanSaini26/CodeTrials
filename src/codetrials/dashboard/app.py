@@ -172,6 +172,16 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             context={"item": item, "events": events},
         )
 
+    @app.get("/app/control-plane/risk-map", response_class=HTMLResponse)
+    @app.get("/control-plane/risk-map", response_class=HTMLResponse)
+    def control_plane_risk_map_page(request: Request) -> HTMLResponse:
+        from codetrials.control_plane import build_risk_map, load_inventory
+
+        risk_map = build_risk_map(history, load_inventory(root))
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="risk_map.html", context={"risk_map": risk_map}
+        )
+
     @app.get("/runtime", response_class=HTMLResponse)
     def runtime_index(request: Request) -> HTMLResponse:
         return _TEMPLATES.TemplateResponse(
