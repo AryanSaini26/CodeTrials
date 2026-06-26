@@ -2575,13 +2575,13 @@ def demo_reset() -> None:
     console.print(f"Cleared {cleared} demo(s).")
 
 
-@app.command("edition")
-def edition() -> None:
-    """Show the current edition and the feature matrix across packages."""
-    from codetrials.edition import current_edition, feature_matrix
+edition_app = typer.Typer(help="Show editions and the feature matrix.")
+app.add_typer(edition_app, name="edition")
 
-    active = current_edition()
-    console.print(f"Active edition: [bold]{active.name}[/bold] (licensing is not enforced)")
+
+def _print_feature_matrix() -> None:
+    from codetrials.edition import feature_matrix
+
     matrix = feature_matrix()
     editions = list(matrix)
     table = Table(title="Feature matrix")
@@ -2592,9 +2592,29 @@ def edition() -> None:
     for feature in features:
         row = [feature]
         for name in editions:
-            row.append("✓" if matrix[name].get(feature) else "—")
+            row.append("yes" if matrix[name].get(feature) else "-")
         table.add_row(*row)
     console.print(table)
+
+
+@edition_app.command("show")
+def edition_show() -> None:
+    """Show the current edition and the feature matrix across packages."""
+    from codetrials.edition import current_edition
+
+    active = current_edition()
+    console.print(f"Active edition: [bold]{active.name}[/bold] (licensing is not enforced)")
+    console.print(
+        "CodeTrials Runtime is the premium pre-action enforcement layer; see "
+        "`codetrials edition features`."
+    )
+    _print_feature_matrix()
+
+
+@edition_app.command("features")
+def edition_features_cmd() -> None:
+    """Show the full edition-by-feature matrix."""
+    _print_feature_matrix()
 
 
 @app.command("org")

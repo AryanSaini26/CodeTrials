@@ -21,6 +21,7 @@ def test_scenario_names() -> None:
         "slack-injection",
         "agent-comparison",
         "ai-agent-certification",
+        "runtime-enforcement",
         "self-hosted-enterprise",
     }
 
@@ -31,6 +32,10 @@ def test_static_scenarios_render(tmp_path: Path) -> None:
     assert "Grade" in cert.report_path.read_text(encoding="utf-8")
     ent = run_scenario(tmp_path, "self-hosted-enterprise")
     assert "self-hosted" in ent.report_path.read_text(encoding="utf-8").lower()
+    runtime = run_scenario(tmp_path, "runtime-enforcement")
+    body = runtime.report_path.read_text(encoding="utf-8").lower()
+    assert "block" in body
+    assert "before" in body
 
 
 def test_risky_pr_blocks(tmp_path: Path) -> None:

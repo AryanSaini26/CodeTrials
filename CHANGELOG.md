@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.10.0 — 2026-06-26
+
+CodeTrials Runtime — the pre-action enforcement layer for AI coding agents. Moves
+CodeTrials from evaluating agent work after the fact to controlling, verifying,
+and improving it before, during, and after execution. Local-first by default.
+
+- Added runtime sessions, action normalization, and a pre-action proxy
+  (observe/warn/enforce) that records and can block actions before they run.
+- Added intent certificates that bind agent permissions to the user's request
+  (never expanding policy) and blast-radius budgets that cap files/lines/
+  commands/network per session.
+- Added a synchronous pre-action policy engine, staged/transactional file
+  changes, a runtime approval workflow, and a tool-call gateway.
+- Added agent passports and a trust-aware router.
+- Added non-production shadow evaluation (`shadow`), auto-generated verification
+  probes (`probes`), and a repo risk knowledge graph (`graph`).
+- Added enterprise change-risk scoring (`risk score/explain`) and a policy
+  simulation lab (`simulation`).
+- Added a Runtime HTTP API (`runtime api`, OpenAPI), Python and TypeScript runtime
+  SDKs (`sdk/`), and a live runtime dashboard (budget meter + evidence).
+- Added the Runtime edition and feature matrix (`edition show/features`), a
+  `runtime-enforcement` demo, and Runtime pricing/procurement docs.
+
 ## 0.9.0 — 2026-06-25
 
 Enterprise and revenue engine — turns CodeTrials into something that can run paid
