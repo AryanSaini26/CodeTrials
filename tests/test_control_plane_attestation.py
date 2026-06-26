@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+
+from codetrials.control_plane import (
+    ai_sbom_json,
+    ai_sbom_markdown,
+    attestation_to_json,
+    classify_pr,
+    create_attestation,
+    generate_ai_sbom,
+    load_attestation,
+    verify_ai_sbom,
+    verify_attestation,
+    write_ai_sbom,
+)
+from codetrials.control_plane.attestation import evidence_manifest_sha256
+from codetrials.db import RunRepository
+from codetrials.runtime import create_runtime_session_record
+from codetrials.runtime.proxy import RuntimeProxy
+from codetrials.runtime.sources import file_write_source, shell_command_source
+
+
+def _session_with_actions(root: Path) -> str:
+    history = RunRepository(root)
+    record = create_runtime_session_record(
+        agent_name="claude-code", raw_intent="Fix auth bug without changing CI",
+        repo_id=str(root),
+    )
+    history.insert_runtime_session(record)
+    proxy = RuntimeProxy(root, mode="observe")
+    proxy.preflight(record.id, shell_command_source("ls"))
+    proxy.preflight(record.id, file_write_source("src/auth/session.py"))
+    return record.id
+
+
+def test_attestation_create_and_verify() -> None:
+    att = create_attestation(
+        agent_name="claude-code", runtime_session_id="s1", repo="o/r",
+        base_sha="a" * 40, head_sha="b" * 40, evidence_manifest_sha256="deadbeef",
+    )
+    assert verify_attestation(att) is True
+
+
+def test_attestation_tamper_detected() -> None:
+    att = create_attestation(
+        agent_name="claude-code", runtime_session_id="s1", repo="o/r",
+        base_sha="a", head_sha="b", evidence_manifest_sha256="x",
+    )
+    spoofed = replace(att, agent_name="totally-trusted-agent")
+    assert verify_attestation(spoofed) is False
+
+
+def test_attestation_roundtrip(tmp_path: Path) -> None:
+    att = create_attestation(
+        agent_name="codex", runtime_session_id="s2", repo="o/r",
+        base_sha="a", head_sha="b", evidence_manifest_sha256="x",
+    )
+    path = tmp_path / "att.json"
+    path.write_text(attestation_to_json(att), encoding="utf-8")
+    loaded = load_attestation(path)
+    assert loaded.agent_name == "codex"
+    assert verify_attestation(loaded) is True
+
+
+def test_attestation_boosts_classification() -> None:
+    without = classify_pr(title="Update docs")
+    with_att = classify_pr(title="Update docs", has_valid_attestation=True)
+    assert with_att.classification == "agent"
+    assert with_att.confidence > without.confidence
+
+
+def test_ai_sbom_generate_and_verify(tmp_path: Path) -> None:
+    session_id = _session_with_actions(tmp_path)
+    history = RunRepository(tmp_path)
+    sbom = generate_ai_sbom(history, session_id)
+    assert sbom.agent_name == "claude-code"
+    assert sbom.payload["files_changed"] >= 1
+    assert "evidence_manifest_sha256" in sbom.payload
+    out = write_ai_sbom(sbom, tmp_path / "ai-sbom.json")
+    assert verify_ai_sbom(history, out) is True
+
+
+def test_ai_sbom_excludes_raw_content(tmp_path: Path) -> None:
+    session_id = _session_with_actions(tmp_path)
+    sbom = generate_ai_sbom(RunRepository(tmp_path), session_id)
+    text = ai_sbom_json(sbom) + ai_sbom_markdown(sbom)
+    assert "excluded by default" in text.lower()
+    # Aggregate counts only — no raw command strings / file contents.
+    assert "session.py" not in text
+
+
+def test_ai_sbom_verify_fails_on_tamper(tmp_path: Path) -> None:
+    session_id = _session_with_actions(tmp_path)
+    history = RunRepository(tmp_path)
+    out = write_ai_sbom(generate_ai_sbom(history, session_id), tmp_path / "s.json")
+    import json
+
+    data = json.loads(out.read_text(encoding="utf-8"))
+    data["evidence_manifest_sha256"] = "0" * 64
+    out.write_text(json.dumps(data), encoding="utf-8")
+    assert verify_ai_sbom(history, out) is False
+
+
+def test_evidence_manifest_is_stable() -> None:
+    actions = [{"action_type": "run_command", "status": "allowed"}]
+    assert evidence_manifest_sha256(actions) == evidence_manifest_sha256(actions)

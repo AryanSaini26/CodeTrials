@@ -1,5 +1,24 @@
 """CodeTrials Enterprise Control Plane: org-wide AI-agent governance."""
 
+from codetrials.control_plane.ai_sbom import (
+    AISBOM,
+    AISBOMError,
+    ai_sbom_json,
+    ai_sbom_markdown,
+    generate_ai_sbom,
+    verify_ai_sbom,
+    write_ai_sbom,
+)
+from codetrials.control_plane.attestation import (
+    Attestation,
+    AttestationError,
+    attach_pr_comment,
+    attestation_to_json,
+    create_attestation,
+    evidence_manifest_sha256,
+    load_attestation,
+    verify_attestation,
+)
 from codetrials.control_plane.classifier import (
     PR_CLASSIFICATIONS,
     PRClassification,
@@ -50,23 +69,32 @@ from codetrials.control_plane.risk_map import (
 )
 
 __all__ = [
+    "AISBOM",
     "PR_CLASSIFICATIONS",
     "REQUIRED_CHECK_NAME",
+    "AISBOMError",
     "AgentActivity",
     "AgentDetection",
     "AgentInventoryEntry",
+    "Attestation",
+    "AttestationError",
     "CodeownersRules",
     "EnforcementCheck",
     "EnforcementPlan",
     "OwnerRouting",
     "PRClassification",
     "RiskMap",
+    "ai_sbom_json",
+    "ai_sbom_markdown",
     "apply_github_enforcement",
+    "attach_pr_comment",
+    "attestation_to_json",
     "build_inventory",
     "build_risk_map",
     "category_owner_hint",
     "classification_payload",
     "classify_pr",
+    "create_attestation",
     "dedup",
     "detect_agent",
     "discover_github_repo",
@@ -74,7 +102,10 @@ __all__ = [
     "discover_slack_export",
     "doctor_github_enforcement",
     "enforcement_report_markdown",
+    "evidence_manifest_sha256",
+    "generate_ai_sbom",
     "inventory_report_markdown",
+    "load_attestation",
     "load_discovery",
     "load_inventory",
     "parse_codeowners",
@@ -86,5 +117,8 @@ __all__ = [
     "route_owner",
     "route_paths",
     "save_inventory",
+    "verify_ai_sbom",
+    "verify_attestation",
+    "write_ai_sbom",
     "write_discovery",
 ]

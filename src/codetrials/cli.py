@@ -207,12 +207,16 @@ app.add_typer(simulation_app, name="simulation")
 control_plane_app = typer.Typer(help="Org-wide AI-agent discovery and governance.")
 enforcement_app = typer.Typer(help="Install CodeTrials enforcement in GitHub.")
 owners_app = typer.Typer(help="CODEOWNERS parsing and owner routing.")
+attest_app = typer.Typer(help="Signed agent identity attestations.")
+ai_sbom_app = typer.Typer(help="AI Software Bill of Materials for agent changes.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
+app.add_typer(attest_app, name="attest")
+app.add_typer(ai_sbom_app, name="ai-sbom")
 app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -7938,12 +7942,21 @@ def pr_classify(
     branch: Annotated[str | None, typer.Option("--branch")] = None,
     title: Annotated[str | None, typer.Option("--title")] = None,
     body: Annotated[str | None, typer.Option("--body")] = None,
+    attestation: Annotated[
+        Path | None,
+        typer.Option("--attestation", exists=True, dir_okay=False, help="Signed attestation."),
+    ] = None,
 ) -> None:
     """Classify a PR (or recent repo PRs) as human/agent/hybrid/unknown."""
     import json as _json
     import os
 
-    from codetrials.control_plane import classification_payload, classify_pr
+    from codetrials.control_plane import (
+        classification_payload,
+        classify_pr,
+        load_attestation,
+        verify_attestation,
+    )
     from codetrials.mining import GitHubError
 
     if repo is not None:
@@ -7968,8 +7981,14 @@ def pr_classify(
     if url is None:
         error_console.print("[bold red]Provide a PR URL or --repo[/bold red]")
         raise typer.Exit(code=2)
+    has_attestation = False
+    if attestation is not None:
+        has_attestation = verify_attestation(load_attestation(attestation))
+        if not has_attestation:
+            error_console.print("[yellow]Attestation is invalid; ignoring it.[/yellow]")
     result = classify_pr(
-        author=author, branch=branch or _branch_from_url(url), title=title, body=body
+        author=author, branch=branch or _branch_from_url(url), title=title, body=body,
+        has_valid_attestation=has_attestation,
     )
     console.print(_json.dumps(classification_payload(url, result), indent=2))
 
@@ -8201,3 +8220,141 @@ def pr_gate(
         )
     for line in result.evidence:
         console.print(f"  - {line}")
+
+
+# --- Control Plane: attestation & AI-SBOM --------------------------------
+
+
+def _latest_runtime_session_or_exit(identifier: str):  # type: ignore[no-untyped-def]
+    history = _history_repository()
+    session = (
+        history.get_latest_runtime_session()
+        if identifier == "latest"
+        else history.get_runtime_session(identifier)
+    )
+    if session is None:
+        error_console.print(f"[bold red]No runtime session[/bold red]\n{identifier}")
+        raise typer.Exit(code=1)
+    return history, session
+
+
+@attest_app.command("create")
+def attest_create(
+    identifier: Annotated[str, typer.Argument(help="Runtime session or latest.")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("attestation.json"),
+    repo: Annotated[str, typer.Option("--repo")] = "local",
+) -> None:
+    """Create a signed agent attestation for a runtime session."""
+    from codetrials.control_plane import (
+        attestation_to_json,
+        create_attestation,
+        evidence_manifest_sha256,
+    )
+
+    try:
+        history, session = _latest_runtime_session_or_exit(identifier)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create attestation[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    actions: list[dict[str, object]] = [
+        {
+            "sequence": e.action.sequence_number,
+            "action_type": e.action.action_type,
+            "status": e.action.status,
+            "decisions": [
+                {"decision": d.decision, "reason_code": d.reason_code} for d in e.decisions
+            ],
+        }
+        for e in history.list_runtime_actions(session.id)
+    ]
+    attestation = create_attestation(
+        agent_name=session.agent_name,
+        agent_vendor=None,
+        adapter_version=session.agent_version,
+        runtime_session_id=session.id,
+        repo=repo,
+        base_sha="",
+        head_sha="",
+        evidence_manifest_sha256=evidence_manifest_sha256(actions),
+    )
+    out.write_text(attestation_to_json(attestation), encoding="utf-8")
+    console.print(f"Wrote signed attestation for {session.agent_name} to {out}.")
+
+
+@attest_app.command("verify")
+def attest_verify(
+    attestation_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Verify a signed attestation."""
+    from codetrials.control_plane import (
+        AttestationError,
+        load_attestation,
+        verify_attestation,
+    )
+
+    try:
+        attestation = load_attestation(attestation_file)
+    except AttestationError as error:
+        error_console.print(f"[bold red]Invalid attestation[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if verify_attestation(attestation):
+        console.print(f"[green]Valid[/green] attestation for {attestation.agent_name}.")
+    else:
+        error_console.print("[bold red]Attestation signature is INVALID (spoofed).[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@attest_app.command("attach-pr")
+def attest_attach_pr(
+    pr_url: Annotated[str, typer.Argument(help="PR URL.")],
+    attestation_file: Annotated[
+        Path, typer.Option("--attestation", exists=True, dir_okay=False)
+    ] = Path("attestation.json"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a PR comment that attaches an attestation."""
+    from codetrials.control_plane import attach_pr_comment, load_attestation
+
+    comment = attach_pr_comment(load_attestation(attestation_file), pr_url)
+    if out is not None:
+        out.write_text(comment, encoding="utf-8")
+        console.print(f"Wrote PR attestation comment to {out}.")
+    else:
+        console.print(comment)
+
+
+@ai_sbom_app.command("generate")
+def ai_sbom_generate(
+    identifier: Annotated[str, typer.Argument(help="Runtime session or latest.")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("ai-sbom.json"),
+) -> None:
+    """Generate an AI-SBOM for a runtime session (JSON or Markdown by extension)."""
+    from codetrials.control_plane import AISBOMError, generate_ai_sbom, write_ai_sbom
+
+    try:
+        history, session = _latest_runtime_session_or_exit(identifier)
+        sbom = generate_ai_sbom(history, session.id)
+    except (AISBOMError, GitError) as error:
+        error_console.print(f"[bold red]Cannot generate AI-SBOM[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    write_ai_sbom(sbom, out)
+    console.print(f"Wrote AI-SBOM for {sbom.agent_name} to {out}.")
+
+
+@ai_sbom_app.command("verify")
+def ai_sbom_verify(
+    sbom_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Verify an AI-SBOM against the runtime evidence in local history."""
+    from codetrials.control_plane import verify_ai_sbom
+
+    try:
+        ok = verify_ai_sbom(_history_repository(), sbom_file)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify AI-SBOM[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if ok:
+        console.print("[green]AI-SBOM verified[/green] against the evidence manifest.")
+    else:
+        error_console.print("[bold red]AI-SBOM does not match the evidence manifest.[/bold red]")
+        raise typer.Exit(code=1)
