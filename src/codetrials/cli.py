@@ -124,6 +124,7 @@ runtime_app.add_typer(runtime_approvals_app, name="approvals")
 runtime_app.add_typer(runtime_gateway_app, name="gateway")
 intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
 stage_app = typer.Typer(help="Inspect and resolve Runtime staged actions.")
+shadow_app = typer.Typer(help="Continuous shadow evaluation of alternative agents.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -194,6 +195,7 @@ app.add_typer(release_app, name="release")
 app.add_typer(runtime_app, name="runtime")
 app.add_typer(intent_app, name="intent")
 app.add_typer(stage_app, name="stage")
+app.add_typer(shadow_app, name="shadow")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -7339,3 +7341,89 @@ def clean(
         error_console.print(f"[bold red]Cannot clean worktrees[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Removed {removed} managed worktree(s). Run artifacts were preserved.")
+
+
+@shadow_app.command("run")
+def shadow_run(
+    issue: Annotated[str, typer.Option("--issue", help="Issue/PR identifier.")],
+    agents: Annotated[
+        str, typer.Option("--agents", help="Comma-separated candidate agents.")
+    ],
+) -> None:
+    """Run candidate agents in isolated, non-production shadow mode."""
+    from codetrials.runtime.shadow import ShadowStore
+
+    candidates = tuple(a.strip() for a in agents.split(",") if a.strip())
+    if not candidates:
+        error_console.print("[bold red]Provide at least one --agents value[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        run = ShadowStore(_repo_root()).create_run(issue, candidates)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot run shadow[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Shadow run {run.id} (non-production) for issue {run.issue_id}: "
+        f"{len(run.outcomes)} agent(s)."
+    )
+    for outcome in run.outcomes:
+        console.print(f"  {outcome.agent}: score {outcome.score:.2f}")
+
+
+def _shadow_run_or_latest(identifier: str):  # type: ignore[no-untyped-def]
+    from codetrials.runtime.shadow import ShadowStore
+
+    store = ShadowStore(_repo_root())
+    run = store.latest_run() if identifier == "latest" else store.get_run(identifier)
+    if run is None:
+        error_console.print(f"[bold red]No shadow run[/bold red]\n{identifier}")
+        raise typer.Exit(code=1)
+    return run
+
+
+@shadow_app.command("compare")
+def shadow_compare(
+    identifier: Annotated[str, typer.Argument(help="Shadow run ID or latest.")] = "latest",
+    baseline: Annotated[str | None, typer.Option("--baseline", help="Baseline agent.")] = None,
+) -> None:
+    """Compare candidate agent outputs for a shadow run."""
+    from codetrials.runtime.shadow import compare_shadow
+
+    run = _shadow_run_or_latest(identifier)
+    comparison = compare_shadow(run, baseline_agent=baseline)
+    table = Table(title=f"Shadow comparison — issue {comparison.issue_id}")
+    for column in ("Rank", "Agent", "Score", "Files", "Lines", "Hidden"):
+        table.add_column(column)
+    for index, outcome in enumerate(comparison.ranked, start=1):
+        table.add_row(
+            str(index), outcome.agent, f"{outcome.score:.2f}", str(outcome.files_changed),
+            str(outcome.lines_changed), "pass" if outcome.hidden_pass else "fail",
+        )
+    console.print(table)
+    console.print(
+        f"Best: [bold]{comparison.best_agent}[/bold] (baseline {comparison.baseline_agent})"
+    )
+    if comparison.better_than_baseline:
+        console.print("Better than baseline: " + ", ".join(comparison.better_than_baseline))
+
+
+@shadow_app.command("report")
+def shadow_report(
+    identifier: Annotated[str, typer.Argument(help="Shadow run ID or latest.")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    signals: Annotated[bool, typer.Option("--signals", help="Emit trust signals JSON.")] = False,
+) -> None:
+    """Render a shadow evaluation report (or trust signals JSON)."""
+    from codetrials.runtime.shadow import (
+        compare_shadow,
+        shadow_report_markdown,
+        shadow_signals_json,
+    )
+
+    run = _shadow_run_or_latest(identifier)
+    text = shadow_signals_json(run) if signals else shadow_report_markdown(compare_shadow(run))
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote shadow {'signals' if signals else 'report'} to {out}.")
+    else:
+        console.print(text)
