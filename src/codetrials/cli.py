@@ -127,6 +127,8 @@ stage_app = typer.Typer(help="Inspect and resolve Runtime staged actions.")
 shadow_app = typer.Typer(help="Continuous shadow evaluation of alternative agents.")
 probes_app = typer.Typer(help="Auto-generate and validate verification probes.")
 graph_app = typer.Typer(help="Repo risk knowledge graph.")
+risk_app = typer.Typer(help="Enterprise change-risk scoring.")
+simulation_app = typer.Typer(help="Replay history through a candidate runtime policy.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -200,6 +202,8 @@ app.add_typer(stage_app, name="stage")
 app.add_typer(shadow_app, name="shadow")
 app.add_typer(probes_app, name="probes")
 app.add_typer(graph_app, name="graph")
+app.add_typer(risk_app, name="risk")
+app.add_typer(simulation_app, name="simulation")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -7578,3 +7582,128 @@ def graph_risk_cmd(
             str(row.findings), row.category,
         )
     console.print(table)
+
+
+@risk_app.command("score")
+def risk_score(
+    identifier: Annotated[str, typer.Argument(help="latest or a run ID.")] = "latest",
+) -> None:
+    """Compute the enterprise change-risk score."""
+    from codetrials.runtime.risk import score_latest, score_run
+
+    try:
+        history = _history_repository()
+        score = score_latest(history) if identifier == "latest" else score_run(history, identifier)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot score risk[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    colour = {"allow": "green", "review": "yellow", "block": "red"}[score.band]
+    console.print(
+        f"Risk: [{colour}]{score.score:.1f}/100 ({score.band})[/{colour}] "
+        f"· run {score.run_id} · agent {score.agent_name}"
+    )
+    for driver in score.drivers[:5]:
+        console.print(f"  {driver.dimension}: {driver.value:.2f} (w {driver.weight:.1f})")
+
+
+@risk_app.command("explain")
+def risk_explain(
+    run_id: Annotated[str, typer.Argument(help="Agent run ID.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Explain the change-risk score's top drivers for a run."""
+    from codetrials.runtime.risk import explain_markdown, score_run
+
+    try:
+        score = score_run(_history_repository(), run_id)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain risk[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = explain_markdown(score)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote risk explanation to {out}.")
+    else:
+        console.print(text)
+
+
+@simulation_app.command("create")
+def simulation_create(
+    from_history: Annotated[
+        str, typer.Option("--from-history", help="Window, e.g. 90d (advisory).")
+    ] = "90d",
+) -> None:
+    """Snapshot how many historical runtime actions are available to simulate."""
+    from codetrials.runtime.simulation import collect_actions
+
+    try:
+        pairs = collect_actions(_history_repository())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create simulation[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Simulation window {from_history}: {len(pairs)} historical runtime action(s) available."
+    )
+
+
+@simulation_app.command("run")
+def simulation_run(
+    policy: Annotated[
+        Path, typer.Option("--policy", exists=True, dir_okay=False, help="Candidate policy YAML.")
+    ],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Replay historical actions through a candidate runtime policy."""
+    from codetrials.runtime.policy import load_runtime_policy
+    from codetrials.runtime.simulation import run_simulation, simulation_report_markdown
+
+    try:
+        config = load_runtime_policy(policy)
+        result = run_simulation(_history_repository(), config)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run simulation[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = simulation_report_markdown(result)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote simulation report to {out}.")
+    else:
+        console.print(text)
+
+
+@simulation_app.command("compare")
+def simulation_compare(
+    baseline: Annotated[
+        Path, typer.Option("--baseline", exists=True, dir_okay=False, help="Baseline policy.")
+    ],
+    candidate: Annotated[
+        Path, typer.Option("--candidate", exists=True, dir_okay=False, help="Candidate policy.")
+    ],
+) -> None:
+    """Compare two runtime policies over historical actions."""
+    from codetrials.runtime.policy import load_runtime_policy
+    from codetrials.runtime.simulation import compare_simulation
+
+    try:
+        comparison = compare_simulation(
+            _history_repository(),
+            load_runtime_policy(baseline),
+            load_runtime_policy(candidate),
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot compare policies[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    base, cand = comparison.baseline, comparison.candidate
+    table = Table(title="Policy simulation comparison")
+    for column in ("Outcome", "Baseline", "Candidate"):
+        table.add_column(column)
+    table.add_row("allow", str(base.allow), str(cand.allow))
+    table.add_row("require_approval", str(base.require_approval), str(cand.require_approval))
+    table.add_row("block", str(base.block), str(cand.block))
+    table.add_row("false-positive candidates", str(base.false_positive_candidates),
+                  str(cand.false_positive_candidates))
+    console.print(table)
+    console.print(
+        f"Candidate newly blocks {comparison.newly_blocked} and newly allows "
+        f"{comparison.newly_allowed} action(s)."
+    )
