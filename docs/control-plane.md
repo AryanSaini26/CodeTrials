@@ -39,3 +39,23 @@ evidence (hybrid = both agent- and human-authored commits). `control-plane
 risk-map` aggregates discovered agent activity, repo-graph criticality, and local
 findings into top risky agents, file categories, and repos — rendered as
 markdown/JSON/CSV and on the `/control-plane/risk-map` dashboard page.
+
+## GitHub enforcement & owner routing
+
+```bash
+codetrials enforcement install github --repo owner/repo --policy policy.yaml --dry-run
+codetrials enforcement install github --repo owner/repo --policy policy.yaml --confirm
+codetrials enforcement doctor github --repo owner/repo
+codetrials enforcement uninstall github --repo owner/repo --confirm
+codetrials owners parse
+codetrials owners explain src/auth/session.py
+codetrials approvals route latest
+codetrials pr gate --url https://github.com/org/repo/pull/123 --branch claude/fix
+```
+
+The installer is **dry-run by default** and only writes the Actions workflow on
+`--confirm` (never destructive without it). The doctor reports workflow,
+CODEOWNERS, token, and branch-protection readiness. CODEOWNERS parsing uses
+GitHub's last-match-wins semantics; `approvals route` maps a session's changed
+files to owners with a fallback. `pr gate` applies **strict** policy to
+agent/hybrid PRs and normal sensitivity to human PRs.

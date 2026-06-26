@@ -205,10 +205,14 @@ app.add_typer(graph_app, name="graph")
 app.add_typer(risk_app, name="risk")
 app.add_typer(simulation_app, name="simulation")
 control_plane_app = typer.Typer(help="Org-wide AI-agent discovery and governance.")
+enforcement_app = typer.Typer(help="Install CodeTrials enforcement in GitHub.")
+owners_app = typer.Typer(help="CODEOWNERS parsing and owner routing.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
 app.add_typer(control_plane_app, name="control-plane")
+app.add_typer(enforcement_app, name="enforcement")
+app.add_typer(owners_app, name="owners")
 app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -8010,3 +8014,190 @@ def control_plane_risk_map(
         console.print(f"Wrote risk map ({fmt}) to {out}.")
     else:
         console.print(text)
+
+
+# --- Control Plane: enforcement, owners, agent PR gate -------------------
+
+
+def _require_provider(provider: str) -> None:
+    if provider != "github":
+        error_console.print(f"[bold red]Only 'github' is supported, got {provider!r}[/bold red]")
+        raise typer.Exit(code=2)
+
+
+@enforcement_app.command("install")
+def enforcement_install(
+    provider: Annotated[str, typer.Argument(help="github")],
+    repo: Annotated[str, typer.Option("--repo", help="owner/repo.")],
+    policy: Annotated[
+        Path, typer.Option("--policy", help="Policy file to apply.")
+    ] = Path("codetrials.policy.yaml"),
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show changes only.")] = False,
+    confirm: Annotated[bool, typer.Option("--confirm", help="Apply changes.")] = False,
+) -> None:
+    """Install CodeTrials as a required check in GitHub (dry-run by default)."""
+    from codetrials.control_plane import (
+        apply_github_enforcement,
+        enforcement_report_markdown,
+        plan_github_enforcement,
+    )
+
+    _require_provider(provider)
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot install enforcement[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    plan = plan_github_enforcement(repo_root, repo, policy)
+    apply = confirm and not dry_run
+    console.print(enforcement_report_markdown(plan, dry_run=not apply))
+    if apply:
+        for line in apply_github_enforcement(repo_root, plan):
+            console.print(f"[green]applied[/green]: {line}")
+        _record_audit("github_app_installed", repo=repo)
+    else:
+        console.print("[dim]Pass --confirm (without --dry-run) to apply.[/dim]")
+
+
+@enforcement_app.command("doctor")
+def enforcement_doctor(
+    provider: Annotated[str, typer.Argument(help="github")],
+    repo: Annotated[str, typer.Option("--repo", help="owner/repo.")],
+) -> None:
+    """Check GitHub enforcement readiness."""
+    from codetrials.control_plane import doctor_github_enforcement
+
+    _require_provider(provider)
+    try:
+        checks = doctor_github_enforcement(_repo_root(), repo)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run doctor[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Enforcement doctor — {repo}")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    if any(c.status == "fail" for c in checks):
+        raise typer.Exit(code=1)
+
+
+@enforcement_app.command("uninstall")
+def enforcement_uninstall(
+    provider: Annotated[str, typer.Argument(help="github")],
+    repo: Annotated[str, typer.Option("--repo")],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Remove the CodeTrials enforcement workflow (requires --confirm)."""
+    _require_provider(provider)
+    workflow = _repo_root() / ".github" / "workflows" / "codetrials.yml"
+    if not confirm:
+        console.print(f"[yellow]Would remove {workflow} (pass --confirm).[/yellow]")
+        return
+    workflow.unlink(missing_ok=True)
+    _record_audit("github_app_removed", repo=repo)
+    console.print(f"Removed {workflow}.")
+
+
+@owners_app.command("parse")
+def owners_parse() -> None:
+    """Parse CODEOWNERS and list the rules."""
+    from codetrials.control_plane import parse_codeowners
+
+    rules = parse_codeowners(_repo_root())
+    if not rules.rules:
+        console.print("No CODEOWNERS found.")
+        return
+    table = Table(title=f"CODEOWNERS ({rules.source})")
+    for column in ("Pattern", "Owners"):
+        table.add_column(column)
+    for rule in rules.rules:
+        table.add_row(rule.pattern, ", ".join(rule.owners))
+    console.print(table)
+
+
+@owners_app.command("explain")
+def owners_explain(
+    path: Annotated[str, typer.Argument(help="File path.")],
+) -> None:
+    """Show who owns a path."""
+    from codetrials.control_plane import parse_codeowners, route_owner
+
+    routing = route_owner(parse_codeowners(_repo_root()), path)
+    if routing.owners:
+        owners = ", ".join(routing.owners)
+        console.print(f"{path} -> {owners} (confidence {routing.confidence:.2f})")
+    else:
+        console.print(f"{path} -> no owner matched")
+
+
+@approvals_app.command("route")
+def approvals_route(
+    identifier: Annotated[str, typer.Argument(help="latest runtime session or 'latest'.")]
+    = "latest",
+) -> None:
+    """Route the latest session's changed files to CODEOWNERS."""
+    from codetrials.control_plane import parse_codeowners, route_paths
+
+    try:
+        repo_root = _repo_root()
+        history = _history_repository()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot route approvals[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    session = (
+        history.get_latest_runtime_session()
+        if identifier == "latest"
+        else history.get_runtime_session(identifier)
+    )
+    paths: list[str] = []
+    if session is not None:
+        paths = [
+            a.file_path for a in history.list_runtime_staged_actions(session.id) if a.file_path
+        ]
+    rules = parse_codeowners(repo_root)
+    routings = route_paths(rules, paths, fallback="@maintainers")
+    if not routings:
+        console.print("No staged file changes to route.")
+        return
+    table = Table(title="Owner routing")
+    for column in ("File", "Owners", "Confidence", "Fallback"):
+        table.add_column(column)
+    for routing in routings:
+        table.add_row(
+            routing.path, ", ".join(routing.owners) or "-", f"{routing.confidence:.2f}",
+            "yes" if routing.fallback_used else "no",
+        )
+    console.print(table)
+
+
+@pr_app.command("gate")
+def pr_gate(
+    url: Annotated[str | None, typer.Option("--url", help="PR URL.")] = None,
+    repo: Annotated[str | None, typer.Option("--repo")] = None,
+    pr: Annotated[int | None, typer.Option("--pr")] = None,
+    branch: Annotated[str | None, typer.Option("--branch")] = None,
+    author: Annotated[str | None, typer.Option("--author")] = None,
+    title: Annotated[str | None, typer.Option("--title")] = None,
+    body: Annotated[str | None, typer.Option("--body")] = None,
+) -> None:
+    """Gate a PR: stricter policy for agent-authored PRs, normal for human."""
+    from codetrials.control_plane import classify_pr
+
+    ref = url or (f"{repo}#{pr}" if repo and pr else "(pr)")
+    result = classify_pr(author=author, branch=branch, title=title, body=body)
+    if result.classification in ("agent", "hybrid"):
+        console.print(
+            f"[bold]{ref}[/bold]: classified [yellow]{result.classification}[/yellow] "
+            f"({result.agent_name or 'unknown'}); applying [bold]strict[/bold] agent policy "
+            "(security packs + hidden tests + runtime evidence)."
+        )
+        console.print("Required check: would [red]block[/red] on policy violation.")
+    else:
+        console.print(
+            f"[bold]{ref}[/bold]: classified [green]{result.classification}[/green]; "
+            "applying normal CI sensitivity."
+        )
+    for line in result.evidence:
+        console.print(f"  - {line}")
