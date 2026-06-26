@@ -9,6 +9,18 @@
 <dt>Created</dt><dd>{{ session.created_at }}</dd>
 {% if session.closed_at %}<dt>Closed</dt><dd>{{ session.closed_at }}</dd>{% endif %}
 </dl>
+<section id="runtime-evidence"><h2>Evidence</h2>
+<p>Actions: <strong>{{ evidence.actions }}</strong> · Decisions:
+<strong>{{ evidence.decisions }}</strong> · Blocked: <strong>{{ evidence.blocked }}</strong></p></section>
+<section id="runtime-budget"><h2>Blast-radius budget</h2>
+<p>Status: {% if budget.ok %}<span class="badge">within budget</span>{% else %}<span class="badge">exceeded: {{ ", ".join(budget.exceeded) }}</span>{% endif %}</p>
+<table><thead><tr><th>Metric</th><th>Used</th><th>Limit</th></tr></thead><tbody>
+<tr><td>Files changed</td><td>{{ budget.usage.files_changed }}</td><td>{{ budget.budget.max_files_changed }}</td></tr>
+<tr><td>Test files</td><td>{{ budget.usage.test_files_modified }}</td><td>{{ budget.budget.max_test_files_modified }}</td></tr>
+<tr><td>CI files</td><td>{{ budget.usage.ci_files_modified }}</td><td>{{ budget.budget.max_ci_files_modified }}</td></tr>
+<tr><td>Network requests</td><td>{{ budget.usage.network_requests }}</td><td>{{ budget.budget.max_network_requests }}</td></tr>
+<tr><td>Commands</td><td>{{ budget.usage.commands }}</td><td>{{ budget.budget.max_commands }}</td></tr>
+</tbody></table></section>
 <section id="runtime-timeline"><h2>Runtime action timeline</h2>
 <table><thead><tr><th>#</th><th>Action</th><th>Status</th><th>Risk</th><th>Decisions</th></tr></thead><tbody>
 {% for entry in timeline %}<tr><td>{{ entry.action.sequence_number }}</td><td><code>{{ entry.action.action_type }}</code></td><td>{{ entry.action.status }}</td><td>{{ "%.2f"|format(entry.action.risk_score) }}</td><td>{% for decision in entry.decisions %}<code>{{ decision.decision }}</code> · {{ decision.reason_code }}{% if decision.explanation %}: {{ decision.explanation }}{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td></tr>{% else %}<tr><td colspan="5">No actions recorded yet.</td></tr>{% endfor %}

@@ -1,0 +1,81 @@
+// CodeTrials Runtime SDK (TypeScript) — minimal preflight client.
+//
+// Talks to the CodeTrials Runtime API. Use it to ask whether a proposed agent
+// action is allowed before executing it.
+//
+//   import { CodeTrialsRuntime } from "@codetrials/runtime";
+//
+//   const runtime = new CodeTrialsRuntime({ baseUrl: "http://localhost:8088" });
+//   const session = await runtime.createSession("claude-code", "Fix auth bug");
+//   const decision = await runtime.preflight(session.session_id, {
+//     kind: "file_write",
+//     path: "src/auth/session.ts",
+//   });
+//   if (decision.allowed) {
+//     // proceed
+//   }
+
+export interface Decision {
+  decision: string;
+  reason_code: string;
+  allowed: boolean;
+  enforced: boolean;
+}
+
+export interface Session {
+  session_id: string;
+  status: string;
+}
+
+export interface RuntimeOptions {
+  baseUrl: string;
+  token?: string;
+  mode?: "observe" | "warn" | "enforce";
+}
+
+export class CodeTrialsRuntime {
+  private baseUrl: string;
+  private token?: string;
+  private mode: string;
+
+  constructor(options: RuntimeOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/$/, "");
+    this.token = options.token;
+    this.mode = options.mode ?? "enforce";
+  }
+
+  private headers(): Record<string, string> {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (this.token) {
+      headers["Authorization"] = `Bearer ${this.token}`;
+    }
+    return headers;
+  }
+
+  async createSession(agent: string, intent: string): Promise<Session> {
+    const response = await fetch(`${this.baseUrl}/api/runtime/sessions`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({ agent, intent }),
+    });
+    if (!response.ok) {
+      throw new Error(`createSession failed: ${response.status}`);
+    }
+    return (await response.json()) as Session;
+  }
+
+  async preflight(
+    sessionId: string,
+    source: Record<string, unknown>,
+  ): Promise<Decision> {
+    const response = await fetch(`${this.baseUrl}/api/runtime/actions/preflight`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({ session_id: sessionId, source, mode: this.mode }),
+    });
+    if (!response.ok) {
+      throw new Error(`preflight failed: ${response.status}`);
+    }
+    return (await response.json()) as Decision;
+  }
+}

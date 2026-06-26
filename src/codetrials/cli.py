@@ -6452,6 +6452,25 @@ def runtime_init() -> None:
     console.print(f"Runtime storage ready: {history.database_path}")
 
 
+@runtime_app.command("api")
+def runtime_api(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8088,
+) -> None:
+    """Serve the Runtime decision API (OpenAPI at /openapi.json)."""
+    import uvicorn
+
+    from codetrials.runtime.api import create_runtime_api
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start Runtime API[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Runtime API: http://{host}:{port} (OpenAPI: /openapi.json)")
+    uvicorn.run(create_runtime_api(repo_root), host=host, port=port, log_level="warning")
+
+
 @runtime_session_app.command("create")
 def runtime_session_create(
     agent: Annotated[str, typer.Option("--agent", help="Agent identity for the session.")],

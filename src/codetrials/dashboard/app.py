@@ -172,6 +172,14 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             context={"item": item, "events": events},
         )
 
+    @app.get("/runtime", response_class=HTMLResponse)
+    def runtime_index(request: Request) -> HTMLResponse:
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="runtime_sessions.html",
+            context={"sessions": history.list_runtime_sessions(100)},
+        )
+
     @app.get("/runtime/sessions", response_class=HTMLResponse)
     def runtime_sessions(request: Request) -> HTMLResponse:
         return _TEMPLATES.TemplateResponse(
@@ -182,21 +190,35 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     @app.get("/runtime/sessions/{session_id}", response_class=HTMLResponse)
     def runtime_session(request: Request, session_id: str) -> HTMLResponse:
+        from codetrials.runtime.budget import evaluate_budget
+
         session = history.get_runtime_session(session_id)
         if session is None:
             raise HTTPException(status_code=404, detail="Runtime session not found")
+        timeline = history.list_runtime_actions(session.id)
+        decisions = sum(len(entry.decisions) for entry in timeline)
+        blocked = sum(
+            1 for entry in timeline for d in entry.decisions if d.decision == "block"
+        )
+        budget = evaluate_budget(history, session.id)
         return _TEMPLATES.TemplateResponse(
             request=request,
             name="runtime_session.html",
             context={
                 "session": session,
-                "timeline": history.list_runtime_actions(session.id),
+                "timeline": timeline,
                 "staged_actions": history.list_runtime_staged_actions(session.id),
                 "approvals": tuple(
                     item
                     for item in approval_store.list_approvals()
                     if item.runtime_session_id == session.id
                 ),
+                "budget": budget,
+                "evidence": {
+                    "actions": len(timeline),
+                    "decisions": decisions,
+                    "blocked": blocked,
+                },
             },
         )
 
