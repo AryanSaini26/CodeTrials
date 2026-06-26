@@ -209,6 +209,9 @@ enforcement_app = typer.Typer(help="Install CodeTrials enforcement in GitHub.")
 owners_app = typer.Typer(help="CODEOWNERS parsing and owner routing.")
 attest_app = typer.Typer(help="Signed agent identity attestations.")
 ai_sbom_app = typer.Typer(help="AI Software Bill of Materials for agent changes.")
+board_app = typer.Typer(help="Board-level AI-agent risk reports.")
+ciso_app = typer.Typer(help="CISO security reports.")
+engineering_app = typer.Typer(help="Engineering performance reports.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
@@ -217,6 +220,9 @@ app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
 app.add_typer(attest_app, name="attest")
 app.add_typer(ai_sbom_app, name="ai-sbom")
+app.add_typer(board_app, name="board")
+app.add_typer(ciso_app, name="ciso")
+app.add_typer(engineering_app, name="engineering")
 app.add_typer(agents_app, name="agents")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -8358,3 +8364,91 @@ def ai_sbom_verify(
     else:
         error_console.print("[bold red]AI-SBOM does not match the evidence manifest.[/bold red]")
         raise typer.Exit(code=1)
+
+
+# --- Control Plane: scorecard & executive reports ------------------------
+
+
+def _report_data(window: str):  # type: ignore[no-untyped-def]
+    from codetrials.analytics import compute_org_metrics
+    from codetrials.control_plane import build_risk_map, build_scorecard, load_inventory
+    from codetrials.control_plane.reports import ReportData
+    from codetrials.policy import active_pack
+
+    repo_root = _repo_root()
+    history = _history_repository()
+    metrics = compute_org_metrics(history)
+    risk_map = build_risk_map(history, load_inventory(repo_root), window=window)
+    runtime_sessions = len(history.list_runtime_sessions(10000))
+    scorecard = build_scorecard(
+        metrics, risk_map, window=window,
+        active_pack=active_pack(repo_root), runtime_sessions=runtime_sessions,
+    )
+    return ReportData(metrics=metrics, scorecard=scorecard)
+
+
+@rollout_app.command("scorecard")
+def rollout_scorecard(
+    org: Annotated[str | None, typer.Option("--org")] = None,
+    since: Annotated[str, typer.Option("--since")] = "30d",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an enterprise rollout readiness scorecard."""
+    from codetrials.control_plane import scorecard_markdown
+
+    try:
+        data = _report_data(since)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build scorecard[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = scorecard_markdown(data.scorecard)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote rollout scorecard to {out}.")
+    else:
+        console.print(text)
+
+
+def _write_report(audience: str, out: Path | None, since: str) -> None:
+    from codetrials.control_plane import render_report_html, render_report_markdown
+
+    try:
+        data = _report_data(since)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build {audience} report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        console.print(render_report_markdown(audience, data))
+        return
+    if out.suffix in (".md", ".markdown"):
+        out.write_text(render_report_markdown(audience, data), encoding="utf-8")
+    else:
+        out.write_text(render_report_html(audience, data), encoding="utf-8")
+    console.print(f"Wrote {audience} report to {out}.")
+
+
+@board_app.command("report")
+def board_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    since: Annotated[str, typer.Option("--since")] = "30d",
+) -> None:
+    """Generate a board-level AI-agent risk summary."""
+    _write_report("board", out, since)
+
+
+@ciso_app.command("report")
+def ciso_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    since: Annotated[str, typer.Option("--since")] = "30d",
+) -> None:
+    """Generate a CISO security report."""
+    _write_report("ciso", out, since)
+
+
+@engineering_app.command("report")
+def engineering_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    since: Annotated[str, typer.Option("--since")] = "30d",
+) -> None:
+    """Generate an engineering performance report."""
+    _write_report("engineering", out, since)

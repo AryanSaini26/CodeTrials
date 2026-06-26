@@ -59,6 +59,11 @@ from codetrials.control_plane.owners import (
     route_owner,
     route_paths,
 )
+from codetrials.control_plane.reports import (
+    ReportData,
+    render_report_html,
+    render_report_markdown,
+)
 from codetrials.control_plane.risk_map import (
     RiskMap,
     build_risk_map,
@@ -66,6 +71,11 @@ from codetrials.control_plane.risk_map import (
     risk_map_json,
     risk_map_markdown,
     risk_map_payload,
+)
+from codetrials.control_plane.scorecard import (
+    RolloutScorecard,
+    build_scorecard,
+    scorecard_markdown,
 )
 
 __all__ = [
@@ -83,7 +93,9 @@ __all__ = [
     "EnforcementPlan",
     "OwnerRouting",
     "PRClassification",
+    "ReportData",
     "RiskMap",
+    "RolloutScorecard",
     "ai_sbom_json",
     "ai_sbom_markdown",
     "apply_github_enforcement",
@@ -91,6 +103,7 @@ __all__ = [
     "attestation_to_json",
     "build_inventory",
     "build_risk_map",
+    "build_scorecard",
     "category_owner_hint",
     "classification_payload",
     "classify_pr",
@@ -110,6 +123,8 @@ __all__ = [
     "load_inventory",
     "parse_codeowners",
     "plan_github_enforcement",
+    "render_report_html",
+    "render_report_markdown",
     "risk_map_csv",
     "risk_map_json",
     "risk_map_markdown",
@@ -117,6 +132,7 @@ __all__ = [
     "route_owner",
     "route_paths",
     "save_inventory",
+    "scorecard_markdown",
     "verify_ai_sbom",
     "verify_attestation",
     "write_ai_sbom",
