@@ -1,5 +1,10 @@
 """CodeTrials Enterprise Control Plane: org-wide AI-agent governance."""
 
+from codetrials.control_plane.adoption import (
+    AdoptionMetrics,
+    adoption_report_markdown,
+    compute_adoption,
+)
 from codetrials.control_plane.ai_sbom import (
     AISBOM,
     AISBOMError,
@@ -70,6 +75,12 @@ from codetrials.control_plane.owners import (
     route_owner,
     route_paths,
 )
+from codetrials.control_plane.pilot_metrics import (
+    PilotMetrics,
+    compute_pilot_metrics,
+    investor_summary_markdown,
+    pilot_metrics_markdown,
+)
 from codetrials.control_plane.proof_pack import build_proof_pack
 from codetrials.control_plane.reports import (
     ReportData,
@@ -95,6 +106,7 @@ __all__ = [
     "PR_CLASSIFICATIONS",
     "REQUIRED_CHECK_NAME",
     "AISBOMError",
+    "AdoptionMetrics",
     "AgentActivity",
     "AgentDetection",
     "AgentInventoryEntry",
@@ -106,9 +118,11 @@ __all__ = [
     "Milestone",
     "OwnerRouting",
     "PRClassification",
+    "PilotMetrics",
     "ReportData",
     "RiskMap",
     "RolloutScorecard",
+    "adoption_report_markdown",
     "ai_sbom_json",
     "ai_sbom_markdown",
     "apply_github_enforcement",
@@ -121,6 +135,8 @@ __all__ = [
     "category_owner_hint",
     "classification_payload",
     "classify_pr",
+    "compute_adoption",
+    "compute_pilot_metrics",
     "create_attestation",
     "dedup",
     "detect_agent",
@@ -134,11 +150,13 @@ __all__ = [
     "fundraising_status_markdown",
     "generate_ai_sbom",
     "inventory_report_markdown",
+    "investor_summary_markdown",
     "list_milestones",
     "load_attestation",
     "load_discovery",
     "load_inventory",
     "parse_codeowners",
+    "pilot_metrics_markdown",
     "plan_github_enforcement",
     "render_acquisition_map",
     "render_competitor_comparison",

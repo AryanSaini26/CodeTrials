@@ -182,6 +182,16 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             request=request, name="risk_map.html", context={"risk_map": risk_map}
         )
 
+    @app.get("/app/control-plane/adoption", response_class=HTMLResponse)
+    @app.get("/control-plane/adoption", response_class=HTMLResponse)
+    def control_plane_adoption_page(request: Request) -> HTMLResponse:
+        from codetrials.control_plane import compute_adoption
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="adoption.html",
+            context={"adoption": compute_adoption(root)},
+        )
+
     @app.get("/runtime", response_class=HTMLResponse)
     def runtime_index(request: Request) -> HTMLResponse:
         return _TEMPLATES.TemplateResponse(

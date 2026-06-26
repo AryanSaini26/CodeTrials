@@ -213,6 +213,7 @@ board_app = typer.Typer(help="Board-level AI-agent risk reports.")
 ciso_app = typer.Typer(help="CISO security reports.")
 engineering_app = typer.Typer(help="Engineering performance reports.")
 funding_app = typer.Typer(help="Funding proof pack.")
+adoption_app = typer.Typer(help="Required-check adoption analytics.")
 market_app = typer.Typer(help="Competitive positioning.")
 acquisition_app = typer.Typer(help="Strategic acquirer map.")
 fundraising_app = typer.Typer(help="Fundraising milestone tracker.")
@@ -228,6 +229,7 @@ app.add_typer(board_app, name="board")
 app.add_typer(ciso_app, name="ciso")
 app.add_typer(engineering_app, name="engineering")
 app.add_typer(funding_app, name="funding")
+app.add_typer(adoption_app, name="adoption")
 app.add_typer(market_app, name="market")
 app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(fundraising_app, name="fundraising")
@@ -8560,3 +8562,80 @@ def fundraising_update(
         error_console.print(f"[bold red]Cannot update milestone[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"{updated.key} -> {updated.status}")
+
+
+# --- Control Plane: pilot metrics & adoption -----------------------------
+
+
+@pilot_app.command("metrics")
+def pilot_metrics(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id (or 'demo').")],
+) -> None:
+    """Show investor-grade metrics for a pilot."""
+    from codetrials.control_plane import compute_pilot_metrics, pilot_metrics_markdown
+
+    try:
+        metrics = compute_pilot_metrics(_repo_root(), pilot_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute pilot metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(pilot_metrics_markdown(metrics))
+
+
+@pilot_app.command("investor-summary")
+def pilot_investor_summary(
+    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an anonymized investor summary for a pilot."""
+    from codetrials.control_plane import compute_pilot_metrics, investor_summary_markdown
+
+    try:
+        metrics = compute_pilot_metrics(_repo_root(), pilot_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build investor summary[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = investor_summary_markdown(metrics)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote investor summary to {out}.")
+    else:
+        console.print(text)
+
+
+@adoption_app.command("required-checks")
+def adoption_required_checks() -> None:
+    """Show required-check adoption metrics."""
+    from codetrials.control_plane import compute_adoption
+
+    try:
+        metrics = compute_adoption(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read adoption[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Repos with required check: {metrics.repos_with_required_check} · "
+        f"PRs checked: {metrics.prs_checked} · blocks: {metrics.blocks} · "
+        f"approvals: {metrics.approvals}"
+    )
+
+
+@adoption_app.command("report")
+def adoption_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    anonymized: Annotated[bool, typer.Option("--anonymized")] = False,
+) -> None:
+    """Generate the required-check adoption report."""
+    from codetrials.control_plane import adoption_report_markdown, compute_adoption
+
+    try:
+        metrics = compute_adoption(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build adoption report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = adoption_report_markdown(metrics, anonymized=anonymized)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote adoption report to {out}.")
+    else:
+        console.print(text)
