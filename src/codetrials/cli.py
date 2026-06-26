@@ -125,6 +125,8 @@ runtime_app.add_typer(runtime_gateway_app, name="gateway")
 intent_app = typer.Typer(help="Create and explain Runtime intent certificates.")
 stage_app = typer.Typer(help="Inspect and resolve Runtime staged actions.")
 shadow_app = typer.Typer(help="Continuous shadow evaluation of alternative agents.")
+probes_app = typer.Typer(help="Auto-generate and validate verification probes.")
+graph_app = typer.Typer(help="Repo risk knowledge graph.")
 certification_app = typer.Typer(help="Generate per-agent risk certifications.")
 roi_app = typer.Typer(help="Estimate the ROI of CodeTrials from editable assumptions.")
 usage_app = typer.Typer(help="Local usage metering (billing readiness).")
@@ -196,6 +198,8 @@ app.add_typer(runtime_app, name="runtime")
 app.add_typer(intent_app, name="intent")
 app.add_typer(stage_app, name="stage")
 app.add_typer(shadow_app, name="shadow")
+app.add_typer(probes_app, name="probes")
+app.add_typer(graph_app, name="graph")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -7427,3 +7431,150 @@ def shadow_report(
         console.print(f"Wrote shadow {'signals' if signals else 'report'} to {out}.")
     else:
         console.print(text)
+
+
+@probes_app.command("generate")
+def probes_generate(
+    task: Annotated[str, typer.Option("--task", help="Task ID to generate probes for.")],
+    repo: Annotated[Path | None, typer.Option("--repo", help="Repo root (unused stub).")] = None,
+) -> None:
+    """Generate candidate probes (labeled untrusted until promoted)."""
+    from codetrials.runtime.probes import ProbeStore
+
+    try:
+        probes = ProbeStore(_repo_root()).generate(task)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate probes[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated {len(probes)} candidate probe(s) for {task} (untrusted).")
+    for probe in probes:
+        console.print(f"  {probe.probe_type}: confidence {probe.confidence:.2f}")
+
+
+@probes_app.command("validate")
+def probes_validate(
+    task: Annotated[str, typer.Option("--task", help="Task ID to validate probes for.")],
+) -> None:
+    """Validate candidate probes; weak/flaky probes are rejected, strong promoted."""
+    from codetrials.runtime.probes import ProbeStore
+
+    try:
+        summary = ProbeStore(_repo_root()).validate(task)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot validate probes[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Validated {summary['validated']}, promoted {summary['promoted']}, "
+        f"rejected {summary['rejected']}."
+    )
+
+
+@probes_app.command("run")
+def probes_run(
+    task: Annotated[str, typer.Argument(help="Task ID or latest.")] = "latest",
+) -> None:
+    """Show promoted (trusted) probes that would run for a task."""
+    from codetrials.runtime.probes import ProbeStore
+
+    try:
+        store = ProbeStore(_repo_root())
+        all_probes = store.list()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read probes[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if task == "latest":
+        task = all_probes[0].task_id if all_probes else ""
+    promoted = store.promoted(task) if task else []
+    if not promoted:
+        console.print("No promoted probes. Generate and validate first.")
+        return
+    table = Table(title=f"Promoted probes — {task}")
+    for column in ("Type", "Confidence", "Description"):
+        table.add_column(column)
+    for probe in promoted:
+        table.add_row(probe.probe_type, f"{probe.confidence:.2f}", probe.description)
+    console.print(table)
+
+
+@graph_app.command("build")
+def graph_build(
+    out: Annotated[Path | None, typer.Option("--out", help="Graph JSON path.")] = None,
+) -> None:
+    """Build the repo risk knowledge graph."""
+    from codetrials.graph import build_graph, save_graph
+
+    try:
+        repo_root = _repo_root()
+        graph = build_graph(repo_root)
+        target = out or (repo_root / ".codetrials" / "graph.json")
+        save_graph(graph, target)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    files = len(graph.nodes_of("file"))
+    tests = len(graph.nodes_of("test"))
+    deps = len(graph.nodes_of("dependency"))
+    findings = len(graph.nodes_of("finding"))
+    console.print(
+        f"Built graph: {files} file(s), {tests} test(s), {deps} dependency(ies), "
+        f"{findings} finding(s). Wrote {target}."
+    )
+
+
+def _load_or_build_graph():  # type: ignore[no-untyped-def]
+    from codetrials.graph import build_graph, load_graph
+
+    repo_root = _repo_root()
+    graph_path = repo_root / ".codetrials" / "graph.json"
+    if graph_path.is_file():
+        return load_graph(graph_path)
+    return build_graph(repo_root)
+
+
+@graph_app.command("query")
+def graph_query(
+    query: Annotated[str, typer.Argument(help='e.g. "show auth files without hidden tests"')],
+) -> None:
+    """Query the repo risk graph."""
+    from codetrials.graph import query_graph
+
+    try:
+        graph = _load_or_build_graph()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot query graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    results = query_graph(graph, query)
+    if not results:
+        console.print("No matching nodes.")
+        return
+    console.print(f"{len(results)} match(es):")
+    for node in results[:50]:
+        label = node.attributes.get("path") or node.attributes.get("name") or node.id
+        console.print(f"  [{node.kind}] {label}")
+
+
+@graph_app.command("risk")
+def graph_risk_cmd(
+    identifier: Annotated[str, typer.Argument(help="latest (placeholder).")] = "latest",
+) -> None:
+    """Show the highest-risk files from the graph."""
+    from codetrials.graph import graph_risk
+
+    try:
+        graph = _load_or_build_graph()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute graph risk[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    rows = graph_risk(graph)
+    if not rows:
+        console.print("No files in graph.")
+        return
+    table = Table(title="Repo risk graph")
+    for column in ("File", "Criticality", "Tests", "Findings", "Category"):
+        table.add_column(column)
+    for row in rows:
+        table.add_row(
+            row.path, f"{row.criticality:.2f}", "yes" if row.has_tests else "no",
+            str(row.findings), row.category,
+        )
+    console.print(table)
