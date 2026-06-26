@@ -8,7 +8,7 @@ import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from codetrials.db.connection import connect_database, initialize_database
 from codetrials.db.models import (
@@ -21,7 +21,11 @@ from codetrials.db.models import (
     RuntimeTimelineEntry,
     SuiteRunRecord,
 )
-from codetrials.results import RunResult
+
+if TYPE_CHECKING:
+    # Imported lazily to break the import cycle results -> verify -> runtime ->
+    # db -> results. RunResult is only used in annotations (PEP 563 strings).
+    from codetrials.results import RunResult
 
 
 class RunRepository:

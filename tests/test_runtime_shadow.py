@@ -66,5 +66,6 @@ def test_latest_run(tmp_path: Path) -> None:
     store = ShadowStore(tmp_path)
     store.create_run("ISSUE-1", ("a",))
     second = store.create_run("ISSUE-2", ("b",))
-    assert store.latest_run() is not None
-    assert store.latest_run().id == second.id
+    latest = store.latest_run()
+    assert latest is not None
+    assert latest.id == second.id

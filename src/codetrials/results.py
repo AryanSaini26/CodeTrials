@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from codetrials.git.diff import DiffResult
-from codetrials.runtime import CommandResult
 from codetrials.verify import VerificationResult
+
+if TYPE_CHECKING:
+    # Imported lazily to avoid a runtime import cycle:
+    # results -> runtime -> db.models -> db (repository) -> results.
+    # CommandResult is only referenced in annotations (PEP 563 strings).
+    from codetrials.runtime import CommandResult
 
 Severity = Literal["info", "low", "medium", "high", "critical"]
 RunStatus = Literal["passed", "failed", "blocked", "error"]
