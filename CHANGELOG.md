@@ -14,6 +14,8 @@
 - Added the local-first AI Agent PR Firewall command group:
   `install/doctor/evaluate-pr/comment/status/uninstall` with dry-run GitHub
   installation plans and generated ACV/policy-proof artifacts.
+- Polished AI-SBOM generation with v1 fields, explicit
+  JSON/Markdown/CycloneDX-inspired formats, and `codetrials ai-sbom explain`.
 
 ## 1.1.0 — 2026-06-27
 

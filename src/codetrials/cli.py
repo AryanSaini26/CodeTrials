@@ -8933,18 +8933,31 @@ def attest_attach_pr(
 @ai_sbom_app.command("generate")
 def ai_sbom_generate(
     identifier: Annotated[str, typer.Argument(help="Runtime session or latest.")] = "latest",
+    fmt: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            help="json, markdown, or cyclonedx-extension.",
+        ),
+    ] = "json",
     out: Annotated[Path, typer.Option("--out")] = Path("ai-sbom.json"),
 ) -> None:
-    """Generate an AI-SBOM for a runtime session (JSON or Markdown by extension)."""
+    """Generate an AI-SBOM for a runtime session."""
     from codetrials.control_plane import AISBOMError, generate_ai_sbom, write_ai_sbom
 
+    if fmt not in ("json", "markdown", "cyclonedx-extension"):
+        error_console.print(
+            "[bold red]Cannot generate AI-SBOM[/bold red]\n"
+            "--format must be json, markdown, or cyclonedx-extension."
+        )
+        raise typer.Exit(code=2)
     try:
         history, session = _latest_runtime_session_or_exit(identifier)
         sbom = generate_ai_sbom(history, session.id)
     except (AISBOMError, GitError) as error:
         error_console.print(f"[bold red]Cannot generate AI-SBOM[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
-    write_ai_sbom(sbom, out)
+    write_ai_sbom(sbom, out, fmt=cast("Any", fmt))
     console.print(f"Wrote AI-SBOM for {sbom.agent_name} to {out}.")
 
 
@@ -8965,6 +8978,22 @@ def ai_sbom_verify(
     else:
         error_console.print("[bold red]AI-SBOM does not match the evidence manifest.[/bold red]")
         raise typer.Exit(code=1)
+
+
+@ai_sbom_app.command("explain")
+def ai_sbom_explain(
+    sbom_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Explain an AI-SBOM in auditor-friendly language."""
+    from codetrials.control_plane import explain_ai_sbom
+
+    try:
+        lines = explain_ai_sbom(sbom_file)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain AI-SBOM[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for line in lines:
+        console.print(line)
 
 
 # --- Control Plane: scorecard & executive reports ------------------------
