@@ -8925,14 +8925,15 @@ def intelligence_validate(
 
     raw = cast("object", _json.loads(payload_file.read_text(encoding="utf-8")))
     items: list[object] = []
-    if isinstance(raw, dict):
-        contributions = cast("dict[str, object]", raw).get("contributions")
-        if isinstance(contributions, list):
-            items = cast("list[object]", contributions)
-        else:
-            items = [raw]
-    elif isinstance(raw, list):
+    if isinstance(raw, list):
         items = cast("list[object]", raw)
+    elif isinstance(raw, dict):
+        contributions = cast("dict[str, object]", raw).get("contributions")
+        items = (
+            cast("list[object]", contributions)
+            if isinstance(contributions, list)
+            else [cast("object", raw)]
+        )
     problems: list[str] = []
     for index, item in enumerate(items):
         if not isinstance(item, dict):
@@ -9067,3 +9068,149 @@ def intelligence_ingest(
     except IngestionError as error:
         error_console.print(f"[bold red]Rejected[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
+
+
+# --- Intelligence Network: fingerprints and advisories --------------------
+
+
+def _intelligence_store_path() -> Path:
+    return _repo_root() / ".codetrials" / "intelligence" / "ingest.db"
+
+
+@intelligence_fingerprints_app.command("build")
+def intelligence_fingerprints_build(
+    min_observations: Annotated[int, typer.Option("--min-observations")] = 5,
+) -> None:
+    """Build failure fingerprints from ingested aggregate contributions."""
+    from codetrials.intelligence import build_fingerprints, save_fingerprints
+    from codetrials.intelligence.ingestion import IntelligenceStore
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build fingerprints[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    store = IntelligenceStore(_intelligence_store_path())
+    fingerprints = build_fingerprints(store, min_observations=min_observations)
+    save_fingerprints(repo_root, fingerprints)
+    console.print(f"Built {len(fingerprints)} fingerprint(s) "
+                  f"(min cohort {min_observations}).")
+    for fp in fingerprints:
+        console.print(f"  - {fp.fingerprint_id}: {fp.observation_count} obs, "
+                      f"{fp.confidence} confidence")
+
+
+@intelligence_fingerprints_app.command("list")
+def intelligence_fingerprints_list() -> None:
+    """List built failure fingerprints."""
+    from codetrials.intelligence import load_fingerprints
+
+    try:
+        fingerprints = load_fingerprints(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not fingerprints:
+        console.print("No fingerprints yet. Run `intelligence fingerprints build`.")
+        return
+    table = Table(title="Failure fingerprints")
+    for column in ("ID", "Severity", "Confidence", "Observations"):
+        table.add_column(column)
+    for fp in fingerprints:
+        table.add_row(fp.fingerprint_id, fp.severity, fp.confidence, str(fp.observation_count))
+    console.print(table)
+
+
+@intelligence_fingerprints_app.command("show")
+def intelligence_fingerprints_show(
+    fingerprint_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one failure fingerprint."""
+    import json as _json
+
+    from codetrials.intelligence import load_fingerprints
+
+    try:
+        fingerprints = load_fingerprints(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    match = next((f for f in fingerprints if f.fingerprint_id == fingerprint_id), None)
+    if match is None:
+        error_console.print(f"[bold red]No such fingerprint:[/bold red] {fingerprint_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(match.to_dict(), indent=2))
+
+
+@intelligence_advisories_app.command("build")
+def intelligence_advisories_build() -> None:
+    """Build signed advisories (seed catalog plus locally derived)."""
+    from codetrials.intelligence import build_advisories, load_fingerprints, save_advisories
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build advisories[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    advisories = build_advisories(load_fingerprints(repo_root))
+    save_advisories(repo_root, advisories)
+    console.print(f"Built {len(advisories)} signed advisory(ies).")
+
+
+@intelligence_advisories_app.command("list")
+def intelligence_advisories_list() -> None:
+    """List available advisories."""
+    from codetrials.intelligence import load_advisories
+
+    try:
+        advisories = load_advisories(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials advisories")
+    for column in ("ID", "Severity", "Confidence", "Title"):
+        table.add_column(column)
+    for advisory in advisories:
+        table.add_row(advisory.id, advisory.severity, advisory.confidence, advisory.title)
+    console.print(table)
+
+
+@intelligence_advisories_app.command("show")
+def intelligence_advisories_show(
+    advisory_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one advisory in YAML form."""
+    from codetrials.intelligence import get_advisory
+    from codetrials.intelligence.advisories import advisory_yaml
+
+    try:
+        advisory = get_advisory(_repo_root(), advisory_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if advisory is None:
+        error_console.print(f"[bold red]No such advisory:[/bold red] {advisory_id}")
+        raise typer.Exit(code=1)
+    console.print(advisory_yaml(advisory))
+
+
+@intelligence_advisories_app.command("verify")
+def intelligence_advisories_verify(
+    advisory_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Verify an advisory's signature."""
+    from codetrials.intelligence import get_advisory, verify_advisory
+
+    try:
+        advisory = get_advisory(_repo_root(), advisory_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if advisory is None:
+        error_console.print(f"[bold red]No such advisory:[/bold red] {advisory_id}")
+        raise typer.Exit(code=1)
+    if verify_advisory(advisory):
+        console.print(f"[green]Verified[/green] — {advisory_id} signature is valid.")
+    else:
+        error_console.print(f"[bold red]INVALID[/bold red] — {advisory_id} failed verification.")
+        raise typer.Exit(code=1)
