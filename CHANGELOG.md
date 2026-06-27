@@ -11,6 +11,9 @@
   `codetrials policy compile/explain-compiled/simulate-compiled`.
 - Added policy proof artifacts with `codetrials policy proof latest/verify/explain`
   for independently auditable policy decisions.
+- Added the local-first AI Agent PR Firewall command group:
+  `install/doctor/evaluate-pr/comment/status/uninstall` with dry-run GitHub
+  installation plans and generated ACV/policy-proof artifacts.
 
 ## 1.1.0 — 2026-06-27
 

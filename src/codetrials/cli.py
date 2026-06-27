@@ -93,6 +93,13 @@ flight_app = typer.Typer(help="Inspect recorded command and network activity.")
 mine_app = typer.Typer(help="Inspect, promote, and seed mined task suites.")
 cost_app = typer.Typer(help="Summarize cost and return-on-investment.")
 pr_app = typer.Typer(help="PR-native gate: route changed files and gate the diff.")
+firewall_app = typer.Typer(help="AI Agent PR Firewall product workflow.")
+firewall_install_app = typer.Typer(help="Install PR firewall integrations.")
+firewall_uninstall_app = typer.Typer(help="Uninstall PR firewall integrations.")
+firewall_doctor_app = typer.Typer(help="Diagnose PR firewall integrations.")
+firewall_app.add_typer(firewall_install_app, name="install")
+firewall_app.add_typer(firewall_uninstall_app, name="uninstall")
+firewall_app.add_typer(firewall_doctor_app, name="doctor")
 queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
@@ -184,6 +191,7 @@ app.add_typer(flight_app, name="flight")
 app.add_typer(mine_app, name="mine")
 app.add_typer(cost_app, name="cost")
 app.add_typer(pr_app, name="pr")
+app.add_typer(firewall_app, name="firewall")
 app.add_typer(queue_app, name="queue")
 app.add_typer(adapter_app, name="adapter")
 app.add_typer(benchmark_app, name="benchmark")
@@ -1267,6 +1275,205 @@ def pr_status(
     console.print(f"PR gate: {report.verdict}")
     if report.verdict == "block" or (warn_is_failure and report.verdict == "warn"):
         raise typer.Exit(code=1)
+
+
+@firewall_install_app.command("github")
+def firewall_install_github(
+    repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
+    policy: Annotated[
+        Path,
+        typer.Option("--policy", help="Policy file to use in the firewall workflow."),
+    ] = Path("codetrials.policy.yaml"),
+    confirm: Annotated[
+        bool,
+        typer.Option("--confirm", help="Actually write local install files."),
+    ] = False,
+) -> None:
+    """Plan or apply the GitHub PR Firewall required-check workflow."""
+    from codetrials.control_plane import (
+        apply_github_enforcement,
+        enforcement_report_markdown,
+        plan_github_enforcement,
+    )
+
+    repo_root = _repo_root()
+    plan = plan_github_enforcement(repo_root, repo, policy)
+    console.print(enforcement_report_markdown(plan, dry_run=not confirm))
+    if confirm:
+        for item in apply_github_enforcement(repo_root, plan):
+            console.print(f"Applied: {item}")
+    else:
+        console.print("Dry run only. Re-run with --confirm to write local workflow files.")
+
+
+@firewall_doctor_app.command("github")
+def firewall_doctor_github(
+    repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
+) -> None:
+    """Check local GitHub PR Firewall readiness."""
+    from codetrials.control_plane import doctor_github_enforcement
+
+    checks = doctor_github_enforcement(_repo_root(), repo)
+    table = Table(title=f"PR Firewall doctor · {repo}")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    if any(check.status == "fail" for check in checks):
+        raise typer.Exit(code=1)
+
+
+@firewall_app.command("evaluate-pr")
+def firewall_evaluate_pr(
+    repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
+    pr: Annotated[int, typer.Option("--pr", help="Pull request number.")],
+    policy: Annotated[
+        Path,
+        typer.Option("--policy", help="Policy file used for the decision."),
+    ] = Path("codetrials.policy.yaml"),
+    mode: Annotated[
+        str,
+        typer.Option("--mode", help="warn or enforce. Enforce exits nonzero on blocks."),
+    ] = "warn",
+    diff_file: Annotated[
+        Path | None,
+        typer.Option("--diff-file", exists=True, dir_okay=False, readable=True),
+    ] = None,
+    out_dir: Annotated[
+        Path,
+        typer.Option("--out-dir", help="Artifact directory for firewall evidence."),
+    ] = Path(".codetrials/firewall"),
+    author: Annotated[str | None, typer.Option("--author")] = None,
+    branch: Annotated[str | None, typer.Option("--branch")] = None,
+    title: Annotated[str | None, typer.Option("--title")] = None,
+    body: Annotated[str | None, typer.Option("--body")] = None,
+) -> None:
+    """Evaluate an AI-generated PR through the local PR Firewall."""
+    from codetrials.control_plane import evaluate_firewall_pr
+
+    if mode not in ("warn", "enforce"):
+        error_console.print(
+            "[bold red]Cannot evaluate firewall[/bold red]\n"
+            "--mode must be warn or enforce."
+        )
+        raise typer.Exit(code=2)
+    try:
+        diff_text = diff_file.read_text(encoding="utf-8") if diff_file is not None else ""
+        result = evaluate_firewall_pr(
+            repo=repo,
+            pr=pr,
+            diff_text=diff_text,
+            mode=cast("Any", mode),
+            out_dir=out_dir,
+            author=author,
+            branch=branch,
+            title=title,
+            body=body,
+            has_valid_attestation=policy.is_file(),
+        )
+    except (GitError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot evaluate firewall[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    table = Table(title=f"AI Agent PR Firewall · {repo}#{pr}")
+    for column in ("Verdict", "Classification", "Check", "Artifacts"):
+        table.add_column(column)
+    table.add_row(
+        result.verdict,
+        f"{result.classification.classification} ({result.classification.confidence:.2f})",
+        result.check_payload.conclusion,
+        result.artifact_directory,
+    )
+    console.print(table)
+    for reason in result.reasons:
+        console.print(f"• {reason}")
+    console.print(f"ACV package: {result.acv_package_path}")
+    console.print(f"Policy proof: {result.policy_proof_path}")
+    if result.verdict == "block" and mode == "enforce":
+        raise typer.Exit(code=1)
+
+
+@firewall_app.command("comment")
+def firewall_comment(
+    repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
+    pr: Annotated[int, typer.Option("--pr", help="Pull request number.")],
+    diff_file: Annotated[
+        Path | None,
+        typer.Option("--diff-file", exists=True, dir_okay=False, readable=True),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write Markdown comment here instead of stdout."),
+    ] = None,
+    author: Annotated[str | None, typer.Option("--author")] = None,
+    branch: Annotated[str | None, typer.Option("--branch")] = None,
+    title: Annotated[str | None, typer.Option("--title")] = None,
+    body: Annotated[str | None, typer.Option("--body")] = None,
+) -> None:
+    """Render the concise PR Firewall comment without calling GitHub."""
+    from codetrials.control_plane import classify_pr, render_firewall_comment
+    from codetrials.pr import analyze_pr
+
+    try:
+        diff_text = diff_file.read_text(encoding="utf-8") if diff_file is not None else ""
+        gate = analyze_pr(diff_text)
+        classification = classify_pr(author=author, branch=branch, title=title, body=body)
+        verdict = (
+            "block"
+            if gate.verdict == "block"
+            else "warn"
+            if gate.verdict == "warn"
+            else "pass"
+        )
+        reasons = tuple(gate.reasons) + tuple(classification.evidence)
+        text = render_firewall_comment(repo, pr, verdict, classification, gate, reasons)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot render firewall comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        typer.echo(text)
+    else:
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote firewall comment: {out}")
+
+
+@firewall_app.command("status")
+def firewall_status(
+    repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
+) -> None:
+    """Show local PR Firewall status."""
+    from codetrials.control_plane import REQUIRED_CHECK_NAME, doctor_github_enforcement
+
+    checks = doctor_github_enforcement(_repo_root(), repo)
+    ok = all(check.status != "fail" for check in checks)
+    console.print(f"Firewall status for {repo}: {'healthy' if ok else 'misconfigured'}")
+    console.print(f"Required check: {REQUIRED_CHECK_NAME}")
+    for check in checks:
+        console.print(f"- {check.name}: {check.status} — {check.detail}")
+    if not ok:
+        raise typer.Exit(code=1)
+
+
+@firewall_uninstall_app.command("github")
+def firewall_uninstall_github(
+    repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
+    confirm: Annotated[
+        bool,
+        typer.Option("--confirm", help="Print the confirmed uninstall plan."),
+    ] = False,
+) -> None:
+    """Plan PR Firewall uninstall steps; dry-run by default."""
+    from codetrials.control_plane import uninstall_firewall_plan
+
+    console.print(
+        f"GitHub firewall uninstall for {repo}: "
+        + ("confirmed local plan" if confirm else "DRY RUN — no changes made")
+    )
+    for item in uninstall_firewall_plan(repo):
+        console.print(f"- {item}")
+    if not confirm:
+        console.print("Re-run with --confirm after removing remote required-check settings.")
 
 
 @queue_app.command("add")
