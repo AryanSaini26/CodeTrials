@@ -27,6 +27,12 @@ from codetrials.intelligence.contribution import (
     set_consent,
     write_preview,
 )
+from codetrials.intelligence.drift import (
+    AgentDrift,
+    DriftDimension,
+    build_drift,
+    drift_report_markdown,
+)
 from codetrials.intelligence.feed import (
     FeedError,
     IntelligenceFeed,
@@ -74,6 +80,13 @@ from codetrials.intelligence.packs import (
     sign_pack,
     verify_pack,
 )
+from codetrials.intelligence.releases import (
+    AgentRelease,
+    ReleaseComparison,
+    compare_releases,
+    detect_releases,
+    releases_report_markdown,
+)
 from codetrials.intelligence.schema import (
     SCHEMA_VERSION,
     ContributionSchemaError,
@@ -91,10 +104,13 @@ __all__ = [
     "SCHEMA_VERSION",
     "Advisory",
     "AdvisoryError",
+    "AgentDrift",
+    "AgentRelease",
     "Contribution",
     "ContributionBundle",
     "ContributionError",
     "ContributionSchemaError",
+    "DriftDimension",
     "FailureFingerprint",
     "FeedError",
     "IngestionError",
@@ -105,6 +121,7 @@ __all__ = [
     "PackApplyResult",
     "PackError",
     "Receipt",
+    "ReleaseComparison",
     "SimulationResult",
     "UpdateResult",
     "VerificationSummary",
@@ -113,12 +130,16 @@ __all__ = [
     "assert_valid",
     "build_advisories",
     "build_contributions",
+    "build_drift",
     "build_feed",
     "build_fingerprints",
     "build_packs",
+    "compare_releases",
     "contribution_status",
     "current_schema",
+    "detect_releases",
     "diff_feed",
+    "drift_report_markdown",
     "get_advisory",
     "get_pack",
     "installed_packs",
@@ -133,6 +154,7 @@ __all__ = [
     "org_hash",
     "plan_apply",
     "preview_path",
+    "releases_report_markdown",
     "requires_satisfied",
     "rollback_pack",
     "save_advisories",

@@ -9468,3 +9468,122 @@ def mitigate_finding(
         console.print(f"[green]Applied[/green] policy patch to {path}.")
     else:
         console.print("[dim]Not applied. Re-run with --confirm to write the policy patch.[/dim]")
+
+
+# --- Intelligence Network: agent drift and releases -----------------------
+
+
+@intelligence_drift_app.command("build")
+def intelligence_drift_build(
+    min_observations: Annotated[int, typer.Option("--min-observations")] = 5,
+) -> None:
+    """Compute agent drift from ingested aggregate contributions."""
+    from codetrials.intelligence import build_drift
+    from codetrials.intelligence.ingestion import IntelligenceStore
+
+    try:
+        store = IntelligenceStore(_intelligence_store_path())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build drift[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    drifts = build_drift(store, min_observations=min_observations)
+    console.print(f"Computed drift for {len(drifts)} agent categor(ies).")
+    for drift in drifts:
+        console.print(f"  - {drift.agent_category}: rising "
+                      f"{', '.join(drift.rising_dimensions) or 'none'}")
+
+
+@intelligence_drift_app.command("report")
+def intelligence_drift_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Report rising/falling agent risk patterns."""
+    from codetrials.intelligence import build_drift, drift_report_markdown
+    from codetrials.intelligence.ingestion import IntelligenceStore
+
+    try:
+        store = IntelligenceStore(_intelligence_store_path())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = drift_report_markdown(build_drift(store))
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote drift report to {out}.")
+    else:
+        console.print(text)
+
+
+@intelligence_drift_app.command("show")
+def intelligence_drift_show(
+    agent_category: Annotated[str, typer.Argument()],
+) -> None:
+    """Show drift dimensions for one agent category."""
+    import json as _json
+
+    from codetrials.intelligence import build_drift
+    from codetrials.intelligence.ingestion import IntelligenceStore
+
+    try:
+        store = IntelligenceStore(_intelligence_store_path())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    match = next((d for d in build_drift(store) if d.agent_category == agent_category), None)
+    if match is None:
+        error_console.print(f"[bold red]No drift for:[/bold red] {agent_category}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(match.to_dict(), indent=2))
+
+
+@agent_releases_app.command("detect")
+def agent_releases_detect() -> None:
+    """Detect distinct agent versions observed in local runtime sessions."""
+    from codetrials.intelligence import detect_releases
+
+    releases = detect_releases(_history_repository())
+    console.print(f"Detected {len(releases)} agent version(s).")
+    for release in releases:
+        console.print(f"  - {release.agent_name} @ {release.version}: "
+                      f"{release.sessions} session(s)")
+
+
+@agent_releases_app.command("report")
+def agent_releases_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Report observed agent versions."""
+    from codetrials.intelligence import detect_releases, releases_report_markdown
+
+    text = releases_report_markdown(detect_releases(_history_repository()))
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote release report to {out}.")
+    else:
+        console.print(text)
+
+
+@agent_releases_app.command("compare")
+def agent_releases_compare(
+    old: Annotated[str, typer.Argument(help="agent@version")],
+    new: Annotated[str, typer.Argument(help="agent@version")],
+) -> None:
+    """Compare two agent versions conservatively (agent@old vs agent@new)."""
+    import json as _json
+
+    from codetrials.intelligence import compare_releases
+
+    def _split(ref: str) -> tuple[str, str]:
+        if "@" in ref:
+            name, version = ref.split("@", 1)
+            return name, version
+        return ref, "unspecified"
+
+    old_name, old_version = _split(old)
+    new_name, new_version = _split(new)
+    if old_name != new_name:
+        error_console.print("[bold red]Both refs must be the same agent.[/bold red]")
+        raise typer.Exit(code=1)
+    result = compare_releases(_history_repository(), old_name, old_version, new_version)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    console.print(f"[dim]{result.note}[/dim]")
