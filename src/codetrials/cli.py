@@ -224,6 +224,25 @@ changelog_app = typer.Typer(help="Generate a changelog from commits.")
 agents_app = typer.Typer(help="Org-wide agent inventory.")
 agents_inventory_app = typer.Typer(help="Build and report the agent inventory.")
 agents_app.add_typer(agents_inventory_app, name="inventory")
+intelligence_app = typer.Typer(help="CodeTrials Intelligence Network: opt-in agent intelligence.")
+intelligence_fingerprints_app = typer.Typer(help="Agent failure fingerprints.")
+intelligence_advisories_app = typer.Typer(help="Signed CodeTrials advisories (CTA).")
+intelligence_packs_app = typer.Typer(help="Signed policy/probe/attack packs.")
+intelligence_drift_app = typer.Typer(help="Agent drift intelligence.")
+intelligence_tenant_app = typer.Typer(help="Local-only intelligence tenant.")
+intelligence_app.add_typer(intelligence_fingerprints_app, name="fingerprints")
+intelligence_app.add_typer(intelligence_advisories_app, name="advisories")
+intelligence_app.add_typer(intelligence_packs_app, name="packs")
+intelligence_app.add_typer(intelligence_drift_app, name="drift")
+intelligence_app.add_typer(intelligence_tenant_app, name="tenant")
+agent_releases_app = typer.Typer(help="Detect and compare agent version behavior.")
+agent_app.add_typer(agent_releases_app, name="releases")
+farm_app = typer.Typer(help="Continuous benchmark farm.")
+certify_app = typer.Typer(help="Agent certification authority (CT-A..CT-F).")
+feedback_app = typer.Typer(help="Reviewer feedback labels.")
+consortium_app = typer.Typer(help="Opt-in multi-company benchmark consortium.")
+mitigate_app = typer.Typer(help="Generate safe local mitigations for advisories/findings.")
+v1_1_app = typer.Typer(help="v1.1 readiness.")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -242,6 +261,13 @@ app.add_typer(backup_app, name="backup")
 app.add_typer(v1_app, name="v1")
 app.add_typer(changelog_app, name="changelog")
 app.add_typer(agents_app, name="agents")
+app.add_typer(intelligence_app, name="intelligence")
+app.add_typer(farm_app, name="farm")
+app.add_typer(certify_app, name="certify")
+app.add_typer(feedback_app, name="feedback")
+app.add_typer(consortium_app, name="consortium")
+app.add_typer(mitigate_app, name="mitigate")
+app.add_typer(v1_1_app, name="v1.1")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -8861,3 +8887,121 @@ def release_package(
         error_console.print(f"[bold red]Cannot build release package[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote release package: {path.resolve()}")
+
+
+# --- Intelligence Network: contribution schema and privacy ----------------
+
+
+@intelligence_app.command("preview")
+def intelligence_preview(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+) -> None:
+    """Show the exact anonymized aggregate payload that could be contributed."""
+    import json as _json
+
+    from codetrials.intelligence import ContributionError, build_contributions, write_preview
+
+    try:
+        repo_root = _repo_root()
+        bundle = build_contributions(_history_repository())
+        path = write_preview(repo_root, bundle)
+    except (ContributionError, GitError) as error:
+        error_console.print(f"[bold red]Cannot preview[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("[bold]Exact anonymized payload (aggregate buckets only):[/bold]")
+    console.print(_json.dumps(bundle.to_payload(), indent=2))
+    console.print(f"[dim]Wrote preview to {path}.[/dim]")
+    console.print("[dim]No source, diffs, prompts, paths, names, or secrets are included.[/dim]")
+
+
+@intelligence_app.command("validate")
+def intelligence_validate(
+    payload_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Validate a contribution payload against the privacy-safe schema."""
+    import json as _json
+
+    from codetrials.intelligence.schema import validate_contribution
+
+    raw = cast("object", _json.loads(payload_file.read_text(encoding="utf-8")))
+    if isinstance(raw, dict):
+        contributions = cast("dict[str, object]", raw).get("contributions")
+        items = cast("list[object]", contributions) if isinstance(contributions, list) else [raw]
+    else:
+        items = cast("list[object]", raw) if isinstance(raw, list) else []
+    problems: list[str] = []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            problems.append(f"[{index}] not an object")
+            continue
+        for problem in validate_contribution(cast("dict[str, object]", item)):
+            problems.append(f"[{index}] {problem}")
+    if problems:
+        error_console.print("[bold red]Invalid contribution payload:[/bold red]")
+        for problem in problems:
+            error_console.print(f"  - {problem}")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Valid[/green] — {len(items)} contribution(s) passed schema checks.")
+
+
+@intelligence_app.command("contribute")
+def intelligence_contribute(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    consent: Annotated[bool, typer.Option("--consent", help="Explicit consent to contribute.")]
+    = False,
+) -> None:
+    """Contribute privacy-safe aggregates (requires explicit consent)."""
+    from codetrials.intelligence import (
+        ContributionError,
+        build_contributions,
+        is_opted_in,
+        set_consent,
+        write_preview,
+    )
+
+    try:
+        repo_root = _repo_root()
+        bundle = build_contributions(_history_repository())
+        write_preview(repo_root, bundle)
+        if consent:
+            set_consent(repo_root, True)
+        opted = is_opted_in(repo_root)
+    except (ContributionError, GitError) as error:
+        error_console.print(f"[bold red]Cannot contribute[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Built {len(bundle.contributions)} anonymized contribution(s).")
+    if not opted:
+        console.print("[yellow]No consent recorded. Re-run with --consent.[/yellow]")
+        return
+    console.print("[green]Consent recorded.[/green] Aggregates are local-first; nothing leaves "
+                  "your machine until an explicit ingestion endpoint is configured.")
+
+
+@intelligence_app.command("revoke")
+def intelligence_revoke() -> None:
+    """Revoke Intelligence Network contribution consent."""
+    from codetrials.intelligence import set_consent
+
+    try:
+        set_consent(_repo_root(), False)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot revoke[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("Intelligence contribution consent revoked. Future contributions disabled.")
+
+
+@intelligence_app.command("status")
+def intelligence_status() -> None:
+    """Show contribution consent and status."""
+    from codetrials.intelligence import contribution_status
+
+    try:
+        status = contribution_status(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print("[bold]Intelligence Network status[/bold]")
+    console.print(f"  consent: {status['consent']}")
+    console.print(f"  preview exists: {status['preview_exists']}")
+    console.print(f"  contributions made: {status['contributions_made']}")
+    console.print(f"  local-only mode: {status['local_only']}")
