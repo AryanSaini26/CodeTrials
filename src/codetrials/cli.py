@@ -165,6 +165,7 @@ attack_app.add_typer(attack_pack_app, name="pack")
 evidence_app = typer.Typer(help="Build and verify tamper-evident evidence bundles.")
 provenance_app = typer.Typer(help="Verify run provenance and evidence.")
 standard_app = typer.Typer(help="CodeTrials Agent Change Verification Standard.")
+verify_standard_app = typer.Typer(help="Externally verify CodeTrials standard artifacts.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -301,6 +302,7 @@ app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(standard_app, name="standard")
+app.add_typer(verify_standard_app, name="verify-standard")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -6313,6 +6315,67 @@ def _print_standard_validation(result: Any) -> None:
     for error in result.errors:
         error_console.print(f"- {error}")
     raise typer.Exit(code=1)
+
+
+@verify_standard_app.command("record")
+def verify_standard_record_command(
+    record_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Agent Change Record."),
+    ],
+) -> None:
+    """Verify an Agent Change Record or standard artifact."""
+    from codetrials.standard import verify_standard_record
+
+    _print_standard_verifier(verify_standard_record(record_file))
+
+
+@verify_standard_app.command("evidence")
+def verify_standard_evidence_command(
+    evidence_zip: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Evidence zip."),
+    ],
+) -> None:
+    """Verify a portable evidence archive's manifest hash."""
+    from codetrials.standard import verify_standard_evidence
+
+    _print_standard_verifier(verify_standard_evidence(evidence_zip))
+
+
+@verify_standard_app.command("ai-sbom")
+def verify_standard_ai_sbom_command(
+    ai_sbom_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="AI-SBOM JSON."),
+    ],
+) -> None:
+    """Verify a portable AI-SBOM summary."""
+    from codetrials.standard import verify_standard_ai_sbom
+
+    _print_standard_verifier(verify_standard_ai_sbom(ai_sbom_file))
+
+
+@verify_standard_app.command("attestation")
+def verify_standard_attestation_command(
+    attestation_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Attestation JSON."),
+    ],
+) -> None:
+    """Verify a signed CodeTrials agent attestation."""
+    from codetrials.standard import verify_standard_attestation
+
+    _print_standard_verifier(verify_standard_attestation(attestation_file))
+
+
+def _print_standard_verifier(result: Any) -> None:
+    label = "[bold green]VERIFIED[/bold green]" if result.ok else "[bold red]FAILED[/bold red]"
+    console.print(f"{label} · {result.artifact_type} · {result.summary}")
+    for detail in result.details:
+        console.print(f"- {detail}")
+    if not result.ok:
+        raise typer.Exit(code=1)
 
 
 @evidence_app.command("build")

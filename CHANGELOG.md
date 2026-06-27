@@ -5,6 +5,8 @@
 - Added the CodeTrials Agent Change Verification Standard: versioned JSON
   Schemas, `codetrials standard export/list/show/validate/explain/validate-pr`,
   semantic Agent Change Record validation, and plain-English documentation.
+- Added `codetrials verify-standard` for offline verification of Agent Change
+  Records, evidence zips, AI-SBOMs, and signed agent attestations.
 
 ## 1.1.0 — 2026-06-27
 

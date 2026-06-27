@@ -43,3 +43,18 @@ reports which standard evidence is missing.
 The schemas are structural. The validator adds semantic checks, such as whether
 the Agent Change Record has all required evidence references and a valid agent
 attestation.
+
+## External verifier
+
+For auditors or CI jobs that only have portable files, use the external verifier:
+
+```bash
+codetrials verify-standard record agent-change-record.json
+codetrials verify-standard evidence evidence.zip
+codetrials verify-standard ai-sbom ai-sbom.json
+codetrials verify-standard attestation attestation.json
+```
+
+These commands are offline. They validate standard structure, verify signed
+attestations, check evidence archive manifest hashes, and sanity-check AI-SBOM
+runtime/evidence references without needing the full local CodeTrials database.
