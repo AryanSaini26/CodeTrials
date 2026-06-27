@@ -21,6 +21,16 @@ SITE_PAGES = (
     "request-benchmark",
 )
 
+STANDARD_SITE_PAGES = (
+    "index",
+    "schema",
+    "docs",
+    "examples",
+    "verifier",
+    "firewall",
+    "funding-narrative",
+)
+
 _NAV = [
     ("index.html", "Home"),
     ("demo.html", "Demo"),
@@ -58,6 +68,39 @@ code{{background:#f3f4f6;padding:.1rem .3rem;border-radius:4px}}
 {body}
 <hr><p class="muted">CodeTrials — the independent trust layer for AI coding
 agents. Local-first; your source code never leaves by default.</p>
+</body></html>
+"""
+
+
+def _standard_layout(title: str, body: str) -> str:
+    nav = " · ".join(
+        f'<a href="{name}.html">{html.escape(label)}</a>'
+        for name, label in (
+            ("index", "Standard"),
+            ("schema", "Schema"),
+            ("docs", "Docs"),
+            ("examples", "Examples"),
+            ("verifier", "Verifier"),
+            ("firewall", "PR Firewall"),
+            ("funding-narrative", "Narrative"),
+        )
+    )
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)} · CodeTrials Standard</title>
+<style>
+body{{font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:960px;
+margin:0 auto;padding:1.5rem 1rem;color:#16181d;line-height:1.55}}
+nav{{font-size:.9rem;margin-bottom:1.5rem}} nav a{{color:#2a5bd7;text-decoration:none}}
+h1{{font-size:1.8rem}} pre{{background:#f6f8fa;padding:1rem;overflow:auto}}
+code{{background:#f3f4f6;padding:.1rem .3rem;border-radius:4px}}
+.callout{{background:#eef6ff;border:1px solid #b7d7ff;padding:.8rem 1rem;border-radius:8px}}
+</style></head><body>
+<nav>{nav}</nav>
+{body}
+<hr><p>CodeTrials Agent Change Verification Standard — portable proof packages
+for AI-generated software changes.</p>
 </body></html>
 """
 
@@ -126,6 +169,66 @@ def _pages() -> dict[str, str]:
     }
 
 
+def _standard_pages() -> dict[str, str]:
+    return {
+        "index": _standard_layout(
+            "Agent Change Verification Standard",
+            "<h1>Agent Change Verification Standard</h1>"
+            "<p class=\"callout\">Every AI-generated PR should ship with a "
+            "machine-verifiable proof package: provenance, intent, changed files, "
+            "runtime actions, policy decisions, AI-SBOM, verification evidence, "
+            "approvals, and merge safety.</p>"
+            "<pre><code>codetrials standard export --out acv-package.json\n"
+            "codetrials standard validate acv-package.json\n"
+            "codetrials verify-standard acv-package.json</code></pre>",
+        ),
+        "schema": _standard_layout(
+            "Schema",
+            "<h1>Public schema</h1>"
+            "<p>The ACV package schema is versioned and can be validated offline.</p>"
+            "<ul><li>Agent Change Record</li><li>Policy proof</li>"
+            "<li>AI-SBOM</li><li>Evidence bundle hashes</li>"
+            "<li>Signed attestation references</li></ul>",
+        ),
+        "docs": _standard_layout(
+            "Documentation",
+            "<h1>Documentation</h1>"
+            "<p>Start with <code>docs/agent-change-standard.md</code>, then review "
+            "policy proof, AI-SBOM, verifier, firewall, and registry docs.</p>",
+        ),
+        "examples": _standard_layout(
+            "Examples",
+            "<h1>Examples</h1>"
+            "<p>Use the generated demo pack and local fixtures to show a risky PR "
+            "being blocked while still producing complete audit evidence.</p>"
+            "<pre><code>codetrials demo-pack generate --out demo-pack/\n"
+            "codetrials firewall evaluate-pr --fixture github --mode report</code></pre>",
+        ),
+        "verifier": _standard_layout(
+            "Verifier",
+            "<h1>External verifier</h1>"
+            "<p><code>codetrials-verify</code> verifies ACV packages, evidence zips, "
+            "AI-SBOMs, and attestations without trusting the CodeTrials UI.</p>"
+            "<pre><code>codetrials-verify acv-package.json</code></pre>",
+        ),
+        "firewall": _standard_layout(
+            "AI Agent PR Firewall",
+            "<h1>AI Agent PR Firewall</h1>"
+            "<p>The firewall detects agent PRs, verifies provenance, compiles policy, "
+            "runs checks, routes CODEOWNERS-aware approvals, and blocks unsafe "
+            "agent-generated changes before merge.</p>",
+        ),
+        "funding-narrative": _standard_layout(
+            "Funding narrative",
+            "<h1>Why this can become a standard</h1>"
+            "<p>CodeTrials ties together the standard package, PR Firewall, AI-SBOM, "
+            "policy compiler, badges/registry, external verifier, and Trust Index. "
+            "Competitors can copy features; portable evidence contracts and "
+            "adoption workflows are harder to dislodge.</p>",
+        ),
+    }
+
+
 def _copy_screenshots(repo_root: Path, out_dir: Path) -> int:
     candidates = [
         repo_root / "marketplace" / "screenshots",
@@ -151,3 +254,16 @@ def generate_site(repo_root: Path, out_dir: Path, *, screenshots: bool = False) 
         (out_dir / f"{name}.html").write_text(content, encoding="utf-8")
     shot_count = _copy_screenshots(repo_root, out_dir) if screenshots else 0
     return SiteResult(out_dir=out_dir, pages=tuple(pages), screenshots=shot_count)
+
+
+def generate_standard_site(out_dir: Path) -> SiteResult:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pages = _standard_pages()
+    for name, content in pages.items():
+        (out_dir / f"{name}.html").write_text(content, encoding="utf-8")
+    (out_dir / "README.md").write_text(
+        "# CodeTrials standard site\n\n"
+        "Static pages for the Agent Change Verification Standard.\n",
+        encoding="utf-8",
+    )
+    return SiteResult(out_dir=out_dir, pages=tuple(pages), screenshots=0)

@@ -8,6 +8,11 @@ from codetrials.release.v1 import (
     readiness_summary,
     v1_readiness,
 )
+from codetrials.release.v1_2 import (
+    v1_2_readiness,
+    v1_2_readiness_markdown,
+    v1_2_readiness_summary,
+)
 
 __all__ = [
     "ReadinessCheck",
@@ -17,5 +22,8 @@ __all__ = [
     "generate_changelog",
     "readiness_summary",
     "run_release_check",
+    "v1_2_readiness",
+    "v1_2_readiness_markdown",
+    "v1_2_readiness_summary",
     "v1_readiness",
 ]

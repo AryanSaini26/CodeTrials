@@ -116,6 +116,7 @@ telemetry_app = typer.Typer(help="Manage anonymous, opt-in product telemetry.")
 cloud_app = typer.Typer(help="Optionally upload redacted reports to a backend.")
 github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands.")
 demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
+demo_pack_app = typer.Typer(help="Generate polished CodeTrials demo packs.")
 approvals_app = typer.Typer(help="Review and resolve approvals for risky changes.")
 rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
@@ -213,6 +214,7 @@ app.add_typer(telemetry_app, name="telemetry")
 app.add_typer(cloud_app, name="cloud")
 app.add_typer(github_app_app, name="github-app")
 app.add_typer(demo_app, name="demo")
+app.add_typer(demo_pack_app, name="demo-pack")
 app.add_typer(approvals_app, name="approvals")
 app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
@@ -264,6 +266,7 @@ feedback_app = typer.Typer(help="Reviewer feedback labels.")
 consortium_app = typer.Typer(help="Opt-in multi-company benchmark consortium.")
 mitigate_app = typer.Typer(help="Generate safe local mitigations for advisories/findings.")
 v1_1_app = typer.Typer(help="v1.1 readiness.")
+v1_2_app = typer.Typer(help="v1.2 standard/readiness.")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -289,6 +292,7 @@ app.add_typer(feedback_app, name="feedback")
 app.add_typer(consortium_app, name="consortium")
 app.add_typer(mitigate_app, name="mitigate")
 app.add_typer(v1_1_app, name="v1.1")
+app.add_typer(v1_2_app, name="v1.2")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -3013,6 +3017,20 @@ def demo_reset() -> None:
     console.print(f"Cleared {cleared} demo(s).")
 
 
+@demo_pack_app.command("generate")
+def demo_pack_generate(
+    out: Annotated[Path, typer.Option("--out", help="Output demo-pack directory.")] = Path(
+        "demo-pack"
+    ),
+) -> None:
+    """Generate a polished demo pack with scripts, reports, and placeholders."""
+    from codetrials.demo_pack import generate_demo_pack
+
+    result = generate_demo_pack(out)
+    console.print(f"Generated demo pack with {len(result.files)} file(s) in {out.resolve()}.")
+    console.print("Next: run demo-pack/scripts/run-north-star.sh from the repo root.")
+
+
 edition_app = typer.Typer(help="Show editions and the feature matrix.")
 app.add_typer(edition_app, name="edition")
 
@@ -4390,6 +4408,22 @@ def site_generate(
         + f" in {result.out_dir.resolve()}."
     )
     console.print("Deploy to GitHub Pages, Vercel, or Netlify.")
+
+
+@site_app.command("standard")
+def site_standard(
+    out: Annotated[Path, typer.Option("--out", help="Output standard site directory.")] = Path(
+        "site/standard"
+    ),
+) -> None:
+    """Generate a static Agent Change Verification Standard website."""
+    from codetrials.site import generate_standard_site
+
+    result = generate_standard_site(out)
+    console.print(
+        f"Generated CodeTrials standard site with {len(result.pages)} page(s) "
+        f"in {result.out_dir.resolve()}."
+    )
 
 
 @company_app.command("data-room")
@@ -11005,5 +11039,38 @@ def v1_1_readiness_command(
     console.print(table)
     console.print(f"[bold]ok {summary['ok']}, warn {summary['warn']}, "
                   f"fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@v1_2_app.command("readiness")
+def v1_2_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.2 Agent Change Verification Standard readiness checklist."""
+    from codetrials.release.v1_2 import (
+        v1_2_readiness,
+        v1_2_readiness_markdown,
+        v1_2_readiness_summary,
+    )
+
+    try:
+        checks = v1_2_readiness(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_2_readiness_summary(checks)
+    if out is not None:
+        out.write_text(v1_2_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.2 readiness to {out}.")
+    table = Table(title="CodeTrials v1.2 readiness")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
     if summary["fail"]:
         raise typer.Exit(code=1)

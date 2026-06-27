@@ -27,6 +27,8 @@
 - Added Trust Index v2 build/report/publish commands with richer public
   benchmark dimensions, honest unknown fields, confidence labels, and dry-run
   publication.
+- Added the v1.2 demo-pack generator, Agent Change Verification Standard static
+  website generator, and `codetrials v1.2 readiness` checklist.
 
 ## 1.1.0 — 2026-06-27
 
