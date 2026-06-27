@@ -9830,3 +9830,148 @@ def feedback_export(
         raise typer.Exit(code=1) from error
     console.print(_json.dumps(payload, indent=2))
     console.print("[dim]Aggregate counts only — no ids, categories text, or identities.[/dim]")
+
+
+# --- Intelligence Network: local tenant and consortium --------------------
+
+
+@intelligence_tenant_app.command("build")
+def intelligence_tenant_build(
+    local_only: Annotated[bool, typer.Option("--local-only")] = True,
+    min_observations: Annotated[int, typer.Option("--min-observations")] = 3,
+) -> None:
+    """Build a local-only intelligence tenant from your own data."""
+    from codetrials.intelligence import build_tenant
+
+    try:
+        tenant = build_tenant(_repo_root(), local_only=local_only,
+                              min_observations=min_observations)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build tenant[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Built local-only tenant: {len(tenant.fingerprints)} fingerprint(s), "
+                  f"{len(tenant.advisory_ids)} private advisory(ies), "
+                  f"{len(tenant.recommendations)} recommendation(s).")
+    console.print("[dim]Nothing left this machine.[/dim]")
+
+
+@intelligence_tenant_app.command("report")
+def intelligence_tenant_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Report the local-only intelligence tenant."""
+    from codetrials.intelligence import build_tenant, load_tenant, tenant_report_markdown
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    tenant = load_tenant(repo_root) or build_tenant(repo_root)
+    text = tenant_report_markdown(tenant)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote tenant report to {out}.")
+    else:
+        console.print(text)
+
+
+@intelligence_tenant_app.command("recommend")
+def intelligence_tenant_recommend() -> None:
+    """Recommend packs from the tenant's own data."""
+    from codetrials.intelligence import build_tenant, tenant_recommendations
+
+    try:
+        tenant = build_tenant(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot recommend[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    recommendations = tenant_recommendations(tenant)
+    if not recommendations:
+        console.print("No recommendations yet (need more local observations).")
+        return
+    for rec in recommendations:
+        console.print(f"  - {rec.fingerprint_id} -> apply {rec.pack_id} ({rec.reason})")
+
+
+@consortium_app.command("create")
+def consortium_create(
+    name: Annotated[str, typer.Argument()],
+    min_cohort: Annotated[int, typer.Option("--min-cohort")] = 5,
+) -> None:
+    """Create an opt-in benchmark/intelligence consortium."""
+    from codetrials.intelligence import create_consortium
+
+    try:
+        directory = create_consortium(_repo_root(), name, min_cohort=min_cohort)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create consortium[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created consortium {name} at {directory} (min cohort {min_cohort}).")
+
+
+@consortium_app.command("contribute")
+def consortium_contribute(
+    name: Annotated[str, typer.Argument(help="Consortium name.")] = "default",
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+) -> None:
+    """Contribute this org's aggregate buckets to a consortium (dry-run by default)."""
+    import json as _json
+
+    from codetrials.intelligence import contribute_consortium
+    from codetrials.intelligence.consortium import ConsortiumError
+
+    try:
+        payload = contribute_consortium(_repo_root(), name, _history_repository(),
+                                        dry_run=dry_run)
+    except (ConsortiumError, GitError) as error:
+        error_console.print(f"[bold red]Cannot contribute[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(_json.dumps(payload, indent=2))
+    if dry_run:
+        console.print("[dim]Dry-run: nothing written. Aggregate buckets only.[/dim]")
+    else:
+        console.print("[green]Contributed[/green] aggregate buckets to the consortium.")
+
+
+@consortium_app.command("aggregate")
+def consortium_aggregate(
+    name: Annotated[str, typer.Argument()] = "default",
+    min_cohort: Annotated[int, typer.Option("--min-cohort")] = 5,
+) -> None:
+    """Aggregate consortium participant buckets (enforces minimum cohort)."""
+    import json as _json
+
+    from codetrials.intelligence import aggregate_consortium
+    from codetrials.intelligence.consortium import ConsortiumError
+
+    try:
+        aggregate = aggregate_consortium(_repo_root(), name, min_cohort=min_cohort)
+    except (ConsortiumError, GitError) as error:
+        error_console.print(f"[bold red]Cannot aggregate[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(_json.dumps(aggregate.to_dict(), indent=2))
+
+
+@consortium_app.command("report")
+def consortium_report(
+    name: Annotated[str, typer.Argument()] = "default",
+    min_cohort: Annotated[int, typer.Option("--min-cohort")] = 5,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an aggregate-only consortium report."""
+    from codetrials.intelligence import aggregate_consortium, consortium_report_markdown
+    from codetrials.intelligence.consortium import ConsortiumError
+
+    try:
+        aggregate = aggregate_consortium(_repo_root(), name, min_cohort=min_cohort)
+    except (ConsortiumError, GitError) as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    text = consortium_report_markdown(aggregate)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote consortium report to {out}.")
+    else:
+        console.print(text)

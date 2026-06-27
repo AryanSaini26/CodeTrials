@@ -26,6 +26,14 @@ from codetrials.intelligence.certify import (
     publish_certification,
     verify_certification,
 )
+from codetrials.intelligence.consortium import (
+    ConsortiumAggregate,
+    ConsortiumError,
+    aggregate_consortium,
+    consortium_report_markdown,
+    contribute_consortium,
+    create_consortium,
+)
 from codetrials.intelligence.contribution import (
     Contribution,
     ContributionBundle,
@@ -134,6 +142,14 @@ from codetrials.intelligence.simulation import (
     simulate_pack,
     simulation_summary,
 )
+from codetrials.intelligence.tenant import (
+    TenantIntelligence,
+    TenantRecommendation,
+    build_tenant,
+    load_tenant,
+    tenant_recommendations,
+    tenant_report_markdown,
+)
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -144,6 +160,8 @@ __all__ = [
     "AgentRelease",
     "CandidateRule",
     "CertificationError",
+    "ConsortiumAggregate",
+    "ConsortiumError",
     "Contribution",
     "ContributionBundle",
     "ContributionError",
@@ -167,8 +185,11 @@ __all__ = [
     "Receipt",
     "ReleaseComparison",
     "SimulationResult",
+    "TenantIntelligence",
+    "TenantRecommendation",
     "UpdateResult",
     "VerificationSummary",
+    "aggregate_consortium",
     "apply_mitigation",
     "apply_pack",
     "assert_valid",
@@ -178,11 +199,15 @@ __all__ = [
     "build_feed",
     "build_fingerprints",
     "build_packs",
+    "build_tenant",
     "certification_html",
     "certification_to_json",
     "certify_agent",
     "compare_releases",
+    "consortium_report_markdown",
+    "contribute_consortium",
     "contribution_status",
+    "create_consortium",
     "create_schedule",
     "current_schema",
     "detect_releases",
@@ -203,6 +228,7 @@ __all__ = [
     "load_feed",
     "load_feedback",
     "load_fingerprints",
+    "load_tenant",
     "mitigation_for_advisory",
     "mitigation_for_finding",
     "mitigation_markdown",
@@ -225,6 +251,8 @@ __all__ = [
     "sign_pack",
     "simulate_pack",
     "simulation_summary",
+    "tenant_recommendations",
+    "tenant_report_markdown",
     "validate_contribution",
     "validate_policy_patch",
     "verify_advisory",
