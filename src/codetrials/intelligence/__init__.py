@@ -95,6 +95,11 @@ from codetrials.intelligence.ingestion import (
     org_hash,
     verify_receipt,
 )
+from codetrials.intelligence.metrics import (
+    IntelligenceMetrics,
+    compute_intelligence_metrics,
+    metrics_markdown,
+)
 from codetrials.intelligence.mitigation import (
     Mitigation,
     apply_mitigation,
@@ -122,6 +127,10 @@ from codetrials.intelligence.packs import (
     rollback_pack,
     sign_pack,
     verify_pack,
+)
+from codetrials.intelligence.proof import (
+    intelligence_proof_html,
+    write_proof_report,
 )
 from codetrials.intelligence.releases import (
     AgentRelease,
@@ -176,6 +185,7 @@ __all__ = [
     "FeedbackError",
     "IngestionError",
     "IntelligenceFeed",
+    "IntelligenceMetrics",
     "IntelligenceStore",
     "Mitigation",
     "Pack",
@@ -204,6 +214,7 @@ __all__ = [
     "certification_to_json",
     "certify_agent",
     "compare_releases",
+    "compute_intelligence_metrics",
     "consortium_report_markdown",
     "contribute_consortium",
     "contribution_status",
@@ -221,6 +232,7 @@ __all__ = [
     "get_advisory",
     "get_pack",
     "installed_packs",
+    "intelligence_proof_html",
     "is_applied",
     "is_opted_in",
     "load_advisories",
@@ -229,6 +241,7 @@ __all__ = [
     "load_feedback",
     "load_fingerprints",
     "load_tenant",
+    "metrics_markdown",
     "mitigation_for_advisory",
     "mitigation_for_finding",
     "mitigation_markdown",
@@ -263,4 +276,5 @@ __all__ = [
     "verify_receipt",
     "write_feed",
     "write_preview",
+    "write_proof_report",
 ]

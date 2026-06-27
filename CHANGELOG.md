@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.1.0 — 2026-06-27
+
+CodeTrials Intelligence Network — a privacy-safe, opt-in intelligence layer that
+makes every deployment safer over time. Additive on top of the v1.0 Enterprise
+Control Plane; local-first, with explicit consent and a local-only tenant mode.
+
+- Added a versioned, privacy-safe contribution schema and two-guard redaction
+  (`intelligence preview`/`validate`/`contribute`/`revoke`/`status`); payloads
+  carry only coarse aggregate buckets — never source, diffs, prompts, paths,
+  names, or secrets.
+- Added a local/self-hosted ingestion service with strict validation, forbidden-
+  field rejection, and signed receipts (`intelligence serve`/`ingest`).
+- Added failure fingerprints (`intelligence fingerprints`) and signed CodeTrials
+  advisories with a built-in CTA seed catalog (`intelligence advisories`).
+- Added a signed update feed and safe pack apply/rollback with backups
+  (`intelligence update`/`packs`/`apply`/`rollback`).
+- Added a conservative pack impact simulator (`intelligence simulate`) and a
+  confirm-gated mitigation generator (`mitigate`).
+- Added agent drift intelligence (`intelligence drift`) and an agent release
+  monitor (`agent releases detect/report/compare`).
+- Added a continuous benchmark farm with signed results (`farm`) and an agent
+  certification authority with CT-A..CT-F levels (`certify`).
+- Added an enterprise policy optimizer (`policy optimize`) and a reviewer
+  feedback loop (`feedback`).
+- Added a local-only intelligence tenant (`intelligence tenant`) and an opt-in,
+  minimum-cohort consortium mode (`consortium`).
+- Added Intelligence dashboard pages (`/intelligence/*`), an Intelligence API
+  (`/api/intelligence/v1/*`), and Python/TypeScript Intelligence SDKs.
+- Added strategic proof metrics and an HTML proof report (`intelligence
+  metrics`/`proof-report`), v1.1 readiness (`v1.1 readiness`), and a
+  v1.0->v1.1 migration guide.
+
 ## 1.0.0 — 2026-06-26
 
 CodeTrials Enterprise Control Plane — govern every AI-agent contribution across

@@ -8876,13 +8876,17 @@ def changelog_generate(
 
 @release_app.command("package")
 def release_package(
-    out: Annotated[Path, typer.Option("--out")] = Path("codetrials-release.zip"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    version: Annotated[str | None, typer.Option("--version", help="Version label.")] = None,
 ) -> None:
     """Build a release package (notes, readiness, changelog, docs)."""
     from codetrials.release import build_release_package
 
+    out_path = out or Path(
+        f"codetrials-{version}.zip" if version else "codetrials-release.zip"
+    )
     try:
-        path = build_release_package(_repo_root(), out)
+        path = build_release_package(_repo_root(), out_path)
     except GitError as error:
         error_console.print(f"[bold red]Cannot build release package[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
@@ -9636,10 +9640,15 @@ def farm_run(
     dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
 ) -> None:
     """Run scheduled benchmarks (summarizes local history into signed results)."""
-    from codetrials.intelligence import FarmError, run_farm
+    from codetrials.intelligence import FarmError, create_schedule, run_farm
+    from codetrials.intelligence.farm import load_schedules
 
     try:
-        runs = run_farm(_repo_root(), _history_repository(), dry_run=dry_run)
+        repo_root = _repo_root()
+        if not load_schedules(repo_root):
+            create_schedule(repo_root, benchmark="2026-ai-agent-trust", cadence="weekly")
+            console.print("[dim]No schedule found; created a default weekly schedule.[/dim]")
+        runs = run_farm(repo_root, _history_repository(), dry_run=dry_run)
     except (FarmError, GitError) as error:
         error_console.print(f"[bold red]Cannot run farm[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
@@ -9975,3 +9984,85 @@ def consortium_report(
         console.print(f"Wrote consortium report to {out}.")
     else:
         console.print(text)
+
+
+# --- Intelligence Network: proof metrics and v1.1 release -----------------
+
+
+@intelligence_app.command("metrics")
+def intelligence_metrics() -> None:
+    """Show strategic proof metrics computed from real local data."""
+    import json as _json
+
+    from codetrials.intelligence import compute_intelligence_metrics
+
+    try:
+        metrics = compute_intelligence_metrics(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(metrics.to_dict(), indent=2))
+    if metrics.is_demo:
+        console.print("[yellow]Demo mode — no real usage yet (honest zeros).[/yellow]")
+
+
+@intelligence_app.command("proof-report")
+def intelligence_proof_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("intelligence-proof.html"),
+) -> None:
+    """Write an HTML proof report showing the improvement loop."""
+    from codetrials.intelligence import write_proof_report
+
+    try:
+        path = write_proof_report(_repo_root(), out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot write proof report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote intelligence proof report to {path.resolve()}.")
+
+
+@intelligence_app.command("report")
+def intelligence_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("intelligence-report.html"),
+) -> None:
+    """Write the executive Intelligence Network report (alias of proof-report)."""
+    from codetrials.intelligence import write_proof_report
+
+    try:
+        path = write_proof_report(_repo_root(), out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot write report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Intelligence Network report to {path.resolve()}.")
+
+
+@v1_1_app.command("readiness")
+def v1_1_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.1 (Intelligence Network) readiness checklist."""
+    from codetrials.release.v1_1 import (
+        v1_1_readiness,
+        v1_1_readiness_markdown,
+        v1_1_readiness_summary,
+    )
+
+    try:
+        checks = v1_1_readiness(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_1_readiness_summary(checks)
+    if out is not None:
+        out.write_text(v1_1_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.1 readiness to {out}.")
+    table = Table(title="CodeTrials v1.1 readiness")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(f"[bold]ok {summary['ok']}, warn {summary['warn']}, "
+                  f"fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)

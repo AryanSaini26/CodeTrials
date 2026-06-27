@@ -219,9 +219,34 @@ before trace/result construction, and removed again during Markdown/static expor
 worktrees are always cleaned. Diffs and logs can still contain proprietary source, so protect the
 `.codetrials` directory and exported reports appropriately.
 
+## CodeTrials Intelligence Network
+
+Beyond governing one company's agents, CodeTrials gets smarter with every deployment. The
+**Intelligence Network** (v1.1) is a privacy-safe, opt-in layer that turns anonymized aggregate
+buckets — never source code, diffs, prompts, paths, or identities — into failure fingerprints,
+signed advisories, and updated policy/probe/attack packs:
+
+```bash
+codetrials intelligence preview latest           # exact anonymized payload (consent required)
+codetrials intelligence contribute latest --consent
+codetrials intelligence update --dry-run         # pull signed advisories + packs
+codetrials intelligence apply --pack agent-ci-weakening-2026-07 --dry-run
+codetrials intelligence simulate --pack agent-ci-weakening-2026-07 --history 90d
+codetrials intelligence drift report             # which agents are getting riskier
+codetrials certify agent claude-code --scope repo --out cert.html
+codetrials intelligence tenant build --local-only   # private intelligence, nothing shared
+codetrials intelligence metrics                  # proof the loop improves with usage
+```
+
+Everything is local-first: contribution is dry-run previewable, requires explicit consent, is
+revocable, and supports a local-only tenant mode. Two independent redaction guards plus a strict
+schema validator run over every payload before anything leaves the machine. See
+[the Intelligence Network guide](docs/intelligence-network.md).
+
 ## Documentation
 
 - [Quickstart](docs/quickstart.md) · [onboarding](docs/onboarding.md) · [demo walkthrough](docs/demo.md)
+- [Intelligence Network](docs/intelligence-network.md) · [v1.0→v1.1 migration](docs/migration-v1.0-to-v1.1.md)
 - [Real agent presets](docs/real-agents.md) and [security packs](docs/security-packs.md)
 - [Task mining (Git + GitHub)](docs/task-mining.md)
 - [Policy gate](docs/policy.md) and [oracle strength](docs/oracle.md)
