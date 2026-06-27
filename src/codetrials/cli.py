@@ -82,6 +82,8 @@ policy_template_app = typer.Typer(help="List and install enterprise policy templ
 policy_app.add_typer(policy_template_app, name="template")
 policy_pack_app = typer.Typer(help="Versioned enterprise policy packs.")
 policy_app.add_typer(policy_pack_app, name="pack")
+policy_proof_app = typer.Typer(help="Generate and verify policy proof artifacts.")
+policy_app.add_typer(policy_proof_app, name="proof")
 trace_app = typer.Typer(help="Inspect and verify execution traces.")
 oracle_app = typer.Typer(help="Measure verification (oracle) strength.")
 pack_app = typer.Typer(help="List and install built-in security packs.")
@@ -5830,6 +5832,73 @@ def policy_explain(
             console.print(f"  needs approval: {', '.join(item.approval_reasons)}")
         if not item.block_reasons and not item.approval_reasons:
             console.print("  no policy concerns")
+
+
+@policy_proof_app.command("latest")
+def policy_proof_latest(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Destination policy-proof JSON."),
+    ] = Path("policy-proof.json"),
+) -> None:
+    """Generate a policy proof for the latest or specified suite run."""
+    from codetrials.policy import build_policy_proof, load_policy, write_policy_proof
+
+    try:
+        history = _history_repository()
+        report = _policy_report(identifier)
+        proof = build_policy_proof(report, load_policy(history.repo_root))
+        write_policy_proof(proof, out)
+    except (GitError, ValueError, PolicyError, OSError) as error:
+        error_console.print(f"[bold red]Cannot generate policy proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Policy proof: {out}")
+    console.print(f"Decision: {proof.decision}")
+    console.print(f"Matched rules: {len(proof.matched_rules)}")
+
+
+@policy_proof_app.command("verify")
+def policy_proof_verify(
+    proof_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Policy proof JSON."),
+    ],
+) -> None:
+    """Verify a policy proof's hashes and deterministic signature."""
+    from codetrials.policy import PolicyProofError, load_policy_proof, verify_policy_proof
+
+    try:
+        verification = verify_policy_proof(load_policy_proof(proof_file))
+    except PolicyProofError as error:
+        error_console.print(f"[bold red]Cannot verify policy proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if verification.valid:
+        console.print("[green]Policy proof verified[/green]")
+        return
+    error_console.print("[bold red]Policy proof verification failed[/bold red]")
+    for error in verification.errors:
+        error_console.print(f"• {error}")
+    raise typer.Exit(code=1)
+
+
+@policy_proof_app.command("explain")
+def policy_proof_explain(
+    proof_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Policy proof JSON."),
+    ],
+) -> None:
+    """Explain a policy proof in auditor-friendly language."""
+    from codetrials.policy import PolicyProofError, explain_policy_proof, load_policy_proof
+
+    try:
+        lines = explain_policy_proof(load_policy_proof(proof_file))
+    except PolicyProofError as error:
+        error_console.print(f"[bold red]Cannot explain policy proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for line in lines:
+        console.print(line)
 
 
 @policy_app.command("compile")

@@ -49,6 +49,7 @@ class AgentChangeRecord(_StandardModel):
     ai_sbom_ref: str | None = None
     runtime_decision_log_ref: str | None = None
     policy_decision_ref: str | None = None
+    policy_proof_ref: str | None = None
     verification_summary_ref: str | None = None
     approval_trail_ref: str | None = None
     intelligence_mapping_ref: str | None = None
@@ -89,6 +90,23 @@ class PolicyDecisionRecordArtifact(_StandardModel):
     policy_id: str
     decision: FirewallVerdict
     reasons: list[str] = Field(default_factory=lambda: list[str]())
+
+
+class PolicyProofArtifact(_StandardModel):
+    policy_proof_version: str
+    proof_id: str
+    source_type: Literal["suite_run", "pr_gate", "runtime_session"]
+    source_ref: str
+    policy_hash: str
+    input_hash: str
+    decision: FirewallVerdict
+    matched_rules: list[dict[str, Any]] = Field(default_factory=lambda: list[dict[str, Any]]())
+    unmatched_required_rules: list[str] = Field(default_factory=lambda: list[str]())
+    evaluation_time_ms: int
+    decision_engine_version: str
+    policy_snapshot: dict[str, Any] = Field(default_factory=lambda: dict[str, Any]())
+    input_summary: dict[str, Any] = Field(default_factory=lambda: dict[str, Any]())
+    signature: str
 
 
 class VerificationSummaryArtifact(_StandardModel):
@@ -173,6 +191,12 @@ STANDARD_ARTIFACTS: tuple[StandardArtifact, ...] = (
         "Policy Decision Record",
         PolicyDecisionRecordArtifact,
         "Compiled policy decision and reasons for this change.",
+    ),
+    StandardArtifact(
+        "policy_proof",
+        "Policy Proof",
+        PolicyProofArtifact,
+        "Tamper-evident proof binding policy rules, inputs, and decision hashes.",
     ),
     StandardArtifact(
         "verification_summary",
@@ -337,6 +361,7 @@ def build_agent_change_record(
     ai_sbom_path: Path | None = None,
     evidence_bundle_path: Path | None = None,
     policy_decision_path: Path | None = None,
+    policy_proof_path: Path | None = None,
     verification_summary_path: Path | None = None,
     approval_trail_path: Path | None = None,
     runtime_decision_log_path: Path | None = None,
@@ -354,6 +379,7 @@ def build_agent_change_record(
         ai_sbom_ref=_ref(ai_sbom_path),
         runtime_decision_log_ref=_ref(runtime_decision_log_path),
         policy_decision_ref=_ref(policy_decision_path),
+        policy_proof_ref=_ref(policy_proof_path),
         verification_summary_ref=_ref(verification_summary_path),
         approval_trail_ref=_ref(approval_trail_path),
         intelligence_mapping_ref=_ref(intelligence_mapping_path),
@@ -428,6 +454,8 @@ def _infer_artifact(data: dict[str, Any]) -> str:
         return "ai_sbom"
     if "policy_id" in data and "decision" in data:
         return "policy_decision_record"
+    if "policy_proof_version" in data and "input_hash" in data:
+        return "policy_proof"
     if "checks" in data and "status" in data:
         return "verification_summary"
     if "approvals" in data:

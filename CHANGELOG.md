@@ -9,6 +9,8 @@
   Records, evidence zips, AI-SBOMs, and signed agent attestations.
 - Added the repo-specific policy compiler:
   `codetrials policy compile/explain-compiled/simulate-compiled`.
+- Added policy proof artifacts with `codetrials policy proof latest/verify/explain`
+  for independently auditable policy decisions.
 
 ## 1.1.0 — 2026-06-27
 

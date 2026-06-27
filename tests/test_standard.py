@@ -27,10 +27,10 @@ runner = CliRunner()
 def test_standard_exports_versioned_json_schemas(tmp_path: Path) -> None:
     written = export_standard_schemas(tmp_path / "standards")
 
-    assert len(written) == 12
+    assert len(written) == 13
     index = json.loads((tmp_path / "standards" / "index.json").read_text(encoding="utf-8"))
     assert index["version"] == "1.0"
-    assert len(index["artifacts"]) == 11
+    assert len(index["artifacts"]) == 12
     schema = json.loads(
         (tmp_path / "standards" / "agent-change-record.schema.json").read_text(
             encoding="utf-8"
@@ -46,6 +46,7 @@ def test_standard_lists_and_shows_artifacts() -> None:
 
     assert "agent_change_record" in names
     assert "ai_sbom" in names
+    assert "policy_proof" in names
     assert schema["title"] == "Agent Change Record"
 
 
