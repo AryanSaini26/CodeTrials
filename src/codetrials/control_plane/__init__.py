@@ -66,6 +66,11 @@ from codetrials.control_plane.firewall import (
     render_firewall_comment,
     uninstall_firewall_plan,
 )
+from codetrials.control_plane.firewall_adapters import (
+    FirewallAdapterPlan,
+    adapter_diff_or_error,
+    adapter_install_plan,
+)
 from codetrials.control_plane.fundraising import (
     Milestone,
     fundraising_status,
@@ -139,6 +144,7 @@ __all__ = [
     "CodeownersRules",
     "EnforcementCheck",
     "EnforcementPlan",
+    "FirewallAdapterPlan",
     "FirewallCheckPayload",
     "FirewallEvaluation",
     "GapCheck",
@@ -149,6 +155,8 @@ __all__ = [
     "ReportData",
     "RiskMap",
     "RolloutScorecard",
+    "adapter_diff_or_error",
+    "adapter_install_plan",
     "adoption_report_markdown",
     "ai_sbom_cyclonedx_extension",
     "ai_sbom_json",

@@ -1310,6 +1310,42 @@ def firewall_install_github(
         console.print("Dry run only. Re-run with --confirm to write local workflow files.")
 
 
+@firewall_install_app.command("gitlab")
+def firewall_install_gitlab(
+    project: Annotated[str, typer.Option("--project", help="GitLab group/project.")],
+    policy: Annotated[Path, typer.Option("--policy")] = Path("codetrials.policy.yaml"),
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Plan GitLab Merge Request Firewall installation."""
+    from codetrials.control_plane import adapter_install_plan
+
+    plan = adapter_install_plan("gitlab", project, str(policy), dry_run=not confirm)
+    console.print(
+        f"GitLab firewall install for {project}: "
+        + ("DRY RUN — no changes made" if plan.dry_run else "confirmed local plan")
+    )
+    for step in plan.steps:
+        console.print(f"- {step}")
+
+
+@firewall_install_app.command("bitbucket")
+def firewall_install_bitbucket(
+    repo: Annotated[str, typer.Option("--repo", help="Bitbucket workspace/repo.")],
+    policy: Annotated[Path, typer.Option("--policy")] = Path("codetrials.policy.yaml"),
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Plan Bitbucket Pull Request Firewall installation."""
+    from codetrials.control_plane import adapter_install_plan
+
+    plan = adapter_install_plan("bitbucket", repo, str(policy), dry_run=not confirm)
+    console.print(
+        f"Bitbucket firewall install for {repo}: "
+        + ("DRY RUN — no changes made" if plan.dry_run else "confirmed local plan")
+    )
+    for step in plan.steps:
+        console.print(f"- {step}")
+
+
 @firewall_doctor_app.command("github")
 def firewall_doctor_github(
     repo: Annotated[str, typer.Option("--repo", help="GitHub owner/repo.")],
@@ -1395,6 +1431,70 @@ def firewall_evaluate_pr(
     console.print(f"ACV package: {result.acv_package_path}")
     console.print(f"Policy proof: {result.policy_proof_path}")
     if result.verdict == "block" and mode == "enforce":
+        raise typer.Exit(code=1)
+
+
+@firewall_app.command("evaluate-merge-request")
+def firewall_evaluate_merge_request(
+    project: Annotated[str, typer.Option("--project", help="GitLab group/project.")],
+    mr: Annotated[int, typer.Option("--mr", help="Merge request number.")],
+    diff_file: Annotated[
+        Path | None,
+        typer.Option("--diff-file", exists=True, dir_okay=False, readable=True),
+    ] = None,
+    out_dir: Annotated[Path, typer.Option("--out-dir")] = Path(".codetrials/firewall"),
+) -> None:
+    """Evaluate a GitLab merge request from a fixture or captured diff."""
+    from codetrials.control_plane import adapter_diff_or_error, evaluate_firewall_pr
+
+    try:
+        supplied = diff_file.read_text(encoding="utf-8") if diff_file is not None else None
+        diff_text = adapter_diff_or_error("gitlab", project, diff_text=supplied)
+        result = evaluate_firewall_pr(
+            repo=f"gitlab/{project}",
+            pr=mr,
+            diff_text=diff_text,
+            out_dir=out_dir,
+            title="GitLab merge request",
+        )
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot evaluate GitLab MR[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"GitLab MR firewall verdict: {result.verdict}")
+    console.print(f"Artifacts: {result.artifact_directory}")
+    if result.verdict == "block":
+        raise typer.Exit(code=1)
+
+
+@firewall_app.command("evaluate-pull-request")
+def firewall_evaluate_bitbucket_pull_request(
+    repo: Annotated[str, typer.Option("--repo", help="Bitbucket workspace/repo.")],
+    pr: Annotated[int, typer.Option("--pr", help="Pull request number.")],
+    diff_file: Annotated[
+        Path | None,
+        typer.Option("--diff-file", exists=True, dir_okay=False, readable=True),
+    ] = None,
+    out_dir: Annotated[Path, typer.Option("--out-dir")] = Path(".codetrials/firewall"),
+) -> None:
+    """Evaluate a Bitbucket pull request from a fixture or captured diff."""
+    from codetrials.control_plane import adapter_diff_or_error, evaluate_firewall_pr
+
+    try:
+        supplied = diff_file.read_text(encoding="utf-8") if diff_file is not None else None
+        diff_text = adapter_diff_or_error("bitbucket", repo, diff_text=supplied)
+        result = evaluate_firewall_pr(
+            repo=f"bitbucket/{repo}",
+            pr=pr,
+            diff_text=diff_text,
+            out_dir=out_dir,
+            title="Bitbucket pull request",
+        )
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot evaluate Bitbucket PR[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Bitbucket PR firewall verdict: {result.verdict}")
+    console.print(f"Artifacts: {result.artifact_directory}")
+    if result.verdict == "block":
         raise typer.Exit(code=1)
 
 

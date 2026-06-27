@@ -20,6 +20,8 @@
   registry dry-run/publish/verify workflow.
 - Added the standalone `codetrials-verify` offline verifier entry point and
   auditor-facing tool documentation.
+- Added fixture-driven GitLab and Bitbucket PR Firewall adapters with dry-run
+  install plans and local diff evaluation commands.
 
 ## 1.1.0 — 2026-06-27
 
