@@ -9,10 +9,15 @@ from typing import cast
 
 from codetrials.trust_index.report import (
     TrustIndexReport,
+    TrustIndexV2Report,
     build_trust_index,
+    build_trust_index_v2,
     render_aggregate_json,
     render_index_html,
     render_index_markdown,
+    render_index_v2_html,
+    render_index_v2_markdown,
+    render_v2_json,
 )
 from codetrials.warehouse.store import AggregateRow
 
@@ -31,6 +36,10 @@ class TrustIndexWorkspace:
     @property
     def data_path(self) -> Path:
         return self.root / "data.json"
+
+    @property
+    def data_v2_path(self) -> Path:
+        return self.root / "data-v2.json"
 
     def exists(self) -> bool:
         return self.root.is_dir()
@@ -91,12 +100,31 @@ class TrustIndexWorkspace:
     def report(self) -> TrustIndexReport:
         return build_trust_index(self.edition, self.load_aggregates())
 
+    def report_v2(self) -> TrustIndexV2Report:
+        return build_trust_index_v2(self.edition, self.load_aggregates())
+
     def publish(self, out_dir: Path) -> Path:
         report = self.report()
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "index.html").write_text(render_index_html(report), encoding="utf-8")
         (out_dir / "data.json").write_text(render_aggregate_json(report), encoding="utf-8")
         (out_dir / "report.md").write_text(render_index_markdown(report), encoding="utf-8")
+        return out_dir
+
+    def build_v2(self, aggregates: list[AggregateRow]) -> TrustIndexV2Report:
+        if not self.exists():
+            self.create()
+        self.save_aggregates(aggregates)
+        report = self.report_v2()
+        self.data_v2_path.write_text(render_v2_json(report), encoding="utf-8")
+        return report
+
+    def publish_v2(self, out_dir: Path) -> Path:
+        report = self.report_v2()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "index.html").write_text(render_index_v2_html(report), encoding="utf-8")
+        (out_dir / "data-v2.json").write_text(render_v2_json(report), encoding="utf-8")
+        (out_dir / "report.md").write_text(render_index_v2_markdown(report), encoding="utf-8")
         return out_dir
 
 

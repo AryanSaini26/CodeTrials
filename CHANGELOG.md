@@ -24,6 +24,9 @@
   install plans and local diff evaluation commands.
 - Added developer UX commands: `precommit install/run` for staged-diff checks
   and `ide export-vscode` for a local report-reading VS Code scaffold.
+- Added Trust Index v2 build/report/publish commands with richer public
+  benchmark dimensions, honest unknown fields, confidence labels, and dry-run
+  publication.
 
 ## 1.1.0 — 2026-06-27
 

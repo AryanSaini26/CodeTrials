@@ -150,6 +150,8 @@ procurement_app = typer.Typer(help="Enterprise procurement/security package.")
 auth_app = typer.Typer(help="Enterprise auth: local token and OIDC (beta).")
 audit_log_app = typer.Typer(help="Append-only enterprise audit log.")
 trust_index_app = typer.Typer(help="The CodeTrials Agent Trust Index.")
+trust_index_v2_app = typer.Typer(help="Trust Index v2 build/report/publish workflow.")
+trust_index_app.add_typer(trust_index_v2_app, name="v2")
 warehouse_app = typer.Typer(help="Benchmark data warehouse.")
 customer_data_app = typer.Typer(help="Opt-in anonymized aggregate contributions.")
 integrations_app = typer.Typer(help="Configure and test integrations.")
@@ -3769,6 +3771,77 @@ def trust_index_publish(
         error_console.print(f"[bold red]Cannot publish edition[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Published Trust Index site to {site.resolve()}.")
+
+
+@trust_index_v2_app.command("build")
+def trust_index_v2_build(
+    edition: Annotated[str, typer.Option("--edition", help="Trust Index edition.")] = "public",
+) -> None:
+    """Build a Trust Index v2 snapshot from the local warehouse."""
+    from codetrials.trust_index import TrustIndexWorkspace
+    from codetrials.warehouse import WarehouseError, WarehouseStore
+
+    try:
+        repo_root = _repo_root()
+        store = WarehouseStore(repo_root)
+        store.ingest_all(_history_repository())
+        workspace = TrustIndexWorkspace(repo_root, edition)
+        report = workspace.build_v2(store.aggregate_rows())
+    except (WarehouseError, GitError) as error:
+        error_console.print(f"[bold red]Cannot build Trust Index v2[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Built Trust Index v2 {workspace.edition}: "
+        f"{len(report.rows)} row(s), {report.total_samples} sample(s)."
+    )
+
+
+@trust_index_v2_app.command("report")
+def trust_index_v2_report(
+    edition: Annotated[str, typer.Option("--edition", help="Trust Index edition.")] = "public",
+    out: Annotated[Path | None, typer.Option("--out", help="Output directory.")] = None,
+) -> None:
+    """Render the Trust Index v2 report."""
+    from codetrials.trust_index import TrustIndexWorkspace, render_index_v2_markdown
+
+    try:
+        workspace = TrustIndexWorkspace(_repo_root(), edition)
+        report = workspace.report_v2()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report Trust Index v2[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is None:
+        console.print(render_index_v2_markdown(report))
+        return
+    site = workspace.publish_v2(out)
+    console.print(f"Wrote Trust Index v2 report to {site.resolve()}.")
+
+
+@trust_index_v2_app.command("publish")
+def trust_index_v2_publish(
+    edition: Annotated[str, typer.Option("--edition", help="Trust Index edition.")] = "public",
+    out: Annotated[Path, typer.Option("--out", help="Output site directory.")] = Path(
+        "site/trust-index"
+    ),
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Publish the Trust Index v2 static site, dry-run by default."""
+    from codetrials.trust_index import TrustIndexWorkspace
+
+    try:
+        workspace = TrustIndexWorkspace(_repo_root(), edition)
+        report = workspace.report_v2()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot publish Trust Index v2[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if dry_run:
+        console.print(
+            f"Dry run: would publish Trust Index v2 {workspace.edition} "
+            f"with {len(report.rows)} row(s) to {out.resolve()}."
+        )
+        return
+    site = workspace.publish_v2(out)
+    console.print(f"Published Trust Index v2 site to {site.resolve()}.")
 
 
 # --- Customer data moat --------------------------------------------------
