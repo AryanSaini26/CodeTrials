@@ -245,7 +245,7 @@ def save_advisories(repo_root: Path, advisories: list[Advisory]) -> Path:
     return path
 
 
-def _advisory_from_dict(item: dict[str, object]) -> Advisory:
+def advisory_from_dict(item: dict[str, object]) -> Advisory:
     return Advisory(
         id=str(item["id"]), title=str(item["title"]), severity=str(item["severity"]),
         confidence=str(item["confidence"]),
@@ -268,7 +268,7 @@ def load_advisories(repo_root: Path) -> list[Advisory]:
     if not path.is_file():
         return seed_advisories()
     raw = cast("list[dict[str, object]]", json.loads(path.read_text(encoding="utf-8")))
-    return [_advisory_from_dict(item) for item in raw]
+    return [advisory_from_dict(item) for item in raw]
 
 
 def get_advisory(repo_root: Path, advisory_id: str) -> Advisory | None:

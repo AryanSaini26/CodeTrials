@@ -9214,3 +9214,152 @@ def intelligence_advisories_verify(
     else:
         error_console.print(f"[bold red]INVALID[/bold red] — {advisory_id} failed verification.")
         raise typer.Exit(code=1)
+
+
+# --- Intelligence Network: signed update feed and packs -------------------
+
+
+@intelligence_app.command("update")
+def intelligence_update(
+    source: Annotated[Path | None, typer.Option("--source", help="Feed file or directory.")]
+    = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Show updates without writing.")]
+    = False,
+) -> None:
+    """Fetch the signed intelligence feed and report verified updates."""
+    from codetrials.intelligence import (
+        FeedError,
+        build_feed,
+        diff_feed,
+        installed_packs,
+        load_advisories,
+        load_feed,
+        write_feed,
+    )
+
+    try:
+        repo_root = _repo_root()
+        feed = load_feed(source) if source is not None else build_feed(repo_root)
+    except (FeedError, GitError) as error:
+        error_console.print(f"[bold red]Cannot update[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    known_advisories = {a.id for a in load_advisories(repo_root)}
+    known_packs = set(installed_packs(repo_root))
+    result = diff_feed(feed, known_advisories=known_advisories, known_packs=known_packs)
+    if not result.verified:
+        error_console.print("[bold red]Feed signature problems:[/bold red]")
+        for problem in result.problems:
+            error_console.print(f"  - {problem}")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Feed verified[/green] — {len(feed.advisories)} advisory(ies), "
+                  f"{len(feed.packs)} pack(s).")
+    console.print(f"New advisories: {', '.join(result.new_advisories) or 'none'}")
+    console.print(f"New packs: {', '.join(result.new_packs) or 'none'}")
+    if not dry_run:
+        path = write_feed(
+            repo_root / ".codetrials" / "intelligence" / "feed.json", feed
+        )
+        console.print(f"[dim]Wrote feed to {path}.[/dim]")
+
+
+@intelligence_packs_app.command("list")
+def intelligence_packs_list(
+    source: Annotated[Path | None, typer.Option("--source")] = None,
+) -> None:
+    """List available signed packs."""
+    from codetrials.intelligence import FeedError, build_feed, installed_packs, load_feed
+
+    try:
+        repo_root = _repo_root()
+        feed = load_feed(source) if source is not None else build_feed(repo_root)
+    except (FeedError, GitError) as error:
+        error_console.print(f"[bold red]Cannot list packs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    applied = set(installed_packs(repo_root))
+    table = Table(title="Intelligence packs")
+    for column in ("Pack ID", "Version", "Advisories", "Applied"):
+        table.add_column(column)
+    for pack in feed.packs:
+        table.add_row(pack.pack_id, pack.version, ", ".join(pack.advisory_ids),
+                      "yes" if pack.pack_id in applied else "no")
+    console.print(table)
+
+
+@intelligence_packs_app.command("verify")
+def intelligence_packs_verify(
+    source: Annotated[Path | None, typer.Option("--source")] = None,
+) -> None:
+    """Verify all pack and advisory signatures in the feed."""
+    from codetrials.intelligence import FeedError, build_feed, load_feed, verify_feed
+
+    try:
+        feed = load_feed(source) if source is not None else build_feed(_repo_root())
+    except (FeedError, GitError) as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    problems = verify_feed(feed)
+    if problems:
+        error_console.print("[bold red]Signature problems:[/bold red]")
+        for problem in problems:
+            error_console.print(f"  - {problem}")
+        raise typer.Exit(code=1)
+    console.print(f"[green]All signatures valid[/green] — {len(feed.advisories)} advisory(ies), "
+                  f"{len(feed.packs)} pack(s).")
+
+
+@intelligence_app.command("apply")
+def intelligence_apply(
+    pack: Annotated[str, typer.Option("--pack", help="Pack ID to apply.")],
+    source: Annotated[Path | None, typer.Option("--source")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Preview changes only.")] = False,
+    confirm: Annotated[bool, typer.Option("--confirm", help="Actually apply the pack.")] = False,
+) -> None:
+    """Apply a signed pack (dry-run by default; --confirm to write, backs up first)."""
+    from codetrials.intelligence import (
+        FeedError,
+        PackError,
+        apply_pack,
+        build_feed,
+        get_pack,
+        load_feed,
+    )
+
+    try:
+        repo_root = _repo_root()
+        feed = load_feed(source) if source is not None else build_feed(repo_root)
+    except (FeedError, GitError) as error:
+        error_console.print(f"[bold red]Cannot apply[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    target = get_pack(feed, pack)
+    if target is None:
+        error_console.print(f"[bold red]No such pack:[/bold red] {pack}")
+        raise typer.Exit(code=1)
+    do_apply = confirm and not dry_run
+    try:
+        result = apply_pack(repo_root, target, dry_run=not do_apply)
+    except PackError as error:
+        error_console.print(f"[bold red]Cannot apply[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[bold]Pack {pack}[/bold] ({'applied' if do_apply else 'dry-run'}):")
+    for change in result.changes:
+        console.print(f"  - {change.action}: {change.path}")
+    if not do_apply:
+        console.print("[dim]No files written. Re-run with --confirm to apply.[/dim]")
+    else:
+        console.print(f"[green]Applied.[/green] Backups in {result.backup_dir}. "
+                      "Roll back with `intelligence rollback`.")
+
+
+@intelligence_app.command("rollback")
+def intelligence_rollback(
+    pack: Annotated[str, typer.Option("--pack", help="Pack ID to roll back.")],
+) -> None:
+    """Roll back an applied pack (restores backups, removes created files)."""
+    from codetrials.intelligence import PackError, rollback_pack
+
+    try:
+        restored = rollback_pack(_repo_root(), pack)
+    except (PackError, GitError) as error:
+        error_console.print(f"[bold red]Cannot roll back[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]Rolled back {pack}[/green] — {len(restored)} file(s) restored/removed.")
