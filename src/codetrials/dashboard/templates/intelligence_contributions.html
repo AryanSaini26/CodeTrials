@@ -1,0 +1,10 @@
+{% extends "layout.html" %}{% block title %}Contributions · CodeTrials{% endblock %}
+{% block content %}<h1>Contribution status</h1>
+<p><a href="/intelligence">&larr; Intelligence</a></p>
+<table><tbody>
+<tr><td>Consent</td><td>{{ status.consent }}</td></tr>
+<tr><td>Preview exists</td><td>{{ status.preview_exists }}</td></tr>
+<tr><td>Contributions made</td><td>{{ status.contributions_made }}</td></tr>
+<tr><td>Local-only mode</td><td>{{ status.local_only }}</td></tr>
+</tbody></table>
+{% endblock %}

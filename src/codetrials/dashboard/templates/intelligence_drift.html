@@ -1,0 +1,9 @@
+{% extends "layout.html" %}{% block title %}Drift · CodeTrials{% endblock %}
+{% block content %}<h1>Agent drift</h1>
+<p><a href="/intelligence">&larr; Intelligence</a></p>
+{% if not drifts %}<p>No drift signals yet (need more observations per window).</p>{% endif %}
+{% for drift in drifts %}
+<h2>{{ drift.agent_category }}</h2>
+<p>Rising risk: {{ drift.rising_dimensions|join(", ") or "none" }}</p>
+{% endfor %}
+{% endblock %}

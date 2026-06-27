@@ -192,6 +192,103 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             context={"adoption": compute_adoption(root)},
         )
 
+    @app.get("/app/intelligence", response_class=HTMLResponse)
+    @app.get("/intelligence", response_class=HTMLResponse)
+    def intelligence_index(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import build_feed, installed_packs
+
+        feed = build_feed(root)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence.html",
+            context={"advisories": feed.advisories, "packs": feed.packs,
+                     "installed": installed_packs(root)},
+        )
+
+    @app.get("/app/intelligence/advisories", response_class=HTMLResponse)
+    @app.get("/intelligence/advisories", response_class=HTMLResponse)
+    def intelligence_advisories_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import load_advisories, verify_advisory
+
+        advisories = load_advisories(root)
+        rows = [(a, verify_advisory(a)) for a in advisories]
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_advisories.html", context={"rows": rows},
+        )
+
+    @app.get("/app/intelligence/fingerprints", response_class=HTMLResponse)
+    @app.get("/intelligence/fingerprints", response_class=HTMLResponse)
+    def intelligence_fingerprints_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import load_fingerprints
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_fingerprints.html",
+            context={"fingerprints": load_fingerprints(root)},
+        )
+
+    @app.get("/app/intelligence/packs", response_class=HTMLResponse)
+    @app.get("/intelligence/packs", response_class=HTMLResponse)
+    def intelligence_packs_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import build_feed, installed_packs
+
+        feed = build_feed(root)
+        installed = set(installed_packs(root))
+        rows = [(p, p.pack_id in installed) for p in feed.packs]
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_packs.html", context={"rows": rows},
+        )
+
+    @app.get("/app/intelligence/drift", response_class=HTMLResponse)
+    @app.get("/intelligence/drift", response_class=HTMLResponse)
+    def intelligence_drift_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import build_drift
+        from codetrials.intelligence.ingestion import IntelligenceStore
+
+        store = IntelligenceStore(root / ".codetrials" / "intelligence" / "ingest.db")
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_drift.html",
+            context={"drifts": build_drift(store)},
+        )
+
+    @app.get("/app/intelligence/updates", response_class=HTMLResponse)
+    @app.get("/intelligence/updates", response_class=HTMLResponse)
+    def intelligence_updates_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import build_feed, installed_packs
+
+        feed = build_feed(root)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_updates.html",
+            context={"feed": feed, "installed": installed_packs(root)},
+        )
+
+    @app.get("/app/intelligence/contributions", response_class=HTMLResponse)
+    @app.get("/intelligence/contributions", response_class=HTMLResponse)
+    def intelligence_contributions_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import contribution_status
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_contributions.html",
+            context={"status": contribution_status(root)},
+        )
+
+    @app.get("/app/intelligence/privacy", response_class=HTMLResponse)
+    @app.get("/intelligence/privacy", response_class=HTMLResponse)
+    def intelligence_privacy_page(request: Request) -> HTMLResponse:
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_privacy.html", context={},
+        )
+
+    @app.get("/app/intelligence/simulation", response_class=HTMLResponse)
+    @app.get("/intelligence/simulation", response_class=HTMLResponse)
+    def intelligence_simulation_page(request: Request) -> HTMLResponse:
+        from codetrials.intelligence import build_feed, simulate_pack
+
+        feed = build_feed(root)
+        results = [simulate_pack(history, pack) for pack in feed.packs]
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="intelligence_simulation.html",
+            context={"results": results},
+        )
+
     @app.get("/runtime", response_class=HTMLResponse)
     def runtime_index(request: Request) -> HTMLResponse:
         return _TEMPLATES.TemplateResponse(

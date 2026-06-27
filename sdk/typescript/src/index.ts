@@ -79,3 +79,6 @@ export class CodeTrialsRuntime {
     return (await response.json()) as Decision;
   }
 }
+
+// CodeTrials Intelligence SDK exports.
+export * from "./intelligence.js";
