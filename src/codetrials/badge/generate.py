@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from codetrials.db import RunRepository
 
@@ -28,7 +30,9 @@ class Badge:
         msg_w = 8 + len(self.message) * 7
         total = label_w + msg_w
         return (
-            f"<svg xmlns='http://www.w3.org/2000/svg' width='{total}' height='20'>"
+            f"<svg xmlns='http://www.w3.org/2000/svg' width='{total}' height='20' "
+            f"data-codetrials-report-id='{self.report_id}' "
+            f"data-codetrials-token='{self.token}'>"
             f"<rect width='{label_w}' height='20' fill='#555'/>"
             f"<rect x='{label_w}' width='{msg_w}' height='20' fill='{self.color}'/>"
             "<g fill='#fff' font-family='Verdana' font-size='11'>"
@@ -63,3 +67,18 @@ def verify_badge(history: RunRepository, suite_run_id: str, token: str) -> bool:
     if suite is None:
         return False
     return _token(suite.id, suite.status, suite.average_score) == token
+
+
+def verify_badge_svg(history: RunRepository, path: Path) -> bool:
+    """Verify an SVG badge containing embedded CodeTrials metadata."""
+    text = path.read_text(encoding="utf-8")
+    report_id = _attr(text, "data-codetrials-report-id")
+    token = _attr(text, "data-codetrials-token")
+    if report_id is None or token is None:
+        return False
+    return verify_badge(history, report_id, token)
+
+
+def _attr(text: str, name: str) -> str | None:
+    match = re.search(rf"{re.escape(name)}=['\"]([^'\"]+)['\"]", text)
+    return match.group(1) if match else None

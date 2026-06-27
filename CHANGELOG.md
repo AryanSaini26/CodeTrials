@@ -16,6 +16,8 @@
   installation plans and generated ACV/policy-proof artifacts.
 - Polished AI-SBOM generation with v1 fields, explicit
   JSON/Markdown/CycloneDX-inspired formats, and `codetrials ai-sbom explain`.
+- Added ACV verification badges under `codetrials standard badge` and a local
+  registry dry-run/publish/verify workflow.
 
 ## 1.1.0 — 2026-06-27
 

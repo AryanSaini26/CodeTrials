@@ -174,7 +174,10 @@ attack_app.add_typer(attack_pack_app, name="pack")
 evidence_app = typer.Typer(help="Build and verify tamper-evident evidence bundles.")
 provenance_app = typer.Typer(help="Verify run provenance and evidence.")
 standard_app = typer.Typer(help="CodeTrials Agent Change Verification Standard.")
+standard_badge_app = typer.Typer(help="Generate and verify ACV/standard badges.")
+standard_app.add_typer(standard_badge_app, name="badge")
 verify_standard_app = typer.Typer(help="Externally verify CodeTrials standard artifacts.")
+registry_app = typer.Typer(help="Publish and verify local CodeTrials registry records.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -313,6 +316,7 @@ app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(standard_app, name="standard")
 app.add_typer(verify_standard_app, name="verify-standard")
+app.add_typer(registry_app, name="registry")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -6686,6 +6690,129 @@ def standard_validate_pr(
         error_console.print(f"[bold red]Cannot validate PR standard[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     _print_standard_validation(result)
+
+
+@standard_badge_app.command("latest")
+def standard_badge_latest(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out", help="Write SVG badge here.")] = Path("badge.svg"),
+) -> None:
+    """Generate a CodeTrials standard verification badge."""
+    from codetrials.badge import build_badge
+
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        badge = build_badge(history, suite.id)
+        out.write_text(badge.svg(), encoding="utf-8")
+    except (GitError, ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot generate standard badge[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote standard badge: {out}")
+    console.print(f"Verification token: {badge.token}")
+
+
+@standard_badge_app.command("verify")
+def standard_badge_verify(
+    badge_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)],
+) -> None:
+    """Verify a standard SVG badge against local suite history."""
+    from codetrials.badge import verify_badge_svg
+
+    try:
+        ok = verify_badge_svg(_history_repository(), badge_file)
+    except (GitError, OSError) as error:
+        error_console.print(f"[bold red]Cannot verify standard badge[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if ok:
+        console.print("[green]Standard badge verified[/green]")
+    else:
+        error_console.print("[bold red]Standard badge verification failed[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@registry_app.command("publish")
+def registry_publish(
+    identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run/--no-dry-run", help="Print payload without writing registry."),
+    ] = True,
+    visibility: Annotated[
+        str,
+        typer.Option("--visibility", help="private or public."),
+    ] = "private",
+    public_report_url: Annotated[
+        str | None,
+        typer.Option("--public-report-url", help="Required for public records."),
+    ] = None,
+) -> None:
+    """Publish a local registry record, dry-run by default."""
+    from codetrials.registry import (
+        build_registry_record,
+        publish_registry_record,
+        registry_record_json,
+    )
+
+    if visibility not in ("private", "public"):
+        error_console.print(
+            "[bold red]Cannot publish registry record[/bold red]\ninvalid visibility"
+        )
+        raise typer.Exit(code=2)
+    try:
+        history = _history_repository()
+        suite = (
+            history.get_latest_suite_run()
+            if identifier == "latest"
+            else history.get_suite_run(identifier)
+        )
+        if suite is None:
+            raise ValueError("no matching suite run found")
+        record = build_registry_record(
+            history,
+            suite.id,
+            visibility=cast("Any", visibility),
+            public_report_url=public_report_url,
+        )
+        written = publish_registry_record(history.repo_root, record, dry_run=dry_run)
+    except (GitError, ValueError, OSError) as error:
+        error_console.print(f"[bold red]Cannot publish registry record[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(registry_record_json(record))
+    if dry_run:
+        console.print("Dry run only. Re-run with --no-dry-run to write a local registry record.")
+    elif written is not None:
+        console.print(f"Published local registry record: {written}")
+
+
+@registry_app.command("verify")
+def registry_verify(
+    package_id: Annotated[str, typer.Argument(help="Registry package ID.")],
+) -> None:
+    """Verify a local registry record by package ID."""
+    from codetrials.registry import load_registry_record, verify_registry_record
+
+    try:
+        record = load_registry_record(_repo_root(), package_id)
+    except (GitError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot verify registry record[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if record is None:
+        error_console.print(f"[bold red]Registry record not found[/bold red]\n{package_id}")
+        raise typer.Exit(code=1)
+    if verify_registry_record(record):
+        console.print(f"[green]Registry record verified[/green]: {package_id}")
+    else:
+        error_console.print(
+            f"[bold red]Registry record verification failed[/bold red]: {package_id}"
+        )
+        raise typer.Exit(code=1)
 
 
 def _print_standard_validation(result: Any) -> None:
