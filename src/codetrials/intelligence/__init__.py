@@ -52,6 +52,14 @@ from codetrials.intelligence.ingestion import (
     org_hash,
     verify_receipt,
 )
+from codetrials.intelligence.mitigation import (
+    Mitigation,
+    apply_mitigation,
+    mitigation_for_advisory,
+    mitigation_for_finding,
+    mitigation_markdown,
+    validate_policy_patch,
+)
 from codetrials.intelligence.packs import (
     Pack,
     PackApplyResult,
@@ -73,6 +81,11 @@ from codetrials.intelligence.schema import (
     assert_valid,
     validate_contribution,
 )
+from codetrials.intelligence.simulation import (
+    SimulationResult,
+    simulate_pack,
+    simulation_summary,
+)
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -87,12 +100,15 @@ __all__ = [
     "IngestionError",
     "IntelligenceFeed",
     "IntelligenceStore",
+    "Mitigation",
     "Pack",
     "PackApplyResult",
     "PackError",
     "Receipt",
+    "SimulationResult",
     "UpdateResult",
     "VerificationSummary",
+    "apply_mitigation",
     "apply_pack",
     "assert_valid",
     "build_advisories",
@@ -111,6 +127,9 @@ __all__ = [
     "load_advisories",
     "load_feed",
     "load_fingerprints",
+    "mitigation_for_advisory",
+    "mitigation_for_finding",
+    "mitigation_markdown",
     "org_hash",
     "plan_apply",
     "preview_path",
@@ -122,7 +141,10 @@ __all__ = [
     "set_consent",
     "sign_advisory",
     "sign_pack",
+    "simulate_pack",
+    "simulation_summary",
     "validate_contribution",
+    "validate_policy_patch",
     "verify_advisory",
     "verify_feed",
     "verify_pack",

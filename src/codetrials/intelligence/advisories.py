@@ -107,7 +107,7 @@ _FINDING_MITIGATIONS: dict[str, dict[str, tuple[str, ...]]] = {
 }
 
 
-def _mitigations(category: str) -> dict[str, tuple[str, ...]]:
+def mitigations_for(category: str) -> dict[str, tuple[str, ...]]:
     mapping = _FINDING_MITIGATIONS.get(category)
     if mapping is None:
         return {"policy": ("review-change",), "probe": (), "attack": ()}
@@ -126,7 +126,7 @@ def advisory_from_fingerprint(
     fingerprint: FailureFingerprint, *, advisory_id: str, first_seen: str, trend: str = "stable"
 ) -> Advisory:
     category = fingerprint.finding_categories[0]
-    mit = _mitigations(category)
+    mit = mitigations_for(category)
     advisory = Advisory(
         id=advisory_id,
         title=f"Agents associated with {category.replace('_', ' ')}",
@@ -190,7 +190,7 @@ def seed_advisories() -> list[Advisory]:
     advisories: list[Advisory] = []
     for seed in _SEED:
         category = str(seed["finding"])
-        mit = _mitigations(category)
+        mit = mitigations_for(category)
         advisory = Advisory(
             id=str(seed["id"]), title=str(seed["title"]), severity=str(seed["severity"]),
             confidence=str(seed["confidence"]),

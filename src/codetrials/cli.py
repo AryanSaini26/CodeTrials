@@ -9363,3 +9363,108 @@ def intelligence_rollback(
         error_console.print(f"[bold red]Cannot roll back[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(f"[green]Rolled back {pack}[/green] — {len(restored)} file(s) restored/removed.")
+
+
+# --- Intelligence Network: simulation and mitigation ----------------------
+
+
+@intelligence_app.command("simulate")
+def intelligence_simulate(
+    pack: Annotated[str, typer.Option("--pack", help="Pack ID to simulate.")],
+    history: Annotated[str, typer.Option("--history", help="Window, e.g. 90d.")] = "90d",
+    source: Annotated[Path | None, typer.Option("--source")] = None,
+) -> None:
+    """Estimate a pack's impact against local history (no network, conservative)."""
+    from codetrials.intelligence import (
+        FeedError,
+        build_feed,
+        get_pack,
+        load_feed,
+        simulate_pack,
+        simulation_summary,
+    )
+
+    try:
+        repo_root = _repo_root()
+        feed = load_feed(source) if source is not None else build_feed(repo_root)
+    except (FeedError, GitError) as error:
+        error_console.print(f"[bold red]Cannot simulate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    target = get_pack(feed, pack)
+    if target is None:
+        error_console.print(f"[bold red]No such pack:[/bold red] {pack}")
+        raise typer.Exit(code=1)
+    result = simulate_pack(_history_repository(), target, window=history)
+    console.print(simulation_summary(result))
+
+
+@mitigate_app.command("latest")
+def mitigate_latest() -> None:
+    """Suggest a mitigation for the most recent local security finding."""
+    from codetrials.intelligence import mitigation_for_finding, mitigation_markdown
+
+    history = _history_repository()
+    latest = history.get_latest_agent_run()
+    category = "ci_weakening"
+    if latest is not None:
+        findings = history.list_findings(latest.id)
+        if findings:
+            category = findings[0].category
+    console.print(mitigation_markdown(mitigation_for_finding(category)))
+
+
+@mitigate_app.command("advisory")
+def mitigate_advisory(
+    advisory_id: Annotated[str, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm", help="Write the policy patch.")] = False,
+) -> None:
+    """Suggest (and optionally apply) a mitigation for an advisory."""
+    from codetrials.intelligence import (
+        apply_mitigation,
+        get_advisory,
+        mitigation_for_advisory,
+        mitigation_markdown,
+    )
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot mitigate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    advisory = get_advisory(repo_root, advisory_id)
+    if advisory is None:
+        error_console.print(f"[bold red]No such advisory:[/bold red] {advisory_id}")
+        raise typer.Exit(code=1)
+    mitigation = mitigation_for_advisory(advisory)
+    console.print(mitigation_markdown(mitigation))
+    if confirm:
+        path = apply_mitigation(repo_root, mitigation, confirm=True)
+        console.print(f"[green]Applied[/green] policy patch to {path}.")
+    else:
+        console.print("[dim]Not applied. Re-run with --confirm to write the policy patch.[/dim]")
+
+
+@mitigate_app.command("finding")
+def mitigate_finding(
+    finding_category: Annotated[str, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Suggest (and optionally apply) a mitigation for a finding category."""
+    from codetrials.intelligence import (
+        apply_mitigation,
+        mitigation_for_finding,
+        mitigation_markdown,
+    )
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot mitigate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    mitigation = mitigation_for_finding(finding_category)
+    console.print(mitigation_markdown(mitigation))
+    if confirm:
+        path = apply_mitigation(repo_root, mitigation, confirm=True)
+        console.print(f"[green]Applied[/green] policy patch to {path}.")
+    else:
+        console.print("[dim]Not applied. Re-run with --confirm to write the policy patch.[/dim]")
