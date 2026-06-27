@@ -9587,3 +9587,160 @@ def agent_releases_compare(
     result = compare_releases(_history_repository(), old_name, old_version, new_version)
     console.print(_json.dumps(result.to_dict(), indent=2))
     console.print(f"[dim]{result.note}[/dim]")
+
+
+# --- Intelligence Network: benchmark farm and certifications --------------
+
+
+@farm_app.command("init")
+def farm_init_command() -> None:
+    """Initialize the local benchmark farm."""
+    from codetrials.intelligence import farm_init
+
+    try:
+        directory = farm_init(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot init farm[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Initialized benchmark farm at {directory}.")
+
+
+@farm_app.command("schedule")
+def farm_schedule(
+    action: Annotated[str, typer.Argument(help="create")],
+    benchmark: Annotated[str, typer.Option("--benchmark")] = "2026-ai-agent-trust",
+    cadence: Annotated[str, typer.Option("--cadence")] = "weekly",
+    cost_limit: Annotated[float, typer.Option("--cost-limit")] = 0.0,
+    mode: Annotated[str, typer.Option("--mode")] = "private",
+) -> None:
+    """Create a benchmark schedule."""
+    from codetrials.intelligence import FarmError, create_schedule
+
+    if action != "create":
+        error_console.print("Only `create` is supported.")
+        raise typer.Exit(code=1)
+    try:
+        schedule = create_schedule(
+            _repo_root(), benchmark=benchmark, cadence=cadence, cost_limit_usd=cost_limit,
+            mode=mode,
+        )
+    except (FarmError, GitError) as error:
+        error_console.print(f"[bold red]Cannot create schedule[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Created schedule {schedule.schedule_id}: {schedule.benchmark} "
+                  f"({schedule.cadence}, {schedule.mode}).")
+
+
+@farm_app.command("run")
+def farm_run(
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+) -> None:
+    """Run scheduled benchmarks (summarizes local history into signed results)."""
+    from codetrials.intelligence import FarmError, run_farm
+
+    try:
+        runs = run_farm(_repo_root(), _history_repository(), dry_run=dry_run)
+    except (FarmError, GitError) as error:
+        error_console.print(f"[bold red]Cannot run farm[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Produced {len(runs)} benchmark result(s)"
+                  f"{' (dry-run)' if dry_run else ''}.")
+    for run in runs:
+        flag = "within" if run.within_cost_limit else "OVER"
+        console.print(f"  - {run.benchmark}: {run.suite_runs_summarized} suite run(s), "
+                      f"${run.estimated_cost_usd} ({flag} limit)")
+
+
+@farm_app.command("status")
+def farm_status_command() -> None:
+    """Show benchmark farm status."""
+    from codetrials.intelligence import farm_status
+
+    try:
+        status = farm_status(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Schedules: {status['schedules']} · Runs: {status['runs']} · "
+                  f"Initialized: {status['initialized']}")
+
+
+@farm_app.command("report")
+def farm_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Report benchmark farm schedules and signed runs."""
+    from codetrials.intelligence import farm_report_markdown
+
+    try:
+        text = farm_report_markdown(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote farm report to {out}.")
+    else:
+        console.print(text)
+
+
+@certify_app.command("agent")
+def certify_agent_command(
+    agent_name: Annotated[str, typer.Argument()],
+    scope: Annotated[str, typer.Option("--scope")] = "repo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Certify an agent for a scope (CT-A..CT-F) from local data."""
+    from codetrials.intelligence import certification_html, certification_to_json, certify_agent
+
+    cert = certify_agent(_history_repository(), agent_name, scope=scope)
+    console.print(f"[bold]{cert.agent_name}[/bold]: {cert.level} — {cert.level_meaning}")
+    console.print(f"Scope {cert.scope} · {cert.evaluations} evaluation(s) · "
+                  f"trust {cert.trust_rate} · confidence {cert.confidence}")
+    if out is not None:
+        if out.suffix == ".json":
+            out.write_text(certification_to_json(cert), encoding="utf-8")
+        else:
+            out.write_text(certification_html(cert), encoding="utf-8")
+        console.print(f"Wrote certification to {out}.")
+    # Always write the JSON next to the html output for `certify verify`.
+    json_path = (out.with_suffix(".json") if out is not None
+                 else _repo_root() / "cert.json")
+    json_path.write_text(certification_to_json(cert), encoding="utf-8")
+
+
+@certify_app.command("verify")
+def certify_verify(
+    cert_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Verify a certification's signature."""
+    from codetrials.intelligence import load_certification, verify_certification
+
+    cert = load_certification(cert_file)
+    if verify_certification(cert):
+        console.print(f"[green]Verified[/green] — {cert.agent_name} {cert.level} "
+                      f"(scope {cert.scope}).")
+    else:
+        error_console.print("[bold red]INVALID[/bold red] — certification failed verification.")
+        raise typer.Exit(code=1)
+
+
+@certify_app.command("publish")
+def certify_publish(
+    cert_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = True,
+) -> None:
+    """Publish a certification (dry-run by default)."""
+    from codetrials.intelligence import (
+        CertificationError,
+        load_certification,
+        publish_certification,
+    )
+
+    cert = load_certification(cert_file)
+    try:
+        message = publish_certification(cert, dry_run=dry_run)
+    except CertificationError as error:
+        error_console.print(f"[bold red]Cannot publish[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(message)
