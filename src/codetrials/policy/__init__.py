@@ -1,5 +1,15 @@
 """Policy and risk-gate engine for CodeTrials runs."""
 
+from codetrials.policy.compiler import (
+    CompiledPolicy,
+    CompiledPolicyInput,
+    CompiledPolicySimulation,
+    compile_repo_policy,
+    explain_compiled_policy,
+    load_compiled_policy,
+    simulate_compiled_policy,
+    write_compiled_policy,
+)
 from codetrials.policy.decisions import PolicyReport, RunDecision
 from codetrials.policy.dsl import (
     Decision,
@@ -50,6 +60,9 @@ __all__ = [
     "DEFAULT_POLICY_YAML",
     "POLICY_FILENAME",
     "POLICY_PACKS",
+    "CompiledPolicy",
+    "CompiledPolicyInput",
+    "CompiledPolicySimulation",
     "Decision",
     "PackFixture",
     "PackTestResult",
@@ -65,15 +78,18 @@ __all__ = [
     "RunDecision",
     "active_pack",
     "compile_expression",
+    "compile_repo_policy",
     "decide_categories",
     "evaluate_expression",
     "evaluate_policy",
     "evaluate_rules",
     "evaluate_run",
+    "explain_compiled_policy",
     "get_pack",
     "get_template",
     "install_pack",
     "list_pack_names",
+    "load_compiled_policy",
     "load_policy",
     "load_rules",
     "render_template",
@@ -81,7 +97,9 @@ __all__ = [
     "run_pack_fixtures",
     "run_rule_fixture",
     "set_active_pack",
+    "simulate_compiled_policy",
     "template_names",
     "validate_rules",
+    "write_compiled_policy",
     "write_pack_files",
 ]

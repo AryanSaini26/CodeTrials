@@ -7,6 +7,8 @@
   semantic Agent Change Record validation, and plain-English documentation.
 - Added `codetrials verify-standard` for offline verification of Agent Change
   Records, evidence zips, AI-SBOMs, and signed agent attestations.
+- Added the repo-specific policy compiler:
+  `codetrials policy compile/explain-compiled/simulate-compiled`.
 
 ## 1.1.0 — 2026-06-27
 

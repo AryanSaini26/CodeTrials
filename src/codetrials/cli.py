@@ -5832,6 +5832,111 @@ def policy_explain(
             console.print("  no policy concerns")
 
 
+@policy_app.command("compile")
+def policy_compile(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", exists=True, file_okay=False, help="Repository root."),
+    ] = Path("."),
+    risk_tolerance: Annotated[
+        str,
+        typer.Option(
+            "--risk-tolerance",
+            help="permissive, standard, or conservative.",
+        ),
+    ] = "standard",
+    compliance: Annotated[
+        str,
+        typer.Option("--compliance", help="Compliance profile label."),
+    ] = "software-agent-governance",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Destination compiled policy YAML."),
+    ] = Path("codetrials.compiled.policy.yaml"),
+) -> None:
+    """Compile a repo-specific CodeTrials policy."""
+    from codetrials.policy import compile_repo_policy, write_compiled_policy
+
+    if risk_tolerance not in ("permissive", "standard", "conservative"):
+        error_console.print(
+            "[bold red]Cannot compile policy[/bold red]\n"
+            "--risk-tolerance must be permissive, standard, or conservative."
+        )
+        raise typer.Exit(code=2)
+    try:
+        policy = compile_repo_policy(
+            repo,
+            risk_tolerance=cast("Any", risk_tolerance),
+            compliance=compliance,
+        )
+        write_compiled_policy(policy, out)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot compile policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    runtime_rules = policy.runtime_policy.get("rules", [])
+    runtime_rule_count = (
+        len(cast("list[object]", runtime_rules)) if isinstance(runtime_rules, list) else 0
+    )
+    console.print(f"Compiled policy: {out}")
+    console.print(f"Rules: {runtime_rule_count} runtime rule(s)")
+
+
+@policy_app.command("explain-compiled")
+def policy_explain_compiled(
+    policy_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Compiled policy YAML."),
+    ],
+) -> None:
+    """Explain why a compiled policy was generated."""
+    from codetrials.policy import explain_compiled_policy, load_compiled_policy
+
+    try:
+        lines = explain_compiled_policy(load_compiled_policy(policy_file))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot explain compiled policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for line in lines:
+        console.print(line)
+
+
+@policy_app.command("simulate-compiled")
+def policy_simulate_compiled(
+    policy_file: Annotated[
+        Path,
+        typer.Option("--policy", exists=True, dir_okay=False, readable=True),
+    ],
+    history_window: Annotated[
+        str,
+        typer.Option("--history", help="History window label, e.g. 90d."),
+    ] = "90d",
+) -> None:
+    """Simulate a compiled policy against the latest suite history."""
+    from codetrials.policy import load_compiled_policy, simulate_compiled_policy
+
+    try:
+        result = simulate_compiled_policy(
+            _history_repository(),
+            load_compiled_policy(policy_file),
+            history_window=history_window,
+        )
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot simulate compiled policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Compiled policy simulation · {result.history_window}")
+    for column in ("Suite", "Decisions", "Allowed", "Review", "Blocked", "Overall"):
+        table.add_column(column)
+    table.add_row(
+        result.suite_name,
+        str(result.decisions),
+        str(result.allowed),
+        str(result.review_required),
+        str(result.blocked),
+        result.overall,
+    )
+    console.print(table)
+
+
 @oracle_app.command("check")
 def oracle_check(
     suite_ref: Annotated[
