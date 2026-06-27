@@ -18,6 +18,8 @@
   JSON/Markdown/CycloneDX-inspired formats, and `codetrials ai-sbom explain`.
 - Added ACV verification badges under `codetrials standard badge` and a local
   registry dry-run/publish/verify workflow.
+- Added the standalone `codetrials-verify` offline verifier entry point and
+  auditor-facing tool documentation.
 
 ## 1.1.0 — 2026-06-27
 
