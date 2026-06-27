@@ -8924,11 +8924,15 @@ def intelligence_validate(
     from codetrials.intelligence.schema import validate_contribution
 
     raw = cast("object", _json.loads(payload_file.read_text(encoding="utf-8")))
+    items: list[object] = []
     if isinstance(raw, dict):
         contributions = cast("dict[str, object]", raw).get("contributions")
-        items = cast("list[object]", contributions) if isinstance(contributions, list) else [raw]
-    else:
-        items = cast("list[object]", raw) if isinstance(raw, list) else []
+        if isinstance(contributions, list):
+            items = cast("list[object]", contributions)
+        else:
+            items = [raw]
+    elif isinstance(raw, list):
+        items = cast("list[object]", raw)
     problems: list[str] = []
     for index, item in enumerate(items):
         if not isinstance(item, dict):
@@ -9005,3 +9009,61 @@ def intelligence_status() -> None:
     console.print(f"  preview exists: {status['preview_exists']}")
     console.print(f"  contributions made: {status['contributions_made']}")
     console.print(f"  local-only mode: {status['local_only']}")
+
+
+# --- Intelligence Network: ingestion service ------------------------------
+
+
+@intelligence_app.command("serve")
+def intelligence_serve(
+    host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port")] = 8900,
+    db: Annotated[Path | None, typer.Option("--db", help="Ingestion store path.")] = None,
+) -> None:
+    """Run the local/self-hosted Intelligence ingestion API (no public cloud)."""
+    import uvicorn
+
+    from codetrials.intelligence.api import create_intelligence_api
+
+    try:
+        db_path = db or (_repo_root() / ".codetrials" / "intelligence" / "ingest.db")
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start service[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Serving Intelligence ingestion on http://{host}:{port} (store: {db_path})")
+    uvicorn.run(create_intelligence_api(db_path), host=host, port=port)
+
+
+@intelligence_app.command("ingest")
+def intelligence_ingest(
+    payload_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    db: Annotated[Path | None, typer.Option("--db")] = None,
+    org_id: Annotated[str, typer.Option("--org-id")] = "local",
+) -> None:
+    """Ingest a contribution payload into the local store and print a signed receipt."""
+    import json as _json
+
+    from codetrials.intelligence.ingestion import IngestionError, IntelligenceStore
+
+    try:
+        db_path = db or (_repo_root() / ".codetrials" / "intelligence" / "ingest.db")
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot ingest[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    store = IntelligenceStore(db_path)
+    raw = cast("object", _json.loads(payload_file.read_text(encoding="utf-8")))
+    if not isinstance(raw, dict):
+        error_console.print("[bold red]Payload must be an object.[/bold red]")
+        raise typer.Exit(code=1)
+    payload = cast("dict[str, object]", raw)
+    try:
+        if "contributions" in payload:
+            receipts = store.ingest_bundle(payload, org_id=org_id)
+            console.print(f"[green]Accepted {len(receipts)} contribution(s).[/green]")
+        else:
+            receipt = store.ingest(payload, org_id=org_id)
+            console.print("[green]Accepted.[/green]")
+            console.print(_json.dumps(receipt.to_dict(), indent=2))
+    except IngestionError as error:
+        error_console.print(f"[bold red]Rejected[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error

@@ -16,6 +16,14 @@ from codetrials.intelligence.contribution import (
     set_consent,
     write_preview,
 )
+from codetrials.intelligence.ingestion import (
+    IngestionError,
+    IntelligenceStore,
+    Receipt,
+    current_schema,
+    org_hash,
+    verify_receipt,
+)
 from codetrials.intelligence.schema import (
     SCHEMA_VERSION,
     ContributionSchemaError,
@@ -30,13 +38,19 @@ __all__ = [
     "ContributionBundle",
     "ContributionError",
     "ContributionSchemaError",
+    "IngestionError",
+    "IntelligenceStore",
+    "Receipt",
     "VerificationSummary",
     "assert_valid",
     "build_contributions",
     "contribution_status",
+    "current_schema",
     "is_opted_in",
+    "org_hash",
     "preview_path",
     "set_consent",
     "validate_contribution",
+    "verify_receipt",
     "write_preview",
 ]
