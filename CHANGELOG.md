@@ -22,6 +22,8 @@
   auditor-facing tool documentation.
 - Added fixture-driven GitLab and Bitbucket PR Firewall adapters with dry-run
   install plans and local diff evaluation commands.
+- Added developer UX commands: `precommit install/run` for staged-diff checks
+  and `ide export-vscode` for a local report-reading VS Code scaffold.
 
 ## 1.1.0 — 2026-06-27
 

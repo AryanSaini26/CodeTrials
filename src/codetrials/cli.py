@@ -100,6 +100,8 @@ firewall_doctor_app = typer.Typer(help="Diagnose PR firewall integrations.")
 firewall_app.add_typer(firewall_install_app, name="install")
 firewall_app.add_typer(firewall_uninstall_app, name="uninstall")
 firewall_app.add_typer(firewall_doctor_app, name="doctor")
+precommit_app = typer.Typer(help="Local pre-commit developer workflow.")
+ide_app = typer.Typer(help="Export local IDE integrations.")
 queue_app = typer.Typer(help="Local self-hosted job queue for evaluation runs.")
 adapter_app = typer.Typer(help="List and scaffold custom agent adapters.")
 benchmark_app = typer.Typer(help="Register and reference versioned benchmark suites.")
@@ -195,6 +197,8 @@ app.add_typer(mine_app, name="mine")
 app.add_typer(cost_app, name="cost")
 app.add_typer(pr_app, name="pr")
 app.add_typer(firewall_app, name="firewall")
+app.add_typer(precommit_app, name="precommit")
+app.add_typer(ide_app, name="ide")
 app.add_typer(queue_app, name="queue")
 app.add_typer(adapter_app, name="adapter")
 app.add_typer(benchmark_app, name="benchmark")
@@ -1578,6 +1582,57 @@ def firewall_uninstall_github(
         console.print(f"- {item}")
     if not confirm:
         console.print("Re-run with --confirm after removing remote required-check settings.")
+
+
+@precommit_app.command("install")
+def precommit_install() -> None:
+    """Install the local CodeTrials pre-commit hook."""
+    from codetrials.dev_ux import install_precommit_hook
+
+    try:
+        hook = install_precommit_hook(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot install pre-commit hook[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Installed CodeTrials pre-commit hook: {hook}")
+
+
+@precommit_app.command("run")
+def precommit_run() -> None:
+    """Run CodeTrials staged-diff checks."""
+    from codetrials.dev_ux import run_precommit
+
+    try:
+        result = run_precommit(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run pre-commit checks[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(result.message)
+    if result.report is not None:
+        for reason in result.report.reasons:
+            console.print(f"• {reason}")
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@ide_app.command("export-vscode")
+def ide_export_vscode(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Destination extension scaffold directory."),
+    ] = Path("integrations/vscode"),
+) -> None:
+    """Export a local-only VS Code extension scaffold."""
+    from codetrials.dev_ux import export_vscode_extension
+
+    try:
+        written = export_vscode_extension(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot export VS Code integration[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Exported VS Code scaffold: {out}")
+    for path in written:
+        console.print(f"- {path}")
 
 
 @queue_app.command("add")
