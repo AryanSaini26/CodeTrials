@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added the CodeTrials Agent Change Verification Standard: versioned JSON
+  Schemas, `codetrials standard export/list/show/validate/explain/validate-pr`,
+  semantic Agent Change Record validation, and plain-English documentation.
+
 ## 1.1.0 — 2026-06-27
 
 CodeTrials Intelligence Network — a privacy-safe, opt-in intelligence layer that

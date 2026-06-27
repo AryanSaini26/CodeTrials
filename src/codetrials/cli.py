@@ -164,6 +164,7 @@ attack_pack_app = typer.Typer(help="List and install adversarial packs.")
 attack_app.add_typer(attack_pack_app, name="pack")
 evidence_app = typer.Typer(help="Build and verify tamper-evident evidence bundles.")
 provenance_app = typer.Typer(help="Verify run provenance and evidence.")
+standard_app = typer.Typer(help="CodeTrials Agent Change Verification Standard.")
 init_app = typer.Typer(
     help="Initialize CodeTrials in this repository.",
     invoke_without_command=True,
@@ -299,6 +300,7 @@ app.add_typer(partner_app, name="partner")
 app.add_typer(attack_app, name="attack")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(provenance_app, name="provenance")
+app.add_typer(standard_app, name="standard")
 app.add_typer(init_app, name="init")
 console = Console()
 error_console = Console(stderr=True)
@@ -6200,6 +6202,117 @@ def _resolve_suite_run_id(identifier: str) -> tuple[RunRepository, str]:
     if suite is None:
         raise ValueError("no matching suite run found")
     return history, suite.id
+
+
+@standard_app.command("export")
+def standard_export(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Directory for JSON Schemas."),
+    ] = Path("standards/agent-change"),
+) -> None:
+    """Export public Agent Change Standard JSON Schemas."""
+    from codetrials.standard import export_standard_schemas
+
+    written = export_standard_schemas(out)
+    console.print(f"Exported {len(written)} standard file(s) to {out}.")
+
+
+@standard_app.command("list")
+def standard_list() -> None:
+    """List Agent Change Standard artifacts."""
+    from codetrials.standard import list_standard_artifacts
+
+    table = Table(title="CodeTrials Agent Change Standard")
+    for column in ("Name", "Title", "Description"):
+        table.add_column(column, overflow="fold")
+    for artifact in list_standard_artifacts():
+        table.add_row(artifact.name, artifact.title, artifact.description)
+    console.print(table)
+
+
+@standard_app.command("show")
+def standard_show(
+    name: Annotated[str, typer.Argument(help="Standard artifact name.")],
+) -> None:
+    """Show one standard artifact JSON Schema."""
+    import json
+
+    from codetrials.standard import schema_for_artifact
+
+    try:
+        schema = schema_for_artifact(name)
+    except ValueError as error:
+        error_console.print(f"[bold red]Unknown standard artifact[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    typer.echo(json.dumps(schema, indent=2, sort_keys=True))
+
+
+@standard_app.command("validate")
+def standard_validate(
+    record_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Standard JSON file."),
+    ],
+) -> None:
+    """Validate a standard artifact JSON file."""
+    from codetrials.standard import validate_standard_file
+
+    try:
+        result = validate_standard_file(record_file)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot validate standard record[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_standard_validation(result)
+
+
+@standard_app.command("explain")
+def standard_explain(
+    record_file: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, help="Standard JSON file."),
+    ],
+) -> None:
+    """Explain missing or invalid standard evidence."""
+    from codetrials.standard import explain_standard_record, load_standard_record
+
+    try:
+        lines = explain_standard_record(load_standard_record(record_file))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot explain standard record[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for line in lines:
+        console.print(line)
+
+
+@standard_app.command("validate-pr")
+def standard_validate_pr(
+    pr: Annotated[str, typer.Option("--pr", help="GitHub PR URL.")],
+    record: Annotated[
+        Path | None,
+        typer.Option("--record", exists=True, dir_okay=False, readable=True),
+    ] = None,
+) -> None:
+    """Validate a PR's Agent Change Record without fetching private PR data."""
+    from codetrials.standard import load_standard_record, validate_pr_standard
+
+    try:
+        payload = load_standard_record(record) if record is not None else None
+        result = validate_pr_standard(pr, record=payload)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot validate PR standard[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _print_standard_validation(result)
+
+
+def _print_standard_validation(result: Any) -> None:
+    if result.valid:
+        console.print(f"[bold green]Valid[/bold green] · {result.artifact_name}")
+        return
+    error_console.print(f"[bold red]Invalid[/bold red] · {result.artifact_name}")
+    for error in result.errors:
+        error_console.print(f"- {error}")
+    raise typer.Exit(code=1)
 
 
 @evidence_app.command("build")
