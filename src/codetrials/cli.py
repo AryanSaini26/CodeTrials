@@ -9744,3 +9744,89 @@ def certify_publish(
         error_console.print(f"[bold red]Cannot publish[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(message)
+
+
+# --- Intelligence Network: policy optimizer and feedback ------------------
+
+
+@policy_app.command("optimize")
+def policy_optimize(
+    history: Annotated[str, typer.Option("--history", help="Window hint, e.g. 90d.")] = "90d",
+    objective: Annotated[str, typer.Option("--objective")] = "reduce-approvals",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Suggest policy changes for an objective (never auto-applied)."""
+    from codetrials.intelligence import optimization_markdown, optimize_policy
+
+    try:
+        optimization = optimize_policy(_repo_root(), objective=objective)
+    except (ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot optimize[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    text = optimization_markdown(optimization)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote optimization to {out}.")
+    else:
+        console.print(text)
+    console.print("[dim]Suggestions only — nothing was applied.[/dim]")
+
+
+@feedback_app.command("label")
+def feedback_label(
+    target_id: Annotated[str, typer.Argument()],
+    label: Annotated[str, typer.Option("--label")],
+    target_type: Annotated[str, typer.Option("--type")] = "finding",
+    category: Annotated[str, typer.Option("--category")] = "unknown",
+) -> None:
+    """Label a finding or approval (feeds the policy optimizer)."""
+    from codetrials.intelligence import record_label
+    from codetrials.intelligence.feedback import FeedbackError
+
+    try:
+        entry = record_label(_repo_root(), target_id, label, target_type=target_type,
+                             category=category)
+    except (FeedbackError, GitError) as error:
+        error_console.print(f"[bold red]Cannot label[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Labeled {entry.target_type} {entry.target_id} as {entry.label}.")
+
+
+@feedback_app.command("stats")
+def feedback_stats_command() -> None:
+    """Show feedback label statistics."""
+    from codetrials.intelligence import feedback_stats
+
+    try:
+        stats = feedback_stats(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read stats[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not stats:
+        console.print("No feedback recorded yet.")
+        return
+    table = Table(title="Feedback labels")
+    table.add_column("Label")
+    table.add_column("Count")
+    for label, count in sorted(stats.items()):
+        table.add_row(label, str(count))
+    console.print(table)
+
+
+@feedback_app.command("export")
+def feedback_export(
+    anonymized: Annotated[bool, typer.Option("--anonymized")] = True,
+) -> None:
+    """Export aggregate label counts (anonymized only)."""
+    import json as _json
+
+    from codetrials.intelligence import export_anonymized
+    from codetrials.intelligence.feedback import FeedbackError
+
+    try:
+        payload = export_anonymized(_repo_root())
+    except (FeedbackError, GitError) as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(_json.dumps(payload, indent=2))
+    console.print("[dim]Aggregate counts only — no ids, categories text, or identities.[/dim]")
