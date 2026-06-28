@@ -13871,3 +13871,54 @@ def kernel_taint_report(
         raise typer.Exit(code=2) from error
     out.write_text(taint_report_html(build_taint_report(repo_root, cell_id)), encoding="utf-8")
     console.print(f"Wrote taint report to {out}.")
+
+
+# --- Agent Execution Kernel: dependency install sandboxing (v1.3) ----------
+
+
+@kernel_deps_app.command("inspect")
+def kernel_deps_inspect(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+) -> None:
+    """Detect package managers and inspect install scripts."""
+    import json as _json
+
+    from codetrials.kernel.deps import detect_managers, inspect_install_scripts
+
+    root = repo.resolve()
+    payload = {
+        "managers": detect_managers(root),
+        "risks": [r.to_dict() for r in inspect_install_scripts(root)],
+    }
+    console.print(_json.dumps(payload, indent=2))
+
+
+@kernel_deps_app.command("run-install")
+def kernel_deps_run_install(
+    manager: Annotated[str, typer.Option("--manager")],
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+) -> None:
+    """Classify a contained dependency install."""
+    import json as _json
+
+    from codetrials.kernel.deps import run_install
+
+    try:
+        result = run_install(repo.resolve(), manager, mode)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(_json.dumps(result.to_dict(), indent=2))
+
+
+@kernel_deps_app.command("report")
+def kernel_deps_report(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path, typer.Option("--out")] = Path("dependency-execution-report.html"),
+) -> None:
+    """Render the dependency execution report as HTML."""
+    from codetrials.kernel.deps import deps_report_html
+
+    out.write_text(deps_report_html(repo.resolve()), encoding="utf-8")
+    console.print(f"Wrote dependency execution report to {out}.")
