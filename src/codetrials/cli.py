@@ -13220,3 +13220,68 @@ def kernel_egress_policy_explain(
         raise typer.Exit(code=2) from error
     compiled = load_policy(policy) if policy.is_file() else compile_policy(repo_root)
     console.print(egress_policy_explanation(compiled))
+
+
+# --- Agent Execution Kernel: process broker (v1.3) -------------------------
+
+
+@kernel_process_app.command("latest")
+def kernel_process_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the process report for a cell."""
+    import json as _json
+
+    from codetrials.kernel.process_broker import build_process_report
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_process_report(repo_root, cell_id)
+    text = _json.dumps(report.to_public_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote process report to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_process_app.command("tree")
+def kernel_process_tree(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the process tree for a cell."""
+    import json as _json
+
+    from codetrials.kernel.process_broker import process_tree
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load tree[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(process_tree(repo_root, cell_id), indent=2))
+
+
+@kernel_process_app.command("explain")
+def kernel_process_explain(
+    process_id: Annotated[str, typer.Argument()],
+    cell_ref: Annotated[str, typer.Option("--cell")] = "latest",
+) -> None:
+    """Explain one process."""
+    from codetrials.kernel.process_broker import explain_process
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    explanation = explain_process(repo_root, cell_id, process_id)
+    if explanation is None:
+        error_console.print(f"[bold red]No such process:[/bold red] {process_id}")
+        raise typer.Exit(code=1)
+    console.print(explanation)
