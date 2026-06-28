@@ -11914,3 +11914,86 @@ def context_attack_report(
         raise typer.Exit(code=1)
     out.write_text(attack_report_html(load_attack_run(results_path)), encoding="utf-8")
     console.print(f"Wrote context attack report to {out}.")
+
+
+# --- Context Firewall: MCP tool poisoning detector ------------------------
+
+
+@mcp_app.command("inspect")
+def mcp_inspect(
+    config: Annotated[Path | None, typer.Option("--config")] = None,
+) -> None:
+    """Inspect MCP tools for poisoning signals."""
+    from codetrials.context_firewall.mcp import inspect_mcp
+
+    try:
+        findings = inspect_mcp(_repo_root(), config=config)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot inspect[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not findings:
+        console.print("[green]No suspicious MCP tools detected.[/green]")
+        return
+    table = Table(title="MCP findings")
+    for column in ("Tool", "Severity", "Reasons"):
+        table.add_column(column)
+    for finding in findings:
+        table.add_row(finding.tool_name, finding.severity, ", ".join(finding.reason_codes))
+    console.print(table)
+
+
+@mcp_app.command("risk-map")
+def mcp_risk_map(
+    config: Annotated[Path | None, typer.Option("--config")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an MCP risk map."""
+    from codetrials.context_firewall.mcp import inspect_mcp, mcp_risk_map_markdown
+
+    try:
+        findings = inspect_mcp(_repo_root(), config=config)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build risk map[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    text = mcp_risk_map_markdown(findings)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote MCP risk map to {out}.")
+    else:
+        console.print(text)
+
+
+@mcp_app.command("verify")
+def mcp_verify(
+    config: Annotated[Path | None, typer.Option("--config")] = None,
+) -> None:
+    """Verify no high-severity MCP poisoning is present (nonzero exit if found)."""
+    from codetrials.context_firewall.mcp import inspect_mcp
+
+    try:
+        findings = inspect_mcp(_repo_root(), config=config)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    high = [f for f in findings if f.severity in {"high", "critical"}]
+    if high:
+        error_console.print(f"[bold red]{len(high)} high-severity MCP finding(s):[/bold red]")
+        for finding in high:
+            error_console.print(f"  - {finding.tool_name}: {', '.join(finding.reason_codes)}")
+        raise typer.Exit(code=1)
+    console.print("[green]MCP verified[/green] — no high-severity poisoning detected.")
+
+
+@mcp_app.command("quarantine")
+def mcp_quarantine(
+    tool_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Quarantine a high-risk MCP tool."""
+    from codetrials.context_firewall.mcp import quarantine_tool
+
+    try:
+        quarantine_tool(_repo_root(), tool_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot quarantine[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"[yellow]Quarantined[/yellow] tool {tool_id}.")
