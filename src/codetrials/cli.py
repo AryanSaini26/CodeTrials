@@ -12830,3 +12830,93 @@ def kernel_backends_test(
         raise typer.Exit(code=1)
     if not result.available:
         console.print(f"[yellow]{backend_id} unavailable; skipped[/yellow]")
+
+
+# --- Agent Execution Kernel: cell create / run (v1.3) ----------------------
+
+
+@kernel_cell_app.command("create")
+def kernel_cell_create(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    backend: Annotated[str, typer.Option("--backend")] = "local-sim",
+    risk_tolerance: Annotated[str, typer.Option("--risk-tolerance")] = "startup",
+    intent: Annotated[str, typer.Option("--intent")] = "",
+    session: Annotated[str, typer.Option("--session")] = "adhoc",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create an isolated execution cell."""
+    import json as _json
+
+    from codetrials.kernel.runner import create_execution_cell
+
+    try:
+        repo_root = repo.resolve()
+        cell = create_execution_cell(
+            repo_root, backend=backend, policy_path=policy,
+            risk_tolerance=risk_tolerance, intent=intent, runtime_session_id=session,
+        )
+    except (GitError, RuntimeError) as error:
+        error_console.print(f"[bold red]Cannot create cell[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created cell [bold]{cell.cell_id}[/bold] on backend {cell.backend}.")
+    if not cell.hard_isolation:
+        console.print("[yellow]Note: this backend does not provide hard isolation.[/yellow]")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(cell.to_public_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote cell record to {out}.")
+
+
+@kernel_cell_app.command("destroy")
+def kernel_cell_destroy(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Destroy an execution cell."""
+    from codetrials.kernel.backends.registry import resolve_backend
+    from codetrials.kernel.store import resolve_cell, save_cell
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot destroy cell[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    cell = resolve_cell(repo_root, cell_ref)
+    if cell is None:
+        error_console.print(f"[bold red]No such cell:[/bold red] {cell_ref}")
+        raise typer.Exit(code=1)
+    resolve_backend(cell.backend).destroy_cell(cell)
+    if cell.status != "destroyed":
+        try:
+            save_cell(repo_root, cell.with_status("destroyed"))
+        except Exception:  # pragma: no cover - status may already be terminal
+            pass
+    console.print(f"Destroyed cell {cell.cell_id}.")
+
+
+@kernel_app.command("run")
+def kernel_run(
+    cell: Annotated[str, typer.Option("--cell")] = "latest",
+    intent: Annotated[str, typer.Option("--intent")] = "",
+    command: Annotated[str, typer.Option("--command")] = "python -m pytest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a command inside an execution cell under kernel policy."""
+    import json as _json
+
+    from codetrials.kernel.runner import KernelRunError, run_in_cell
+
+    try:
+        repo_root = _repo_root()
+        outcome = run_in_cell(repo_root, cell, command, intent=intent)
+    except (GitError, KernelRunError) as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    result = outcome.result
+    color = {"allow": "green", "block": "red"}.get(result.decision, "yellow")
+    console.print(f"Decision: [{color}]{result.decision}[/{color}]")
+    console.print(result.stdout_redacted)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote run result to {out}.")
