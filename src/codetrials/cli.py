@@ -13153,3 +13153,70 @@ def kernel_secrets_explain(
         error_console.print(f"[bold red]No such event:[/bold red] {event_id}")
         raise typer.Exit(code=1)
     console.print(explanation)
+
+
+# --- Agent Execution Kernel: network egress broker (v1.3) ------------------
+
+
+@kernel_egress_app.command("latest")
+def kernel_egress_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the network egress report for a cell."""
+    import json as _json
+
+    from codetrials.kernel.egress_broker import build_egress_report
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_egress_report(repo_root, cell_id)
+    text = _json.dumps(report.to_public_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote egress report to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_egress_app.command("explain")
+def kernel_egress_explain(
+    event_id: Annotated[str, typer.Argument()],
+    cell_ref: Annotated[str, typer.Option("--cell")] = "latest",
+) -> None:
+    """Explain one network egress event."""
+    from codetrials.kernel.egress_broker import explain_network_event
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    explanation = explain_network_event(repo_root, cell_id, event_id)
+    if explanation is None:
+        error_console.print(f"[bold red]No such event:[/bold red] {event_id}")
+        raise typer.Exit(code=1)
+    console.print(explanation)
+
+
+@kernel_egress_policy_app.command("explain")
+def kernel_egress_policy_explain(
+    policy: Annotated[
+        Path, typer.Option("--policy")
+    ] = Path(".codetrials/kernel/kernel.policy.yaml"),
+) -> None:
+    """Explain the egress policy."""
+    from codetrials.kernel.egress_broker import egress_policy_explanation
+    from codetrials.kernel.policy import compile_policy, load_policy
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    compiled = load_policy(policy) if policy.is_file() else compile_policy(repo_root)
+    console.print(egress_policy_explanation(compiled))

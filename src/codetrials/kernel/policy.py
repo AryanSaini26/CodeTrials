@@ -239,17 +239,16 @@ def compile_policy(
         if glob not in write_approval:
             write_approval.append(glob)
 
+    strict = risk_tolerance in ("security-sensitive", "fintech")
     network_default = "deny"
-    allowed_categories: tuple[str, ...] = (
-        () if risk_tolerance in ("security-sensitive", "fintech") else ("package_registry",)
-    )
+    allowed_categories: tuple[str, ...] = () if strict else ("package_registry",)
+    # Strict modes block unknown external egress outright; relaxed modes approval-gate it.
+    require_approval_categories: tuple[str, ...] = () if strict else ("unknown_external",)
 
     if facts.has_context_firewall:
         sources.append("context-firewall")
     if facts.intelligence_advisories:
         sources.append(f"intelligence-advisories:{facts.intelligence_advisories}")
-
-    strict = risk_tolerance in ("security-sensitive", "fintech")
 
     return ExecutionPolicy(
         version=POLICY_VERSION,
@@ -265,7 +264,7 @@ def compile_policy(
             default=network_default,
             allowed_domains=(),
             allowed_categories=allowed_categories,
-            require_approval_categories=("unknown_external",),
+            require_approval_categories=require_approval_categories,
         ),
         environment=EnvironmentPolicy(
             default="deny",
