@@ -299,6 +299,43 @@ context_demo_app = typer.Typer(help="Deterministic context-firewall demos.")
 v1_2_app = typer.Typer(help="v1.2 readiness (Standard + Context Firewall).")
 approvals_context_app = typer.Typer(help="Context-influence-aware approvals.")
 approvals_app.add_typer(approvals_context_app, name="context")
+# --- Agent Execution Kernel (v1.3) -----------------------------------------
+kernel_app = typer.Typer(help="CodeTrials Agent Execution Kernel: isolated execution cells.")
+kernel_cells_app = typer.Typer(help="Inspect execution cells.")
+kernel_cell_app = typer.Typer(help="Create and destroy execution cells.")
+kernel_backends_app = typer.Typer(help="List and diagnose execution backends.")
+kernel_policy_app = typer.Typer(help="Compile and explain kernel execution policy.")
+kernel_seccomp_app = typer.Typer(help="Generate backend syscall/security profiles.")
+kernel_snapshot_app = typer.Typer(help="Snapshot and restore execution cells.")
+kernel_deps_app = typer.Typer(help="Dependency install sandboxing.")
+kernel_traces_app = typer.Typer(help="Kernel trace export.")
+kernel_proof_app = typer.Typer(help="Generate and verify kernel proofs.")
+kernel_env_app = typer.Typer(help="Kernel environment diagnostics.")
+kernel_scenario_app = typer.Typer(help="Run adversarial kernel scenarios.")
+kernel_firecracker_app = typer.Typer(help="Firecracker microVM backend scaffold.")
+kernel_gvisor_app = typer.Typer(help="gVisor backend helpers.")
+kernel_hardening_app = typer.Typer(help="Hardened container backend reports.")
+kernel_benchmark_app = typer.Typer(help="Kernel performance benchmarks.")
+kernel_app.add_typer(kernel_cells_app, name="cells")
+kernel_app.add_typer(kernel_cell_app, name="cell")
+kernel_app.add_typer(kernel_backends_app, name="backends")
+kernel_app.add_typer(kernel_policy_app, name="policy")
+kernel_app.add_typer(kernel_seccomp_app, name="seccomp")
+kernel_app.add_typer(kernel_snapshot_app, name="snapshot")
+kernel_app.add_typer(kernel_deps_app, name="deps")
+kernel_app.add_typer(kernel_traces_app, name="traces")
+kernel_app.add_typer(kernel_proof_app, name="proof")
+kernel_app.add_typer(kernel_env_app, name="env")
+kernel_app.add_typer(kernel_scenario_app, name="scenario")
+kernel_app.add_typer(kernel_firecracker_app, name="firecracker")
+kernel_app.add_typer(kernel_gvisor_app, name="gvisor")
+kernel_app.add_typer(kernel_hardening_app, name="hardening")
+kernel_app.add_typer(kernel_benchmark_app, name="benchmark")
+kernel_attack_app = typer.Typer(help="Adversarial agent-execution attack suite.")
+kernel_attack_packs_app = typer.Typer(help="List kernel attack packs.")
+kernel_attack_app.add_typer(kernel_attack_packs_app, name="packs")
+kernel_demo_app = typer.Typer(help="Deterministic Agent Execution Kernel demos.")
+v1_3_app = typer.Typer(help="v1.3 readiness (Agent Execution Kernel).")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -333,6 +370,10 @@ app.add_typer(memory_app, name="memory")
 app.add_typer(context_attack_app, name="context-attack")
 app.add_typer(context_demo_app, name="context-demo")
 app.add_typer(v1_2_app, name="v1.2")
+app.add_typer(kernel_app, name="kernel")
+app.add_typer(kernel_attack_app, name="kernel-attack")
+app.add_typer(kernel_demo_app, name="kernel-demo")
+app.add_typer(v1_3_app, name="v1.3")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -12510,3 +12551,68 @@ def context_demo_report(
         raise typer.Exit(code=1)
     out.write_text(demo_report_html(load_demo_run(results_path)), encoding="utf-8")
     console.print(f"Wrote context demo report to {out}.")
+
+
+# --- Agent Execution Kernel: execution cells (v1.3) ------------------------
+
+
+@kernel_cells_app.command("list")
+def kernel_cells_list() -> None:
+    """List execution cells (public-safe projection)."""
+    from codetrials.kernel import list_cells
+
+    try:
+        cells = list_cells(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list cells[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not cells:
+        console.print("No execution cells yet. Run `kernel cell create`.")
+        return
+    table = Table(title="Execution cells")
+    for column in ("Cell", "Backend", "Status", "Network", "Secrets", "Isolation"):
+        table.add_column(column)
+    for cell in cells:
+        table.add_row(
+            cell.cell_id, cell.backend, cell.status, cell.network_mode,
+            cell.secret_mode, "hard" if cell.hard_isolation else "soft",
+        )
+    console.print(table)
+
+
+@kernel_cells_app.command("show")
+def kernel_cells_show(
+    cell_ref: Annotated[str, typer.Argument(help="cell id or 'latest'")],
+) -> None:
+    """Show one execution cell (public-safe projection)."""
+    import json as _json
+
+    from codetrials.kernel import resolve_cell
+
+    try:
+        cell = resolve_cell(_repo_root(), cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load cell[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if cell is None:
+        error_console.print(f"[bold red]No such cell:[/bold red] {cell_ref}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(cell.to_public_dict(), indent=2))
+
+
+@kernel_cells_app.command("latest")
+def kernel_cells_latest() -> None:
+    """Show the most recently created execution cell."""
+    import json as _json
+
+    from codetrials.kernel import resolve_cell
+
+    try:
+        cell = resolve_cell(_repo_root(), "latest")
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load cell[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if cell is None:
+        console.print("No execution cells yet. Run `kernel cell create`.")
+        return
+    console.print(_json.dumps(cell.to_public_dict(), indent=2))
