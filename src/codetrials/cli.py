@@ -13806,3 +13806,68 @@ def kernel_attack_report(
     ]
     out.write_text(attack_report_html(results), encoding="utf-8")
     console.print(f"Wrote kernel attack report to {out}.")
+
+
+# --- Agent Execution Kernel: taint analysis (v1.3) -------------------------
+
+
+@kernel_taint_app.command("latest")
+def kernel_taint_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the secret-taint report for a cell."""
+    import json as _json
+
+    from codetrials.kernel.taint import build_taint_report
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_taint_report(repo_root, cell_id)
+    text = _json.dumps(report.to_public_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote taint report to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_taint_app.command("explain")
+def kernel_taint_explain(
+    taint_id: Annotated[str, typer.Argument()],
+    cell_ref: Annotated[str, typer.Option("--cell")] = "latest",
+) -> None:
+    """Explain one taint flow."""
+    from codetrials.kernel.taint import explain_flow
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    explanation = explain_flow(repo_root, cell_id, taint_id)
+    if explanation is None:
+        error_console.print(f"[bold red]No such taint flow:[/bold red] {taint_id}")
+        raise typer.Exit(code=1)
+    console.print(explanation)
+
+
+@kernel_taint_app.command("report")
+def kernel_taint_report(
+    cell_ref: Annotated[str, typer.Option("--cell")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("taint-report.html"),
+) -> None:
+    """Render the taint analysis as an HTML report."""
+    from codetrials.kernel.taint import build_taint_report, taint_report_html
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(taint_report_html(build_taint_report(repo_root, cell_id)), encoding="utf-8")
+    console.print(f"Wrote taint report to {out}.")

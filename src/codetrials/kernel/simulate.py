@@ -340,6 +340,15 @@ def simulate_command(
     )
     if repo_root is not None:
         _persist(repo_root, cell.cell_id, result, reason_codes)
+        from codetrials.kernel.taint import detect_flows, persist_flows
+
+        persist_flows(
+            repo_root, cell.cell_id,
+            detect_flows(
+                cell.cell_id, actions.secret_refs, actions.network_hosts,
+                actions.write_paths, overall, reason_codes,
+            ),
+        )
     return result
 
 
