@@ -11306,3 +11306,98 @@ def context_classify(
         context_class = classify_repo_path(path)
     result = classify_content(content, context_class=context_class)
     console.print(_json.dumps(result.to_dict(), indent=2))
+
+
+# --- Context Firewall: provenance graph -----------------------------------
+
+
+@context_graph_app.command("latest")
+def context_graph_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the context provenance graph for the latest session."""
+    import json as _json
+
+    from codetrials.context_firewall import build_graph, save_graph
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No context units yet. Run `context intake latest`.")
+        raise typer.Exit(code=1)
+    graph = build_graph(repo_root, session_id)
+    save_graph(repo_root, graph)
+    if out is not None:
+        out.write_text(_json.dumps(graph.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote graph to {out}.")
+    console.print(f"Graph {graph.graph_id}: {len(graph.nodes)} node(s), "
+                  f"{len(graph.edges)} edge(s).")
+
+
+@context_graph_app.command("show")
+def context_graph_show(
+    graph_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show a built graph by id (session id)."""
+    import json as _json
+
+    from codetrials.context_firewall import load_graph
+
+    session_id = graph_id.removeprefix("graph_")
+    try:
+        graph = load_graph(_repo_root(), session_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if graph is None:
+        error_console.print(f"[bold red]No such graph:[/bold red] {graph_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(graph.to_dict(), indent=2))
+
+
+@context_graph_app.command("export")
+def context_graph_export(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    fmt: Annotated[str, typer.Option("--format")] = "json",
+    out: Annotated[Path, typer.Option("--out")] = Path("graph.json"),
+) -> None:
+    """Export the latest graph as JSON or DOT."""
+    from codetrials.context_firewall import build_graph, export_graph
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No graph available.")
+        raise typer.Exit(code=1)
+    path = export_graph(build_graph(repo_root, session_id), out, fmt=fmt)
+    console.print(f"Wrote {fmt} graph to {path}.")
+
+
+@context_graph_app.command("explain")
+def context_graph_explain(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+) -> None:
+    """Explain the latest graph in plain text."""
+    from codetrials.context_firewall import build_graph, explain_graph
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No graph available.")
+        raise typer.Exit(code=1)
+    console.print(explain_graph(build_graph(repo_root, session_id)))

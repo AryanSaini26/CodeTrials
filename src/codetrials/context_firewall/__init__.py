@@ -11,6 +11,13 @@ from codetrials.context_firewall.classifier import (
     ContextClassification,
     classify_content,
 )
+from codetrials.context_firewall.graph import (
+    build_graph,
+    explain_graph,
+    export_graph,
+    graph_hash,
+    graph_to_dot,
+)
 from codetrials.context_firewall.intake import (
     classify_repo_path,
     default_trust_level,
@@ -62,11 +69,16 @@ __all__ = [
     "ContextProvenanceGraph",
     "ContextUnit",
     "InfluencePath",
+    "build_graph",
     "classify_content",
     "classify_repo_path",
     "content_hash",
     "default_trust_level",
+    "explain_graph",
+    "export_graph",
     "get_unit",
+    "graph_hash",
+    "graph_to_dot",
     "intake_file",
     "intake_fixture",
     "intake_runtime_session",
