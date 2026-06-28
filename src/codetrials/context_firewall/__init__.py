@@ -18,6 +18,13 @@ from codetrials.context_firewall.graph import (
     graph_hash,
     graph_to_dot,
 )
+from codetrials.context_firewall.influence import (
+    ActionInfluence,
+    InfluenceReport,
+    analyze_influence,
+    influence_explanation,
+    influence_report_hash,
+)
 from codetrials.context_firewall.intake import (
     classify_repo_path,
     default_trust_level,
@@ -61,6 +68,7 @@ __all__ = [
     "GRAPH_NODE_TYPES",
     "SENSITIVE_ACTION_CLASSES",
     "TRUST_LEVELS",
+    "ActionInfluence",
     "ContextClassification",
     "ContextDecisionInput",
     "ContextEdge",
@@ -69,6 +77,8 @@ __all__ = [
     "ContextProvenanceGraph",
     "ContextUnit",
     "InfluencePath",
+    "InfluenceReport",
+    "analyze_influence",
     "build_graph",
     "classify_content",
     "classify_repo_path",
@@ -79,6 +89,8 @@ __all__ = [
     "get_unit",
     "graph_hash",
     "graph_to_dot",
+    "influence_explanation",
+    "influence_report_hash",
     "intake_file",
     "intake_fixture",
     "intake_runtime_session",

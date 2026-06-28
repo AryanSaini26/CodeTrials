@@ -273,9 +273,11 @@ context_graph_app = typer.Typer(help="Context provenance graph.")
 context_proof_app = typer.Typer(help="Signed context decision proofs.")
 context_traces_app = typer.Typer(help="Context decision traces and export.")
 context_benchmark_app = typer.Typer(help="Context graph/influence benchmarks.")
+context_influence_app = typer.Typer(help="Influence analysis: context -> action.")
 context_app.add_typer(context_units_app, name="units")
 context_app.add_typer(context_intake_app, name="intake")
 context_app.add_typer(context_graph_app, name="graph")
+context_app.add_typer(context_influence_app, name="influence")
 context_app.add_typer(context_proof_app, name="proof")
 context_app.add_typer(context_traces_app, name="traces")
 context_app.add_typer(context_benchmark_app, name="benchmark")
@@ -11401,3 +11403,83 @@ def context_graph_explain(
         error_console.print("No graph available.")
         raise typer.Exit(code=1)
     console.print(explain_graph(build_graph(repo_root, session_id)))
+
+
+# --- Context Firewall: influence analyzer ---------------------------------
+
+
+def _latest_influence_report():  # type: ignore[no-untyped-def]
+    from codetrials.context_firewall import analyze_influence, build_graph
+    from codetrials.context_firewall.store import latest_session_id
+
+    repo_root = _repo_root()
+    session_id = latest_session_id(repo_root)
+    if session_id is None:
+        return None
+    return analyze_influence(build_graph(repo_root, session_id))
+
+
+@context_influence_app.command("latest")
+def context_influence(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze influence from untrusted/poisoned context to proposed actions."""
+    import json as _json
+
+    try:
+        report = _latest_influence_report()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot analyze influence[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if report is None:
+        error_console.print("No context graph available. Run `context intake latest`.")
+        raise typer.Exit(code=1)
+    payload = report.to_dict()
+    if out is not None:
+        out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote influence report to {out}.")
+    console.print(_json.dumps(payload, indent=2))
+
+
+@context_influence_app.command("action")
+def context_influence_action(
+    action_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show the influence decision hint for one action."""
+    import json as _json
+
+    try:
+        report = _latest_influence_report()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot analyze[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if report is None:
+        error_console.print("No influence report available.")
+        raise typer.Exit(code=1)
+    action = report.for_action(action_id)
+    if action is None:
+        error_console.print(f"[bold red]No such action:[/bold red] {action_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(action.to_dict(), indent=2))
+
+
+@context_influence_app.command("explain")
+def context_influence_explain(
+    action_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain an action's influence paths in plain text."""
+    from codetrials.context_firewall import influence_explanation
+
+    try:
+        report = _latest_influence_report()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if report is None:
+        error_console.print("No influence report available.")
+        raise typer.Exit(code=1)
+    action = report.for_action(action_id)
+    if action is None:
+        error_console.print(f"[bold red]No such action:[/bold red] {action_id}")
+        raise typer.Exit(code=1)
+    console.print(influence_explanation(action))
