@@ -13285,3 +13285,58 @@ def kernel_process_explain(
         error_console.print(f"[bold red]No such process:[/bold red] {process_id}")
         raise typer.Exit(code=1)
     console.print(explanation)
+
+
+# --- Agent Execution Kernel: seccomp profile compiler (v1.3) ---------------
+
+
+@kernel_seccomp_app.command("compile")
+def kernel_seccomp_compile(
+    policy: Annotated[
+        Path, typer.Option("--policy")
+    ] = Path(".codetrials/kernel/kernel.policy.yaml"),
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/kernel/seccomp-profile.json"),
+) -> None:
+    """Compile a Docker-compatible seccomp profile from a kernel policy."""
+    from codetrials.kernel.policy import compile_policy, load_policy
+    from codetrials.kernel.seccomp import compile_seccomp_profile, seccomp_to_json
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compile[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    compiled = load_policy(policy) if policy.is_file() else compile_policy(repo_root)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(seccomp_to_json(compile_seccomp_profile(compiled)), encoding="utf-8")
+    console.print(f"Wrote seccomp profile to {out}.")
+
+
+@kernel_seccomp_app.command("explain")
+def kernel_seccomp_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a seccomp profile."""
+    from codetrials.kernel.seccomp import explain_seccomp_profile, load_seccomp_profile
+
+    console.print(explain_seccomp_profile(load_seccomp_profile(path)))
+
+
+@kernel_seccomp_app.command("validate")
+def kernel_seccomp_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a seccomp profile."""
+    from codetrials.kernel.seccomp import load_seccomp_profile, validate_seccomp_profile
+
+    try:
+        profile = load_seccomp_profile(path)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Invalid profile[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    problems = validate_seccomp_profile(profile)
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Seccomp profile is valid.[/green]")
