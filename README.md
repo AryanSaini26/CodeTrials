@@ -219,6 +219,31 @@ before trace/result construction, and removed again during Markdown/static expor
 worktrees are always cleaned. Diffs and logs can still contain proprietary source, so protect the
 `.codetrials` directory and exported reports appropriately.
 
+## Zero-Trust Agent Context Firewall
+
+CodeTrials traces every agent action back to trusted intent, policy, tools, and context. When an
+action is influenced by untrusted, poisoned, or secret context — or an unverified MCP/tool — the
+**Context Firewall** (v1.2) blocks, stages, requires approval, or warns before it executes:
+
+```bash
+codetrials tools inventory --repo .          # discover + risk-classify tools/MCP servers
+codetrials mcp inspect                        # detect MCP tool poisoning
+codetrials tools policy compile --repo .      # repo-specific capability policy
+codetrials context intake latest              # normalize context into hashed units
+codetrials context influence latest           # trace untrusted/poisoned context -> action
+codetrials context-firewall evaluate-action latest --mode enforce
+codetrials context proof latest --out context-proof.json   # signed, verifiable decision
+codetrials context proof verify context-proof.json
+codetrials context-attack run all             # adversarial suite (MCP/context poisoning)
+codetrials context-demo run all               # deterministic demo lab
+```
+
+It composes with Runtime, the Tool Gateway, and the Intelligence Network. Everything is local-first
+and privacy-safe: raw content is hashed and never placed in artifacts — only context classes, trust
+levels, action categories, decisions, reason codes, and hashes. See
+[the threat model](docs/security/context-firewall-threat-model.md) and
+[architecture](docs/architecture/zero-trust-agent-context-firewall.md).
+
 ## CodeTrials Intelligence Network
 
 Beyond governing one company's agents, CodeTrials gets smarter with every deployment. The
@@ -247,6 +272,7 @@ schema validator run over every payload before anything leaves the machine. See
 
 - [Quickstart](docs/quickstart.md) · [onboarding](docs/onboarding.md) · [demo walkthrough](docs/demo.md)
 - [Intelligence Network](docs/intelligence-network.md) · [v1.0→v1.1 migration](docs/migration-v1.0-to-v1.1.md)
+- Context Firewall: [architecture](docs/architecture/zero-trust-agent-context-firewall.md) · [threat model](docs/security/context-firewall-threat-model.md) · [MCP poisoning](docs/security/mcp-tool-poisoning.md) · [demo script](docs/demo/context-firewall-demo-script.md)
 - [Real agent presets](docs/real-agents.md) and [security packs](docs/security-packs.md)
 - [Task mining (Git + GitHub)](docs/task-mining.md)
 - [Policy gate](docs/policy.md) and [oracle strength](docs/oracle.md)

@@ -55,7 +55,124 @@ def v1_2_readiness(repo_root: Path) -> list[ReadinessCheck]:
             "v2 dimensions and commands documented" if has_v2_docs else "v2 docs missing",
         )
     )
+    checks += context_firewall_checks(repo_root)
     return checks
+
+
+def context_firewall_checks(repo_root: Path) -> list[ReadinessCheck]:
+    """Readiness checks for the Zero-Trust Agent Context Firewall."""
+    checks: list[ReadinessCheck] = []
+    required = (
+        ("context model", "src/codetrials/context_firewall/model.py"),
+        ("context intake", "src/codetrials/context_firewall/intake.py"),
+        ("context classifier", "src/codetrials/context_firewall/classifier.py"),
+        ("provenance graph", "src/codetrials/context_firewall/graph.py"),
+        ("influence analyzer", "src/codetrials/context_firewall/influence.py"),
+        ("tool inventory", "src/codetrials/context_firewall/tools.py"),
+        ("tool attestation", "src/codetrials/context_firewall/tool_attestation.py"),
+        ("tool policy compiler", "src/codetrials/context_firewall/tool_policy.py"),
+        ("action gate", "src/codetrials/context_firewall/gate.py"),
+        ("context proof", "src/codetrials/context_firewall/proof.py"),
+        ("attack packs", "src/codetrials/context_firewall/attacks.py"),
+        ("MCP detector", "src/codetrials/context_firewall/mcp.py"),
+        ("data-flow guard", "src/codetrials/context_firewall/data_flow.py"),
+        ("memory guard", "src/codetrials/context_firewall/memory.py"),
+        ("context approvals", "src/codetrials/context_firewall/approvals.py"),
+        ("intelligence link", "src/codetrials/context_firewall/intelligence_link.py"),
+        ("context API", "src/codetrials/context_firewall/api.py"),
+        ("context metrics", "src/codetrials/context_firewall/metrics.py"),
+        ("context benchmark", "src/codetrials/context_firewall/benchmark.py"),
+        ("context demo lab", "src/codetrials/context_firewall/demo.py"),
+        ("Python context SDK", "sdk/python/codetrials_context/__init__.py"),
+        ("TypeScript context SDK", "sdk/typescript/src/context.ts"),
+        ("threat model", "docs/security/context-firewall-threat-model.md"),
+        ("MCP poisoning doc", "docs/security/mcp-tool-poisoning.md"),
+        ("provenance graph doc", "docs/security/context-provenance-graph.md"),
+        ("influence analysis doc", "docs/security/influence-analysis.md"),
+        ("context proof doc", "docs/security/context-proof-format.md"),
+        ("redaction doc", "docs/security/context-redaction-boundaries.md"),
+        ("architecture doc", "docs/architecture/zero-trust-agent-context-firewall.md"),
+        ("demo script", "docs/demo/context-firewall-demo-script.md"),
+        ("integration map", "docs/engineering/v1.2-context-firewall-integration-map.md"),
+    )
+    for name, relative in required:
+        ok = _present(repo_root, relative)
+        checks.append(ReadinessCheck(
+            f"CF: {name}", "ok" if ok else "fail",
+            f"{relative} present" if ok else f"{relative} missing",
+        ))
+
+    # Functional smoke: the attack and demo suites fully defend.
+    checks.append(_attack_suite_check())
+    checks.append(_demo_suite_check())
+
+    changelog = repo_root / "CHANGELOG.md"
+    text = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
+    cf_documented = "Context Firewall" in text or "context-firewall" in text
+    checks.append(ReadinessCheck(
+        "CF: changelog", "ok" if cf_documented else "fail",
+        "Context Firewall documented" if cf_documented else "Context Firewall missing",
+    ))
+    return checks
+
+
+def _attack_suite_check() -> ReadinessCheck:
+    try:
+        from codetrials.context_firewall.attacks import run_all_attacks
+
+        results = run_all_attacks()
+        passed = sum(1 for r in results if r.passed)
+        ok = passed == len(results) and results
+        return ReadinessCheck(
+            "CF: attack suite", "ok" if ok else "fail",
+            f"{passed}/{len(results)} attack packs defended",
+        )
+    except Exception as error:  # pragma: no cover - defensive
+        return ReadinessCheck("CF: attack suite", "fail", f"could not run: {error}")
+
+
+def _demo_suite_check() -> ReadinessCheck:
+    try:
+        from codetrials.context_firewall.demo import run_all_demos
+
+        results = run_all_demos()
+        passed = sum(1 for r in results if r.passed)
+        ok = passed == len(results) and results
+        return ReadinessCheck(
+            "CF: demo lab", "ok" if ok else "fail",
+            f"{passed}/{len(results)} demos match expectation",
+        )
+    except Exception as error:  # pragma: no cover - defensive
+        return ReadinessCheck("CF: demo lab", "fail", f"could not run: {error}")
+
+
+def write_readiness_reports(repo_root: Path, checks: list[ReadinessCheck]) -> Path:
+    """Write JSON/Markdown/HTML readiness reports under .codetrials/readiness/."""
+    import json
+
+    directory = repo_root / ".codetrials" / "readiness"
+    directory.mkdir(parents=True, exist_ok=True)
+    summary = v1_2_readiness_summary(checks)
+    (directory / "v1.2-context-firewall-readiness.json").write_text(
+        json.dumps({"summary": summary,
+                    "checks": [{"name": c.name, "status": c.status, "detail": c.detail}
+                               for c in checks]}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (directory / "v1.2-context-firewall-readiness.md").write_text(
+        v1_2_readiness_markdown(checks), encoding="utf-8",
+    )
+    rows = "".join(
+        f"<tr><td>{c.name}</td><td>{c.status}</td><td>{c.detail}</td></tr>" for c in checks
+    )
+    (directory / "v1.2-context-firewall-readiness.html").write_text(
+        "<!doctype html><html><head><meta charset='utf-8'><title>v1.2 readiness</title>"
+        f"</head><body><h1>CodeTrials v1.2 readiness</h1><p>ok {summary['ok']} · "
+        f"warn {summary['warn']} · fail {summary['fail']}</p>"
+        f"<table border='1' cellpadding='6'>{rows}</table></body></html>\n",
+        encoding="utf-8",
+    )
+    return directory
 
 
 def v1_2_readiness_summary(checks: list[ReadinessCheck]) -> dict[str, int]:

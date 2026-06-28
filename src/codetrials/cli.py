@@ -296,10 +296,9 @@ context_attack_app = typer.Typer(help="Context poisoning / MCP abuse attack pack
 context_attack_packs_app = typer.Typer(help="List context attack packs.")
 context_attack_app.add_typer(context_attack_packs_app, name="packs")
 context_demo_app = typer.Typer(help="Deterministic context-firewall demos.")
-v1_2_app = typer.Typer(help="v1.2 Context Firewall readiness.")
+v1_2_app = typer.Typer(help="v1.2 readiness (Standard + Context Firewall).")
 approvals_context_app = typer.Typer(help="Context-influence-aware approvals.")
 approvals_app.add_typer(approvals_context_app, name="context")
-v1_2_app = typer.Typer(help="v1.2 standard/readiness.")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -333,7 +332,6 @@ app.add_typer(data_flow_app, name="data-flow")
 app.add_typer(memory_app, name="memory")
 app.add_typer(context_attack_app, name="context-attack")
 app.add_typer(context_demo_app, name="context-demo")
-app.add_typer(v1_2_app, name="v1.2")
 app.add_typer(v1_2_app, name="v1.2")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -11110,19 +11108,23 @@ def v1_1_readiness_command(
 def v1_2_readiness_command(
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
-    """Run the v1.2 Agent Change Verification Standard readiness checklist."""
+    """Run the v1.2 readiness checklist (Standard + Context Firewall)."""
     from codetrials.release.v1_2 import (
         v1_2_readiness,
         v1_2_readiness_markdown,
         v1_2_readiness_summary,
+        write_readiness_reports,
     )
 
     try:
-        checks = v1_2_readiness(_repo_root())
+        repo_root = _repo_root()
+        checks = v1_2_readiness(repo_root)
     except GitError as error:
         error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     summary = v1_2_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
     if out is not None:
         out.write_text(v1_2_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v1.2 readiness to {out}.")

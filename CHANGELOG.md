@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Zero-Trust Agent Context Firewall (v1.2)
+
+A security layer that traces every agent action back to trusted intent, policy,
+tools, and context — and blocks, stages, requires approval, or warns before
+execution when an action is influenced by untrusted, poisoned, or secret context,
+or an unverified MCP/tool. Local-first; public artifacts carry only categories,
+trust levels, reason codes, hashes, and redacted summaries — never raw context.
+
+- Added the context object model (`context units/trust-levels/classes`), an intake
+  pipeline with redacted summaries, and a deterministic trust classifier.
+- Added the context provenance graph (`context graph`, JSON/DOT export) and the
+  influence analyzer (`context influence`) that traces context to actions.
+- Added tool/MCP inventory (`tools inventory`), signed tool attestations
+  (`tools attest/verify`), and a capability policy compiler (`tools policy`).
+- Added the context-aware action gate (`context-firewall evaluate-action`,
+  observe/warn/enforce) and a signed context proof (`context proof`).
+- Added context attack packs (`context-attack`), an MCP poisoning detector
+  (`mcp inspect/quarantine`), a secret/data-flow guard (`data-flow`), and an
+  agent-memory poisoning guard (`memory`).
+- Added context-aware approvals (`approvals context`), Intelligence Network
+  integration (aggregate buckets + `CTX-` advisories), a Context Firewall
+  dashboard (`/context-firewall/*`), API, and Python/TypeScript SDKs.
+- Added observability (`context metrics`, OTLP/Chrome trace export), performance
+  benchmarks (`context benchmark`), a deterministic demo lab (`context-demo`),
+  threat-model/architecture docs, and `v1.2 readiness` (Standard + Context Firewall).
+
+### Agent Change Verification Standard
+
 - Added the CodeTrials Agent Change Verification Standard: versioned JSON
   Schemas, `codetrials standard export/list/show/validate/explain/validate-pr`,
   semantic Agent Change Record validation, and plain-English documentation.
