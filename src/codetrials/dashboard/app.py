@@ -289,6 +289,131 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             context={"results": results},
         )
 
+    def _cf_latest_session() -> str | None:
+        from codetrials.context_firewall.store import latest_session_id
+
+        return latest_session_id(root)
+
+    @app.get("/app/context-firewall", response_class=HTMLResponse)
+    @app.get("/context-firewall", response_class=HTMLResponse)
+    def context_firewall_index(request: Request) -> HTMLResponse:
+        from codetrials.context_firewall.store import load_latest_units
+
+        units = load_latest_units(root)
+        trust_counts: dict[str, int] = {}
+        for unit in units:
+            trust_counts[unit.trust_level] = trust_counts.get(unit.trust_level, 0) + 1
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall.html",
+            context={"units": units, "trust_counts": trust_counts,
+                     "session_id": _cf_latest_session()},
+        )
+
+    @app.get("/app/context-firewall/sessions", response_class=HTMLResponse)
+    @app.get("/context-firewall/sessions", response_class=HTMLResponse)
+    def context_firewall_sessions(request: Request) -> HTMLResponse:
+        sessions = history.list_runtime_sessions(50)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_sessions.html",
+            context={"sessions": sessions},
+        )
+
+    @app.get("/app/context-firewall/sessions/{session_id}", response_class=HTMLResponse)
+    @app.get("/context-firewall/sessions/{session_id}", response_class=HTMLResponse)
+    def context_firewall_session(request: Request, session_id: str) -> HTMLResponse:
+        from codetrials.context_firewall.gate import evaluate_session
+        from codetrials.context_firewall.store import load_units
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_session.html",
+            context={"session_id": session_id, "units": load_units(root, session_id),
+                     "decisions": evaluate_session(root, session_id, mode="observe")},
+        )
+
+    @app.get("/app/context-firewall/graph/{session_id}", response_class=HTMLResponse)
+    @app.get("/context-firewall/graph/{session_id}", response_class=HTMLResponse)
+    def context_firewall_graph(request: Request, session_id: str) -> HTMLResponse:
+        from codetrials.context_firewall.graph import build_graph, explain_graph
+
+        graph = build_graph(root, session_id)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_graph.html",
+            context={"graph": graph, "explanation": explain_graph(graph)},
+        )
+
+    @app.get("/app/context-firewall/influence/{action_id}", response_class=HTMLResponse)
+    @app.get("/context-firewall/influence/{action_id}", response_class=HTMLResponse)
+    def context_firewall_influence(request: Request, action_id: str) -> HTMLResponse:
+        from codetrials.context_firewall.graph import build_graph
+        from codetrials.context_firewall.influence import analyze_influence
+
+        session_id = _cf_latest_session()
+        action = None
+        if session_id is not None:
+            report = analyze_influence(build_graph(root, session_id))
+            action = report.for_action(action_id)
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_influence.html",
+            context={"action_id": action_id, "action": action},
+        )
+
+    @app.get("/app/context-firewall/tools", response_class=HTMLResponse)
+    @app.get("/context-firewall/tools", response_class=HTMLResponse)
+    def context_firewall_tools(request: Request) -> HTMLResponse:
+        from codetrials.context_firewall.tools import load_tools
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_tools.html",
+            context={"tools": load_tools(root)},
+        )
+
+    @app.get("/app/context-firewall/mcp", response_class=HTMLResponse)
+    @app.get("/context-firewall/mcp", response_class=HTMLResponse)
+    def context_firewall_mcp(request: Request) -> HTMLResponse:
+        from codetrials.context_firewall.mcp import inspect_mcp
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_mcp.html",
+            context={"findings": inspect_mcp(root)},
+        )
+
+    @app.get("/app/context-firewall/attacks", response_class=HTMLResponse)
+    @app.get("/context-firewall/attacks", response_class=HTMLResponse)
+    def context_firewall_attacks(request: Request) -> HTMLResponse:
+        from codetrials.context_firewall.attacks import load_attack_run
+
+        results_path = root / ".codetrials" / "context-attacks" / "latest" / "results.json"
+        run = load_attack_run(results_path) if results_path.is_file() else None
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_attacks.html", context={"run": run},
+        )
+
+    @app.get("/app/context-firewall/approvals", response_class=HTMLResponse)
+    @app.get("/context-firewall/approvals", response_class=HTMLResponse)
+    def context_firewall_approvals(request: Request) -> HTMLResponse:
+        from codetrials.context_firewall.approvals import list_context_approvals
+
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_approvals.html",
+            context={"approvals": list_context_approvals(root)},
+        )
+
+    @app.get("/app/context-firewall/proofs", response_class=HTMLResponse)
+    @app.get("/context-firewall/proofs", response_class=HTMLResponse)
+    def context_firewall_proofs(request: Request) -> HTMLResponse:
+        proofs_dir = root / ".codetrials" / "context" / "proofs"
+        proofs = sorted(p.stem for p in proofs_dir.glob("*.json")) if proofs_dir.is_dir() else []
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_proofs.html", context={"proofs": proofs},
+        )
+
+    @app.get("/app/context-firewall/privacy", response_class=HTMLResponse)
+    @app.get("/context-firewall/privacy", response_class=HTMLResponse)
+    def context_firewall_privacy(request: Request) -> HTMLResponse:
+        return _TEMPLATES.TemplateResponse(
+            request=request, name="context_firewall_privacy.html", context={},
+        )
+
     @app.get("/runtime", response_class=HTMLResponse)
     def runtime_index(request: Request) -> HTMLResponse:
         return _TEMPLATES.TemplateResponse(

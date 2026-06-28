@@ -1,0 +1,12 @@
+{% extends "layout.html" %}{% block title %}CF session · CodeTrials{% endblock %}
+{% block content %}<h1>Session {{ session_id }}</h1>
+<p><a href="/context-firewall/sessions">&larr; Sessions</a> · <a href="/context-firewall/graph/{{ session_id }}">graph</a></p>
+<h2>Context units</h2>
+<table><thead><tr><th>ID</th><th>Class</th><th>Trust</th></tr></thead><tbody>
+{% for u in units %}<tr><td>{{ u.context_id }}</td><td>{{ u.context_class }}</td><td>{{ u.trust_level }}</td></tr>{% endfor %}
+</tbody></table>
+<h2>Decisions</h2>
+<table><thead><tr><th>Action</th><th>Category</th><th>Decision</th></tr></thead><tbody>
+{% for d in decisions %}<tr><td><a href="/context-firewall/influence/{{ d.action_id }}">{{ d.action_id }}</a></td><td>{{ d.action_category }}</td><td>{{ d.decision }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

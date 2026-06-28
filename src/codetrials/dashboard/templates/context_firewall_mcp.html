@@ -1,0 +1,8 @@
+{% extends "layout.html" %}{% block title %}CF MCP · CodeTrials{% endblock %}
+{% block content %}<h1>MCP risk</h1>
+<p><a href="/context-firewall">&larr; Context Firewall</a></p>
+{% if not findings %}<p>No suspicious MCP tools detected.</p>{% endif %}
+<table><thead><tr><th>Tool</th><th>Severity</th><th>Reasons</th></tr></thead><tbody>
+{% for f in findings %}<tr><td>{{ f.tool_name }}</td><td>{{ f.severity }}</td><td>{{ f.reason_codes|join(", ") }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

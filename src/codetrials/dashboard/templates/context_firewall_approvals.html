@@ -1,0 +1,8 @@
+{% extends "layout.html" %}{% block title %}CF approvals · CodeTrials{% endblock %}
+{% block content %}<h1>Context approvals</h1>
+<p><a href="/context-firewall">&larr; Context Firewall</a></p>
+{% if not approvals %}<p>No context approvals.</p>{% endif %}
+<table><thead><tr><th>ID</th><th>Action</th><th>Decision</th><th>Reviewer</th><th>Status</th></tr></thead><tbody>
+{% for a in approvals %}<tr><td>{{ a.approval_id }}</td><td>{{ a.action_category }}</td><td>{{ a.decision }}</td><td>{{ a.recommended_reviewer }}</td><td>{{ a.status }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

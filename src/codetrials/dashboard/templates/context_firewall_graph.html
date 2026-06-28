@@ -1,0 +1,9 @@
+{% extends "layout.html" %}{% block title %}CF graph · CodeTrials{% endblock %}
+{% block content %}<h1>Provenance graph</h1>
+<p><a href="/context-firewall/sessions/{{ graph.session_id }}">&larr; Session</a></p>
+<pre>{{ explanation }}</pre>
+<h2>Edges</h2>
+<table><thead><tr><th>From</th><th>Type</th><th>To</th></tr></thead><tbody>
+{% for e in graph.edges %}<tr><td>{{ e.from_id }}</td><td>{{ e.edge_type }}</td><td>{{ e.to_id }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

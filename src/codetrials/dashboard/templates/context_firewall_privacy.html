@@ -1,0 +1,6 @@
+{% extends "layout.html" %}{% block title %}CF privacy · CodeTrials{% endblock %}
+{% block content %}<h1>Context Firewall privacy guarantees</h1>
+<p><a href="/context-firewall">&larr; Context Firewall</a></p>
+<p>The Context Firewall never shows raw context. Public artifacts contain only context classes, trust levels, action categories, tool categories, policy decisions, reason codes, risk buckets, confidence buckets, hashes, redacted summaries, and graph node/edge identifiers.</p>
+<p>Raw content is hashed; secret-like values are detected and never echoed; intelligence contributions carry aggregate buckets only.</p>
+{% endblock %}
