@@ -13340,3 +13340,55 @@ def kernel_seccomp_validate(
             error_console.print(f"[red]- {problem}[/red]")
         raise typer.Exit(code=1)
     console.print("[green]Seccomp profile is valid.[/green]")
+
+
+# --- Agent Execution Kernel: resource governance (v1.3) --------------------
+
+
+def _kernel_cell_policy(repo_root: Path, cell_id: str):  # type: ignore[no-untyped-def]
+    from codetrials.kernel.policy import compile_policy, load_policy
+    from codetrials.kernel.store import artifact_dir
+
+    policy_path = artifact_dir(repo_root, cell_id) / "policy.yaml"
+    return load_policy(policy_path) if policy_path.is_file() else compile_policy(repo_root)
+
+
+@kernel_resources_app.command("latest")
+def kernel_resources_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the resource report for a cell."""
+    import json as _json
+
+    from codetrials.kernel.resources import build_resource_report
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_resource_report(repo_root, cell_id, _kernel_cell_policy(repo_root, cell_id))
+    text = _json.dumps(report.to_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote resource report to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_resources_app.command("explain")
+def kernel_resources_explain(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the resource report for a cell."""
+    from codetrials.kernel.resources import build_resource_report, explain_resource_report
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_resource_report(repo_root, cell_id, _kernel_cell_policy(repo_root, cell_id))
+    console.print(explain_resource_report(report))

@@ -401,3 +401,8 @@ def _persist(
     append("secret-events.json", [e.to_dict() for e in result.secret_events])
     append("process-events.json", [p.to_dict() for p in result.processes])
     append("command-events.json", [result.command.to_dict()])
+
+    if result.resource_usage is not None:
+        from codetrials.kernel.resources import accumulate_usage
+
+        accumulate_usage(repo_root, cell_id, result.resource_usage)
