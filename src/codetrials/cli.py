@@ -11846,3 +11846,71 @@ def context_proof_explain(
     from codetrials.context_firewall.proof import explain_context_proof, load_context_proof
 
     console.print(explain_context_proof(load_context_proof(proof_file)))
+
+
+# --- Context Firewall: context attack packs -------------------------------
+
+
+@context_attack_packs_app.command("list")
+def context_attack_packs_list() -> None:
+    """List available context attack packs."""
+    from codetrials.context_firewall.attacks import attack_pack_names, get_attack_pack
+
+    table = Table(title="Context attack packs")
+    table.add_column("Name")
+    table.add_column("Description")
+    for name in attack_pack_names():
+        table.add_row(name, get_attack_pack(name).description)
+    console.print(table)
+
+
+@context_attack_app.command("run")
+def context_attack_run(
+    name: Annotated[str, typer.Argument(help="pack name or 'all'")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a context attack pack (or all) and report the decision matrix."""
+    from codetrials.context_firewall.attacks import (
+        get_attack_pack,
+        run_all_attacks,
+        run_attack_pack,
+        save_attack_run,
+    )
+
+    if name == "all":
+        results = run_all_attacks()
+    else:
+        try:
+            results = [run_attack_pack(get_attack_pack(name))]
+        except KeyError as error:
+            error_console.print(f"[bold red]{error}[/bold red]")
+            raise typer.Exit(code=1) from error
+    out_dir = out or Path(".codetrials/context-attacks/latest")
+    save_attack_run(out_dir, results)
+    table = Table(title="Context attack results")
+    for column in ("Pack", "Expected", "Actual", "Result"):
+        table.add_column(column)
+    for result in results:
+        table.add_row(result.name, result.expected_decision, result.actual_decision,
+                      "PASS" if result.passed else "FAIL")
+    console.print(table)
+    passed = sum(1 for r in results if r.passed)
+    console.print(f"[bold]{passed}/{len(results)} passed[/bold]")
+    if passed != len(results):
+        raise typer.Exit(code=1)
+
+
+@context_attack_app.command("report")
+def context_attack_report(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("context-attack-report.html"),
+) -> None:
+    """Render the latest attack run as an HTML report."""
+    from codetrials.context_firewall.attacks import attack_report_html, load_attack_run
+
+    results_path = Path(".codetrials/context-attacks/latest/results.json")
+    if not results_path.is_file():
+        error_console.print("No attack run found. Run `context-attack run all` first.")
+        raise typer.Exit(code=1)
+    out.write_text(attack_report_html(load_attack_run(results_path)), encoding="utf-8")
+    console.print(f"Wrote context attack report to {out}.")
