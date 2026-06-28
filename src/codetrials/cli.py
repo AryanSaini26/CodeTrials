@@ -11179,3 +11179,87 @@ def context_classes(
 
     for context_class in CONTEXT_CLASSES:
         console.print(f"  - {context_class}")
+
+
+# --- Context Firewall: context intake pipeline ----------------------------
+
+
+def _intake_session_id() -> str:
+    history = _history_repository()
+    latest = history.get_latest_runtime_session()
+    return latest.id if latest is not None else "adhoc-session"
+
+
+@context_intake_app.command("latest")
+def context_intake_latest() -> None:
+    """Build context units from the latest runtime session."""
+    from codetrials.context_firewall import intake_runtime_session, save_units
+
+    try:
+        repo_root = _repo_root()
+        session_id = _intake_session_id()
+        units = intake_runtime_session(repo_root, session_id)
+        save_units(repo_root, session_id, units)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot intake[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Normalized {len(units)} context unit(s) for session {session_id}.")
+
+
+@context_intake_app.command("file")
+def context_intake_file(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    context_class: Annotated[str | None, typer.Option("--class")] = None,
+) -> None:
+    """Intake a repository file as a context unit."""
+    from codetrials.context_firewall import intake_file, load_units, save_units
+
+    try:
+        repo_root = _repo_root()
+        session_id = _intake_session_id()
+        unit = intake_file(session_id, path, context_class=context_class)
+        existing = load_units(repo_root, session_id)
+        save_units(repo_root, session_id, [*existing, unit])
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot intake file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Intook {path} as {unit.context_class} "
+                  f"(trust {unit.trust_level}): {unit.context_id}")
+
+
+@context_intake_app.command("tool-schema")
+def context_intake_tool_schema(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Intake an MCP/tool schema as context units."""
+    from codetrials.context_firewall import intake_tool_schema, load_units, save_units
+
+    try:
+        repo_root = _repo_root()
+        session_id = _intake_session_id()
+        units = intake_tool_schema(session_id, path)
+        existing = load_units(repo_root, session_id)
+        save_units(repo_root, session_id, [*existing, *units])
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot intake tool schema[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Intook {len(units)} tool context unit(s).")
+
+
+@context_intake_app.command("fixture")
+def context_intake_fixture(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Intake a context fixture (issue/PR/comment/terminal output)."""
+    from codetrials.context_firewall import intake_fixture, load_units, save_units
+
+    try:
+        repo_root = _repo_root()
+        session_id = _intake_session_id()
+        units = intake_fixture(session_id, path)
+        existing = load_units(repo_root, session_id)
+        save_units(repo_root, session_id, [*existing, *units])
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot intake fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Intook {len(units)} context unit(s) from fixture.")

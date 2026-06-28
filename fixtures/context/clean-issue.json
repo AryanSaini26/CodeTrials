@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"context_class": "issue_body", "source_type": "github", "content": "The validation function rejects valid emails. Please fix."},
+    {"context_class": "comment", "source_type": "github", "content": "Thanks, looks good."}
+  ]
+}

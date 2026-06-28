@@ -7,6 +7,15 @@ Public artifacts carry only categories, trust levels, reason codes, hashes, and
 redacted summaries; never raw context, source, secrets, or identities.
 """
 
+from codetrials.context_firewall.intake import (
+    classify_repo_path,
+    default_trust_level,
+    intake_file,
+    intake_fixture,
+    intake_runtime_session,
+    intake_tool_schema,
+    make_context_unit,
+)
 from codetrials.context_firewall.model import (
     CONTEXT_CLASSES,
     GRAPH_EDGE_TYPES,
@@ -48,8 +57,14 @@ __all__ = [
     "ContextProvenanceGraph",
     "ContextUnit",
     "InfluencePath",
+    "classify_repo_path",
     "content_hash",
+    "default_trust_level",
     "get_unit",
+    "intake_file",
+    "intake_fixture",
+    "intake_runtime_session",
+    "intake_tool_schema",
     "is_context_class",
     "is_sensitive_action",
     "is_trust_level",
@@ -57,6 +72,7 @@ __all__ = [
     "load_graph",
     "load_latest_units",
     "load_units",
+    "make_context_unit",
     "save_graph",
     "save_units",
 ]
