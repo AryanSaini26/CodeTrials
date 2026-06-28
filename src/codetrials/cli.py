@@ -13392,3 +13392,89 @@ def kernel_resources_explain(
         raise typer.Exit(code=2) from error
     report = build_resource_report(repo_root, cell_id, _kernel_cell_policy(repo_root, cell_id))
     console.print(explain_resource_report(report))
+
+
+# --- Agent Execution Kernel: snapshot and rollback (v1.3) ------------------
+
+
+@kernel_snapshot_app.command("create")
+def kernel_snapshot_create(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Snapshot the workspace state for a cell."""
+    import json as _json
+
+    from codetrials.kernel.snapshot import create_snapshot
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot snapshot[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    snapshot = create_snapshot(repo_root, cell_id)
+    console.print(_json.dumps(snapshot.to_dict(), indent=2))
+
+
+@kernel_snapshot_app.command("list")
+def kernel_snapshot_list(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """List snapshots for a cell."""
+    from codetrials.kernel.snapshot import list_snapshots
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    snapshots = list_snapshots(repo_root, cell_id)
+    if not snapshots:
+        console.print("No snapshots yet.")
+        return
+    table = Table(title="Snapshots")
+    for column in ("Snapshot", "Kind", "Created"):
+        table.add_column(column)
+    for snapshot in snapshots:
+        table.add_row(snapshot.snapshot_id, snapshot.kind, snapshot.created_at)
+    console.print(table)
+
+
+@kernel_snapshot_app.command("restore")
+def kernel_snapshot_restore(
+    snapshot_id: Annotated[str, typer.Argument()],
+    cell_ref: Annotated[str, typer.Option("--cell")] = "latest",
+    yes: Annotated[bool, typer.Option("--yes", help="confirm rollback")] = False,
+) -> None:
+    """Restore a snapshot (requires --yes)."""
+    from codetrials.kernel.snapshot import RollbackError, restore_snapshot
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        snapshot = restore_snapshot(repo_root, cell_id, snapshot_id, confirm=yes)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot restore[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    except RollbackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Restored snapshot {snapshot.snapshot_id}.")
+
+
+@kernel_app.command("rollback")
+def kernel_rollback(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    yes: Annotated[bool, typer.Option("--yes", help="confirm rollback")] = False,
+) -> None:
+    """Roll a cell's workspace back to its first snapshot (requires --yes)."""
+    from codetrials.kernel.snapshot import RollbackError, rollback
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        snapshot = rollback(repo_root, cell_id, confirm=yes)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot roll back[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    except RollbackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Rolled back to snapshot {snapshot.snapshot_id}.")
