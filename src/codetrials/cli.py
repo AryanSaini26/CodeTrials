@@ -11792,3 +11792,57 @@ def context_firewall_evaluate_action(
     console.print(f"[bold {color}]Session decision: {overall}[/bold {color}] (mode {mode})")
     if overall == "block" and mode == "enforce":
         raise typer.Exit(code=1)
+
+
+# --- Context Firewall: context proof package ------------------------------
+
+
+@context_proof_app.command("latest")
+def context_proof_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/context/context-proof.json"),
+) -> None:
+    """Generate a signed context proof for the latest session."""
+    from codetrials.context_firewall.proof import build_context_proof, save_context_proof
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No context units yet. Run `context intake latest`.")
+        raise typer.Exit(code=1)
+    proof = build_context_proof(repo_root, session_id)
+    save_context_proof(repo_root, proof)
+    from codetrials.context_firewall.proof import context_proof_to_json
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(context_proof_to_json(proof), encoding="utf-8")
+    console.print(f"Wrote context proof ({proof.decision}) to {out}.")
+
+
+@context_proof_app.command("verify")
+def context_proof_verify(
+    proof_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Verify a context proof's signature."""
+    from codetrials.context_firewall.proof import load_context_proof, verify_context_proof
+
+    proof = load_context_proof(proof_file)
+    if verify_context_proof(proof):
+        console.print(f"[green]Verified[/green] — {proof.proof_id} ({proof.decision}).")
+    else:
+        error_console.print("[bold red]INVALID[/bold red] — context proof failed verification.")
+        raise typer.Exit(code=1)
+
+
+@context_proof_app.command("explain")
+def context_proof_explain(
+    proof_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Explain a context proof in plain text."""
+    from codetrials.context_firewall.proof import explain_context_proof, load_context_proof
+
+    console.print(explain_context_proof(load_context_proof(proof_file)))
