@@ -86,24 +86,32 @@ def make_context_unit(
     context_class: str,
     source_type: str | None = None,
     metadata: dict[str, str] | None = None,
+    attested: bool = False,
 ) -> ContextUnit:
+    from codetrials.context_firewall.classifier import classify_content
+
     if context_class not in CONTEXT_CLASSES:
         raise ContextModelError(f"invalid context class: {context_class!r}")
     summary, sensitive = _summary(context_class, content)
-    trust = "secret_context" if sensitive and context_class != "secret_material" \
-        else default_trust_level(context_class)
+    classification = classify_content(
+        content, context_class=context_class, source_type=source_type, attested=attested
+    )
+    unit_metadata = dict(metadata or {})
+    unit_metadata["reason_codes"] = ",".join(classification.reason_codes)
+    unit_metadata["confidence"] = classification.confidence
+    sensitive = sensitive or classification.trust_level == "secret_context"
     unit = ContextUnit(
         context_id=f"ctx_{uuid.uuid4().hex[:12]}",
         session_id=session_id,
         source_type=source_type or context_class,
-        trust_level=trust,
+        trust_level=classification.trust_level,
         context_class=context_class,
         content_hash=content_hash(content),
         redacted_summary=summary,
         created_at=datetime.now(UTC).isoformat(),
         sensitive=sensitive,
         public_safe=True,
-        metadata=metadata or {},
+        metadata=unit_metadata,
     )
     unit.validate()
     return unit

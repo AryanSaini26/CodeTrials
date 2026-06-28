@@ -11263,3 +11263,46 @@ def context_intake_fixture(
         error_console.print(f"[bold red]Cannot intake fixture[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Intook {len(units)} context unit(s) from fixture.")
+
+
+# --- Context Firewall: trust classifier -----------------------------------
+
+
+@context_app.command("classify")
+def context_classify(
+    target: Annotated[str, typer.Argument(help="latest|file|tool|fixture")] = "latest",
+    path: Annotated[Path | None, typer.Argument()] = None,
+) -> None:
+    """Classify context trust (deterministic, no LLM)."""
+    import json as _json
+
+    from codetrials.context_firewall import classify_content, load_latest_units
+    from codetrials.context_firewall.intake import classify_repo_path
+
+    if target == "latest":
+        try:
+            units = load_latest_units(_repo_root())
+        except GitError as error:
+            error_console.print(f"[bold red]Cannot classify[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        table = Table(title="Context classification (latest)")
+        for column in ("ID", "Class", "Trust", "Reasons"):
+            table.add_column(column)
+        for unit in units:
+            table.add_row(unit.context_id, unit.context_class, unit.trust_level,
+                          unit.metadata.get("reason_codes", ""))
+        console.print(table)
+        return
+
+    if path is None or not path.is_file():
+        error_console.print("[bold red]Provide a file path for file/tool/fixture.[/bold red]")
+        raise typer.Exit(code=1)
+    content = path.read_text(encoding="utf-8", errors="replace")
+    if target == "tool":
+        context_class = "mcp_tool_description"
+    elif target == "fixture":
+        context_class = "comment"
+    else:
+        context_class = classify_repo_path(path)
+    result = classify_content(content, context_class=context_class)
+    console.print(_json.dumps(result.to_dict(), indent=2))
