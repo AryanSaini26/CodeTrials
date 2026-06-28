@@ -12793,3 +12793,40 @@ def kernel_policy_simulate(
     policy = load_policy(path) if path.is_file() else compile_policy(repo_root)
     result = simulate_policy(policy, repo_root, history)
     console.print(_json.dumps(result.to_dict(), indent=2))
+
+
+# --- Agent Execution Kernel: backend abstraction (v1.3) --------------------
+
+
+@kernel_backends_app.command("show")
+def kernel_backends_show(
+    backend_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one backend's availability and isolation tier."""
+    import json as _json
+
+    from codetrials.kernel.backends import backend_availability
+
+    console.print(_json.dumps(backend_availability(backend_id).to_dict(), indent=2))
+
+
+@kernel_backends_app.command("test")
+def kernel_backends_test(
+    backend_id: Annotated[str, typer.Argument()] = "local-sim",
+) -> None:
+    """Run the backend smoke harness against a backend."""
+    import json as _json
+    import tempfile
+    from pathlib import Path as _Path
+
+    from codetrials.kernel.backends.harness import run_backend_smoke
+    from codetrials.kernel.backends.registry import get_backend
+
+    backend = get_backend(backend_id)
+    with tempfile.TemporaryDirectory(prefix="codetrials-kernel-test-") as tmp:
+        result = run_backend_smoke(backend, _Path(tmp))
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if result.available and not result.passed:
+        raise typer.Exit(code=1)
+    if not result.available:
+        console.print(f"[yellow]{backend_id} unavailable; skipped[/yellow]")
