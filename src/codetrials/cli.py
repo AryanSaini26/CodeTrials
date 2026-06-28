@@ -297,6 +297,8 @@ context_attack_packs_app = typer.Typer(help="List context attack packs.")
 context_attack_app.add_typer(context_attack_packs_app, name="packs")
 context_demo_app = typer.Typer(help="Deterministic context-firewall demos.")
 v1_2_app = typer.Typer(help="v1.2 Context Firewall readiness.")
+approvals_context_app = typer.Typer(help="Context-influence-aware approvals.")
+approvals_app.add_typer(approvals_context_app, name="context")
 v1_2_app = typer.Typer(help="v1.2 standard/readiness.")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
@@ -12135,3 +12137,94 @@ def memory_clear_poisoned(
         return
     removed = clear_poisoned_memory(repo_root, session_id, confirm=True)
     console.print(f"[green]Removed[/green] {len(removed)} poisoned memory entr(ies).")
+
+
+# --- Context Firewall: context-aware approvals ----------------------------
+
+
+@approvals_context_app.command("list")
+def approvals_context_list() -> None:
+    """List context-aware approvals (generates them for the latest session if none)."""
+    from codetrials.context_firewall.approvals import (
+        create_context_approvals,
+        list_context_approvals,
+    )
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list approvals[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    approvals = list_context_approvals(repo_root)
+    if not approvals:
+        session_id = latest_session_id(repo_root)
+        if session_id is not None:
+            approvals = create_context_approvals(repo_root, session_id)
+    if not approvals:
+        console.print("No context approvals.")
+        return
+    table = Table(title="Context approvals")
+    for column in ("ID", "Action", "Decision", "Reviewer", "Status"):
+        table.add_column(column)
+    for approval in approvals:
+        table.add_row(approval.approval_id, approval.action_category, approval.decision,
+                      approval.recommended_reviewer, approval.status)
+    console.print(table)
+
+
+@approvals_context_app.command("show")
+def approvals_context_show(
+    approval_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show a context approval with its influence reason."""
+    from codetrials.context_firewall.approvals import (
+        context_approval_explanation,
+        get_context_approval,
+    )
+
+    try:
+        approval = get_context_approval(_repo_root(), approval_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if approval is None:
+        error_console.print(f"[bold red]No such approval:[/bold red] {approval_id}")
+        raise typer.Exit(code=1)
+    console.print(context_approval_explanation(approval))
+
+
+@approvals_context_app.command("approve")
+def approvals_context_approve(
+    approval_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Approve a context approval."""
+    from codetrials.context_firewall.approvals import resolve_context_approval
+
+    try:
+        approval = resolve_context_approval(_repo_root(), approval_id, "approved")
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot approve[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if approval is None:
+        error_console.print(f"[bold red]No such approval:[/bold red] {approval_id}")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Approved[/green] {approval_id}.")
+
+
+@approvals_context_app.command("reject")
+def approvals_context_reject(
+    approval_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Reject a context approval."""
+    from codetrials.context_firewall.approvals import resolve_context_approval
+
+    try:
+        approval = resolve_context_approval(_repo_root(), approval_id, "rejected")
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot reject[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if approval is None:
+        error_console.print(f"[bold red]No such approval:[/bold red] {approval_id}")
+        raise typer.Exit(code=1)
+    console.print(f"[yellow]Rejected[/yellow] {approval_id}.")
