@@ -12390,3 +12390,54 @@ def context_traces_export(
         raise typer.Exit(code=1)
     path = export_trace(repo_root, session_id, out, fmt=fmt)
     console.print(f"Wrote {fmt} context trace to {path}.")
+
+
+# --- Context Firewall: performance benchmarks -----------------------------
+
+
+@context_benchmark_app.command("graph")
+def context_benchmark_graph(
+    nodes: Annotated[int, typer.Option("--nodes")] = 1000,
+) -> None:
+    """Benchmark context graph construction."""
+    import json as _json
+
+    from codetrials.context_firewall.benchmark import benchmark_graph
+
+    result = benchmark_graph(nodes)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+
+
+@context_benchmark_app.command("influence")
+def context_benchmark_influence(
+    paths: Annotated[int, typer.Option("--paths")] = 1000,
+) -> None:
+    """Benchmark influence traversal."""
+    import json as _json
+
+    from codetrials.context_firewall.benchmark import benchmark_influence
+
+    result = benchmark_influence(paths)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+
+
+@context_benchmark_app.command("report")
+def context_benchmark_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("context-benchmark.html"),
+) -> None:
+    """Run the benchmark suite and write an HTML report."""
+    from codetrials.context_firewall.benchmark import (
+        benchmark_cycle_safe,
+        benchmark_graph,
+        benchmark_influence,
+        benchmark_report_html,
+    )
+
+    results = [
+        benchmark_graph(1000), benchmark_graph(10000),
+        benchmark_influence(1000), benchmark_cycle_safe(),
+    ]
+    out.write_text(benchmark_report_html(results), encoding="utf-8")
+    console.print(f"Wrote context benchmark report to {out}.")
+    for result in results:
+        console.print(f"  - {result.label}: {result.nodes} node(s) in {result.elapsed_ms} ms")
