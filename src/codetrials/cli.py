@@ -13478,3 +13478,112 @@ def kernel_rollback(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=1) from error
     console.print(f"Rolled back to snapshot {snapshot.snapshot_id}.")
+
+
+# --- Agent Execution Kernel: manifest, trace, replay (v1.3) ----------------
+
+
+@kernel_app.command("manifest")
+def kernel_manifest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the execution manifest for a cell."""
+    import json as _json
+
+    from codetrials.kernel.manifest import build_manifest
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build manifest[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    manifest = build_manifest(repo_root, cell_id)
+    text = _json.dumps(manifest.to_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote execution manifest to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_app.command("trace")
+def kernel_trace(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a combined event trace for a cell."""
+    import json as _json
+
+    from codetrials.kernel.egress_broker import load_network_events
+    from codetrials.kernel.fs_broker import load_file_events
+    from codetrials.kernel.process_broker import load_commands
+    from codetrials.kernel.secret_broker import load_secret_events
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    trace = {
+        "cell_id": cell_id,
+        "commands": [c.to_dict() for c in load_commands(repo_root, cell_id)],
+        "file_events": [e.to_dict() for e in load_file_events(repo_root, cell_id)],
+        "network_events": [e.to_dict() for e in load_network_events(repo_root, cell_id)],
+        "secret_events": [e.to_dict() for e in load_secret_events(repo_root, cell_id)],
+    }
+    text = _json.dumps(trace, indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote kernel trace to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_app.command("replay")
+def kernel_replay(
+    target: Annotated[str, typer.Argument(help="cell id, 'latest', or a manifest path")] = "latest",
+    verify: Annotated[bool, typer.Option("--verify")] = False,
+    explain: Annotated[bool, typer.Option("--explain")] = False,
+) -> None:
+    """Replay a cell's decisions and verify evidence integrity."""
+    import json as _json
+
+    from codetrials.kernel.replay import (
+        explain_replay,
+        replay_cell,
+        verify_replay_manifest,
+    )
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot replay[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    manifest_path = Path(target)
+    if manifest_path.is_file():
+        result = verify_replay_manifest(repo_root, manifest_path)
+    else:
+        from codetrials.kernel.store import resolve_cell
+
+        cell = resolve_cell(repo_root, target)
+        if cell is None:
+            error_console.print(f"[bold red]No such cell:[/bold red] {target}")
+            raise typer.Exit(code=1)
+        result = replay_cell(repo_root, cell.cell_id)
+    if explain:
+        console.print(explain_replay(result))
+    else:
+        console.print(_json.dumps(result.to_dict(), indent=2))
+    if verify and not result.verified:
+        raise typer.Exit(code=1)
+
+
+@kernel_app.command("replay-explain")
+def kernel_replay_explain(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain a cell replay (alias for `kernel replay --explain`)."""
+    kernel_replay(target=cell_ref, verify=False, explain=True)
