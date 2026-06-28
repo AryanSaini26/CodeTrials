@@ -12964,3 +12964,35 @@ def kernel_gvisor_instructions(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(gvisor_instructions_markdown(), encoding="utf-8")
     console.print(f"Wrote gVisor backend instructions to {out}.")
+
+
+# --- Agent Execution Kernel: Firecracker scaffold (v1.3) -------------------
+
+
+@kernel_firecracker_app.command("plan")
+def kernel_firecracker_plan(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path, typer.Option("--out")] = Path("firecracker-plan.json"),
+) -> None:
+    """Generate a Firecracker microVM execution plan."""
+    import json as _json
+
+    from codetrials.kernel.backends.firecracker import build_firecracker_plan
+    from codetrials.kernel.policy import compile_policy
+
+    plan = build_firecracker_plan(compile_policy(repo.resolve()))
+    out.write_text(_json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
+    mode = "fixture" if plan.fixture_mode else "live"
+    console.print(f"Wrote Firecracker plan ({mode} mode) to {out}.")
+
+
+@kernel_firecracker_app.command("instructions")
+def kernel_firecracker_instructions(
+    out: Annotated[Path, typer.Option("--out")] = Path("docs/security/firecracker-backend.md"),
+) -> None:
+    """Write Firecracker backend setup instructions."""
+    from codetrials.kernel.backends.firecracker import firecracker_instructions_markdown
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(firecracker_instructions_markdown(), encoding="utf-8")
+    console.print(f"Wrote Firecracker backend instructions to {out}.")
