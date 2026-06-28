@@ -13587,3 +13587,61 @@ def kernel_replay_explain(
 ) -> None:
     """Explain a cell replay (alias for `kernel replay --explain`)."""
     kernel_replay(target=cell_ref, verify=False, explain=True)
+
+
+# --- Agent Execution Kernel: kernel proof (v1.3) ---------------------------
+
+
+@kernel_proof_app.command("latest")
+def kernel_proof_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed kernel proof for a cell."""
+    from codetrials.kernel.proof import KernelProofError, build_kernel_proof, kernel_proof_to_json
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        proof = build_kernel_proof(repo_root, cell_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    except KernelProofError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    text = kernel_proof_to_json(proof)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote kernel proof to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_proof_app.command("verify")
+def kernel_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a kernel proof's signature."""
+    from codetrials.kernel.proof import KernelProofError, load_kernel_proof, verify_kernel_proof
+
+    try:
+        proof = load_kernel_proof(path)
+    except (OSError, ValueError, KernelProofError) as error:
+        error_console.print(f"[bold red]Invalid proof[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if verify_kernel_proof(proof):
+        console.print(f"[green]Kernel proof verified[/green] ({proof.decision}).")
+    else:
+        error_console.print("[bold red]Kernel proof FAILED verification[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@kernel_proof_app.command("explain")
+def kernel_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a kernel proof."""
+    from codetrials.kernel.proof import explain_kernel_proof, load_kernel_proof
+
+    console.print(explain_kernel_proof(load_kernel_proof(path)))
