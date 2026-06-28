@@ -9916,6 +9916,7 @@ def release_package(
 @intelligence_app.command("preview")
 def intelligence_preview(
     target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    include: Annotated[str | None, typer.Option("--include", help="context-firewall")] = None,
 ) -> None:
     """Show the exact anonymized aggregate payload that could be contributed."""
     import json as _json
@@ -9929,8 +9930,16 @@ def intelligence_preview(
     except (ContributionError, GitError) as error:
         error_console.print(f"[bold red]Cannot preview[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+    payload = bundle.to_payload()
+    if include == "context-firewall":
+        from codetrials.context_firewall.intelligence_link import context_contribution_buckets
+        from codetrials.context_firewall.store import latest_session_id
+
+        session_id = latest_session_id(repo_root)
+        if session_id is not None:
+            payload["context_firewall"] = context_contribution_buckets(repo_root, session_id)
     console.print("[bold]Exact anonymized payload (aggregate buckets only):[/bold]")
-    console.print(_json.dumps(bundle.to_payload(), indent=2))
+    console.print(_json.dumps(payload, indent=2))
     console.print(f"[dim]Wrote preview to {path}.[/dim]")
     console.print("[dim]No source, diffs, prompts, paths, names, or secrets are included.[/dim]")
 
@@ -10164,7 +10173,9 @@ def intelligence_fingerprints_show(
 
 
 @intelligence_advisories_app.command("build")
-def intelligence_advisories_build() -> None:
+def intelligence_advisories_build(
+    from_source: Annotated[str | None, typer.Option("--from", help="context-attacks")] = None,
+) -> None:
     """Build signed advisories (seed catalog plus locally derived)."""
     from codetrials.intelligence import build_advisories, load_fingerprints, save_advisories
 
@@ -10174,6 +10185,11 @@ def intelligence_advisories_build() -> None:
         error_console.print(f"[bold red]Cannot build advisories[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     advisories = build_advisories(load_fingerprints(repo_root))
+    if from_source == "context-attacks":
+        from codetrials.context_firewall.attacks import run_all_attacks
+        from codetrials.context_firewall.intelligence_link import build_context_advisories
+
+        advisories = [*advisories, *build_context_advisories(run_all_attacks())]
     save_advisories(repo_root, advisories)
     console.print(f"Built {len(advisories)} signed advisory(ies).")
 
@@ -10286,6 +10302,8 @@ def intelligence_update(
 @intelligence_packs_app.command("list")
 def intelligence_packs_list(
     source: Annotated[Path | None, typer.Option("--source")] = None,
+    pack_type: Annotated[str | None, typer.Option("--type", help="e.g. context-firewall")]
+    = None,
 ) -> None:
     """List available signed packs."""
     from codetrials.intelligence import FeedError, build_feed, installed_packs, load_feed
@@ -10297,10 +10315,13 @@ def intelligence_packs_list(
         error_console.print(f"[bold red]Cannot list packs[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     applied = set(installed_packs(repo_root))
+    packs = feed.packs
+    if pack_type == "context-firewall":
+        packs = tuple(p for p in packs if any(a.startswith("CTX-") for a in p.advisory_ids))
     table = Table(title="Intelligence packs")
     for column in ("Pack ID", "Version", "Advisories", "Applied"):
         table.add_column(column)
-    for pack in feed.packs:
+    for pack in packs:
         table.add_row(pack.pack_id, pack.version, ", ".join(pack.advisory_ids),
                       "yes" if pack.pack_id in applied else "no")
     console.print(table)
