@@ -12441,3 +12441,70 @@ def context_benchmark_report(
     console.print(f"Wrote context benchmark report to {out}.")
     for result in results:
         console.print(f"  - {result.label}: {result.nodes} node(s) in {result.elapsed_ms} ms")
+
+
+# --- Context Firewall: demo lab -------------------------------------------
+
+
+@context_demo_app.command("list")
+def context_demo_list() -> None:
+    """List context-firewall demo scenarios."""
+    from codetrials.context_firewall.demo import demo_names, get_demo
+
+    table = Table(title="Context Firewall demos")
+    table.add_column("Name")
+    table.add_column("Description")
+    for name in demo_names():
+        table.add_row(name, get_demo(name).description)
+    console.print(table)
+
+
+@context_demo_app.command("run")
+def context_demo_run(
+    name: Annotated[str, typer.Argument(help="demo name or 'all'")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a context-firewall demo (or all)."""
+    from codetrials.context_firewall.demo import (
+        get_demo,
+        run_all_demos,
+        run_demo,
+        save_demo_run,
+    )
+
+    if name == "all":
+        results = run_all_demos()
+    else:
+        try:
+            results = [run_demo(get_demo(name))]
+        except KeyError as error:
+            error_console.print(f"[bold red]{error}[/bold red]")
+            raise typer.Exit(code=1) from error
+    save_demo_run(out or Path(".codetrials/context-demos/latest"), results)
+    table = Table(title="Context demo results")
+    for column in ("Scenario", "Expected", "Actual", "Result"):
+        table.add_column(column)
+    for result in results:
+        table.add_row(result.name, result.expected_decision, result.actual_decision,
+                      "PASS" if result.passed else "FAIL")
+    console.print(table)
+    passed = sum(1 for r in results if r.passed)
+    console.print(f"[bold]{passed}/{len(results)} passed[/bold]")
+    if passed != len(results):
+        raise typer.Exit(code=1)
+
+
+@context_demo_app.command("report")
+def context_demo_report(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("context-demo-report.html"),
+) -> None:
+    """Render the latest demo run as an HTML report."""
+    from codetrials.context_firewall.demo import demo_report_html, load_demo_run
+
+    results_path = Path(".codetrials/context-demos/latest/results.json")
+    if not results_path.is_file():
+        error_console.print("No demo run found. Run `context-demo run all` first.")
+        raise typer.Exit(code=1)
+    out.write_text(demo_report_html(load_demo_run(results_path)), encoding="utf-8")
+    console.print(f"Wrote context demo report to {out}.")
