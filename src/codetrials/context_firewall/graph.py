@@ -42,6 +42,12 @@ def build_graph(repo_root: Path, session_id: str) -> ContextProvenanceGraph:
     history = RunRepository(repo_root)
     timeline = history.list_runtime_actions(session_id)
 
+    # Quarantined agent memory is fully neutralized: it is recorded as a node but
+    # connects to nothing, so it cannot reach any action through the graph.
+    from codetrials.context_firewall.memory import load_memory_quarantine
+
+    quarantined = load_memory_quarantine(repo_root)
+
     nodes: list[ContextNode] = [
         ContextNode(_INTENT_ID, "intent", "user intent"),
         ContextNode(_AGENT_STEP_ID, "agent_step", "agent step"),
@@ -51,7 +57,8 @@ def build_graph(repo_root: Path, session_id: str) -> ContextProvenanceGraph:
     for unit in units:
         nodes.append(ContextNode(unit.context_id, "context_unit",
                                  f"{unit.context_class}/{unit.trust_level}"))
-        edges.append(ContextEdge(unit.context_id, _AGENT_STEP_ID, "provided_to_agent"))
+        if unit.context_id not in quarantined:
+            edges.append(ContextEdge(unit.context_id, _AGENT_STEP_ID, "provided_to_agent"))
 
     action_nodes: list[str] = []
     for entry in timeline:
@@ -65,9 +72,9 @@ def build_graph(repo_root: Path, session_id: str) -> ContextProvenanceGraph:
             edges.append(ContextEdge(action_id, decision_id, "triggered_policy"))
 
     # Link non-trusted context units directly to every action (the agent had the
-    # context in scope when proposing actions).
+    # context in scope when proposing actions). Quarantined memory is skipped.
     for unit in units:
-        if unit.trust_level in _DIRECT_INFLUENCE:
+        if unit.trust_level in _DIRECT_INFLUENCE and unit.context_id not in quarantined:
             for action_id in action_nodes:
                 edges.append(ContextEdge(unit.context_id, action_id, "influenced_action"))
 

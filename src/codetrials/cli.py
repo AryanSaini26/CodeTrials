@@ -12069,3 +12069,69 @@ def data_flow_report(
     findings = analyze_data_flow(repo_root, session_id) if session_id else []
     out.write_text(data_flow_report_html(findings), encoding="utf-8")
     console.print(f"Wrote data-flow report to {out}.")
+
+
+# --- Context Firewall: agent memory poisoning guard -----------------------
+
+
+@memory_app.command("inspect")
+def memory_inspect(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+) -> None:
+    """Inspect agent memory for poisoning."""
+    from codetrials.context_firewall.memory import inspect_memory, memory_report_markdown
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot inspect memory[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        console.print("No session available.")
+        return
+    console.print(memory_report_markdown(inspect_memory(repo_root, session_id)))
+
+
+@memory_app.command("quarantine")
+def memory_quarantine_cmd(
+    memory_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Quarantine a poisoned memory entry."""
+    from codetrials.context_firewall.memory import quarantine_memory
+
+    try:
+        quarantine_memory(_repo_root(), memory_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot quarantine[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"[yellow]Quarantined[/yellow] memory {memory_id}. "
+                  "It can no longer influence sensitive actions.")
+
+
+@memory_app.command("clear-poisoned")
+def memory_clear_poisoned(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+) -> None:
+    """Remove poisoned memory entries from the latest session (requires --confirm)."""
+    from codetrials.context_firewall.memory import clear_poisoned_memory, inspect_memory
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clear[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        console.print("No session available.")
+        return
+    if dry_run or not confirm:
+        poisoned = [e for e in inspect_memory(repo_root, session_id) if e.poisoned]
+        console.print(f"Would remove {len(poisoned)} poisoned memory entr(ies). "
+                      "Re-run with --confirm.")
+        return
+    removed = clear_poisoned_memory(repo_root, session_id, confirm=True)
+    console.print(f"[green]Removed[/green] {len(removed)} poisoned memory entr(ies).")
