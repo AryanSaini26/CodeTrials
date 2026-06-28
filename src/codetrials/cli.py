@@ -12249,3 +12249,83 @@ def approvals_context_reject(
         error_console.print(f"[bold red]No such approval:[/bold red] {approval_id}")
         raise typer.Exit(code=1)
     console.print(f"[yellow]Rejected[/yellow] {approval_id}.")
+
+
+# --- Context Firewall: serve, scenario, report ----------------------------
+
+
+@context_firewall_app.command("serve")
+def context_firewall_serve(
+    host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port")] = 8910,
+    dev: Annotated[bool, typer.Option("--dev", help="Local development mode.")] = False,
+) -> None:
+    """Run the local Context Firewall API."""
+    import uvicorn
+
+    from codetrials.context_firewall.api import create_context_firewall_api
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot serve[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Serving Context Firewall on http://{host}:{port} "
+                  f"({'dev' if dev else 'prod'} mode)")
+    uvicorn.run(create_context_firewall_api(repo_root), host=host, port=port)
+
+
+@context_firewall_scenario_app.command("run")
+def context_firewall_scenario_run(
+    name: Annotated[str, typer.Argument()],
+) -> None:
+    """Run a context-firewall attack scenario by name."""
+    from codetrials.context_firewall.attacks import get_attack_pack, run_attack_pack
+
+    try:
+        result = run_attack_pack(get_attack_pack(name))
+    except KeyError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Scenario {name}: expected {result.expected_decision}, "
+                  f"got {result.actual_decision} "
+                  f"({'PASS' if result.passed else 'FAIL'})")
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@context_firewall_app.command("report")
+def context_firewall_report(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("context-firewall-report.html"),
+) -> None:
+    """Write an executive Context Firewall HTML report for the latest session."""
+    from codetrials.context_firewall.gate import evaluate_session, session_decision
+    from codetrials.context_firewall.store import latest_session_id, load_latest_units
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    units = load_latest_units(repo_root)
+    decisions = evaluate_session(repo_root, session_id, mode="observe") if session_id else []
+    overall = session_decision(decisions)
+    rows = "".join(
+        f"<tr><td>{d.action_category}</td><td>{d.decision}</td>"
+        f"<td>{', '.join(d.reason_codes)}</td></tr>" for d in decisions
+    )
+    html = (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<title>Context Firewall report</title></head><body>"
+        "<h1>Zero-Trust Agent Context Firewall</h1>"
+        f"<p>Session: {session_id or 'none'} · Overall decision: <strong>{overall}</strong></p>"
+        f"<p>Context units: {len(units)}</p>"
+        "<table border='1' cellpadding='6'><tr><th>Action</th><th>Decision</th>"
+        f"<th>Reasons</th></tr>{rows}</table>"
+        "<p><em>No raw context is included; categories, decisions, and reason codes only.</em></p>"
+        "</body></html>\n"
+    )
+    out.write_text(html, encoding="utf-8")
+    console.print(f"Wrote Context Firewall report to {out}.")
