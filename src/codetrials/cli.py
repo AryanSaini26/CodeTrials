@@ -13645,3 +13645,90 @@ def kernel_proof_explain(
     from codetrials.kernel.proof import explain_kernel_proof, load_kernel_proof
 
     console.print(explain_kernel_proof(load_kernel_proof(path)))
+
+
+# --- Agent Execution Kernel: evidence/ACV/AI-SBOM integration (v1.3) -------
+
+
+@evidence_app.command("bundle")
+def evidence_bundle(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    include: Annotated[str, typer.Option("--include", help="kernel")] = "kernel",
+    out: Annotated[Path, typer.Option("--out")] = Path("evidence-bundle.zip"),
+) -> None:
+    """Build a kernel-inclusive evidence bundle zip."""
+    from codetrials.kernel.evidence_link import build_kernel_evidence_bundle
+
+    if include != "kernel":
+        error_console.print("Only --include kernel is supported by this command.")
+        raise typer.Exit(code=2)
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        path = build_kernel_evidence_bundle(repo_root, cell_id, out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote kernel evidence bundle to {path}.")
+
+
+@evidence_app.command("bundle-verify")
+def evidence_bundle_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a kernel evidence bundle's artifacts and proof."""
+    from codetrials.kernel.evidence_link import verify_kernel_evidence_bundle
+
+    result = verify_kernel_evidence_bundle(path)
+    if result.ok:
+        console.print(f"[green]OK[/green] · {result.reason}")
+        return
+    error_console.print(f"[bold red]FAILED[/bold red] · {result.reason}")
+    for name in result.mismatches:
+        error_console.print(f"  {name}")
+    raise typer.Exit(code=1)
+
+
+@standard_app.command("generate")
+def standard_generate(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    include: Annotated[str, typer.Option("--include", help="kernel")] = "kernel",
+    out: Annotated[Path, typer.Option("--out")] = Path("acv-package.json"),
+) -> None:
+    """Generate an ACV package referencing the kernel proof for a cell."""
+    import json as _json
+
+    from codetrials.kernel.evidence_link import kernel_acv_reference
+
+    if include != "kernel":
+        error_console.print("Only --include kernel is supported by this command.")
+        raise typer.Exit(code=2)
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        reference = kernel_acv_reference(repo_root, cell_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate ACV package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    package = {"acv_version": "1.0", "cell_id": cell_id, **reference}
+    out.write_text(_json.dumps(package, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote ACV package (kernel) to {out}.")
+
+
+@ai_sbom_app.command("generate-kernel")
+def ai_sbom_generate_kernel(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("ai-sbom.json"),
+) -> None:
+    """Generate an AI-SBOM with the kernel execution-containment summary."""
+    import json as _json
+
+    from codetrials.kernel.evidence_link import kernel_ai_sbom_summary
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        summary = kernel_ai_sbom_summary(repo_root, cell_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate AI-SBOM[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    sbom = {"ai_sbom_version": "1.0", "cell_id": cell_id, **summary}
+    out.write_text(_json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote AI-SBOM (kernel) to {out}.")
