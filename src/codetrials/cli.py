@@ -316,6 +316,20 @@ kernel_firecracker_app = typer.Typer(help="Firecracker microVM backend scaffold.
 kernel_gvisor_app = typer.Typer(help="gVisor backend helpers.")
 kernel_hardening_app = typer.Typer(help="Hardened container backend reports.")
 kernel_benchmark_app = typer.Typer(help="Kernel performance benchmarks.")
+kernel_fs_app = typer.Typer(help="Filesystem broker reports.")
+kernel_egress_app = typer.Typer(help="Network egress broker reports.")
+kernel_egress_policy_app = typer.Typer(help="Egress policy explanation.")
+kernel_egress_app.add_typer(kernel_egress_policy_app, name="policy")
+kernel_secrets_app = typer.Typer(help="Secret broker reports.")
+kernel_process_app = typer.Typer(help="Process and command broker reports.")
+kernel_taint_app = typer.Typer(help="Secret taint and exfiltration analysis.")
+kernel_resources_app = typer.Typer(help="Resource governance reports.")
+kernel_app.add_typer(kernel_fs_app, name="fs")
+kernel_app.add_typer(kernel_egress_app, name="egress")
+kernel_app.add_typer(kernel_secrets_app, name="secrets")
+kernel_app.add_typer(kernel_process_app, name="process")
+kernel_app.add_typer(kernel_taint_app, name="taint")
+kernel_app.add_typer(kernel_resources_app, name="resources")
 kernel_app.add_typer(kernel_cells_app, name="cells")
 kernel_app.add_typer(kernel_cell_app, name="cell")
 kernel_app.add_typer(kernel_backends_app, name="backends")
@@ -12996,3 +13010,80 @@ def kernel_firecracker_instructions(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(firecracker_instructions_markdown(), encoding="utf-8")
     console.print(f"Wrote Firecracker backend instructions to {out}.")
+
+
+# --- Agent Execution Kernel: filesystem broker (v1.3) ----------------------
+
+
+def _kernel_resolve_cell_id(cell_ref: str) -> tuple[Path, str]:
+    """Resolve a cell ref to (repo_root, cell_id); exit cleanly on failure."""
+    from codetrials.kernel.store import resolve_cell
+
+    repo_root = _repo_root()
+    cell = resolve_cell(repo_root, cell_ref)
+    if cell is None:
+        error_console.print(f"[bold red]No such cell:[/bold red] {cell_ref}")
+        raise typer.Exit(code=1)
+    return repo_root, cell.cell_id
+
+
+@kernel_fs_app.command("latest")
+def kernel_fs_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the filesystem report for a cell (public-safe)."""
+    import json as _json
+
+    from codetrials.kernel.fs_broker import build_filesystem_report
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    report = build_filesystem_report(repo_root, cell_id)
+    text = _json.dumps(report.to_public_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote filesystem report to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_fs_app.command("diff")
+def kernel_fs_diff(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Summarize workspace changes by category (no raw paths)."""
+    import json as _json
+
+    from codetrials.kernel.fs_broker import filesystem_diff
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load diff[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(filesystem_diff(repo_root, cell_id), indent=2))
+
+
+@kernel_fs_app.command("explain")
+def kernel_fs_explain(
+    event_id: Annotated[str, typer.Argument()],
+    cell_ref: Annotated[str, typer.Option("--cell")] = "latest",
+) -> None:
+    """Explain one filesystem event."""
+    from codetrials.kernel.fs_broker import explain_file_event
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    explanation = explain_file_event(repo_root, cell_id, event_id)
+    if explanation is None:
+        error_console.print(f"[bold red]No such event:[/bold red] {event_id}")
+        raise typer.Exit(code=1)
+    console.print(explanation)
