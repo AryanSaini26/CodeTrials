@@ -127,6 +127,50 @@ def build_container_config(
     )
 
 
+_HARDENING_FLAGS = (
+    ("cap-drop ALL", "--cap-drop", "drops all Linux capabilities"),
+    ("no-new-privileges", "no-new-privileges", "blocks privilege escalation via setuid"),
+    ("read-only rootfs", "--read-only", "root filesystem is immutable"),
+    ("tmpfs /tmp", "--tmpfs", "writable scratch is noexec/nosuid and size-capped"),
+    ("network none", "--network", "no network namespace by default"),
+    ("pid limit", "--pids-limit", "caps the number of processes"),
+    ("memory limit", "--memory", "caps memory"),
+    ("seccomp profile", "seccomp=", "restricts syscalls (when supported)"),
+)
+
+
+def hardening_report_markdown(config: ContainerConfig) -> str:
+    flat = " ".join(config.args)
+    lines = [
+        "# Kernel hardened-container report",
+        "",
+        f"Runtime: {config.runtime} · image: {config.image} · "
+        f"hardened: {config.hardened}",
+        "",
+        "| Setting | Active | Effect |",
+        "| --- | --- | --- |",
+    ]
+    for label, needle, effect in _HARDENING_FLAGS:
+        active = needle in flat
+        lines.append(f"| {label} | {'yes' if active else 'no'} | {effect} |")
+    lines += [
+        "",
+        f"Host home mounted: {'yes' if mounts_host_home(config) else 'no'}",
+        f"Docker socket mounted: {'yes' if mounts_docker_socket(config) else 'no'}",
+        f"Forwarded env: {', '.join(config.passed_env) or 'none'}",
+        "",
+        "_Hardening reduces blast radius; it is not a perfect isolation boundary. "
+        "Use gvisor-runsc or firecracker-microvm for stronger guarantees._",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def active_hardening_settings(config: ContainerConfig) -> list[str]:
+    flat = " ".join(config.args)
+    return [label for label, needle, _ in _HARDENING_FLAGS if needle in flat]
+
+
 def mounts_host_home(config: ContainerConfig) -> bool:
     home = str(Path.home())
     return any(home in arg and ":/workspace" not in arg for arg in config.args)

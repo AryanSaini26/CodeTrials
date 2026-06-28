@@ -12920,3 +12920,32 @@ def kernel_run(
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(_json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
         console.print(f"Wrote run result to {out}.")
+
+
+# --- Agent Execution Kernel: hardened backend report (v1.3) ----------------
+
+
+@kernel_hardening_app.command("report")
+def kernel_hardening_report(
+    cell_ref: Annotated[str, typer.Argument(help="cell id or 'latest'")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("hardening-report.md"),
+) -> None:
+    """Generate a hardening report for a hardened-container cell."""
+    from codetrials.kernel.containers import build_container_config, hardening_report_markdown
+    from codetrials.kernel.policy import compile_policy, load_policy
+    from codetrials.kernel.store import artifact_dir, resolve_cell
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    cell = resolve_cell(repo_root, cell_ref)
+    if cell is None:
+        error_console.print(f"[bold red]No such cell:[/bold red] {cell_ref}")
+        raise typer.Exit(code=1)
+    policy_path = artifact_dir(repo_root, cell.cell_id) / "policy.yaml"
+    policy = load_policy(policy_path) if policy_path.is_file() else compile_policy(repo_root)
+    config = build_container_config(repo_root, policy, hardened=True)
+    out.write_text(hardening_report_markdown(config), encoding="utf-8")
+    console.print(f"Wrote hardening report to {out}.")
