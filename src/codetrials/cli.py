@@ -11756,3 +11756,39 @@ def tools_policy_simulate(
         error_console.print(f"[bold red]Cannot simulate[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(_json.dumps(result.to_dict(), indent=2))
+
+
+# --- Context Firewall: context-aware action gate --------------------------
+
+
+@context_firewall_app.command("evaluate-action")
+def context_firewall_evaluate_action(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    mode: Annotated[str, typer.Option("--mode", help="observe|warn|enforce")] = "enforce",
+) -> None:
+    """Evaluate the latest session's actions through the context-aware gate."""
+    import json as _json
+    from typing import cast as _cast
+
+    from codetrials.context_firewall.gate import GateMode, evaluate_session, session_decision
+    from codetrials.context_firewall.store import latest_session_id
+
+    if mode not in ("observe", "warn", "enforce"):
+        error_console.print("[bold red]mode must be observe|warn|enforce[/bold red]")
+        raise typer.Exit(code=1)
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot evaluate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No context units yet. Run `context intake latest`.")
+        raise typer.Exit(code=1)
+    decisions = evaluate_session(repo_root, session_id, mode=_cast("GateMode", mode))
+    console.print(_json.dumps([d.to_dict() for d in decisions], indent=2))
+    overall = session_decision(decisions)
+    color = {"block": "red", "require_approval": "yellow"}.get(overall, "green")
+    console.print(f"[bold {color}]Session decision: {overall}[/bold {color}] (mode {mode})")
+    if overall == "block" and mode == "enforce":
+        raise typer.Exit(code=1)
