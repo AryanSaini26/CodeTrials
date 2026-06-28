@@ -11483,3 +11483,110 @@ def context_influence_explain(
         error_console.print(f"[bold red]No such action:[/bold red] {action_id}")
         raise typer.Exit(code=1)
     console.print(influence_explanation(action))
+
+
+# --- Context Firewall: tool / MCP inventory -------------------------------
+
+
+@tools_app.command("inventory")
+def tools_inventory(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    mcp_config: Annotated[Path | None, typer.Option("--mcp-config")] = None,
+) -> None:
+    """Discover and classify tools/MCP servers."""
+    from codetrials.context_firewall.tools import discover_tools, save_tools
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build inventory[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    tools = discover_tools(repo_root, mcp_config=mcp_config)
+    save_tools(repo_root, tools)
+    console.print(f"Discovered {len(tools)} tool(s).")
+    for tool in tools:
+        console.print(f"  - {tool.name} ({tool.type}, {tool.trust_status}, "
+                      f"risk {tool.risk_score_bucket})")
+
+
+@tools_app.command("list")
+def tools_list() -> None:
+    """List the discovered tool inventory."""
+    from codetrials.context_firewall.tools import load_tools
+
+    try:
+        tools = load_tools(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list tools[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Tool inventory")
+    for column in ("ID", "Name", "Type", "Trust", "Risk"):
+        table.add_column(column)
+    for tool in tools:
+        table.add_row(tool.tool_id, tool.name, tool.type, tool.trust_status,
+                      tool.risk_score_bucket)
+    console.print(table)
+
+
+@tools_app.command("show")
+def tools_show(
+    tool_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one tool record."""
+    import json as _json
+
+    from codetrials.context_firewall.tools import get_tool
+
+    try:
+        tool = get_tool(_repo_root(), tool_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show tool[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if tool is None:
+        error_console.print(f"[bold red]No such tool:[/bold red] {tool_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(tool.to_dict(), indent=2))
+
+
+@tools_app.command("schemas")
+def tools_schemas(
+    action: Annotated[str, typer.Argument(help="validate")] = "validate",
+) -> None:
+    """Validate that discovered tools have hashed schemas."""
+    from codetrials.context_firewall.tools import load_tools
+
+    try:
+        tools = load_tools(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot validate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    missing = [t.name for t in tools if not t.schema_hash]
+    if missing:
+        error_console.print(f"[bold red]Tools missing schema hash:[/bold red] {missing}")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Valid[/green] — {len(tools)} tool schema(s) hashed.")
+
+
+@tools_app.command("risk-map")
+def tools_risk_map(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a tool risk map (HTML or Markdown by extension)."""
+    from codetrials.context_firewall.tools import (
+        load_tools,
+        tools_risk_map_html,
+        tools_risk_map_markdown,
+    )
+
+    try:
+        tools = load_tools(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build risk map[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        text = tools_risk_map_html(tools) if out.suffix == ".html" \
+            else tools_risk_map_markdown(tools)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote tool risk map to {out}.")
+    else:
+        console.print(tools_risk_map_markdown(tools))
