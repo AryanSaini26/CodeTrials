@@ -148,3 +148,22 @@ def list_tool_attestations(repo_root: Path) -> list[ToolAttestation]:
 def get_tool_attestation(repo_root: Path, tool_id: str) -> ToolAttestation | None:
     path = attestations_dir(repo_root) / f"{tool_id}.json"
     return load_tool_attestation(path) if path.is_file() else None
+
+
+def attestation_to_dict_safe(
+    tool: dict[str, object], *, issuer: str = "local-dev",
+) -> dict[str, object]:
+    """Create an attestation from a tool dict (SDK helper) and return its dict form."""
+    record = ToolRecord(
+        tool_id=str(tool["tool_id"]), name=str(tool["name"]), type=str(tool["type"]),
+        trust_status=str(tool.get("trust_status", "unverified")),
+        capabilities=tuple(cast("list[str]", tool.get("capabilities", []))),
+        schema_hash=str(tool["schema_hash"]), description_hash=str(tool["description_hash"]),
+        attestation_hash=None, risk_score_bucket=str(tool.get("risk_score_bucket", "low")),
+    )
+    return create_tool_attestation(record, issuer=issuer).to_dict()
+
+
+def verify_attestation_dict(attestation: dict[str, object]) -> bool:
+    """Verify an attestation from its dict form (SDK helper)."""
+    return verify_tool_attestation(_from_dict(attestation))

@@ -82,3 +82,6 @@ export class CodeTrialsRuntime {
 
 // CodeTrials Intelligence SDK exports.
 export * from "./intelligence.js";
+
+// CodeTrials Context Firewall SDK exports.
+export * from "./context.js";
