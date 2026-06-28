@@ -12714,3 +12714,82 @@ def kernel_backends_doctor(
         console.print(_json.dumps(a.to_dict(), indent=2))
         if not a.available and a.setup_instructions:
             console.print(f"[dim]Setup: {a.setup_instructions}[/dim]")
+
+
+# --- Agent Execution Kernel: policy compiler (v1.3) ------------------------
+
+
+@kernel_policy_app.command("compile")
+def kernel_policy_compile(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    risk_tolerance: Annotated[
+        str, typer.Option("--risk-tolerance", help="security-sensitive|fintech|open-source|startup")
+    ] = "startup",
+    out: Annotated[
+        Path, typer.Option("--out")
+    ] = Path(".codetrials/kernel/kernel.policy.yaml"),
+) -> None:
+    """Compile a repo-specific execution policy."""
+    from codetrials.kernel.policy import KernelPolicyError, compile_policy, policy_to_yaml
+
+    try:
+        policy = compile_policy(repo.resolve(), risk_tolerance)
+    except KernelPolicyError as error:
+        error_console.print(f"[bold red]Cannot compile policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(policy_to_yaml(policy), encoding="utf-8")
+    console.print(f"Compiled {risk_tolerance} kernel policy to {out}.")
+    console.print(f"[dim]Sources: {', '.join(policy.sources)}[/dim]")
+
+
+@kernel_policy_app.command("validate")
+def kernel_policy_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a kernel policy file."""
+    from codetrials.kernel.policy import KernelPolicyError, load_policy, validate_policy
+
+    try:
+        policy = load_policy(path)
+    except KernelPolicyError as error:
+        error_console.print(f"[bold red]Invalid policy[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    problems = validate_policy(policy)
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Policy is valid[/green] ({policy.risk_tolerance}).")
+
+
+@kernel_policy_app.command("explain")
+def kernel_policy_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain every rule in a kernel policy."""
+    from codetrials.kernel.policy import explain_policy, load_policy
+
+    console.print(explain_policy(load_policy(path)))
+
+
+@kernel_policy_app.command("simulate")
+def kernel_policy_simulate(
+    path: Annotated[
+        Path, typer.Option("--policy")
+    ] = Path(".codetrials/kernel/kernel.policy.yaml"),
+    history: Annotated[str, typer.Option("--history")] = "90d",
+) -> None:
+    """Simulate a kernel policy against local command history."""
+    import json as _json
+
+    from codetrials.kernel.policy import compile_policy, load_policy, simulate_policy
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot simulate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    policy = load_policy(path) if path.is_file() else compile_policy(repo_root)
+    result = simulate_policy(policy, repo_root, history)
+    console.print(_json.dumps(result.to_dict(), indent=2))
