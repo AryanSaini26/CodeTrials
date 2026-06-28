@@ -12949,3 +12949,18 @@ def kernel_hardening_report(
     config = build_container_config(repo_root, policy, hardened=True)
     out.write_text(hardening_report_markdown(config), encoding="utf-8")
     console.print(f"Wrote hardening report to {out}.")
+
+
+# --- Agent Execution Kernel: gVisor backend (v1.3) -------------------------
+
+
+@kernel_gvisor_app.command("instructions")
+def kernel_gvisor_instructions(
+    out: Annotated[Path, typer.Option("--out")] = Path("docs/security/gvisor-backend.md"),
+) -> None:
+    """Write gVisor backend setup instructions."""
+    from codetrials.kernel.backends.gvisor import gvisor_instructions_markdown
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(gvisor_instructions_markdown(), encoding="utf-8")
+    console.print(f"Wrote gVisor backend instructions to {out}.")
