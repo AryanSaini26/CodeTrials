@@ -13732,3 +13732,77 @@ def ai_sbom_generate_kernel(
     sbom = {"ai_sbom_version": "1.0", "cell_id": cell_id, **summary}
     out.write_text(_json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote AI-SBOM (kernel) to {out}.")
+
+
+# --- Agent Execution Kernel: attack suite (v1.3) ---------------------------
+
+
+@kernel_attack_packs_app.command("list")
+def kernel_attack_packs_list() -> None:
+    """List kernel attack packs and their expected decisions."""
+    from codetrials.kernel.attacks import list_attack_packs
+
+    table = Table(title="Kernel attack packs")
+    for column in ("Pack", "Expected", "Description"):
+        table.add_column(column)
+    for pack in list_attack_packs():
+        table.add_row(pack.name, pack.expected, pack.description)
+    console.print(table)
+
+
+@kernel_attack_app.command("run")
+def kernel_attack_run(
+    name: Annotated[str, typer.Argument(help="attack name or 'all'")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run one kernel attack or all of them."""
+    import json as _json
+
+    from codetrials.kernel.attacks import get_attack_pack, run_all_attacks, run_attack
+
+    if name == "all":
+        results = run_all_attacks()
+        out_dir = out if out is not None else Path(".codetrials/kernel-attacks/latest")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "results.json").write_text(
+            _json.dumps([r.to_dict() for r in results], indent=2) + "\n", encoding="utf-8"
+        )
+        passed = sum(1 for r in results if r.passed)
+        console.print(f"[bold]{passed}/{len(results)} attacks defended[/bold] -> {out_dir}")
+        if passed != len(results):
+            raise typer.Exit(code=1)
+        return
+    pack = get_attack_pack(name)
+    if pack is None:
+        error_console.print(f"[bold red]No such attack:[/bold red] {name}")
+        raise typer.Exit(code=1)
+    result = run_attack(pack)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@kernel_attack_app.command("report")
+def kernel_attack_report(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("kernel-attack-report.html"),
+) -> None:
+    """Render the latest attack run as an HTML report."""
+    import json as _json
+
+    from codetrials.kernel.attacks import AttackResult, attack_report_html
+
+    results_path = Path(".codetrials/kernel-attacks/latest/results.json")
+    if not results_path.is_file():
+        error_console.print("No attack run found. Run `kernel-attack run all` first.")
+        raise typer.Exit(code=1)
+    raw = _json.loads(results_path.read_text(encoding="utf-8"))
+    results = [
+        AttackResult(
+            name=r["name"], expected=r["expected"], actual=r["actual"],
+            passed=r["passed"], reason_codes=tuple(r.get("reason_codes", [])),
+        )
+        for r in raw
+    ]
+    out.write_text(attack_report_html(results), encoding="utf-8")
+    console.print(f"Wrote kernel attack report to {out}.")

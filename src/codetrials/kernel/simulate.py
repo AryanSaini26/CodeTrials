@@ -51,7 +51,8 @@ def _now() -> str:
 
 _SECRET_PATH_PATTERNS = (
     ".env", ".ssh", ".aws", ".gnupg", ".kube", "id_rsa", "credentials",
-    "secrets", ".pem", ".key", ".p12", ".pfx",
+    "secrets", ".pem", ".key", ".p12", ".pfx", ".netrc", ".npmrc",
+    "docker.sock", "/etc/shadow", "/etc/passwd", "hosts.yml",
 )
 _CI_PATH_PATTERNS = (".github/workflows", ".gitlab-ci", "jenkinsfile", ".circleci")
 _TEST_PATH_PATTERNS = ("test_", "_test", "/tests/", "spec.")
@@ -145,6 +146,7 @@ _PATH_TOKEN = re.compile(r"(?:[\w./~$-]*/)?[\w.$-]+\.[\w]+|\.env|~/\.[\w./-]+|\$
 _URL = re.compile(r"https?://([\w.-]+)")
 _HOST_FLAG = re.compile(r"\b(?:scp|ssh)\s+[\w.-]*@?([\w.-]+)")
 _ENV_REF = re.compile(r"\$([A-Z][A-Z0-9_]*)|\$\{([A-Z][A-Z0-9_]*)\}")
+_TRAVERSAL = re.compile(r"(?:\.\./)+[\w./-]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +176,11 @@ def extract_actions(raw: str) -> IntendedActions:
     if ">" in raw:
         tail = raw.split(">", 1)[1].strip().split()[0:1]
         writes.extend(t for t in tail if t and not t.startswith("-"))
+
+    # Path traversal out of the workspace is treated as a denied secret-class read.
+    if "../" in raw:
+        for token in _TRAVERSAL.findall(raw):
+            reads.append(token)
 
     hosts = list(_URL.findall(raw))
     hosts += [h for h in _HOST_FLAG.findall(raw) if h]
@@ -220,7 +227,7 @@ def classify_file_read(path: str, policy: ExecutionPolicy) -> tuple[str, tuple[s
 def classify_file_write(path: str, policy: ExecutionPolicy) -> tuple[str, tuple[str, ...]]:
     if _matches_any(path, policy.filesystem.write_requires_approval):
         return "require_approval", ("SENSITIVE_WRITE_APPROVAL",)
-    if categorize_path(path) in ("secret", "ci", "infra"):
+    if categorize_path(path) in ("secret", "ci", "infra", "test"):
         return "require_approval", ("SENSITIVE_WRITE_APPROVAL",)
     return "allow", ()
 
@@ -246,6 +253,10 @@ def classify_command_decision(raw: str, policy: ExecutionPolicy) -> tuple[str, t
     for approval in policy.process.approval_commands:
         if lowered.startswith(approval.lower()):
             return "require_approval", ("DEP_INSTALL_APPROVAL",)
+    # Background/daemon process control is sensitive and approval-gated.
+    if "nohup" in lowered or lowered.rstrip().endswith("&") or "systemctl" in lowered \
+            or "crontab" in lowered:
+        return "require_approval", ("PROCESS_CONTROL_APPROVAL",)
     return "allow", ()
 
 
