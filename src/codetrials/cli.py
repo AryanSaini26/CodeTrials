@@ -266,6 +266,35 @@ feedback_app = typer.Typer(help="Reviewer feedback labels.")
 consortium_app = typer.Typer(help="Opt-in multi-company benchmark consortium.")
 mitigate_app = typer.Typer(help="Generate safe local mitigations for advisories/findings.")
 v1_1_app = typer.Typer(help="v1.1 readiness.")
+context_app = typer.Typer(help="Zero-trust agent context: units, graph, influence, proof.")
+context_units_app = typer.Typer(help="Inspect normalized context units.")
+context_intake_app = typer.Typer(help="Normalize incoming context into units.")
+context_graph_app = typer.Typer(help="Context provenance graph.")
+context_proof_app = typer.Typer(help="Signed context decision proofs.")
+context_traces_app = typer.Typer(help="Context decision traces and export.")
+context_benchmark_app = typer.Typer(help="Context graph/influence benchmarks.")
+context_app.add_typer(context_units_app, name="units")
+context_app.add_typer(context_intake_app, name="intake")
+context_app.add_typer(context_graph_app, name="graph")
+context_app.add_typer(context_proof_app, name="proof")
+context_app.add_typer(context_traces_app, name="traces")
+context_app.add_typer(context_benchmark_app, name="benchmark")
+context_firewall_app = typer.Typer(help="Zero-Trust Agent Context Firewall.")
+context_firewall_scenario_app = typer.Typer(help="Run context-firewall scenarios.")
+context_firewall_app.add_typer(context_firewall_scenario_app, name="scenario")
+tools_app = typer.Typer(help="Tool/MCP inventory, attestation, and capability policy.")
+tools_policy_app = typer.Typer(help="Tool capability policy compiler.")
+tools_attestations_app = typer.Typer(help="Tool attestations.")
+tools_app.add_typer(tools_policy_app, name="policy")
+tools_app.add_typer(tools_attestations_app, name="attestations")
+mcp_app = typer.Typer(help="MCP tool poisoning detection and quarantine.")
+data_flow_app = typer.Typer(help="Secret and data-flow guard.")
+memory_app = typer.Typer(help="Agent memory poisoning guard.")
+context_attack_app = typer.Typer(help="Context poisoning / MCP abuse attack packs.")
+context_attack_packs_app = typer.Typer(help="List context attack packs.")
+context_attack_app.add_typer(context_attack_packs_app, name="packs")
+context_demo_app = typer.Typer(help="Deterministic context-firewall demos.")
+v1_2_app = typer.Typer(help="v1.2 Context Firewall readiness.")
 v1_2_app = typer.Typer(help="v1.2 standard/readiness.")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
@@ -292,6 +321,15 @@ app.add_typer(feedback_app, name="feedback")
 app.add_typer(consortium_app, name="consortium")
 app.add_typer(mitigate_app, name="mitigate")
 app.add_typer(v1_1_app, name="v1.1")
+app.add_typer(context_app, name="context")
+app.add_typer(context_firewall_app, name="context-firewall")
+app.add_typer(tools_app, name="tools")
+app.add_typer(mcp_app, name="mcp")
+app.add_typer(data_flow_app, name="data-flow")
+app.add_typer(memory_app, name="memory")
+app.add_typer(context_attack_app, name="context-attack")
+app.add_typer(context_demo_app, name="context-demo")
+app.add_typer(v1_2_app, name="v1.2")
 app.add_typer(v1_2_app, name="v1.2")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -11074,3 +11112,70 @@ def v1_2_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Context Firewall: context object model (units, trust levels, classes) ---
+
+
+@context_units_app.command("latest")
+def context_units_latest() -> None:
+    """List context units for the latest session."""
+    from codetrials.context_firewall import load_latest_units
+
+    try:
+        units = load_latest_units(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load units[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not units:
+        console.print("No context units yet. Run `context intake latest`.")
+        return
+    table = Table(title="Context units (latest session)")
+    for column in ("ID", "Class", "Trust", "Summary"):
+        table.add_column(column)
+    for unit in units:
+        table.add_row(unit.context_id, unit.context_class, unit.trust_level,
+                      unit.redacted_summary[:50])
+    console.print(table)
+
+
+@context_units_app.command("show")
+def context_units_show(
+    context_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one context unit (public-safe projection)."""
+    import json as _json
+
+    from codetrials.context_firewall import get_unit
+
+    try:
+        unit = get_unit(_repo_root(), context_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load unit[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if unit is None:
+        error_console.print(f"[bold red]No such context unit:[/bold red] {context_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(unit.to_public_dict(), indent=2))
+
+
+@context_app.command("trust-levels")
+def context_trust_levels(
+    action: Annotated[str, typer.Argument(help="list")] = "list",
+) -> None:
+    """List the context trust levels."""
+    from codetrials.context_firewall import TRUST_LEVELS
+
+    for level in TRUST_LEVELS:
+        console.print(f"  - {level}")
+
+
+@context_app.command("classes")
+def context_classes(
+    action: Annotated[str, typer.Argument(help="list")] = "list",
+) -> None:
+    """List the context classes."""
+    from codetrials.context_firewall import CONTEXT_CLASSES
+
+    for context_class in CONTEXT_CLASSES:
+        console.print(f"  - {context_class}")
