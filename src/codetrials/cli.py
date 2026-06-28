@@ -12616,3 +12616,101 @@ def kernel_cells_latest() -> None:
         console.print("No execution cells yet. Run `kernel cell create`.")
         return
     console.print(_json.dumps(cell.to_public_dict(), indent=2))
+
+
+# --- Agent Execution Kernel: doctor and backends (v1.3) --------------------
+
+
+def _kernel_repo_root_opt() -> Path | None:
+    try:
+        return _repo_root()
+    except GitError:
+        return None
+
+
+@kernel_app.command("doctor")
+def kernel_doctor(
+    output: Annotated[str, typer.Option("--format", help="table|json|markdown")] = "table",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the host environment and optional execution backends."""
+    from codetrials.kernel.doctor import (
+        doctor_summary,
+        doctor_to_json,
+        doctor_to_markdown,
+        run_doctor,
+    )
+
+    checks = run_doctor(_kernel_repo_root_opt())
+    if output == "json":
+        text = doctor_to_json(checks)
+        console.print(text)
+    elif output == "markdown":
+        text = doctor_to_markdown(checks)
+        console.print(text)
+    else:
+        table = Table(title="CodeTrials kernel doctor")
+        for column in ("Check", "Status", "Detail"):
+            table.add_column(column)
+        for check in checks:
+            label = f"{check.name}{' (optional)' if check.optional else ''}"
+            table.add_row(label, check.status, check.detail)
+        console.print(table)
+        text = doctor_to_markdown(checks)
+    if out is not None:
+        out.write_text(
+            doctor_to_json(checks) if out.suffix == ".json" else doctor_to_markdown(checks),
+            encoding="utf-8",
+        )
+        console.print(f"Wrote kernel doctor report to {out}.")
+    summary = doctor_summary(checks)
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@kernel_env_app.command("doctor")
+def kernel_env_doctor(
+    output: Annotated[str, typer.Option("--format", help="table|json")] = "table",
+) -> None:
+    """Diagnose the host environment (alias of `kernel doctor`)."""
+    kernel_doctor(output=output, out=None)
+
+
+@kernel_backends_app.command("list")
+def kernel_backends_list(
+    output: Annotated[str, typer.Option("--format", help="table|json")] = "table",
+) -> None:
+    """List execution backends and their availability."""
+    import json as _json
+
+    from codetrials.kernel.backends import all_backend_availability
+
+    avail = all_backend_availability()
+    if output == "json":
+        console.print(_json.dumps([a.to_dict() for a in avail], indent=2))
+        return
+    table = Table(title="Kernel execution backends")
+    for column in ("Backend", "Tier", "Status", "Isolation", "Reason"):
+        table.add_column(column)
+    for a in avail:
+        table.add_row(
+            a.backend_id, str(a.tier), a.status,
+            "hard" if a.hard_isolation else "soft", a.reason,
+        )
+    console.print(table)
+
+
+@kernel_backends_app.command("doctor")
+def kernel_backends_doctor(
+    backend_id: Annotated[str | None, typer.Argument()] = None,
+) -> None:
+    """Diagnose a single backend (or all) and explain setup if unavailable."""
+    import json as _json
+
+    from codetrials.kernel.backends import all_backend_availability, backend_availability
+
+    targets = [backend_availability(backend_id)] if backend_id else all_backend_availability()
+    for a in targets:
+        console.print(_json.dumps(a.to_dict(), indent=2))
+        if not a.available and a.setup_instructions:
+            console.print(f"[dim]Setup: {a.setup_instructions}[/dim]")
