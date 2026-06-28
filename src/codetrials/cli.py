@@ -12329,3 +12329,64 @@ def context_firewall_report(
     )
     out.write_text(html, encoding="utf-8")
     console.print(f"Wrote Context Firewall report to {out}.")
+
+
+# --- Context Firewall: observability and trace export ---------------------
+
+
+@context_app.command("metrics")
+def context_metrics() -> None:
+    """Show Context Firewall observability metrics."""
+    import json as _json
+
+    from codetrials.context_firewall.metrics import compute_context_metrics
+
+    try:
+        metrics = compute_context_metrics(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(metrics.to_dict(), indent=2))
+
+
+@context_traces_app.command("latest")
+def context_traces_latest() -> None:
+    """Show the latest session's context decision trace (Chrome format)."""
+    import json as _json
+
+    from codetrials.context_firewall.metrics import context_trace_chrome
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load traces[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        console.print("No session available.")
+        return
+    console.print(_json.dumps(context_trace_chrome(repo_root, session_id), indent=2))
+
+
+@context_traces_app.command("export")
+def context_traces_export(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    fmt: Annotated[str, typer.Option("--format", help="otlp-json|chrome-trace")] = "otlp-json",
+    out: Annotated[Path, typer.Option("--out")] = Path("context-trace.json"),
+) -> None:
+    """Export the latest session's context trace."""
+    from codetrials.context_firewall.metrics import export_trace
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No session available.")
+        raise typer.Exit(code=1)
+    path = export_trace(repo_root, session_id, out, fmt=fmt)
+    console.print(f"Wrote {fmt} context trace to {path}.")
