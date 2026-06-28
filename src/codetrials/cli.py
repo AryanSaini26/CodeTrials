@@ -11590,3 +11590,104 @@ def tools_risk_map(
         console.print(f"Wrote tool risk map to {out}.")
     else:
         console.print(tools_risk_map_markdown(tools))
+
+
+# --- Context Firewall: tool attestation -----------------------------------
+
+
+@tools_app.command("attest")
+def tools_attest(
+    server: Annotated[str, typer.Option("--server", help="Tool name to attest.")],
+    issuer: Annotated[str, typer.Option("--issuer")] = "local-dev",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a signed attestation for a discovered tool."""
+    from codetrials.context_firewall.tool_attestation import (
+        ToolAttestationError,
+        attestation_to_json,
+        create_tool_attestation,
+        save_tool_attestation,
+    )
+    from codetrials.context_firewall.tools import load_tools
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot attest[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    tool = next((t for t in load_tools(repo_root) if t.name == server), None)
+    if tool is None:
+        error_console.print(f"[bold red]No such tool:[/bold red] {server}. "
+                            "Run `tools inventory` first.")
+        raise typer.Exit(code=1)
+    try:
+        attestation = create_tool_attestation(tool, issuer=issuer)
+    except ToolAttestationError as error:
+        error_console.print(f"[bold red]Cannot attest[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    save_tool_attestation(repo_root, attestation)
+    if out is not None:
+        out.write_text(attestation_to_json(attestation), encoding="utf-8")
+        console.print(f"Wrote attestation to {out}.")
+    console.print(f"[green]Attested[/green] {server} (issuer {issuer}).")
+
+
+@tools_app.command("verify")
+def tools_verify(
+    attestation_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Verify a tool attestation's signature."""
+    from codetrials.context_firewall.tool_attestation import (
+        load_tool_attestation,
+        verify_tool_attestation,
+    )
+
+    attestation = load_tool_attestation(attestation_file)
+    if verify_tool_attestation(attestation):
+        console.print(f"[green]Verified[/green] — {attestation.tool_id} "
+                      f"(issuer {attestation.issuer}).")
+    else:
+        error_console.print("[bold red]INVALID[/bold red] — attestation failed verification.")
+        raise typer.Exit(code=1)
+
+
+@tools_attestations_app.command("list")
+def tools_attestations_list() -> None:
+    """List stored tool attestations."""
+    from codetrials.context_firewall.tool_attestation import (
+        list_tool_attestations,
+        verify_tool_attestation,
+    )
+
+    try:
+        attestations = list_tool_attestations(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Tool attestations")
+    for column in ("Tool", "Issuer", "Signature"):
+        table.add_column(column)
+    for att in attestations:
+        status = "verified" if verify_tool_attestation(att) else "INVALID"
+        table.add_row(att.tool_id, att.issuer, status)
+    console.print(table)
+
+
+@tools_attestations_app.command("show")
+def tools_attestations_show(
+    tool_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one tool attestation."""
+    import json as _json
+
+    from codetrials.context_firewall.tool_attestation import get_tool_attestation
+
+    try:
+        attestation = get_tool_attestation(_repo_root(), tool_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if attestation is None:
+        error_console.print(f"[bold red]No attestation for:[/bold red] {tool_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(attestation.to_dict(), indent=2))
