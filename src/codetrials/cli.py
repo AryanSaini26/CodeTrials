@@ -11997,3 +11997,75 @@ def mcp_quarantine(
         error_console.print(f"[bold red]Cannot quarantine[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"[yellow]Quarantined[/yellow] tool {tool_id}.")
+
+
+# --- Context Firewall: secret / data-flow guard ---------------------------
+
+
+@data_flow_app.command("analyze")
+def data_flow_analyze(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+) -> None:
+    """Analyze the latest session for secret/data-flow risks."""
+    import json as _json
+
+    from codetrials.context_firewall.data_flow import analyze_data_flow
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot analyze[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No context units yet. Run `context intake latest`.")
+        raise typer.Exit(code=1)
+    findings = analyze_data_flow(repo_root, session_id)
+    console.print(_json.dumps([f.to_dict() for f in findings], indent=2))
+    if any(f.decision == "block" for f in findings):
+        raise typer.Exit(code=1)
+
+
+@data_flow_app.command("explain")
+def data_flow_explain(
+    action_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain a data-flow finding for one action."""
+    from codetrials.context_firewall.data_flow import analyze_data_flow, explain_data_flow
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if session_id is None:
+        error_console.print("No session available.")
+        raise typer.Exit(code=1)
+    finding = next((f for f in analyze_data_flow(repo_root, session_id)
+                    if f.action_id == action_id), None)
+    if finding is None:
+        console.print(f"No data-flow risk for action {action_id}.")
+        return
+    console.print(explain_data_flow(finding))
+
+
+@data_flow_app.command("report")
+def data_flow_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("data-flow-report.html"),
+) -> None:
+    """Write a data-flow guard HTML report for the latest session."""
+    from codetrials.context_firewall.data_flow import analyze_data_flow, data_flow_report_html
+    from codetrials.context_firewall.store import latest_session_id
+
+    try:
+        repo_root = _repo_root()
+        session_id = latest_session_id(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    findings = analyze_data_flow(repo_root, session_id) if session_id else []
+    out.write_text(data_flow_report_html(findings), encoding="utf-8")
+    console.print(f"Wrote data-flow report to {out}.")
