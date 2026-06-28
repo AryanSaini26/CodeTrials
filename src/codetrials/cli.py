@@ -11691,3 +11691,68 @@ def tools_attestations_show(
         error_console.print(f"[bold red]No attestation for:[/bold red] {tool_id}")
         raise typer.Exit(code=1)
     console.print(_json.dumps(attestation.to_dict(), indent=2))
+
+
+# --- Context Firewall: capability policy compiler -------------------------
+
+
+@tools_policy_app.command("compile")
+def tools_policy_compile(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/tools/tool-policy.yaml"),
+) -> None:
+    """Compile a repo-specific tool capability policy."""
+    from codetrials.context_firewall.tool_policy import compile_tool_policy, tool_policy_to_yaml
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compile[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    policy = compile_tool_policy(repo_root)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(tool_policy_to_yaml(policy), encoding="utf-8")
+    console.print(f"Compiled tool policy ({len(policy.rules)} rule(s)) to {out}.")
+
+
+@tools_policy_app.command("validate")
+def tools_policy_validate(
+    policy_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Validate a compiled tool policy."""
+    from codetrials.context_firewall.tool_policy import load_tool_policy_yaml, validate_tool_policy
+
+    problems = validate_tool_policy(load_tool_policy_yaml(policy_file))
+    if problems:
+        error_console.print("[bold red]Invalid tool policy:[/bold red]")
+        for problem in problems:
+            error_console.print(f"  - {problem}")
+        raise typer.Exit(code=1)
+    console.print("[green]Valid[/green] — tool policy passed checks.")
+
+
+@tools_policy_app.command("explain")
+def tools_policy_explain(
+    policy_file: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+) -> None:
+    """Explain every rule in a compiled tool policy."""
+    from codetrials.context_firewall.tool_policy import explain_tool_policy, load_tool_policy_yaml
+
+    console.print(explain_tool_policy(load_tool_policy_yaml(policy_file)))
+
+
+@tools_policy_app.command("simulate")
+def tools_policy_simulate(
+    history: Annotated[str, typer.Option("--history")] = "90d",
+) -> None:
+    """Simulate the tool policy against local runtime history."""
+    import json as _json
+
+    from codetrials.context_firewall.tool_policy import simulate_tool_policy
+
+    try:
+        result = simulate_tool_policy(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot simulate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(result.to_dict(), indent=2))
