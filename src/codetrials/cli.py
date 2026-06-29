@@ -15723,3 +15723,101 @@ def remediate_sqli_report(
 
     out.write_text(workflow_report_html("SQL injection remediation", result), encoding="utf-8")
     console.print(f"Wrote SQLi remediation report to {out}.")
+
+
+# --- Verified Remediation Factory: code-vuln workflows (v1.4) --------------
+
+
+def _category_plan_cmd(finding_id: str) -> None:
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.planner import compile_plan
+
+    repo_root = _repo_root()
+    finding = _load_finding_or_exit(repo_root, finding_id)
+    assert isinstance(finding, Finding)
+    console.print(_json.dumps(compile_plan(finding).to_dict(), indent=2))
+
+
+def _category_attempt_cmd(finding_id: str, scenario: str) -> None:
+    _, _, result = _run_category_workflow(finding_id, scenario=scenario, use_safe_patch=True)
+    color = {"verified_fix": "green"}.get(result.decision, "red")
+    console.print(f"[{color}]{result.decision}[/{color}]")
+
+
+def _category_report_cmd(finding_id: str, title: str, out: Path) -> None:
+    _, _, result = _run_category_workflow(finding_id, scenario="safe", use_safe_patch=True)
+    from codetrials.remediation.workflows.engine import workflow_report_html
+
+    out.write_text(workflow_report_html(title, result), encoding="utf-8")
+    console.print(f"Wrote {title} report to {out}.")
+
+
+@remediate_xss_app.command("plan")
+def remediate_xss_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan an XSS remediation."""
+    _category_plan_cmd(finding_id)
+
+
+@remediate_xss_app.command("attempt")
+def remediate_xss_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run an XSS remediation attempt."""
+    _category_attempt_cmd(finding_id, scenario)
+
+
+@remediate_xss_app.command("report")
+def remediate_xss_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("xss-remediation.html"),
+) -> None:
+    """Render an XSS remediation report."""
+    _category_report_cmd(finding_id, "XSS remediation", out)
+
+
+@remediate_path_app.command("plan")
+def remediate_path_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan a path-traversal remediation."""
+    _category_plan_cmd(finding_id)
+
+
+@remediate_path_app.command("attempt")
+def remediate_path_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run a path-traversal remediation attempt."""
+    _category_attempt_cmd(finding_id, scenario)
+
+
+@remediate_command_app.command("plan")
+def remediate_command_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan a command-injection remediation."""
+    _category_plan_cmd(finding_id)
+
+
+@remediate_command_app.command("attempt")
+def remediate_command_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run a command-injection remediation attempt."""
+    _category_attempt_cmd(finding_id, scenario)
+
+
+@remediate_auth_app.command("plan")
+def remediate_auth_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan an authorization remediation."""
+    _category_plan_cmd(finding_id)
+
+
+@remediate_auth_app.command("attempt")
+def remediate_auth_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run an authorization remediation attempt."""
+    _category_attempt_cmd(finding_id, scenario)
