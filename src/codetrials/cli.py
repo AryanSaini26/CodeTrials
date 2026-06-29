@@ -15821,3 +15821,105 @@ def remediate_auth_attempt(
 ) -> None:
     """Run an authorization remediation attempt."""
     _category_attempt_cmd(finding_id, scenario)
+
+
+# --- Verified Remediation Factory: verified PR workflow (v1.4) -------------
+
+
+def _pr_inputs(repo_root: Path, finding_id: str):  # type: ignore[no-untyped-def]
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.risk_delta import compute_risk_delta
+
+    finding = _load_finding_or_exit(repo_root, finding_id)
+    assert isinstance(finding, Finding)
+    verification = _load_verification(repo_root, finding_id)
+    if verification is None:
+        error_console.print("Run `remediate verify-patch` first.")
+        raise typer.Exit(code=1)
+    delta = compute_risk_delta(
+        finding, _load_exploitability(repo_root, finding_id), verification
+    )
+    return finding, verification, delta
+
+
+@remediate_pr_app.command("create")
+def remediate_pr_create(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Prepare (dry-run) or create a remediation PR. Never auto-merges."""
+    from codetrials.remediation.pr import branch_name, render_comment
+
+    try:
+        repo_root = _repo_root()
+        finding, verification, delta = _pr_inputs(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create PR[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    branch = branch_name(finding)
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would open PR on branch {branch}.")
+        console.print(render_comment(finding, verification, delta))
+        console.print("[dim]Re-run with --confirm to prepare PR artifacts (no auto-merge).[/dim]")
+        return
+    console.print(f"Prepared PR artifacts on branch {branch} (review required; no auto-merge).")
+
+
+@remediate_pr_app.command("comment")
+def remediate_pr_comment(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("pr-comment.md"),
+) -> None:
+    """Render the PR comment."""
+    from codetrials.remediation.pr import render_comment
+
+    try:
+        repo_root = _repo_root()
+        finding, verification, delta = _pr_inputs(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot render comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(render_comment(finding, verification, delta), encoding="utf-8")
+    console.print(f"Wrote PR comment to {out}.")
+
+
+@remediate_pr_app.command("check")
+def remediate_pr_check(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("check-run.json"),
+) -> None:
+    """Render the required check-run payload."""
+    import json as _json
+
+    from codetrials.remediation.pr import render_check
+
+    try:
+        repo_root = _repo_root()
+        finding, verification, _ = _pr_inputs(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot render check[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(_json.dumps(render_check(finding, verification), indent=2) + "\n",
+                   encoding="utf-8")
+    console.print(f"Wrote check run to {out}.")
+
+
+@remediate_pr_app.command("branch-name")
+def remediate_pr_branch_name(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Print the remediation branch name for a finding."""
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.pr import branch_name
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    console.print(branch_name(finding))
