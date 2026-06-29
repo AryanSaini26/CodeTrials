@@ -15644,3 +15644,82 @@ def remediate_secret_verify(
         error_console.print("Run `remediate secret attempt` first.")
         raise typer.Exit(code=1)
     console.print(_json.dumps(record, indent=2))
+
+
+# --- Verified Remediation Factory: SQLi workflow (v1.4) --------------------
+
+
+@remediate_sqli_app.command("plan")
+def remediate_sqli_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan a SQL injection remediation."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.planner import compile_plan
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    console.print(_json.dumps(compile_plan(finding).to_dict(), indent=2))
+
+
+@remediate_sqli_app.command("verify")
+def remediate_sqli_verify(
+    finding_id: Annotated[str, typer.Argument()],
+    generate_regression_test: Annotated[
+        bool, typer.Option("--generate-regression-test")
+    ] = False,
+) -> None:
+    """Verify a SQLi finding with a safe regression test."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.verify_code import verify_code_finding
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    proof = verify_code_finding(finding, generate_regression_test=generate_regression_test)
+    console.print(_json.dumps(proof.to_dict(), indent=2))
+
+
+@remediate_sqli_app.command("attempt")
+def remediate_sqli_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run a SQLi remediation attempt end-to-end."""
+    try:
+        _, _, result = _run_category_workflow(
+            finding_id, scenario=scenario, use_safe_patch=True
+        )
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    color = {"verified_fix": "green"}.get(result.decision, "red")
+    console.print(f"[{color}]{result.decision}[/{color}]")
+
+
+@remediate_sqli_app.command("report")
+def remediate_sqli_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("sqli-remediation.html"),
+) -> None:
+    """Render a SQLi remediation report."""
+    try:
+        _, _, result = _run_category_workflow(finding_id, scenario="safe", use_safe_patch=True)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    from codetrials.remediation.workflows.engine import workflow_report_html
+
+    out.write_text(workflow_report_html("SQL injection remediation", result), encoding="utf-8")
+    console.print(f"Wrote SQLi remediation report to {out}.")
