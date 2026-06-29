@@ -14857,3 +14857,68 @@ def remediate_tests_generate(
         raise typer.Exit(code=1)
     out.write_text(test_src, encoding="utf-8")
     console.print(f"Wrote regression test to {out} (local artifact).")
+
+
+# --- Verified Remediation Factory: repair patterns (v1.4) ------------------
+
+
+@remediate_patterns_app.command("list")
+def remediate_patterns_list() -> None:
+    """List CWE repair patterns."""
+    from codetrials.remediation.patterns import list_patterns
+
+    table = Table(title="Repair patterns")
+    for column in ("ID", "CWE", "Category", "Title"):
+        table.add_column(column)
+    for pattern in list_patterns():
+        table.add_row(pattern.id, pattern.cwe or "-", pattern.category, pattern.title)
+    console.print(table)
+
+
+@remediate_patterns_app.command("show")
+def remediate_patterns_show(
+    pattern_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one repair pattern."""
+    from codetrials.remediation.patterns import explain_pattern, get_pattern
+
+    pattern = get_pattern(pattern_id)
+    if pattern is None:
+        error_console.print(f"[bold red]No such pattern:[/bold red] {pattern_id}")
+        raise typer.Exit(code=1)
+    console.print(explain_pattern(pattern))
+
+
+@remediate_patterns_app.command("match")
+def remediate_patterns_match(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Match a finding to a repair pattern."""
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.patterns import match_pattern
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot match[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    pattern = match_pattern(finding)
+    if pattern is None:
+        console.print(f"No repair pattern matches {finding.category}.")
+        return
+    console.print(f"Matched: [bold]{pattern.id}[/bold] — {pattern.title}")
+
+
+@remediate_patterns_app.command("validate")
+def remediate_patterns_validate() -> None:
+    """Validate the repair-pattern registry."""
+    from codetrials.remediation.patterns import validate_patterns
+
+    problems = validate_patterns()
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Repair-pattern registry is valid.[/green]")
