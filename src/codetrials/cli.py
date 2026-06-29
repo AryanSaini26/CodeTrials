@@ -16309,3 +16309,22 @@ def remediation_demo_repo_create(
         raise typer.Exit(code=1)
     path = create_demo_repo(template, out)
     console.print(f"Generated demo repo '{template}' at {path}.")
+
+
+# --- Verified Remediation Factory: demo pack (v1.4) ------------------------
+
+
+@remediation_demo_app.command("demo-pack")
+def remediation_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "sql-injection",
+    out: Annotated[Path, typer.Option("--out")] = Path("remediation-demo/"),
+) -> None:
+    """Generate a polished, honest remediation demo pack from real local output."""
+    from codetrials.remediation.demo_pack import DemoPackError, generate_demo_pack
+
+    try:
+        path = generate_demo_pack(scenario, out)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote remediation demo pack to {path}.")
