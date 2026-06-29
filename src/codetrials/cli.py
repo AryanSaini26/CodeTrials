@@ -13922,3 +13922,69 @@ def kernel_deps_report(
 
     out.write_text(deps_report_html(repo.resolve()), encoding="utf-8")
     console.print(f"Wrote dependency execution report to {out}.")
+
+
+# --- Agent Execution Kernel: observability and trace export (v1.3) ---------
+
+
+@kernel_app.command("metrics")
+def kernel_metrics(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show kernel metrics for a cell."""
+    import json as _json
+
+    from codetrials.kernel.metrics import build_metrics
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    metrics = build_metrics(repo_root, cell_id)
+    text = _json.dumps(metrics, indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote kernel metrics to {out}.")
+    else:
+        console.print(text)
+
+
+@kernel_traces_app.command("latest")
+def kernel_traces_latest(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the kernel trace (chrome-trace shape) for a cell."""
+    import json as _json
+
+    from codetrials.kernel.metrics import to_chrome_trace
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot load trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(to_chrome_trace(repo_root, cell_id), indent=2))
+
+
+@kernel_traces_app.command("export")
+def kernel_traces_export(
+    cell_ref: Annotated[str, typer.Argument()] = "latest",
+    fmt: Annotated[str, typer.Option("--format", help="otlp-json|chrome-trace")] = "otlp-json",
+    out: Annotated[Path, typer.Option("--out")] = Path("kernel-trace.otlp.json"),
+) -> None:
+    """Export the kernel trace as OTLP-JSON or Chrome-trace."""
+    from codetrials.kernel.metrics import export_trace
+
+    try:
+        repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
+        path = export_trace(repo_root, cell_id, fmt, out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export trace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote kernel trace ({fmt}) to {path}.")
