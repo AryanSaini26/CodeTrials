@@ -16664,3 +16664,77 @@ def appsec_routes_show(
             return
     error_console.print(f"[bold red]No such route:[/bold red] {route_id}")
     raise typer.Exit(code=1)
+
+
+# --- AppSec Digital Twin: auth model (v1.5) --------------------------------
+
+
+@appsec_twin_app.command("model-auth")
+def appsec_twin_model_auth(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Infer the auth/authorization model."""
+    import json as _json
+
+    from codetrials.appsec_twin.auth import infer_auth_model
+    from codetrials.appsec_twin.store import init_layout, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot model auth[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    model = infer_auth_model(repo.resolve())
+    init_layout(repo_root)
+    save_latest(repo_root, "auth-model.json", model.to_dict())
+    console.print(
+        f"Inferred auth model {model.auth_model_id}: "
+        f"{', '.join(model.auth_mechanisms)} · {len(model.route_auth)} route(s)."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(model.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote auth model to {out}.")
+
+
+@appsec_auth_app.command("show")
+def appsec_auth_show(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the auth model (public-safe)."""
+    import json as _json
+
+    from codetrials.appsec_twin.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_latest(repo_root, "auth-model.json")
+    if record is None:
+        console.print("No auth model yet. Run `appsec-twin model-auth`.")
+        return
+    console.print(_json.dumps(record, indent=2))
+
+
+@appsec_auth_app.command("explain")
+def appsec_auth_explain(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the auth model."""
+    from codetrials.appsec_twin.auth import explain_auth_model
+    from codetrials.appsec_twin.model import auth_model_from_dict
+    from codetrials.appsec_twin.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_latest(repo_root, "auth-model.json")
+    if record is None:
+        console.print("No auth model yet. Run `appsec-twin model-auth`.")
+        return
+    console.print(explain_auth_model(auth_model_from_dict(cast("dict[str, object]", record))))

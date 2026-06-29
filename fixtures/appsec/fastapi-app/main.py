@@ -14,7 +14,7 @@ def health():
 
 @app.get("/users/{user_id}/documents/{doc_id}")
 def get_document(user_id: int, doc_id: int, user=Depends(current_user)):
-    # IDOR: no ownership check on doc_id
+    # IDOR: missing authz check on doc_id
     return load_document(doc_id)
 
 

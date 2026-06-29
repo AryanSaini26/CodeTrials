@@ -129,6 +129,69 @@ def route_from_dict(item: dict[str, object]) -> RouteModel:
     )
 
 
+AUTH_MECHANISMS: tuple[str, ...] = ("jwt", "session_cookie", "api_key", "oauth", "unknown")
+ROLES: tuple[str, ...] = ("anonymous", "user", "admin", "service_account")
+
+
+@dataclass(frozen=True, slots=True)
+class RouteAuth:
+    route_id: str
+    required_role: str  # user | admin | anonymous | unknown
+    ownership_check: str  # present | missing | unknown
+    confidence: str  # low | medium | high
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class AuthModel:
+    auth_model_id: str
+    auth_mechanisms: tuple[str, ...]
+    roles: tuple[str, ...]
+    route_auth: tuple[RouteAuth, ...]
+    limitations: tuple[str, ...]
+    schema_version: str = SCHEMA_VERSION
+
+    def validate(self) -> None:
+        for mechanism in self.auth_mechanisms:
+            if mechanism not in AUTH_MECHANISMS:
+                raise SurfaceModelError(f"invalid auth mechanism: {mechanism!r}")
+        for ra in self.route_auth:
+            if ra.ownership_check not in ("present", "missing", "unknown"):
+                raise SurfaceModelError(f"invalid ownership_check: {ra.ownership_check!r}")
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "auth_model_id": self.auth_model_id,
+            "schema_version": self.schema_version,
+            "auth_mechanisms": list(self.auth_mechanisms),
+            "roles": list(self.roles),
+            "route_auth": [ra.to_dict() for ra in self.route_auth],
+            "limitations": list(self.limitations),
+        }
+
+
+def auth_model_from_dict(item: dict[str, object]) -> AuthModel:
+    route_auth = tuple(
+        RouteAuth(
+            route_id=str(r["route_id"]), required_role=str(r.get("required_role", "unknown")),
+            ownership_check=str(r.get("ownership_check", "unknown")),
+            confidence=str(r.get("confidence", "low")),
+        )
+        for r in cast("list[dict[str, object]]", item.get("route_auth", []))
+    )
+    return AuthModel(
+        auth_model_id=str(item["auth_model_id"]),
+        auth_mechanisms=tuple(
+            str(m) for m in cast("list[object]", item.get("auth_mechanisms", []))),
+        roles=tuple(str(r) for r in cast("list[object]", item.get("roles", []))),
+        route_auth=route_auth,
+        limitations=tuple(str(x) for x in cast("list[object]", item.get("limitations", []))),
+        schema_version=str(item.get("schema_version", SCHEMA_VERSION)),
+    )
+
+
 def surface_from_dict(item: dict[str, object]) -> AppSurface:
     routes = tuple(
         route_from_dict(cast("dict[str, object]", r))
