@@ -48,8 +48,9 @@ def _ownership_check(route: RouteModel, repo_root: Path) -> str:
     """Heuristic: a user_object route is checked if any handler references ownership."""
     if route.endpoint_category != "user_object":
         return "unknown"
-    needle = ("owner_id", ".owner", "current_user.id", "user_id ==", "req.user.id",
-              "belongs_to", "authorize(", "check_owner")
+    # Enforcement patterns (a comparison/authorization), not mere field declarations.
+    needle = ("current_user.id", "req.user.id", "user_id ==", "== current_user",
+              "belongs_to", "authorize(", "check_owner", "assert_owner", "verify_owner")
     for path in repo_root.rglob("*"):
         if any(part in _SKIP_DIRS for part in path.parts) or not path.is_file():
             continue

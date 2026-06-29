@@ -16738,3 +16738,76 @@ def appsec_auth_explain(
         console.print("No auth model yet. Run `appsec-twin model-auth`.")
         return
     console.print(explain_auth_model(auth_model_from_dict(cast("dict[str, object]", record))))
+
+
+# --- AppSec Digital Twin: data model (v1.5) --------------------------------
+
+
+@appsec_twin_app.command("model-data")
+def appsec_twin_model_data(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Infer the data/object-ownership model."""
+    import json as _json
+
+    from codetrials.appsec_twin.data import infer_data_model
+    from codetrials.appsec_twin.store import init_layout, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot model data[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    model = infer_data_model(repo.resolve())
+    init_layout(repo_root)
+    save_latest(repo_root, "data-model.json", model.to_dict())
+    console.print(
+        f"Inferred data model {model.data_model_id}: {len(model.object_types)} object type(s)."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(model.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote data model to {out}.")
+
+
+@appsec_data_app.command("show")
+def appsec_data_show(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the data model (public-safe)."""
+    import json as _json
+
+    from codetrials.appsec_twin.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_latest(repo_root, "data-model.json")
+    if record is None:
+        console.print("No data model yet. Run `appsec-twin model-data`.")
+        return
+    console.print(_json.dumps(record, indent=2))
+
+
+@appsec_data_app.command("explain")
+def appsec_data_explain(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the data model."""
+    from codetrials.appsec_twin.data import explain_data_model
+    from codetrials.appsec_twin.model import data_model_from_dict
+    from codetrials.appsec_twin.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_latest(repo_root, "data-model.json")
+    if record is None:
+        console.print("No data model yet. Run `appsec-twin model-data`.")
+        return
+    console.print(explain_data_model(data_model_from_dict(cast("dict[str, object]", record))))

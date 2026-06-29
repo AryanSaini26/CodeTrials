@@ -192,6 +192,76 @@ def auth_model_from_dict(item: dict[str, object]) -> AuthModel:
     )
 
 
+OBJECT_CATEGORIES: tuple[str, ...] = (
+    "user", "account", "order", "payment", "document", "secret", "unknown",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectType:
+    object_type_id: str
+    category: str
+    owner_field_present: bool
+    sensitive: bool
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class Relationship:
+    from_type: str
+    to_type: str
+    relationship: str  # owns | references | unknown
+
+    def to_dict(self) -> dict[str, object]:
+        return {"from": self.from_type, "to": self.to_type, "relationship": self.relationship}
+
+
+@dataclass(frozen=True, slots=True)
+class DataModel:
+    data_model_id: str
+    object_types: tuple[ObjectType, ...]
+    relationships: tuple[Relationship, ...]
+    schema_version: str = SCHEMA_VERSION
+
+    def validate(self) -> None:
+        for obj in self.object_types:
+            if obj.category not in OBJECT_CATEGORIES:
+                raise SurfaceModelError(f"invalid object category: {obj.category!r}")
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "data_model_id": self.data_model_id,
+            "schema_version": self.schema_version,
+            "object_types": [o.to_dict() for o in self.object_types],
+            "relationships": [r.to_dict() for r in self.relationships],
+        }
+
+
+def data_model_from_dict(item: dict[str, object]) -> DataModel:
+    object_types = tuple(
+        ObjectType(
+            object_type_id=str(o["object_type_id"]), category=str(o["category"]),
+            owner_field_present=bool(o.get("owner_field_present", False)),
+            sensitive=bool(o.get("sensitive", False)),
+        )
+        for o in cast("list[dict[str, object]]", item.get("object_types", []))
+    )
+    relationships = tuple(
+        Relationship(
+            from_type=str(r.get("from", "")), to_type=str(r.get("to", "")),
+            relationship=str(r.get("relationship", "unknown")),
+        )
+        for r in cast("list[dict[str, object]]", item.get("relationships", []))
+    )
+    return DataModel(
+        data_model_id=str(item["data_model_id"]), object_types=object_types,
+        relationships=relationships,
+        schema_version=str(item.get("schema_version", SCHEMA_VERSION)),
+    )
+
+
 def surface_from_dict(item: dict[str, object]) -> AppSurface:
     routes = tuple(
         route_from_dict(cast("dict[str, object]", r))
