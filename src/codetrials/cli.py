@@ -14746,3 +14746,57 @@ def remediate_dependency_explain(
         raise typer.Exit(code=2) from error
     assert isinstance(finding, Finding)
     console.print(explain_dependency(repo_root, finding))
+
+
+# --- Verified Remediation Factory: secret verifier (v1.4) ------------------
+
+
+@remediate_app.command("verify-secret")
+def remediate_verify_secret(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify a secret finding against the local file (value never shown)."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.store import save_record
+    from codetrials.remediation.verify_secret import verify_secret_finding
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    proof = verify_secret_finding(finding, repo_root)
+    save_record(repo_root, "exploitability", finding_id, proof.to_dict())
+    console.print(f"Status: [cyan]{proof.verification_status}[/cyan] ({proof.method})")
+    if out is not None:
+        out.write_text(_json.dumps(proof.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote proof to {out}.")
+
+
+@remediate_secret_app.command("report")
+def remediate_secret_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("secret-remediation-report.html"),
+) -> None:
+    """Render a secret remediation report (no secret values)."""
+    from codetrials.remediation.exploitability import proof_from_dict
+    from codetrials.remediation.store import load_record
+    from codetrials.remediation.verify_secret import secret_report_html
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "exploitability", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No proof for:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    proof = proof_from_dict(cast("dict[str, object]", record))
+    out.write_text(secret_report_html(proof), encoding="utf-8")
+    console.print(f"Wrote secret remediation report to {out}.")
