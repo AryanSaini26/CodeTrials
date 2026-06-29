@@ -16878,3 +16878,58 @@ def appsec_twin_stop(
         console.print("No twin to stop.")
         return
     console.print(f"Twin {manifest.twin_id} stopped.")
+
+
+# --- AppSec Digital Twin: seed data and personas (v1.5) --------------------
+
+
+@appsec_seed_app.command("generate")
+def appsec_seed_generate(
+    profile: Annotated[str, typer.Option("--profile")] = "basic-saas",
+) -> None:
+    """Generate safe local seed data (fake tokens only)."""
+    from codetrials.appsec_twin.seed import generate_seed
+    from codetrials.appsec_twin.store import init_layout, save_latest, save_private
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    seed = generate_seed(profile)
+    init_layout(repo_root)
+    save_latest(repo_root, "seed-data.json", seed.to_public_dict())
+    save_private(repo_root, "seed-tokens.json", seed.private_tokens())
+    console.print(
+        f"Generated seed {seed.seed_id} ({seed.profile}): "
+        f"{len(seed.personas)} personas (fake tokens are local-only)."
+    )
+
+
+@appsec_personas_app.command("list")
+def appsec_personas_list() -> None:
+    """List validation personas."""
+    from codetrials.appsec_twin.seed import build_personas
+
+    table = Table(title="Personas")
+    for column in ("Persona", "Category", "Role"):
+        table.add_column(column)
+    for persona in build_personas():
+        table.add_row(persona.persona_id, persona.category, persona.role)
+    console.print(table)
+
+
+@appsec_personas_app.command("show")
+def appsec_personas_show(
+    name: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one persona (public-safe; no raw token)."""
+    import json as _json
+
+    from codetrials.appsec_twin.seed import get_persona
+
+    persona = get_persona(name.replace("-", "_"))
+    if persona is None:
+        error_console.print(f"[bold red]No such persona:[/bold red] {name}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(persona.to_public_dict(), indent=2))
