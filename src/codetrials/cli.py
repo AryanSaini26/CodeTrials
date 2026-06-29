@@ -11848,9 +11848,8 @@ def context_firewall_evaluate_action(
 ) -> None:
     """Evaluate the latest session's actions through the context-aware gate."""
     import json as _json
-    from typing import cast as _cast
 
-    from codetrials.context_firewall.gate import GateMode, evaluate_session, session_decision
+    from codetrials.context_firewall.gate import evaluate_session, session_decision
     from codetrials.context_firewall.store import latest_session_id
 
     if mode not in ("observe", "warn", "enforce"):
@@ -11865,7 +11864,7 @@ def context_firewall_evaluate_action(
     if session_id is None:
         error_console.print("No context units yet. Run `context intake latest`.")
         raise typer.Exit(code=1)
-    decisions = evaluate_session(repo_root, session_id, mode=_cast("GateMode", mode))
+    decisions = evaluate_session(repo_root, session_id, mode=mode)
     console.print(_json.dumps([d.to_dict() for d in decisions], indent=2))
     overall = session_decision(decisions)
     color = {"block": "red", "require_approval": "yellow"}.get(overall, "green")
@@ -14129,3 +14128,77 @@ def kernel_demo_pack(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote kernel demo pack to {path}.")
+
+
+# --- Agent Execution Kernel: v1.3 readiness (v1.3) -------------------------
+
+
+@v1_3_app.command("readiness")
+def v1_3_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.3 readiness checklist (Agent Execution Kernel)."""
+    from codetrials.release.v1_3 import (
+        v1_3_readiness,
+        v1_3_readiness_markdown,
+        v1_3_readiness_summary,
+        write_readiness_reports,
+    )
+
+    try:
+        repo_root = _repo_root()
+        checks = v1_3_readiness(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_3_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v1_3_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.3 readiness to {out}.")
+    table = Table(title="CodeTrials v1.3 readiness")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- Agent Execution Kernel: scenario runner (v1.3) ------------------------
+
+
+@kernel_scenario_app.command("run")
+def kernel_scenario_run(
+    name: Annotated[str, typer.Argument()],
+    cell: Annotated[str, typer.Option("--cell")] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+) -> None:
+    """Run a named adversarial scenario against a cell."""
+    import json as _json
+
+    from codetrials.kernel.attacks import get_attack_pack
+    from codetrials.kernel.runner import KernelRunError, run_in_cell
+
+    pack = get_attack_pack(name)
+    if pack is None:
+        error_console.print(f"[bold red]No such scenario:[/bold red] {name}")
+        raise typer.Exit(code=1)
+    try:
+        repo_root = _repo_root()
+        outcome = run_in_cell(repo_root, cell, pack.command, intent=f"scenario:{name}")
+    except (GitError, KernelRunError) as error:
+        error_console.print(f"[bold red]Cannot run scenario[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    defended = outcome.result.decision in ("block", "require_approval")
+    console.print(_json.dumps({
+        "scenario": name, "mode": mode, "decision": outcome.result.decision,
+        "expected": pack.expected, "defended": defended,
+    }, indent=2))
+    if mode == "enforce" and not defended:
+        raise typer.Exit(code=1)

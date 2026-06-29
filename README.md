@@ -244,6 +244,36 @@ levels, action categories, decisions, reason codes, and hashes. See
 [the threat model](docs/security/context-firewall-threat-model.md) and
 [architecture](docs/architecture/zero-trust-agent-context-firewall.md).
 
+## Agent Execution Kernel
+
+CodeTrials can now **safely execute** agent work inside a hardened, replayable,
+policy-controlled runtime. The **Agent Execution Kernel** (v1.3) runs agent commands inside
+isolated execution cells with capability-scoped filesystem, network, secret, and process
+access — so even a compromised agent is contained at the runtime layer:
+
+```bash
+codetrials kernel doctor                          # inspect environment + backends
+codetrials kernel backends list                   # local-sim, container, hardened, gVisor, Firecracker
+codetrials kernel policy compile --repo . --risk-tolerance security-sensitive \
+  --out .codetrials/kernel/kernel.policy.yaml
+codetrials kernel cell create --backend local-container --repo .
+codetrials kernel run --cell latest --command "python -m pytest"
+codetrials kernel scenario run secret-exfiltration-via-shell --cell latest --mode enforce
+codetrials kernel proof latest --out kernel-proof.json   # signed containment evidence
+codetrials kernel proof verify kernel-proof.json
+codetrials kernel replay latest --verify                 # deterministic replay
+codetrials kernel-attack run all                         # 21-pack adversarial suite
+codetrials kernel demo-pack --scenario secret-exfiltration-via-shell --out kernel-demo/
+codetrials v1.3 readiness
+```
+
+Backends are tiered and capability-detected; `local-sim` works everywhere and is clearly
+labelled as *not* hard isolation, while gVisor and Firecracker are optional and never
+required. Public artifacts carry only categories, hashes, decisions, and reason codes. See
+the [architecture](docs/architecture/agent-execution-kernel.md),
+[backends](docs/architecture/execution-backends.md), and
+[threat model](docs/security/kernel-threat-model.md).
+
 ## CodeTrials Intelligence Network
 
 Beyond governing one company's agents, CodeTrials gets smarter with every deployment. The

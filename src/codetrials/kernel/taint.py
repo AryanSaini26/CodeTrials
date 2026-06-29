@@ -56,7 +56,7 @@ class TaintFlow:
     reason_codes: tuple[str, ...]
 
     def to_dict(self) -> dict[str, object]:
-        data = {
+        data: dict[str, object] = {
             "taint_id": self.taint_id, "cell_id": self.cell_id, "source": self.source,
             "sink": self.sink, "source_hash": self.source_hash, "sink_hash": self.sink_hash,
             "decision": self.decision, "reason_codes": list(self.reason_codes),

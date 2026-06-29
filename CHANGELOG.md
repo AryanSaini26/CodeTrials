@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Agent Execution Kernel (v1.3)
+
+A local-first, self-hostable execution substrate for AI coding agents. Agent work runs
+inside isolated **execution cells** with capability-scoped filesystem, network, secret,
+and process access, deterministic manifests, snapshot/rollback, replayable traces, and
+tamper-evident kernel evidence. Even if the agent is wrong, compromised, or influenced by
+poisoned context, the runtime enforces what it is physically allowed to do. Public
+artifacts carry only categories, hashes, decisions, and reason codes — never raw secrets,
+paths, hosts, or commands.
+
+- Added the execution cell object model, local store, and `kernel cells` CLI.
+- Added `kernel doctor`/`backends` capability detection and a tiered backend abstraction:
+  `local-sim` (simulation), `local-container`, `hardened-container`, `gvisor-runsc`
+  (experimental), and `firecracker-microvm` (scaffold). Optional backends skip gracefully.
+- Added the kernel policy compiler (`kernel policy compile/validate/explain/simulate`)
+  from repo facts, CODEOWNERS, Context Firewall, and Intelligence advisories.
+- Added the filesystem, secret, network-egress, and process brokers; a seccomp profile
+  compiler; resource governance; snapshot/rollback; and a deterministic replay engine.
+- Added the signed kernel proof (`kernel proof`), evidence-bundle/ACV/AI-SBOM integration,
+  the 21-pack adversarial attack suite (`kernel-attack`), secret taint analysis, and
+  dependency install sandboxing.
+- Added kernel observability/metrics, OTLP/Chrome trace export, dashboard routes
+  (`/app/kernel/*`), the kernel HTTP API, and Python/TypeScript kernel SDKs.
+- Added performance benchmarks, the deterministic demo lab (`kernel-demo`), the demo pack
+  generator (`kernel demo-pack`), full architecture/threat-model docs, and
+  `codetrials v1.3 readiness`.
+
 ### Zero-Trust Agent Context Firewall (v1.2)
 
 A security layer that traces every agent action back to trusted intent, policy,

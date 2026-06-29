@@ -121,7 +121,7 @@ def _readme_md(scenario: object, verified: bool) -> str:
         "- `02-execution-cell.md` — the isolated cell (public-safe)\n"
         "- `03-kernel-policy.yaml` — the compiled policy\n"
         "- `04-command-result.json` — the containment decision and events\n"
-        "- `05`–`09` — filesystem, egress, process, secret, and taint reports\n"
+        "- `05`-`09` reports: filesystem, egress, process, secret, and taint\n"
         "- `10-kernel-manifest.json` — the execution manifest\n"
         "- `11-kernel-proof.json` — the signed kernel proof\n"
         "- `12-replay-output.txt` — deterministic replay verification\n"

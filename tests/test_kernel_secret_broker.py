@@ -1,3 +1,4 @@
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false, reportArgumentType=false, reportOperatorIssue=false, reportIndexIssue=false
 """Tests for the secret broker (Phase 12). Uses fake secrets only."""
 
 from __future__ import annotations
