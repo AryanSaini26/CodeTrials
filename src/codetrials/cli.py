@@ -12901,10 +12901,10 @@ def kernel_cell_destroy(
         raise typer.Exit(code=1)
     resolve_backend(cell.backend).destroy_cell(cell)
     if cell.status != "destroyed":
-        try:
+        import contextlib
+
+        with contextlib.suppress(Exception):  # status may already be terminal
             save_cell(repo_root, cell.with_status("destroyed"))
-        except Exception:  # pragma: no cover - status may already be terminal
-            pass
     console.print(f"Destroyed cell {cell.cell_id}.")
 
 
@@ -13107,7 +13107,8 @@ def kernel_secrets_scan(
     if not path.is_file():
         error_console.print(f"[bold red]No such file:[/bold red] {path}")
         raise typer.Exit(code=1)
-    console.print(_json.dumps(scan_text(path.read_text(encoding="utf-8", errors="replace")), indent=2))
+    text = path.read_text(encoding="utf-8", errors="replace")
+    console.print(_json.dumps(scan_text(text), indent=2))
 
 
 @kernel_secrets_app.command("latest")
@@ -13988,3 +13989,58 @@ def kernel_traces_export(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote kernel trace ({fmt}) to {path}.")
+
+
+# --- Agent Execution Kernel: benchmarks (v1.3) -----------------------------
+
+
+@kernel_benchmark_app.command("startup")
+def kernel_benchmark_startup(
+    backends: Annotated[
+        str, typer.Option("--backends")
+    ] = "local-sim,local-container,hardened-container",
+) -> None:
+    """Benchmark backend startup and command runtime."""
+    import json as _json
+
+    from codetrials.kernel.benchmark import benchmark_startup
+
+    results = benchmark_startup([b.strip() for b in backends.split(",") if b.strip()])
+    console.print(_json.dumps([r.to_dict() for r in results], indent=2))
+
+
+@kernel_benchmark_app.command("command")
+def kernel_benchmark_command(
+    command: Annotated[str, typer.Option("--command")] = "python -m pytest",
+) -> None:
+    """Benchmark a single command's containment path."""
+    import json as _json
+
+    from codetrials.kernel.benchmark import benchmark_command
+
+    console.print(_json.dumps(benchmark_command(command), indent=2))
+
+
+@kernel_benchmark_app.command("attack-suite")
+def kernel_benchmark_attack_suite() -> None:
+    """Benchmark the attack suite runtime."""
+    import json as _json
+
+    from codetrials.kernel.benchmark import benchmark_attack_suite
+
+    console.print(_json.dumps(benchmark_attack_suite(), indent=2))
+
+
+@kernel_benchmark_app.command("report")
+def kernel_benchmark_report_command(
+    backends: Annotated[
+        str, typer.Option("--backends")
+    ] = "local-sim,local-container,hardened-container",
+    out: Annotated[Path, typer.Option("--out")] = Path("kernel-benchmark.html"),
+) -> None:
+    """Generate a benchmark report."""
+    from codetrials.kernel.benchmark import benchmark_report, benchmark_report_html
+
+    report = benchmark_report([b.strip() for b in backends.split(",") if b.strip()])
+    out.write_text(benchmark_report_html(report), encoding="utf-8")
+    console.print(f"Wrote kernel benchmark report to {out}.")
