@@ -15062,3 +15062,156 @@ def remediate_tests_run(
         raise typer.Exit(code=2) from error
     assert isinstance(finding, Finding)
     console.print(_json.dumps(run_tests(finding).to_dict(), indent=2))
+
+
+# --- Verified Remediation Factory: patch attempt runner (v1.4) -------------
+
+
+@remediate_app.command("attempt")
+def remediate_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    agent: Annotated[str, typer.Option("--agent")] = "claude-code",
+    kernel_policy: Annotated[str, typer.Option("--kernel-policy")] = "strict",
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a patch attempt inside the Agent Execution Kernel."""
+    import json as _json
+
+    from codetrials.remediation.attempt import run_attempt
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.planner import compile_plan, plan_from_dict
+    from codetrials.remediation.store import (
+        load_record,
+        save_finding_artifact,
+        save_record,
+    )
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run attempt[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    plan_record = load_record(repo_root, "plans", finding_id)
+    plan = (
+        plan_from_dict(cast("dict[str, object]", plan_record))
+        if plan_record is not None else compile_plan(finding)
+    )
+    attempt = run_attempt(repo_root, finding_id, plan, agent=agent, scenario=scenario)
+    save_record(repo_root, "attempts", attempt.attempt_id, attempt.to_dict())
+    save_finding_artifact(repo_root, finding_id, "attempt-latest.json", attempt.to_dict())
+    color = {"blocked": "red", "rejected": "yellow"}.get(attempt.status, "green")
+    console.print(f"Attempt {attempt.attempt_id}: [{color}]{attempt.status}[/{color}] "
+                  f"(decision: {attempt.decision})")
+    if out is not None:
+        out_dir = out if out.suffix == "" else out.parent
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out if out.suffix else out / "attempt.json"
+        target.write_text(_json.dumps(attempt.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote attempt to {target}.")
+
+
+@remediate_attempts_app.command("list")
+def remediate_attempts_list() -> None:
+    """List patch attempts."""
+    from codetrials.remediation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "attempts")]
+    if not records:
+        console.print("No attempts yet. Run `remediate attempt`.")
+        return
+    table = Table(title="Patch attempts")
+    for column in ("Attempt", "Finding", "Agent", "Status", "Decision"):
+        table.add_column(column)
+    for r in records:
+        table.add_row(str(r.get("attempt_id", "")), str(r.get("finding_id", "")),
+                      str(r.get("agent", "")), str(r.get("status", "")),
+                      str(r.get("decision", "")))
+    console.print(table)
+
+
+@remediate_attempts_app.command("show")
+def remediate_attempts_show(
+    attempt_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show a patch attempt."""
+    import json as _json
+
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "attempts", attempt_id)
+    if record is None:
+        error_console.print(f"[bold red]No such attempt:[/bold red] {attempt_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))
+
+
+@remediate_attempts_app.command("explain")
+def remediate_attempts_explain(
+    attempt_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain a patch attempt."""
+    from codetrials.remediation.attempt import PatchAttempt, explain_attempt
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "attempts", attempt_id)
+    if record is None:
+        error_console.print(f"[bold red]No such attempt:[/bold red] {attempt_id}")
+        raise typer.Exit(code=1)
+    item = cast("dict[str, object]", record)
+    attempt = PatchAttempt(
+        attempt_id=str(item["attempt_id"]), finding_id=str(item["finding_id"]),
+        plan_id=str(item["plan_id"]), agent=str(item["agent"]),
+        kernel_cell_id=str(item["kernel_cell_id"]), status=str(item["status"]),
+        decision=str(item["decision"]),
+        reason_codes=tuple(cast("list[str]", item.get("reason_codes", []))),
+        patch_summary_hash=str(item.get("patch_summary_hash", "")),
+        context_proof_hash=str(item.get("context_proof_hash", "")),
+        kernel_proof_hash=str(item.get("kernel_proof_hash", "")),
+        created_at=str(item.get("created_at", "")),
+    )
+    console.print(explain_attempt(attempt))
+
+
+@remediate_attempts_app.command("rollback")
+def remediate_attempts_rollback(
+    attempt_id: Annotated[str, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Roll back the workspace from an attempt's kernel cell."""
+    from codetrials.kernel.snapshot import RollbackError, rollback
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot rollback[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "attempts", attempt_id)
+    if record is None:
+        error_console.print(f"[bold red]No such attempt:[/bold red] {attempt_id}")
+        raise typer.Exit(code=1)
+    cell_id = str(cast("dict[str, object]", record).get("kernel_cell_id", ""))
+    try:
+        rollback(repo_root, cell_id, confirm=confirm)
+    except RollbackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Rolled back attempt {attempt_id}.")
