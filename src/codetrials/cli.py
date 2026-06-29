@@ -15346,3 +15346,90 @@ def remediate_verification_report(
     )
     out.write_text(verification_report_html(report), encoding="utf-8")
     console.print(f"Wrote verification report to {out}.")
+
+
+# --- Verified Remediation Factory: risk delta (v1.4) -----------------------
+
+
+def _load_exploitability(repo_root: Path, finding_id: str):  # type: ignore[no-untyped-def]
+    from codetrials.remediation.exploitability import proof_from_dict
+    from codetrials.remediation.store import load_record
+
+    record = load_record(repo_root, "exploitability", finding_id)
+    return proof_from_dict(cast("dict[str, object]", record)) if record else None
+
+
+def _load_verification(repo_root: Path, finding_id: str):  # type: ignore[no-untyped-def]
+    from codetrials.remediation.patch_verify import Gate, VerificationReport
+    from codetrials.remediation.store import load_record
+
+    record = load_record(repo_root, "verification", finding_id)
+    if record is None:
+        return None
+    item = cast("dict[str, object]", record)
+    gates = tuple(
+        Gate(str(g["name"]), bool(g["passed"]),
+             str(g["reason_code"]) if g.get("reason_code") else None)
+        for g in cast("list[dict[str, object]]", item.get("gates", []))
+    )
+    return VerificationReport(
+        finding_id=str(item["finding_id"]), attempt_id=str(item["attempt_id"]),
+        decision=str(item["decision"]), gates=gates,
+        reason_codes=tuple(cast("list[str]", item.get("reason_codes", []))),
+        created_at=str(item.get("created_at", "")),
+    )
+
+
+@remediate_app.command("compare-risk")
+def remediate_compare_risk(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compare before/after risk for a remediated finding."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.risk_delta import compute_risk_delta
+    from codetrials.remediation.store import save_record
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compare[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    delta = compute_risk_delta(
+        finding, _load_exploitability(repo_root, finding_id),
+        _load_verification(repo_root, finding_id),
+    )
+    save_record(repo_root, "verification", f"{finding_id}-risk-delta", delta.to_dict())
+    console.print(_json.dumps(delta.to_dict(), indent=2))
+    if out is not None:
+        out.write_text(_json.dumps(delta.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote risk delta to {out}.")
+
+
+@remediate_riskdelta_app.command("report")
+def remediate_riskdelta_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("risk-delta.html"),
+) -> None:
+    """Render a risk-delta report as HTML."""
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.risk_delta import compute_risk_delta, risk_delta_report_html
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    delta = compute_risk_delta(
+        finding, _load_exploitability(repo_root, finding_id),
+        _load_verification(repo_root, finding_id),
+    )
+    out.write_text(risk_delta_report_html(delta), encoding="utf-8")
+    console.print(f"Wrote risk delta report to {out}.")
