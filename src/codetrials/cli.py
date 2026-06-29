@@ -14108,3 +14108,24 @@ def kernel_demo_report(
         raise typer.Exit(code=1)
     out.write_text(demo_report_html(load_demo_run(results_path)), encoding="utf-8")
     console.print(f"Wrote kernel demo report to {out}.")
+
+
+# --- Agent Execution Kernel: demo pack (v1.3) ------------------------------
+
+
+@kernel_app.command("demo-pack")
+def kernel_demo_pack(
+    scenario: Annotated[
+        str, typer.Option("--scenario")
+    ] = "secret-exfiltration-via-shell",
+    out: Annotated[Path, typer.Option("--out")] = Path("kernel-demo/"),
+) -> None:
+    """Generate a polished, honest demo pack from real local output."""
+    from codetrials.kernel.demo_pack import DemoPackError, generate_demo_pack
+
+    try:
+        path = generate_demo_pack(scenario, out)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote kernel demo pack to {path}.")
