@@ -16328,3 +16328,43 @@ def remediation_demo_pack(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote remediation demo pack to {path}.")
+
+
+# --- Verified Remediation Factory: v1.4 readiness (v1.4) -------------------
+
+
+@v1_4_app.command("readiness")
+def v1_4_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.4 readiness checklist (Verified Remediation Factory)."""
+    from codetrials.release.v1_4 import (
+        v1_4_readiness,
+        v1_4_readiness_markdown,
+        v1_4_readiness_summary,
+        write_readiness_reports,
+    )
+
+    try:
+        repo_root = _repo_root()
+        checks = v1_4_readiness(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_4_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v1_4_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.4 readiness to {out}.")
+    table = Table(title="CodeTrials v1.4 readiness")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)

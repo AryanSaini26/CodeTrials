@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Verified Remediation Factory (v1.4)
+
+An AppSec automation layer that turns security findings into verified, safe-to-review pull
+requests with exploitability proof, hardened AI-agent execution, and signed audit evidence.
+The wedge: a scanner finds the issue; CodeTrials verifies and safely fixes it. Public
+artifacts carry only categories, CWE/CVE IDs, buckets, hashes, decisions, and reason codes —
+never source, diffs, paths, secrets, or harmful payloads.
+
+- Added scanner importers (SARIF, Semgrep, npm-audit, pip-audit, OSV, Dependabot, secret
+  scans, custom), a normalized finding model, dedupe, and a prioritized queue.
+- Added exploitability verification with safe regression tests (dependency, secret, and code
+  verifiers), a CWE repair-pattern library, a constrained planner, and a test generator.
+- Added a kernel-backed patch attempt runner, a patch verifier with safety gates, a risk
+  delta engine, and an unsafe-patch detector (14 bad-fix categories).
+- Added end-to-end workflows for dependency, secret, SQL injection, XSS, path traversal,
+  command injection, and authorization remediation.
+- Added verified PR artifacts (comment, check, branch), a signed remediation proof with an
+  offline-verifiable bundle, and evidence/ACV/AI-SBOM integration.
+- Added the remediation attack suite (16 unsafe-fix scenarios), aggregate-only Intelligence
+  contribution, honest metrics, dashboard routes, the HTTP API, and Python/TypeScript SDKs.
+- Added a benchmark suite, a vulnerable demo-repo generator, the demo pack, full docs and a
+  threat model, and `codetrials v1.4 readiness`. CodeTrials never auto-merges, never
+  auto-applies patches without confirmation, and never overclaims exploitability or safety.
+
 ### Agent Execution Kernel (v1.3)
 
 A local-first, self-hostable execution substrate for AI coding agents. Agent work runs

@@ -244,6 +244,35 @@ levels, action categories, decisions, reason codes, and hashes. See
 [the threat model](docs/security/context-firewall-threat-model.md) and
 [architecture](docs/architecture/zero-trust-agent-context-firewall.md).
 
+## Verified Remediation Factory
+
+CodeTrials can now turn security findings into **verified, safe-to-merge pull requests**. The
+**Verified Remediation Factory** (v1.4) imports findings from existing scanners, verifies
+exploitability with safe local tests, runs an AI patch agent inside the Agent Execution
+Kernel, blocks unsafe/weak/out-of-scope patches, verifies the fix, and prepares a
+safe-to-review PR with a signed remediation proof:
+
+```bash
+codetrials remediate import --from sarif fixtures/remediation/codeql-sqli.sarif
+codetrials remediate findings list
+codetrials remediate verify FINDING_ID --generate-regression-test
+codetrials remediate plan FINDING_ID --out plan.json
+codetrials remediate sqli attempt FINDING_ID            # runs in the kernel; blocks weak fixes
+codetrials remediate verify-patch FINDING_ID --attempt latest
+codetrials remediate compare-risk FINDING_ID --attempt latest
+codetrials remediate proof latest --out remediation-proof.json
+codetrials remediate proof verify remediation-proof.json
+codetrials remediation-attack run all                   # rejects unsafe AI-generated fixes
+codetrials remediation demo-pack --scenario sql-injection --out remediation-demo/
+codetrials v1.4 readiness
+```
+
+The wedge is *"scanner finds the issue; CodeTrials verifies and safely fixes it."* CodeTrials
+does not replace scanners, never auto-merges, and never claims a fix is safe unless the
+verification gates passed. See the
+[architecture](docs/architecture/verified-remediation-factory.md) and
+[threat model](docs/security/remediation-threat-model.md).
+
 ## Agent Execution Kernel
 
 CodeTrials can now **safely execute** agent work inside a hardened, replayable,

@@ -1,3 +1,4 @@
+# pyright: reportUnknownMemberType=false, reportUnknownArgumentType=false, reportOperatorIssue=false, reportUnknownVariableType=false
 """Tests for remediation metrics (Phase 26)."""
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ def test_no_fabricated_business_metrics(tmp_path: Path) -> None:
     metrics = compute_metrics(_setup(tmp_path))
     blob = str(metrics).lower()
     assert metrics["_source"] == "real local data"
-    assert "customer" in metrics["_note"].lower()  # the disclaimer
+    assert "customer" in str(metrics["_note"]).lower()  # the disclaimer
     for fake in ("arr", "revenue_usd", "mrr", "users_count"):
         assert fake not in blob
 

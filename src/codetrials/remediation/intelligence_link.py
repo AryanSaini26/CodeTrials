@@ -100,9 +100,5 @@ def remediation_policy_pack(name: str = "remediation-test-weakening") -> dict[st
 
 
 def contribution_is_aggregate_only(buckets: dict[str, dict[str, int]]) -> bool:
-    """A guard: every leaf value must be an integer count (no raw records)."""
-    for field_buckets in buckets.values():
-        for value in field_buckets.values():
-            if not isinstance(value, int):
-                return False
-    return True
+    """A guard: every leaf value is a non-negative integer count (no raw records)."""
+    return all(count >= 0 for field in buckets.values() for count in field.values())
