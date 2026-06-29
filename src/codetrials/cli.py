@@ -15487,3 +15487,96 @@ def remediate_unsafe_explain(
         error_console.print(f"[bold red]No such file:[/bold red] {patch}")
         raise typer.Exit(code=1)
     console.print(explain_scan(scan_patch(patch.read_text(encoding="utf-8"))))
+
+
+# --- Verified Remediation Factory: dependency workflow (v1.4) --------------
+
+
+def _run_category_workflow(  # type: ignore[no-untyped-def]
+    finding_id: str, *, scenario: str, use_safe_patch: bool,
+):
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.workflows.engine import run_remediation
+    from codetrials.remediation.workflows.patches import safe_patch_for
+
+    repo_root = _repo_root()
+    finding = _load_finding_or_exit(repo_root, finding_id)
+    assert isinstance(finding, Finding)
+    patch = safe_patch_for(finding) if use_safe_patch else ""
+    result = run_remediation(repo_root, finding, scenario=scenario, patch_diff=patch)
+    return repo_root, finding, result
+
+
+@remediate_dependency_app.command("plan")
+def remediate_dependency_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan a dependency remediation."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.planner import compile_plan
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    console.print(_json.dumps(compile_plan(finding).to_dict(), indent=2))
+
+
+@remediate_dependency_app.command("attempt")
+def remediate_dependency_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    manager: Annotated[str, typer.Option("--manager")] = "npm",
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run a dependency remediation attempt end-to-end."""
+    try:
+        _, _, result = _run_category_workflow(
+            finding_id, scenario=scenario, use_safe_patch=True
+        )
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    color = {"verified_fix": "green"}.get(result.decision, "red")
+    console.print(f"[{color}]{result.decision}[/{color}] (manager: {manager})")
+
+
+@remediate_dependency_app.command("verify")
+def remediate_dependency_verify(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+) -> None:
+    """Verify a dependency remediation."""
+    import json as _json
+
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "verification", finding_id)
+    if record is None:
+        error_console.print("Run `remediate dependency attempt` first.")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))
+
+
+@remediate_dependency_app.command("report")
+def remediate_dependency_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("dependency-remediation.html"),
+) -> None:
+    """Render a dependency remediation report."""
+    try:
+        _, _, result = _run_category_workflow(finding_id, scenario="safe", use_safe_patch=True)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    from codetrials.remediation.workflows.engine import workflow_report_html
+
+    out.write_text(workflow_report_html("Dependency remediation", result), encoding="utf-8")
+    console.print(f"Wrote dependency remediation report to {out}.")
