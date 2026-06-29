@@ -13703,17 +13703,41 @@ def kernel_proof_explain(
 # --- Agent Execution Kernel: evidence/ACV/AI-SBOM integration (v1.3) -------
 
 
+def _remediation_target(repo_root: Path, ref: str) -> str:
+    from codetrials.remediation.store import latest_key
+
+    if ref == "latest":
+        key = latest_key(repo_root, "verification") or latest_key(repo_root, "findings")
+        if key is None:
+            error_console.print("No remediation findings available.")
+            raise typer.Exit(code=1)
+        return key.replace("-risk-delta", "")
+    return ref
+
+
 @evidence_app.command("bundle")
 def evidence_bundle(
     cell_ref: Annotated[str, typer.Argument()] = "latest",
-    include: Annotated[str, typer.Option("--include", help="kernel")] = "kernel",
+    include: Annotated[str, typer.Option("--include", help="kernel|remediation")] = "kernel",
     out: Annotated[Path, typer.Option("--out")] = Path("evidence-bundle.zip"),
 ) -> None:
-    """Build a kernel-inclusive evidence bundle zip."""
+    """Build a kernel- or remediation-inclusive evidence bundle zip."""
+    if include == "remediation":
+        from codetrials.remediation.evidence_link import build_remediation_evidence_bundle
+
+        try:
+            repo_root = _repo_root()
+        except GitError as error:
+            error_console.print(f"[bold red]Cannot build bundle[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        finding_id = _remediation_target(repo_root, cell_ref)
+        path = build_remediation_evidence_bundle(repo_root, finding_id, out)
+        console.print(f"Wrote remediation evidence bundle to {path}.")
+        return
     from codetrials.kernel.evidence_link import build_kernel_evidence_bundle
 
     if include != "kernel":
-        error_console.print("Only --include kernel is supported by this command.")
+        error_console.print("Only --include kernel|remediation is supported.")
         raise typer.Exit(code=2)
     try:
         repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
@@ -13744,16 +13768,30 @@ def evidence_bundle_verify(
 @standard_app.command("generate")
 def standard_generate(
     cell_ref: Annotated[str, typer.Argument()] = "latest",
-    include: Annotated[str, typer.Option("--include", help="kernel")] = "kernel",
+    include: Annotated[str, typer.Option("--include", help="kernel|remediation")] = "kernel",
     out: Annotated[Path, typer.Option("--out")] = Path("acv-package.json"),
 ) -> None:
-    """Generate an ACV package referencing the kernel proof for a cell."""
+    """Generate an ACV package referencing the kernel or remediation proof."""
     import json as _json
 
+    if include == "remediation":
+        from codetrials.remediation.evidence_link import remediation_acv_reference
+
+        try:
+            repo_root = _repo_root()
+        except GitError as error:
+            error_console.print(f"[bold red]Cannot generate ACV package[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        finding_id = _remediation_target(repo_root, cell_ref)
+        package = {"acv_version": "1.0", "finding_id": finding_id,
+                   **remediation_acv_reference(repo_root, finding_id)}
+        out.write_text(_json.dumps(package, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote ACV package (remediation) to {out}.")
+        return
     from codetrials.kernel.evidence_link import kernel_acv_reference
 
     if include != "kernel":
-        error_console.print("Only --include kernel is supported by this command.")
+        error_console.print("Only --include kernel|remediation is supported.")
         raise typer.Exit(code=2)
     try:
         repo_root, cell_id = _kernel_resolve_cell_id(cell_ref)
@@ -16030,3 +16068,45 @@ def remediate_proof_bundle(
         finding_id = key.replace("-risk-delta", "")
     bundle_proof(repo_root, finding_id, out)
     console.print(f"Wrote remediation proof bundle to {out}.")
+
+
+# --- Verified Remediation Factory: evidence/ACV/AI-SBOM (v1.4) -------------
+
+
+@ai_sbom_app.command("generate-remediation")
+def ai_sbom_generate_remediation(
+    finding_id: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("ai-sbom.json"),
+) -> None:
+    """Generate an AI-SBOM with the remediation summary."""
+    import json as _json
+
+    from codetrials.remediation.evidence_link import remediation_ai_sbom_summary
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate AI-SBOM[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    target = _remediation_target(repo_root, finding_id)
+    sbom = {"ai_sbom_version": "1.0", "finding_id": target,
+            **remediation_ai_sbom_summary(repo_root, target)}
+    out.write_text(_json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote AI-SBOM (remediation) to {out}.")
+
+
+@evidence_app.command("bundle-verify-remediation")
+def evidence_bundle_verify_remediation(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a remediation evidence bundle."""
+    from codetrials.remediation.evidence_link import verify_remediation_evidence_bundle
+
+    result = verify_remediation_evidence_bundle(path)
+    if result.ok:
+        console.print(f"[green]OK[/green] · {result.reason}")
+        return
+    error_console.print(f"[bold red]FAILED[/bold red] · {result.reason}")
+    for name in result.mismatches:
+        error_console.print(f"  {name}")
+    raise typer.Exit(code=1)
