@@ -17184,3 +17184,53 @@ def validation_runs_show(
         error_console.print(f"[bold red]No such run:[/bold red] {run_id}")
         raise typer.Exit(code=1)
     console.print(_json.dumps(record, indent=2))
+
+
+# --- Validation: per-category runs (v1.5) ----------------------------------
+
+
+def _validation_category_run(category: str, mode: str) -> None:
+    from codetrials.validation.category_run import run_category
+
+    repo_root = _repo_root()
+    result = run_category(repo_root, category, mode=mode)
+    color = {"passed": "green", "error": "red"}.get(result.status, "yellow")
+    console.print(
+        f"[{color}]{result.status}[/{color}] · {len(result.validated)} validated, "
+        f"{len(result.not_reproduced)} not reproduced."
+    )
+
+
+def _validation_category_report(category: str, out: Path) -> None:
+    from codetrials.validation.category_run import category_report_html, run_category
+
+    repo_root = _repo_root()
+    result = run_category(repo_root, category)
+    out.write_text(category_report_html(category, result), encoding="utf-8")
+    console.print(f"Wrote report to {out}.")
+
+
+@validation_auth_app.command("run")
+def validation_auth_run(
+    twin: Annotated[str, typer.Option("--twin")] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+) -> None:
+    """Run broken-access-control / IDOR validation."""
+    try:
+        _validation_category_run("broken_access_control", mode)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@validation_auth_app.command("report")
+def validation_auth_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("auth-validation.html"),
+) -> None:
+    """Render the auth/IDOR validation report."""
+    try:
+        _validation_category_report("broken_access_control", out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
