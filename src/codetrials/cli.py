@@ -15215,3 +15215,134 @@ def remediate_attempts_rollback(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=1) from error
     console.print(f"Rolled back attempt {attempt_id}.")
+
+
+# --- Verified Remediation Factory: patch verifier (v1.4) -------------------
+
+
+def _load_attempt_record(repo_root: Path, finding_id: str, attempt_ref: str):  # type: ignore[no-untyped-def]
+    from codetrials.remediation.attempt import PatchAttempt
+    from codetrials.remediation.store import latest_key, load_finding_artifact, load_record
+
+    if attempt_ref == "latest":
+        record = load_finding_artifact(repo_root, finding_id, "attempt-latest.json")
+        if record is None:
+            key = latest_key(repo_root, "attempts")
+            record = load_record(repo_root, "attempts", key) if key else None
+    else:
+        record = load_record(repo_root, "attempts", attempt_ref)
+    if record is None:
+        return None
+    item = cast("dict[str, object]", record)
+    return PatchAttempt(
+        attempt_id=str(item["attempt_id"]), finding_id=str(item["finding_id"]),
+        plan_id=str(item["plan_id"]), agent=str(item["agent"]),
+        kernel_cell_id=str(item["kernel_cell_id"]), status=str(item["status"]),
+        decision=str(item["decision"]),
+        reason_codes=tuple(cast("list[str]", item.get("reason_codes", []))),
+        patch_summary_hash=str(item.get("patch_summary_hash", "")),
+        context_proof_hash=str(item.get("context_proof_hash", "")),
+        kernel_proof_hash=str(item.get("kernel_proof_hash", "")),
+        created_at=str(item.get("created_at", "")),
+    )
+
+
+@remediate_app.command("verify-patch")
+def remediate_verify_patch(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify whether a patch attempt fixes the finding safely."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.patch_verify import verify_patch
+    from codetrials.remediation.planner import compile_plan, plan_from_dict
+    from codetrials.remediation.store import load_record, save_record
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    attempt_rec = _load_attempt_record(repo_root, finding_id, attempt)
+    if attempt_rec is None:
+        error_console.print(f"[bold red]No attempt for:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    plan_record = load_record(repo_root, "plans", finding_id)
+    plan = (
+        plan_from_dict(cast("dict[str, object]", plan_record))
+        if plan_record is not None else compile_plan(finding)
+    )
+    report = verify_patch(finding, attempt_rec, plan, strict=strict)
+    save_record(repo_root, "verification", finding_id, report.to_dict())
+    color = {"verified_fix": "green"}.get(report.decision, "red")
+    console.print(f"Decision: [{color}]{report.decision}[/{color}]")
+    if out is not None:
+        out.write_text(_json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote verification report to {out}.")
+    if not report.passed:
+        raise typer.Exit(code=1)
+
+
+@remediate_verification_app.command("show")
+def remediate_verification_show(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show the verification report for a finding."""
+    import json as _json
+
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "verification", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No verification for:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))
+
+
+@remediate_verification_app.command("report")
+def remediate_verification_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("verified-patch-report.html"),
+) -> None:
+    """Render the verification report as HTML."""
+    from codetrials.remediation.patch_verify import (
+        Gate,
+        VerificationReport,
+        verification_report_html,
+    )
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "verification", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No verification for:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    item = cast("dict[str, object]", record)
+    gates = tuple(
+        Gate(str(g["name"]), bool(g["passed"]),
+             str(g["reason_code"]) if g.get("reason_code") else None)
+        for g in cast("list[dict[str, object]]", item.get("gates", []))
+    )
+    report = VerificationReport(
+        finding_id=str(item["finding_id"]), attempt_id=str(item["attempt_id"]),
+        decision=str(item["decision"]), gates=gates,
+        reason_codes=tuple(cast("list[str]", item.get("reason_codes", []))),
+        created_at=str(item.get("created_at", "")),
+    )
+    out.write_text(verification_report_html(report), encoding="utf-8")
+    console.print(f"Wrote verification report to {out}.")
