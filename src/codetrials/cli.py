@@ -14044,3 +14044,67 @@ def kernel_benchmark_report_command(
     report = benchmark_report([b.strip() for b in backends.split(",") if b.strip()])
     out.write_text(benchmark_report_html(report), encoding="utf-8")
     console.print(f"Wrote kernel benchmark report to {out}.")
+
+
+# --- Agent Execution Kernel: demo lab (v1.3) -------------------------------
+
+
+@kernel_demo_app.command("list")
+def kernel_demo_list() -> None:
+    """List kernel demo scenarios."""
+    from codetrials.kernel.demo import list_demos
+
+    table = Table(title="Kernel demos")
+    for column in ("Demo", "Expected"):
+        table.add_column(column)
+    for scenario in list_demos():
+        table.add_row(scenario.name, scenario.expected)
+    console.print(table)
+
+
+@kernel_demo_app.command("run")
+def kernel_demo_run(
+    name: Annotated[str, typer.Argument(help="demo name or 'all'")],
+) -> None:
+    """Run one kernel demo or all of them."""
+    import json as _json
+
+    from codetrials.kernel.demo import get_demo, run_all_demos, run_demo, save_demo_run
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = Path.cwd()
+    if name == "all":
+        results = run_all_demos()
+        save_demo_run(repo_root, results)
+        passed = sum(1 for r in results if r.passed)
+        console.print(f"[bold]{passed}/{len(results)} demos matched expectation[/bold]")
+        if passed != len(results):
+            raise typer.Exit(code=1)
+        return
+    scenario = get_demo(name)
+    if scenario is None:
+        error_console.print(f"[bold red]No such demo:[/bold red] {name}")
+        raise typer.Exit(code=1)
+    result = run_demo(scenario)
+    save_demo_run(repo_root, [result])
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@kernel_demo_app.command("report")
+def kernel_demo_report(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("kernel-demo-report.html"),
+) -> None:
+    """Render the latest demo run as an HTML report."""
+    from codetrials.kernel.demo import demo_report_html, load_demo_run
+
+    results_path = Path(".codetrials/kernel-demos/latest/results.json")
+    if not results_path.is_file():
+        error_console.print("No demo run found. Run `kernel-demo run all` first.")
+        raise typer.Exit(code=1)
+    out.write_text(demo_report_html(load_demo_run(results_path)), encoding="utf-8")
+    console.print(f"Wrote kernel demo report to {out}.")
