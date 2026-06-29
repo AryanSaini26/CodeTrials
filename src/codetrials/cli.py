@@ -14995,3 +14995,70 @@ def remediate_plan_validate(
             error_console.print(f"[red]- {problem}[/red]")
         raise typer.Exit(code=1)
     console.print("[green]Plan is valid.[/green]")
+
+
+# --- Verified Remediation Factory: test generator (v1.4) -------------------
+
+
+@remediate_tests_app.command("plan")
+def remediate_tests_plan(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Plan the tests required to verify a fix."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.testgen import plan_tests
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    console.print(_json.dumps(plan_tests(finding).to_dict(), indent=2))
+
+
+@remediate_tests_app.command("apply")
+def remediate_tests_apply(
+    finding_id: Annotated[str, typer.Argument()],
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Apply the generated test (dry-run by default)."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.testgen import apply_test
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot apply[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    result = apply_test(repo_root, finding, confirm=not dry_run)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if dry_run:
+        console.print("[yellow]Dry-run[/yellow]: re-run with --confirm to write the test.")
+
+
+@remediate_tests_app.command("run")
+def remediate_tests_run(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Report the test status for a finding."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.testgen import run_tests
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    console.print(_json.dumps(run_tests(finding).to_dict(), indent=2))
