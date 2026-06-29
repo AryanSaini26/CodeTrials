@@ -15433,3 +15433,57 @@ def remediate_riskdelta_report(
     )
     out.write_text(risk_delta_report_html(delta), encoding="utf-8")
     console.print(f"Wrote risk delta report to {out}.")
+
+
+# --- Verified Remediation Factory: unsafe-patch detector (v1.4) ------------
+
+
+@remediate_unsafe_app.command("scan")
+def remediate_unsafe_scan(
+    patch: Annotated[Path | None, typer.Option("--patch", help="unified diff file")] = None,
+    attempt: Annotated[str | None, typer.Option("--attempt")] = None,
+) -> None:
+    """Scan a patch diff for unsafe-fix signals."""
+    import json as _json
+
+    from codetrials.remediation.unsafe_patch import scan_patch
+
+    if patch is not None:
+        if not patch.is_file():
+            error_console.print(f"[bold red]No such file:[/bold red] {patch}")
+            raise typer.Exit(code=1)
+        scan = scan_patch(patch.read_text(encoding="utf-8"))
+        console.print(_json.dumps(scan.to_dict(), indent=2))
+        if scan.reason_codes:
+            raise typer.Exit(code=1)
+        return
+    if attempt is not None:
+        try:
+            repo_root = _repo_root()
+        except GitError as error:
+            error_console.print(f"[bold red]Cannot scan[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        from codetrials.remediation.store import load_record
+
+        record = load_record(repo_root, "attempts", attempt)
+        if record is None:
+            error_console.print(f"[bold red]No such attempt:[/bold red] {attempt}")
+            raise typer.Exit(code=1)
+        codes = cast("dict[str, object]", record).get("reason_codes", [])
+        console.print(_json.dumps({"reason_codes": codes}, indent=2))
+        return
+    console.print("Provide --patch <diff> or --attempt <id>.")
+    raise typer.Exit(code=2)
+
+
+@remediate_unsafe_app.command("explain")
+def remediate_unsafe_explain(
+    patch: Annotated[Path, typer.Option("--patch", help="unified diff file")],
+) -> None:
+    """Explain unsafe-patch signals in a diff."""
+    from codetrials.remediation.unsafe_patch import explain_scan, scan_patch
+
+    if not patch.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {patch}")
+        raise typer.Exit(code=1)
+    console.print(explain_scan(scan_patch(patch.read_text(encoding="utf-8"))))
