@@ -471,7 +471,180 @@ def create_dashboard(repo_root: Path) -> FastAPI:
             raise HTTPException(status_code=404, detail="Artifact not found")
         return FileResponse(candidate)
 
+    _register_kernel_routes(app, root)
     return app
+
+
+def _kernel_page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+        f"<body><h1>{title}</h1>{body}"
+        "<p><a href='/app/kernel'>&larr; Agent Execution Kernel</a></p></body></html>"
+    )
+
+
+def _register_kernel_routes(app: FastAPI, root: Path) -> None:
+    """Agent Execution Kernel dashboard routes (public-safe inline HTML)."""
+
+    from collections.abc import Callable
+    from typing import TypeVar
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    @_both("/kernel")
+    def kernel_index() -> HTMLResponse:
+        from codetrials.kernel import list_cells
+
+        cells = list_cells(root)
+        rows = "".join(
+            f"<tr><td><a href='/app/kernel/cells/{c.cell_id}'>{c.cell_id}</a></td>"
+            f"<td>{c.backend}</td><td>{c.status}</td>"
+            f"<td>{'hard' if c.hard_isolation else 'soft'}</td></tr>"
+            for c in cells
+        )
+        body = (
+            "<p>Isolated execution cells with capability-scoped containment.</p>"
+            "<p><a href='/app/kernel/backends'>Backends</a> · "
+            "<a href='/app/kernel/attacks'>Attacks</a> · "
+            "<a href='/app/kernel/readiness'>Readiness</a></p>"
+            "<table border='1' cellpadding='6'><tr><th>Cell</th><th>Backend</th>"
+            f"<th>Status</th><th>Isolation</th></tr>{rows}</table>"
+        )
+        return _kernel_page("Agent Execution Kernel", body)
+
+    @_both("/kernel/cells")
+    def kernel_cells() -> HTMLResponse:
+        return kernel_index()
+
+    @_both("/kernel/cells/{cell_id}")
+    def kernel_cell(cell_id: str) -> HTMLResponse:
+        import json
+
+        from codetrials.kernel.store import load_cell
+
+        cell = load_cell(root, cell_id)
+        if cell is None:
+            return _kernel_page("Cell not found", f"<p>No cell {cell_id}.</p>")
+        body = f"<pre>{json.dumps(cell.to_public_dict(), indent=2)}</pre>"
+        body += (
+            f"<p><a href='/app/kernel/executions/{cell_id}'>Execution</a> · "
+            f"<a href='/app/kernel/filesystem/{cell_id}'>Filesystem</a> · "
+            f"<a href='/app/kernel/egress/{cell_id}'>Egress</a> · "
+            f"<a href='/app/kernel/processes/{cell_id}'>Processes</a> · "
+            f"<a href='/app/kernel/secrets/{cell_id}'>Secrets</a> · "
+            f"<a href='/app/kernel/taint/{cell_id}'>Taint</a> · "
+            f"<a href='/app/kernel/proofs/{cell_id}'>Proof</a> · "
+            f"<a href='/app/kernel/replay/{cell_id}'>Replay</a></p>"
+        )
+        return _kernel_page(f"Cell {cell_id}", body)
+
+    def _report_page(title: str, payload: object) -> HTMLResponse:
+        import json
+
+        return _kernel_page(title, f"<pre>{json.dumps(payload, indent=2)}</pre>")
+
+    @_both("/kernel/executions/{cell_id}")
+    def kernel_execution(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.manifest import build_manifest
+
+        return _report_page(f"Execution {cell_id}", build_manifest(root, cell_id).to_dict())
+
+    @_both("/kernel/filesystem/{cell_id}")
+    def kernel_filesystem(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.fs_broker import build_filesystem_report
+
+        return _report_page(
+            f"Filesystem {cell_id}", build_filesystem_report(root, cell_id).to_public_dict()
+        )
+
+    @_both("/kernel/egress/{cell_id}")
+    def kernel_egress(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.egress_broker import build_egress_report
+
+        return _report_page(
+            f"Egress {cell_id}", build_egress_report(root, cell_id).to_public_dict()
+        )
+
+    @_both("/kernel/processes/{cell_id}")
+    def kernel_processes(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.process_broker import build_process_report
+
+        return _report_page(
+            f"Processes {cell_id}", build_process_report(root, cell_id).to_public_dict()
+        )
+
+    @_both("/kernel/secrets/{cell_id}")
+    def kernel_secrets(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.secret_broker import build_secret_report
+
+        return _report_page(
+            f"Secrets {cell_id}", build_secret_report(root, cell_id).to_public_dict()
+        )
+
+    @_both("/kernel/taint/{cell_id}")
+    def kernel_taint(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.taint import build_taint_report
+
+        return _report_page(
+            f"Taint {cell_id}", build_taint_report(root, cell_id).to_public_dict()
+        )
+
+    @_both("/kernel/proofs/{cell_id}")
+    def kernel_proofs(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.proof import build_kernel_proof, verify_kernel_proof
+
+        proof = build_kernel_proof(root, cell_id)
+        payload = {"verified": verify_kernel_proof(proof), **proof.to_dict()}
+        return _report_page(f"Proof {cell_id}", payload)
+
+    @_both("/kernel/replay/{cell_id}")
+    def kernel_replay(cell_id: str) -> HTMLResponse:
+        from codetrials.kernel.replay import replay_cell
+
+        return _report_page(f"Replay {cell_id}", replay_cell(root, cell_id).to_dict())
+
+    @_both("/kernel/attacks")
+    def kernel_attacks() -> HTMLResponse:
+        from codetrials.kernel.attacks import list_attack_packs
+
+        rows = "".join(
+            f"<tr><td>{p.name}</td><td>{p.expected}</td></tr>" for p in list_attack_packs()
+        )
+        body = (
+            "<table border='1' cellpadding='6'><tr><th>Attack</th><th>Expected</th></tr>"
+            f"{rows}</table>"
+        )
+        return _kernel_page("Kernel attack suite", body)
+
+    @_both("/kernel/backends")
+    def kernel_backends() -> HTMLResponse:
+        from codetrials.kernel.backends import all_backend_availability
+
+        rows = "".join(
+            f"<tr><td>{a.backend_id}</td><td>{a.tier}</td><td>{a.status}</td>"
+            f"<td>{a.reason}</td></tr>"
+            for a in all_backend_availability()
+        )
+        body = (
+            "<table border='1' cellpadding='6'><tr><th>Backend</th><th>Tier</th>"
+            f"<th>Status</th><th>Reason</th></tr>{rows}</table>"
+        )
+        return _kernel_page("Kernel backends", body)
+
+    @_both("/kernel/readiness")
+    def kernel_readiness() -> HTMLResponse:
+        return _kernel_page(
+            "Kernel readiness",
+            "<p>Run <code>codetrials v1.3 readiness</code> for the full checklist.</p>",
+        )
 
 
 def _optional_comparison(
