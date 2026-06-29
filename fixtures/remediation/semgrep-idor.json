@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "check_id": "python.lang.security.audit.idor.missing-ownership-check",
+      "path": "fastapi-app/main.py",
+      "start": {"line": 17},
+      "extra": {
+        "severity": "ERROR",
+        "message": "Object accessed without an ownership check (IDOR).",
+        "metadata": {"cwe": ["CWE-639: Authorization Bypass Through User-Controlled Key"]}
+      }
+    }
+  ]
+}

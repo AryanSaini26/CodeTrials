@@ -16507,3 +16507,83 @@ def validation_reasons() -> None:
     for rc in VALIDATION_REASON_CODES:
         table.add_row(rc.code, rc.severity, rc.default_decision)
     console.print(table)
+
+
+# --- AppSec Digital Twin: surface discovery (v1.5) -------------------------
+
+
+@appsec_twin_app.command("discover")
+def appsec_twin_discover(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Discover the application surface."""
+    import json as _json
+
+    from codetrials.appsec_twin.discover import discover_surface
+    from codetrials.appsec_twin.store import init_layout, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot discover[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    surface = discover_surface(repo.resolve())
+    init_layout(repo_root)
+    save_latest(repo_root, "surface.json", surface.to_dict())
+    console.print(
+        f"Discovered surface {surface.surface_id}: "
+        f"{', '.join(surface.frameworks)} · {len(surface.routes)} route(s)."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(surface.to_public_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote surface to {out}.")
+
+
+@appsec_surface_app.command("show")
+def appsec_surface_show(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the discovered surface (public-safe)."""
+    import json as _json
+
+    from codetrials.appsec_twin.model import surface_from_dict
+    from codetrials.appsec_twin.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_latest(repo_root, "surface.json")
+    if record is None:
+        console.print("No surface yet. Run `appsec-twin discover`.")
+        return
+    surface = surface_from_dict(cast("dict[str, object]", record))
+    console.print(_json.dumps(surface.to_public_dict(), indent=2))
+
+
+@appsec_surface_app.command("export")
+def appsec_surface_export(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("surface.json"),
+) -> None:
+    """Export the discovered surface (public-safe)."""
+    import json as _json
+
+    from codetrials.appsec_twin.model import surface_from_dict
+    from codetrials.appsec_twin.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_latest(repo_root, "surface.json")
+    if record is None:
+        error_console.print("No surface yet. Run `appsec-twin discover`.")
+        raise typer.Exit(code=1)
+    surface = surface_from_dict(cast("dict[str, object]", record))
+    out.write_text(_json.dumps(surface.to_public_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote surface to {out}.")
