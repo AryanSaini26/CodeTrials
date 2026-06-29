@@ -17097,3 +17097,90 @@ def validation_campaign_validate(
             error_console.print(f"[red]- {problem}[/red]")
         raise typer.Exit(code=1)
     console.print("[green]Campaign is valid.[/green]")
+
+
+# --- Validation: runner (v1.5) ---------------------------------------------
+
+
+@validation_app.command("run")
+def validation_run(
+    campaign_id: Annotated[str, typer.Argument()] = "latest",
+    kernel_policy: Annotated[str, typer.Option("--kernel-policy")] = "strict",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a validation campaign in the Agent Execution Kernel."""
+    import json as _json
+
+    from codetrials.validation.campaign import campaign_from_dict
+    from codetrials.validation.runner import run_campaign
+    from codetrials.validation.store import load_record, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "campaigns", campaign_id)
+    if record is None:
+        error_console.print(f"[bold red]No such campaign:[/bold red] {campaign_id}")
+        raise typer.Exit(code=1)
+    campaign = campaign_from_dict(cast("dict[str, object]", record))
+    result = run_campaign(repo_root, campaign, mode=mode, kernel_policy=kernel_policy)
+    save_record(repo_root, "runs", result.run_id, result.to_dict())
+    color = {"passed": "green", "error": "red"}.get(result.status, "yellow")
+    console.print(
+        f"Run {result.run_id}: [{color}]{result.status}[/{color}] · "
+        f"{len(result.validated)} validated, {len(result.not_reproduced)} not reproduced."
+    )
+    if out is not None:
+        out_dir = out if out.suffix == "" else out.parent
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out / "run.json" if out.suffix == "" else out
+        target.write_text(_json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote run result to {target}.")
+
+
+@validation_runs_app.command("list")
+def validation_runs_list() -> None:
+    """List validation runs."""
+    from codetrials.validation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "runs")]
+    if not records:
+        console.print("No runs yet. Run `validation run`.")
+        return
+    table = Table(title="Validation runs")
+    for column in ("Run", "Campaign", "Status", "Validated"):
+        table.add_column(column)
+    for r in records:
+        table.add_row(str(r.get("run_id", "")), str(r.get("campaign_id", "")),
+                      str(r.get("status", "")),
+                      str(len(cast("list[object]", r.get("validated_findings", [])))))
+    console.print(table)
+
+
+@validation_runs_app.command("show")
+def validation_runs_show(
+    run_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show a validation run."""
+    import json as _json
+
+    from codetrials.validation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "runs", run_id)
+    if record is None:
+        error_console.print(f"[bold red]No such run:[/bold red] {run_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))
