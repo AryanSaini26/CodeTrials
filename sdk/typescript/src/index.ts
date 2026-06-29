@@ -85,3 +85,6 @@ export * from "./intelligence.js";
 
 // CodeTrials Context Firewall SDK exports.
 export * from "./context.js";
+
+// CodeTrials Agent Execution Kernel SDK exports.
+export * from "./kernel.js";
