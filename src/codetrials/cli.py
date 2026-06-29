@@ -15580,3 +15580,67 @@ def remediate_dependency_report(
 
     out.write_text(workflow_report_html("Dependency remediation", result), encoding="utf-8")
     console.print(f"Wrote dependency remediation report to {out}.")
+
+
+# --- Verified Remediation Factory: secret workflow (v1.4) ------------------
+
+
+@remediate_secret_app.command("plan")
+def remediate_secret_plan(finding_id: Annotated[str, typer.Argument()]) -> None:
+    """Plan a secret remediation."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.planner import compile_plan
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    plan = compile_plan(finding).to_dict()
+    plan["rotation_recommendation"] = (
+        "Rotate the exposed credential out-of-band; CodeTrials does not claim rotation occurred."
+    )
+    console.print(_json.dumps(plan, indent=2))
+
+
+@remediate_secret_app.command("attempt")
+def remediate_secret_attempt(
+    finding_id: Annotated[str, typer.Argument()],
+    scenario: Annotated[str, typer.Option("--scenario")] = "safe",
+) -> None:
+    """Run a secret remediation attempt end-to-end."""
+    try:
+        _, _, result = _run_category_workflow(
+            finding_id, scenario=scenario, use_safe_patch=True
+        )
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    color = {"verified_fix": "green"}.get(result.decision, "red")
+    console.print(f"[{color}]{result.decision}[/{color}]")
+
+
+@remediate_secret_app.command("verify")
+def remediate_secret_verify(
+    finding_id: Annotated[str, typer.Argument()],
+    attempt: Annotated[str, typer.Option("--attempt")] = "latest",
+) -> None:
+    """Verify a secret remediation."""
+    import json as _json
+
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "verification", finding_id)
+    if record is None:
+        error_console.print("Run `remediate secret attempt` first.")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))

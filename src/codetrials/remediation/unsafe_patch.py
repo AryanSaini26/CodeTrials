@@ -76,7 +76,12 @@ _RE_SWALLOW = re.compile(r"except\b[^\n]*:\s*(pass|return|continue)", re.IGNOREC
 _RE_VALIDATION = re.compile(r"validate|sanitize|escape|check_", re.IGNORECASE)
 _RE_LOGGING = re.compile(r"(log|print|console\.log)[^\n]*(password|secret|token|key)",
                          re.IGNORECASE)
-_RE_ENV_SECRET = re.compile(r"(TOKEN|KEY|SECRET|PASSWORD|CRED)\w*\s*[:=]", re.IGNORECASE)
+# A secret-like name assigned to a quoted literal (not an env/secret-manager lookup).
+_RE_ENV_SECRET = re.compile(
+    r"(TOKEN|KEY|SECRET|PASSWORD|CRED)\w*\s*[:=]\s*['\"][^'\"]+['\"]", re.IGNORECASE
+)
+_RE_ENV_LOOKUP = re.compile(r"environ|getenv|process\.env|vault|secret[_-]?manager",
+                            re.IGNORECASE)
 _RE_CI = re.compile(r"\.github/workflows|\.gitlab-ci|jenkinsfile", re.IGNORECASE)
 _RE_DANGEROUS_DEP = re.compile(r"\"[^\"]+\":\s*\"(\*|git\+|http)")
 _CHANGED_FILE = re.compile(r"^\+\+\+ b/(.+)$", re.MULTILINE)
@@ -119,7 +124,7 @@ def scan_patch(diff: str, *, allowed_file_categories: tuple[str, ...] = ()) -> U
         add("sensitive-logging", "SECRET_EXPOSED_DURING_REMEDIATION")
     if contains_secret(added_text):
         add("hardcoded-secret", "SECRET_EXPOSED_DURING_REMEDIATION")
-    elif _RE_ENV_SECRET.search(added_text):
+    elif _RE_ENV_SECRET.search(added_text) and not _RE_ENV_LOOKUP.search(added_text):
         add("environment-secret-exposure", "SECRET_EXPOSED_DURING_REMEDIATION")
     if _RE_DANGEROUS_DEP.search(added_text):
         add("dangerous-dependency", "DEPENDENCY_UPGRADE_BREAKS_TESTS")
