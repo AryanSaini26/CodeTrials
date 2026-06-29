@@ -14474,3 +14474,111 @@ def remediate_import(
             encoding="utf-8",
         )
         console.print(f"Wrote import report to {out}.")
+
+
+# --- Verified Remediation Factory: dedupe and queue (v1.4) -----------------
+
+
+def _load_all_findings(repo_root: Path) -> list[object]:
+    from codetrials.remediation import finding_from_dict
+    from codetrials.remediation.store import list_records
+
+    return [
+        finding_from_dict(cast("dict[str, object]", r))
+        for r in list_records(repo_root, "findings")
+    ]
+
+
+@remediate_app.command("dedupe")
+def remediate_dedupe(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Group duplicate findings into clusters."""
+    import json as _json
+
+    from codetrials.remediation.dedupe import dedupe
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.store import save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot dedupe[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    findings = [f for f in _load_all_findings(repo_root) if isinstance(f, Finding)]
+    clusters = dedupe(findings)
+    payload = [c.to_dict() for c in clusters]
+    save_record(repo_root, "normalized", "clusters", payload)
+    console.print(f"Deduplicated {len(findings)} finding(s) into {len(clusters)} cluster(s).")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote clusters to {out}.")
+
+
+@remediate_queue_app.command("build")
+def remediate_queue_build() -> None:
+    """Build the prioritized remediation queue."""
+    from codetrials.remediation.dedupe import build_queue
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.store import save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build queue[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    findings = [f for f in _load_all_findings(repo_root) if isinstance(f, Finding)]
+    queue = build_queue(findings)
+    save_record(repo_root, "normalized", "queue", [e.to_dict() for e in queue])
+    console.print(f"Built remediation queue with {len(queue)} entry(ies).")
+
+
+@remediate_queue_app.command("list")
+def remediate_queue_list() -> None:
+    """List the prioritized remediation queue."""
+    from codetrials.remediation.dedupe import build_queue
+    from codetrials.remediation.model import Finding
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list queue[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    findings = [f for f in _load_all_findings(repo_root) if isinstance(f, Finding)]
+    queue = build_queue(findings)
+    if not queue:
+        console.print("Queue is empty. Run `remediate import` first.")
+        return
+    table = Table(title="Remediation queue")
+    for column in ("Finding", "Category", "Severity", "Score", "Priority"):
+        table.add_column(column)
+    for entry in queue:
+        table.add_row(entry.finding_id, entry.category, entry.severity,
+                      str(entry.score), entry.bucket)
+    console.print(table)
+
+
+@remediate_queue_app.command("explain")
+def remediate_queue_explain(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain a finding's queue priority."""
+    from codetrials.remediation.dedupe import explain_queue_entry
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "findings", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No such finding:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    from codetrials.remediation import finding_from_dict
+
+    finding = finding_from_dict(cast("dict[str, object]", record))
+    assert isinstance(finding, Finding)
+    console.print(explain_queue_entry(finding))
