@@ -192,6 +192,64 @@ def auth_model_from_dict(item: dict[str, object]) -> AuthModel:
     )
 
 
+TWIN_BACKENDS: tuple[str, ...] = ("local-sim", "local-container", "hardened-container")
+
+
+@dataclass(frozen=True, slots=True)
+class TwinManifest:
+    twin_id: str
+    repo_ref_hash: str
+    backend: str
+    services: tuple[str, ...]
+    routes_hash: str
+    auth_model_hash: str
+    data_model_hash: str
+    seed_data_hash: str
+    policy_hash: str
+    limitations: tuple[str, ...]
+    status: str = "created"
+    twin_manifest_version: str = "1.0"
+
+    def validate(self) -> None:
+        if self.backend not in TWIN_BACKENDS:
+            raise SurfaceModelError(f"invalid backend: {self.backend!r}")
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "twin_manifest_version": self.twin_manifest_version,
+            "twin_id": self.twin_id,
+            "repo_ref_hash": self.repo_ref_hash,
+            "backend": self.backend,
+            "status": self.status,
+            "services": list(self.services),
+            "routes_hash": self.routes_hash,
+            "auth_model_hash": self.auth_model_hash,
+            "data_model_hash": self.data_model_hash,
+            "seed_data_hash": self.seed_data_hash,
+            "policy_hash": self.policy_hash,
+            "limitations": list(self.limitations),
+        }
+
+    def to_public_dict(self) -> dict[str, object]:
+        return self.to_dict()
+
+
+def twin_manifest_from_dict(item: dict[str, object]) -> TwinManifest:
+    return TwinManifest(
+        twin_id=str(item["twin_id"]), repo_ref_hash=str(item["repo_ref_hash"]),
+        backend=str(item.get("backend", "local-sim")),
+        services=tuple(str(s) for s in cast("list[object]", item.get("services", []))),
+        routes_hash=str(item.get("routes_hash", "")),
+        auth_model_hash=str(item.get("auth_model_hash", "")),
+        data_model_hash=str(item.get("data_model_hash", "")),
+        seed_data_hash=str(item.get("seed_data_hash", "")),
+        policy_hash=str(item.get("policy_hash", "")),
+        limitations=tuple(str(x) for x in cast("list[object]", item.get("limitations", []))),
+        status=str(item.get("status", "created")),
+        twin_manifest_version=str(item.get("twin_manifest_version", "1.0")),
+    )
+
+
 OBJECT_CATEGORIES: tuple[str, ...] = (
     "user", "account", "order", "payment", "document", "secret", "unknown",
 )

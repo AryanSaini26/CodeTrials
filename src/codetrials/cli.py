@@ -16811,3 +16811,70 @@ def appsec_data_explain(
         console.print("No data model yet. Run `appsec-twin model-data`.")
         return
     console.print(explain_data_model(data_model_from_dict(cast("dict[str, object]", record))))
+
+
+# --- AppSec Digital Twin: compose / run (v1.5) -----------------------------
+
+
+@appsec_twin_app.command("compose")
+def appsec_twin_compose(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compose the twin manifest from discovered models."""
+    import json as _json
+
+    from codetrials.appsec_twin.compose import compose_twin
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compose[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    manifest = compose_twin(repo_root)
+    console.print(f"Composed twin {manifest.twin_id} (backend: {manifest.backend}).")
+    if manifest.limitations:
+        console.print(f"[yellow]Limitations: {', '.join(manifest.limitations)}[/yellow]")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(manifest.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote twin manifest to {out}.")
+
+
+@appsec_twin_app.command("run")
+def appsec_twin_run(
+    backend: Annotated[str, typer.Option("--backend")] = "local-sim",
+) -> None:
+    """Run (or simulate) the twin on a backend."""
+    from codetrials.appsec_twin.compose import TwinRunError, run_twin
+
+    try:
+        repo_root = _repo_root()
+        manifest = run_twin(repo_root, backend)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    except TwinRunError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    note = "" if backend != "local-sim" else " (simulation — not a real server)"
+    console.print(f"Twin {manifest.twin_id} is [green]running[/green] on {backend}{note}.")
+
+
+@appsec_twin_app.command("stop")
+def appsec_twin_stop(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Stop the running twin."""
+    from codetrials.appsec_twin.compose import stop_twin
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot stop[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    manifest = stop_twin(repo_root)
+    if manifest is None:
+        console.print("No twin to stop.")
+        return
+    console.print(f"Twin {manifest.twin_id} stopped.")
