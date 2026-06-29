@@ -15923,3 +15923,110 @@ def remediate_pr_branch_name(
         raise typer.Exit(code=2) from error
     assert isinstance(finding, Finding)
     console.print(branch_name(finding))
+
+
+# --- Verified Remediation Factory: remediation proof (v1.4) ----------------
+
+
+@remediate_proof_app.callback(invoke_without_command=True)
+def remediate_proof_callback(
+    ctx: typer.Context,
+    finding_id: Annotated[str | None, typer.Argument()] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed remediation proof for a finding (or 'latest')."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if finding_id is None:
+        console.print("Usage: remediate proof FINDING_ID|latest [--out proof.json]")
+        raise typer.Exit(code=0)
+    from codetrials.remediation.proof import (
+        RemediationProofError,
+        build_remediation_proof,
+        remediation_proof_to_json,
+    )
+    from codetrials.remediation.store import latest_key
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if finding_id == "latest":
+        key = latest_key(repo_root, "verification") or latest_key(repo_root, "findings")
+        if key is None:
+            error_console.print("No findings to prove.")
+            raise typer.Exit(code=1)
+        finding_id = key.replace("-risk-delta", "")
+    try:
+        proof = build_remediation_proof(repo_root, finding_id)
+    except RemediationProofError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    from codetrials.remediation.store import save_record
+
+    save_record(repo_root, "proofs", finding_id, proof.to_dict())
+    text = remediation_proof_to_json(proof)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote remediation proof to {out}.")
+    else:
+        console.print(text)
+
+
+@remediate_proof_app.command("verify")
+def remediate_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a remediation proof's signature."""
+    from codetrials.remediation.proof import (
+        RemediationProofError,
+        load_remediation_proof,
+        verify_remediation_proof,
+    )
+
+    try:
+        proof = load_remediation_proof(path)
+    except (OSError, ValueError, RemediationProofError) as error:
+        error_console.print(f"[bold red]Invalid proof[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if verify_remediation_proof(proof):
+        console.print(f"[green]Remediation proof verified[/green] ({proof.decision}).")
+    else:
+        error_console.print("[bold red]Remediation proof FAILED verification[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@remediate_proof_app.command("explain")
+def remediate_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a remediation proof."""
+    from codetrials.remediation.proof import explain_remediation_proof, load_remediation_proof
+
+    console.print(explain_remediation_proof(load_remediation_proof(path)))
+
+
+@remediate_proof_app.command("bundle")
+def remediate_proof_bundle(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("remediation-proof-bundle.zip"),
+) -> None:
+    """Bundle the remediation proof and linked artifacts as a zip."""
+    from codetrials.remediation.proof import bundle_proof
+    from codetrials.remediation.store import latest_key
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if finding_id == "latest":
+        key = latest_key(repo_root, "verification") or latest_key(repo_root, "findings")
+        if key is None:
+            error_console.print("No findings to bundle.")
+            raise typer.Exit(code=1)
+        finding_id = key.replace("-risk-delta", "")
+    bundle_proof(repo_root, finding_id, out)
+    console.print(f"Wrote remediation proof bundle to {out}.")
