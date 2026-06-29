@@ -14331,3 +14331,107 @@ def remediate_reasons() -> None:
     for rc in REMEDIATION_REASON_CODES:
         table.add_row(rc.code, rc.severity, rc.default_decision)
     console.print(table)
+
+
+# --- Verified Remediation Factory: findings (v1.4) -------------------------
+
+
+@remediate_findings_app.command("list")
+def remediate_findings_list() -> None:
+    """List normalized findings (public-safe)."""
+    from codetrials.remediation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "findings")]
+    if not records:
+        console.print("No findings yet. Run `remediate import`.")
+        return
+    table = Table(title="Findings")
+    for column in ("ID", "Source", "Category", "Severity", "Confidence", "Summary"):
+        table.add_column(column)
+    for r in records:
+        table.add_row(
+            str(r.get("finding_id", "")), str(r.get("source", "")),
+            str(r.get("category", "")), str(r.get("severity", "")),
+            str(r.get("confidence", "")), str(r.get("public_safe_summary", ""))[:40],
+        )
+    console.print(table)
+
+
+@remediate_findings_app.command("show")
+def remediate_findings_show(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one finding (public-safe projection)."""
+    import json as _json
+
+    from codetrials.remediation import finding_from_dict
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "findings", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No such finding:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    finding = finding_from_dict(cast("dict[str, object]", record))
+    console.print(_json.dumps(finding.to_public_dict(), indent=2))
+
+
+@remediate_findings_app.command("validate")
+def remediate_findings_validate(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Validate a finding against the schema."""
+    from codetrials.remediation import FindingModelError, finding_from_dict
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot validate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "findings", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No such finding:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    try:
+        finding_from_dict(cast("dict[str, object]", record)).validate()
+    except FindingModelError as error:
+        error_console.print(f"[bold red]Invalid finding[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]Finding is valid[/green] ({finding_id}).")
+
+
+@remediate_findings_app.command("export")
+def remediate_findings_export(
+    fmt: Annotated[str, typer.Option("--format")] = "json",
+    out: Annotated[Path, typer.Option("--out")] = Path("findings.json"),
+) -> None:
+    """Export all findings (public-safe) as JSON."""
+    import json as _json
+
+    from codetrials.remediation import finding_from_dict
+    from codetrials.remediation.store import list_records
+
+    if fmt != "json":
+        error_console.print("Only --format json is supported.")
+        raise typer.Exit(code=2)
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    public = [
+        finding_from_dict(cast("dict[str, object]", r)).to_public_dict()
+        for r in list_records(repo_root, "findings")
+    ]
+    out.write_text(_json.dumps(public, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Exported {len(public)} findings to {out}.")

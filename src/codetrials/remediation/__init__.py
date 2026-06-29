@@ -8,6 +8,15 @@ Firewall, evidence/ACV/AI-SBOM, PR gate, and Intelligence Network — it does no
 scanners.
 """
 
+from codetrials.remediation.model import (
+    CATEGORIES,
+    SEVERITIES,
+    SOURCES,
+    Finding,
+    FindingModelError,
+    finding_from_dict,
+    new_finding_id,
+)
 from codetrials.remediation.reasons import (
     REMEDIATION_REASON_CODES,
     ReasonCode,
@@ -26,14 +35,21 @@ from codetrials.remediation.store import (
 )
 
 __all__ = [
+    "CATEGORIES",
     "REMEDIATION_REASON_CODES",
+    "SEVERITIES",
+    "SOURCES",
+    "Finding",
+    "FindingModelError",
     "ReasonCode",
+    "finding_from_dict",
     "init_layout",
     "is_initialized",
     "is_reason",
     "latest_key",
     "list_records",
     "load_record",
+    "new_finding_id",
     "reason",
     "remediation_dir",
     "save_record",
