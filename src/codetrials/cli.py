@@ -16182,3 +16182,29 @@ def remediation_attack_report(
     ]
     out.write_text(attack_report_html(results), encoding="utf-8")
     console.print(f"Wrote remediation attack report to {out}.")
+
+
+# --- Verified Remediation Factory: intelligence (v1.4) ---------------------
+
+
+@remediate_app.command("intelligence")
+def remediate_intelligence(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the aggregate-only remediation intelligence contribution."""
+    import json as _json
+
+    from codetrials.remediation.intelligence_link import remediation_contribution_buckets
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build contribution[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    buckets = remediation_contribution_buckets(repo_root)
+    text = _json.dumps(buckets, indent=2)
+    if out is not None:
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote remediation contribution to {out}.")
+    else:
+        console.print(text)
