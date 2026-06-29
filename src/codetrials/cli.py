@@ -398,6 +398,55 @@ remediation_demo_app = typer.Typer(help="Remediation demo repos and packs.")
 remediation_demo_repo_app = typer.Typer(help="Generate vulnerable demo repositories.")
 remediation_demo_app.add_typer(remediation_demo_repo_app, name="repo")
 v1_4_app = typer.Typer(help="v1.4 readiness (Verified Remediation Factory).")
+# --- AppSec Digital Twin & Exploit Validation Lab (v1.5) -------------------
+appsec_twin_app = typer.Typer(help="CodeTrials AppSec Digital Twin.")
+appsec_surface_app = typer.Typer(help="Discovered application surface.")
+appsec_routes_app = typer.Typer(help="Discovered API routes.")
+appsec_auth_app = typer.Typer(help="Auth/authorization model.")
+appsec_data_app = typer.Typer(help="Data/object ownership model.")
+appsec_seed_app = typer.Typer(help="Safe seed data.")
+appsec_personas_app = typer.Typer(help="Validation personas.")
+appsec_demo_repo_app = typer.Typer(help="Generate vulnerable demo repositories.")
+appsec_twin_app.add_typer(appsec_surface_app, name="surface")
+appsec_twin_app.add_typer(appsec_routes_app, name="routes")
+appsec_twin_app.add_typer(appsec_auth_app, name="auth")
+appsec_twin_app.add_typer(appsec_data_app, name="data")
+appsec_twin_app.add_typer(appsec_seed_app, name="seed")
+appsec_twin_app.add_typer(appsec_personas_app, name="personas")
+appsec_twin_app.add_typer(appsec_demo_repo_app, name="demo-repo")
+validation_app = typer.Typer(help="Autonomous Exploit Validation Lab.")
+validation_dsl_app = typer.Typer(help="Safe validation DSL.")
+validation_campaign_app = typer.Typer(help="Validation campaigns.")
+validation_runs_app = typer.Typer(help="Validation runs.")
+validation_exploit_graph_app = typer.Typer(help="Exploit path graphs.")
+validation_proof_app = typer.Typer(help="Validation proof package.")
+validation_regression_app = typer.Typer(help="Security regression packs.")
+validation_schedule_app = typer.Typer(help="Continuous validation scheduler.")
+validation_packs_app = typer.Typer(help="Validation attack packs.")
+validation_metrics_app = typer.Typer(help="Validation metrics.")
+validation_auth_app = typer.Typer(help="Broken-access-control / IDOR validation.")
+validation_injection_app = typer.Typer(help="Injection validation.")
+validation_file_app = typer.Typer(help="Path-traversal / file-access validation.")
+validation_ssrf_app = typer.Typer(help="SSRF / egress validation.")
+validation_depreach_app = typer.Typer(help="Dependency reachability validation.")
+validation_supply_app = typer.Typer(help="Supply-chain / CI validation.")
+validation_app.add_typer(validation_dsl_app, name="dsl")
+validation_app.add_typer(validation_campaign_app, name="campaign")
+validation_app.add_typer(validation_runs_app, name="runs")
+validation_app.add_typer(validation_exploit_graph_app, name="exploit-graph")
+validation_app.add_typer(validation_proof_app, name="proof")
+validation_app.add_typer(validation_regression_app, name="regression-pack")
+validation_app.add_typer(validation_schedule_app, name="schedule")
+validation_app.add_typer(validation_packs_app, name="packs")
+validation_app.add_typer(validation_metrics_app, name="metrics")
+validation_app.add_typer(validation_auth_app, name="auth")
+validation_app.add_typer(validation_injection_app, name="injection")
+validation_app.add_typer(validation_file_app, name="file-access")
+validation_app.add_typer(validation_ssrf_app, name="ssrf")
+validation_app.add_typer(validation_depreach_app, name="dependency-reachability")
+validation_app.add_typer(validation_supply_app, name="supply-chain")
+validation_benchmark_app = typer.Typer(help="Validation benchmark suite.")
+v1_5_app = typer.Typer(help="v1.5 readiness (AppSec Digital Twin).")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -441,6 +490,10 @@ app.add_typer(remediation_attack_app, name="remediation-attack")
 app.add_typer(remediation_benchmark_app, name="remediation-benchmark")
 app.add_typer(remediation_demo_app, name="remediation")
 app.add_typer(v1_4_app, name="v1.4")
+app.add_typer(appsec_twin_app, name="appsec-twin")
+app.add_typer(validation_app, name="validation")
+app.add_typer(validation_benchmark_app, name="validation-benchmark")
+app.add_typer(v1_5_app, name="v1.5")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -16368,3 +16421,89 @@ def v1_4_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- AppSec Digital Twin: storage (v1.5) -----------------------------------
+
+
+@appsec_twin_app.command("init")
+def appsec_twin_init(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create the local AppSec twin storage layout."""
+    from codetrials.appsec_twin.store import SUBDIRS, init_layout, repo_ref_hash, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot init[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    base = init_layout(repo_root)
+    save_latest(repo_root, "twin-manifest.json", {
+        "twin_manifest_version": "1.0", "twin_id": f"twin_{repo_ref_hash(repo.resolve())[:12]}",
+        "repo_ref_hash": repo_ref_hash(repo.resolve()), "backend": "local-sim",
+        "services": [], "limitations": ["surface not yet discovered"],
+    })
+    console.print(f"Initialized AppSec twin at {base}.")
+    console.print(f"[dim]Subdirectories: {', '.join(SUBDIRS)}[/dim]")
+    if out is not None:
+        console.print(f"[dim]Twin working directory: {base / 'latest'}[/dim]")
+
+
+@appsec_twin_app.command("status")
+def appsec_twin_status() -> None:
+    """Summarize the local AppSec twin state."""
+    from codetrials.appsec_twin.store import is_initialized, status_summary
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not is_initialized(repo_root):
+        console.print("AppSec twin not initialized. Run `appsec-twin init`.")
+        return
+    summary = status_summary(repo_root)
+    table = Table(title="AppSec twin status")
+    for column in ("Item", "Value"):
+        table.add_column(column)
+    for key, value in summary.items():
+        table.add_row(key, str(value))
+    console.print(table)
+
+
+@appsec_twin_app.command("clean")
+def appsec_twin_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Remove the local AppSec twin store (dry-run by default)."""
+    from codetrials.appsec_twin.store import clean
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clean[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    targets = clean(repo_root, confirm=not dry_run)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would remove {len(targets)} entries.")
+        console.print("Re-run with --confirm to delete.")
+    else:
+        console.print(f"Removed AppSec twin store ({len(targets)} entries).")
+
+
+@validation_app.command("reasons")
+def validation_reasons() -> None:
+    """List the AppSec validation reason-code registry."""
+    from codetrials.validation.reasons import VALIDATION_REASON_CODES
+
+    table = Table(title="Validation reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for rc in VALIDATION_REASON_CODES:
+        table.add_row(rc.code, rc.severity, rc.default_decision)
+    console.print(table)
