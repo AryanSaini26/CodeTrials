@@ -472,6 +472,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
         return FileResponse(candidate)
 
     _register_kernel_routes(app, root)
+    _register_remediation_routes(app, root)
     return app
 
 
@@ -744,3 +745,178 @@ def _safe_artifact_link(
         label=relative_path,
         url=f"/artifacts/{quote(managed_path, safe='/')}",
     )
+
+
+def _remediation_page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+        f"<body><h1>{title}</h1>{body}"
+        "<p><a href='/app/remediation'>&larr; Verified Remediation</a></p></body></html>"
+    )
+
+
+def _register_remediation_routes(app: FastAPI, root: Path) -> None:
+    """Verified Remediation Factory dashboard routes (public-safe inline HTML)."""
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _records(kind: str) -> list[dict[str, object]]:
+        from codetrials.remediation.store import list_records
+
+        return [r for r in list_records(root, kind) if isinstance(r, dict)]
+
+    @_both("/remediation")
+    def remediation_index() -> HTMLResponse:
+        findings = _records("findings")
+        rows = "".join(
+            f"<tr><td><a href='/app/remediation/findings/{f.get('finding_id')}'>"
+            f"{f.get('finding_id')}</a></td><td>{f.get('source')}</td>"
+            f"<td>{f.get('category')}</td><td>{f.get('severity')}</td></tr>"
+            for f in findings
+        )
+        body = (
+            "<p>Import findings, verify exploitability, safely patch, and prove the fix.</p>"
+            "<p><a href='/app/remediation/queue'>Queue</a> · "
+            "<a href='/app/remediation/attacks'>Attacks</a> · "
+            "<a href='/app/remediation/metrics'>Metrics</a> · "
+            "<a href='/app/remediation/readiness'>Readiness</a></p>"
+            "<table border='1' cellpadding='6'><tr><th>Finding</th><th>Source</th>"
+            f"<th>Category</th><th>Severity</th></tr>{rows}</table>"
+        )
+        return _remediation_page("Verified Remediation Factory", body)
+
+    @_both("/remediation/findings")
+    def remediation_findings() -> HTMLResponse:
+        return remediation_index()
+
+    @_both("/remediation/findings/{finding_id}")
+    def remediation_finding(finding_id: str) -> HTMLResponse:
+        from codetrials.remediation import finding_from_dict
+        from codetrials.remediation.store import load_record
+
+        record = load_record(root, "findings", finding_id)
+        if not isinstance(record, dict):
+            return _remediation_page("Finding not found", f"<p>No finding {finding_id}.</p>")
+        public = finding_from_dict(cast("dict[str, object]", record)).to_public_dict()
+        body = f"<pre>{_json.dumps(public, indent=2)}</pre>"
+        body += (
+            f"<p><a href='/app/remediation/verification/{finding_id}'>Verification</a> · "
+            f"<a href='/app/remediation/proofs/{finding_id}'>Proof</a></p>"
+        )
+        return _remediation_page(f"Finding {finding_id}", body)
+
+    def _report_page(title: str, kind: str, key: str) -> HTMLResponse:
+        from codetrials.remediation.store import load_record
+
+        record = load_record(root, kind, key)
+        return _remediation_page(title, f"<pre>{_json.dumps(record, indent=2)}</pre>")
+
+    @_both("/remediation/queue")
+    def remediation_queue() -> HTMLResponse:
+        from codetrials.remediation.dedupe import build_queue
+        from codetrials.remediation.model import finding_from_dict
+
+        findings = [finding_from_dict(r) for r in _records("findings")]
+        rows = "".join(
+            f"<tr><td>{e.finding_id}</td><td>{e.category}</td><td>{e.bucket}</td></tr>"
+            for e in build_queue(findings)
+        )
+        return _remediation_page(
+            "Remediation queue",
+            "<table border='1' cellpadding='6'><tr><th>Finding</th><th>Category</th>"
+            f"<th>Priority</th></tr>{rows}</table>",
+        )
+
+    @_both("/remediation/plans")
+    def remediation_plans() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{p.get('plan_id')}</td><td>{p.get('finding_id')}</td></tr>"
+            for p in _records("plans")
+        )
+        return _remediation_page(
+            "Plans", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/remediation/attempts")
+    def remediation_attempts() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{a.get('attempt_id')}</td><td>{a.get('status')}</td>"
+            f"<td>{a.get('decision')}</td></tr>"
+            for a in _records("attempts")
+        )
+        return _remediation_page(
+            "Attempts", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/remediation/attempts/{attempt_id}")
+    def remediation_attempt(attempt_id: str) -> HTMLResponse:
+        return _report_page(f"Attempt {attempt_id}", "attempts", attempt_id)
+
+    @_both("/remediation/verification/{finding_id}")
+    def remediation_verification(finding_id: str) -> HTMLResponse:
+        return _report_page(f"Verification {finding_id}", "verification", finding_id)
+
+    @_both("/remediation/proofs")
+    def remediation_proofs() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{p.get('proof_id')}</td><td>{p.get('decision')}</td></tr>"
+            for p in _records("proofs")
+        )
+        return _remediation_page(
+            "Proofs", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/remediation/proofs/{finding_id}")
+    def remediation_proof(finding_id: str) -> HTMLResponse:
+        from codetrials.remediation.proof import (
+            build_remediation_proof,
+            verify_remediation_proof,
+        )
+
+        try:
+            proof = build_remediation_proof(root, finding_id)
+        except Exception:
+            return _remediation_page("Proof", f"<p>No proof for {finding_id}.</p>")
+        payload = {"verified": verify_remediation_proof(proof), **proof.to_dict()}
+        return _remediation_page(
+            f"Proof {finding_id}", f"<pre>{_json.dumps(payload, indent=2)}</pre>")
+
+    @_both("/remediation/prs")
+    def remediation_prs() -> HTMLResponse:
+        return _remediation_page(
+            "PRs", "<p>Run <code>codetrials remediate pr create</code> to prepare PR artifacts."
+            " CodeTrials never auto-merges.</p>")
+
+    @_both("/remediation/metrics")
+    def remediation_metrics() -> HTMLResponse:
+        from codetrials.remediation.metrics import compute_metrics
+
+        return _remediation_page(
+            "Metrics", f"<pre>{_json.dumps(compute_metrics(root), indent=2)}</pre>")
+
+    @_both("/remediation/attacks")
+    def remediation_attacks() -> HTMLResponse:
+        from codetrials.remediation.attacks import list_attacks
+
+        rows = "".join(
+            f"<tr><td>{a.name}</td><td>{a.description}</td></tr>" for a in list_attacks()
+        )
+        return _remediation_page(
+            "Remediation attacks",
+            "<table border='1' cellpadding='6'><tr><th>Scenario</th><th>Description</th>"
+            f"</tr>{rows}</table>",
+        )
+
+    @_both("/remediation/readiness")
+    def remediation_readiness() -> HTMLResponse:
+        return _remediation_page(
+            "Remediation readiness",
+            "<p>Run <code>codetrials v1.4 readiness</code> for the full checklist.</p>")
