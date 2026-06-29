@@ -16244,3 +16244,49 @@ def remediate_metrics_report(
         raise typer.Exit(code=2) from error
     out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
     console.print(f"Wrote remediation metrics report to {out}.")
+
+
+# --- Verified Remediation Factory: benchmark (v1.4) ------------------------
+
+
+@remediation_benchmark_app.command("list")
+def remediation_benchmark_list() -> None:
+    """List remediation benchmark suites."""
+    from codetrials.remediation.benchmark import BENCHMARK_SUITES
+
+    for suite in BENCHMARK_SUITES:
+        console.print(f"  - {suite}")
+
+
+@remediation_benchmark_app.command("run")
+def remediation_benchmark_run(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a remediation benchmark suite."""
+    import json as _json
+
+    from codetrials.remediation.benchmark import BENCHMARK_SUITES, run_benchmark
+
+    if suite not in BENCHMARK_SUITES:
+        error_console.print(f"[bold red]Unknown suite:[/bold red] {suite}")
+        raise typer.Exit(code=1)
+    cases = run_benchmark(suite)
+    payload = [c.to_dict() for c in cases]
+    out_dir = out if out is not None else Path(".codetrials/remediation-benchmarks/latest")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    verified = sum(1 for c in cases if c.patch_verified)
+    console.print(f"[bold]{verified}/{len(cases)} cases verified[/bold] (local fixtures).")
+
+
+@remediation_benchmark_app.command("report")
+def remediation_benchmark_report(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path("remediation-benchmark.html"),
+) -> None:
+    """Render a remediation benchmark report."""
+    from codetrials.remediation.benchmark import benchmark_report_html, run_benchmark
+
+    out.write_text(benchmark_report_html(suite, run_benchmark(suite)), encoding="utf-8")
+    console.print(f"Wrote remediation benchmark report to {out}.")
