@@ -14922,3 +14922,76 @@ def remediate_patterns_validate() -> None:
             error_console.print(f"[red]- {problem}[/red]")
         raise typer.Exit(code=1)
     console.print("[green]Repair-pattern registry is valid.[/green]")
+
+
+# --- Verified Remediation Factory: planner (v1.4) --------------------------
+
+
+@remediate_plan_app.callback(invoke_without_command=True)
+def remediate_plan_callback(
+    ctx: typer.Context,
+    finding_id: Annotated[str | None, typer.Argument()] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compile a constrained remediation plan for a finding."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if finding_id is None:
+        console.print("Usage: remediate plan FINDING_ID [--out plan.json]")
+        raise typer.Exit(code=0)
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.planner import compile_plan
+    from codetrials.remediation.store import save_record
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    plan = compile_plan(finding)
+    save_record(repo_root, "plans", finding_id, plan.to_dict())
+    console.print(f"Compiled remediation plan {plan.plan_id} (pattern: {plan.pattern_id}).")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote plan to {out}.")
+
+
+@remediate_plan_app.command("explain")
+def remediate_plan_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a remediation plan file."""
+    import json as _json
+
+    from codetrials.remediation.planner import explain_plan, plan_from_dict
+
+    raw = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    console.print(explain_plan(plan_from_dict(raw)))
+
+
+@remediate_plan_app.command("validate")
+def remediate_plan_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a remediation plan file."""
+    import json as _json
+
+    from codetrials.remediation.planner import PlanError, plan_from_dict, validate_plan
+
+    try:
+        raw = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+        plan = plan_from_dict(raw)
+    except (PlanError, ValueError) as error:
+        error_console.print(f"[bold red]Invalid plan[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    problems = validate_plan(plan)
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Plan is valid.[/green]")
