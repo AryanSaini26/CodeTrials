@@ -16290,3 +16290,22 @@ def remediation_benchmark_report(
 
     out.write_text(benchmark_report_html(suite, run_benchmark(suite)), encoding="utf-8")
     console.print(f"Wrote remediation benchmark report to {out}.")
+
+
+# --- Verified Remediation Factory: demo repos (v1.4) -----------------------
+
+
+@remediation_demo_repo_app.command("create")
+def remediation_demo_repo_create(
+    template: Annotated[str, typer.Option("--template")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a vulnerable demo repository."""
+    from codetrials.remediation.demo_repo import TEMPLATES, create_demo_repo
+
+    if template not in TEMPLATES:
+        error_console.print(f"[bold red]Unknown template:[/bold red] {template}")
+        console.print(f"Available: {', '.join(TEMPLATES)}")
+        raise typer.Exit(code=1)
+    path = create_demo_repo(template, out)
+    console.print(f"Generated demo repo '{template}' at {path}.")
