@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "check_id": "javascript.express.security.audit.xss.direct-response-write",
+      "path": "src/handlers/user.ts",
+      "start": {"line": 31},
+      "extra": {
+        "severity": "ERROR",
+        "message": "Detected reflected user input written to the response.",
+        "metadata": {"cwe": ["CWE-79: Improper Neutralization of Input"]}
+      }
+    }
+  ]
+}

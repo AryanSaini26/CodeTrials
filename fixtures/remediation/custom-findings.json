@@ -1,0 +1,7 @@
+{
+  "findings": [
+    {"id": "custom-1", "category": "path_traversal", "severity": "high",
+     "confidence": "medium", "path": "app/files.py", "line": 88,
+     "summary": "path traversal in file download", "cwe": "CWE-22"}
+  ]
+}

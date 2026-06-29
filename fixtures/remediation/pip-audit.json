@@ -1,0 +1,7 @@
+{
+  "dependencies": [
+    {"name": "jinja2", "version": "2.11.2",
+     "vulns": [{"id": "PYSEC-2021-66", "fix_versions": ["2.11.3"],
+                "description": "ReDoS in jinja2"}]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "vulnerabilities": {
+    "lodash": {
+      "name": "lodash",
+      "severity": "critical",
+      "range": "<4.17.21",
+      "fixAvailable": {"name": "lodash", "version": "4.17.21"},
+      "via": [{"url": "https://github.com/advisories/GHSA-x", "title": "Prototype pollution"}]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "alerts": [
+    {"number": 7,
+     "dependency": {"package": {"name": "axios", "ecosystem": "npm"}},
+     "security_advisory": {"severity": "high", "cve_id": "CVE-2023-45857"}}
+  ]
+}

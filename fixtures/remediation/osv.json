@@ -1,0 +1,8 @@
+{
+  "results": [
+    {"packages": [
+      {"package": {"name": "requests", "ecosystem": "PyPI"},
+       "vulnerabilities": [{"id": "GHSA-9999", "summary": "example advisory"}]}
+    ]}
+  ]
+}

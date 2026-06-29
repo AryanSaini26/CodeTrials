@@ -14435,3 +14435,42 @@ def remediate_findings_export(
     ]
     out.write_text(_json.dumps(public, indent=2) + "\n", encoding="utf-8")
     console.print(f"Exported {len(public)} findings to {out}.")
+
+
+# --- Verified Remediation Factory: import (v1.4) ---------------------------
+
+
+@remediate_app.command("import")
+def remediate_import(
+    path: Annotated[Path, typer.Argument()],
+    from_format: Annotated[str, typer.Option("--from", help="sarif|semgrep|npm-audit|...")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Import findings from a scanner output."""
+    import json as _json
+
+    from codetrials.remediation.importers import ImportError_, import_findings
+    from codetrials.remediation.store import init_layout, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot import[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    try:
+        findings = import_findings(from_format, path)
+    except ImportError_ as error:
+        error_console.print(f"[bold red]Import failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    init_layout(repo_root)
+    for finding in findings:
+        finding.validate()
+        save_record(repo_root, "findings", finding.finding_id, finding.to_dict())
+    console.print(f"Imported {len(findings)} finding(s) from {from_format}.")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            _json.dumps([f.to_public_dict() for f in findings], indent=2) + "\n",
+            encoding="utf-8",
+        )
+        console.print(f"Wrote import report to {out}.")
