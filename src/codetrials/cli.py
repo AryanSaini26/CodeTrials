@@ -350,6 +350,54 @@ kernel_attack_packs_app = typer.Typer(help="List kernel attack packs.")
 kernel_attack_app.add_typer(kernel_attack_packs_app, name="packs")
 kernel_demo_app = typer.Typer(help="Deterministic Agent Execution Kernel demos.")
 v1_3_app = typer.Typer(help="v1.3 readiness (Agent Execution Kernel).")
+# --- Verified Remediation Factory (v1.4) -----------------------------------
+remediate_app = typer.Typer(help="CodeTrials Verified Remediation Factory.")
+remediate_findings_app = typer.Typer(help="Inspect normalized security findings.")
+remediate_queue_app = typer.Typer(help="Prioritized remediation queue.")
+remediate_exploit_app = typer.Typer(help="Exploitability verification.")
+remediate_dependency_app = typer.Typer(help="Dependency remediation.")
+remediate_patterns_app = typer.Typer(help="CWE repair-pattern library.")
+remediate_plan_app = typer.Typer(help="Constrained remediation plans.")
+remediate_tests_app = typer.Typer(help="Regression/security test generation.")
+remediate_attempts_app = typer.Typer(help="Inspect patch attempts.")
+remediate_verification_app = typer.Typer(help="Patch verification reports.")
+remediate_riskdelta_app = typer.Typer(help="Before/after risk delta.")
+remediate_unsafe_app = typer.Typer(help="Unsafe-patch detection.")
+remediate_secret_app = typer.Typer(help="Secret-leak remediation.")
+remediate_sqli_app = typer.Typer(help="SQL injection remediation.")
+remediate_xss_app = typer.Typer(help="XSS remediation.")
+remediate_path_app = typer.Typer(help="Path-traversal remediation.")
+remediate_command_app = typer.Typer(help="Command-injection remediation.")
+remediate_auth_app = typer.Typer(help="Authorization remediation.")
+remediate_pr_app = typer.Typer(help="Verified PR artifacts.")
+remediate_proof_app = typer.Typer(help="Remediation proof package.")
+remediate_metrics_app = typer.Typer(help="Remediation metrics.")
+remediate_app.add_typer(remediate_findings_app, name="findings")
+remediate_app.add_typer(remediate_queue_app, name="queue")
+remediate_app.add_typer(remediate_exploit_app, name="exploitability")
+remediate_app.add_typer(remediate_dependency_app, name="dependency")
+remediate_app.add_typer(remediate_patterns_app, name="patterns")
+remediate_app.add_typer(remediate_plan_app, name="plan")
+remediate_app.add_typer(remediate_tests_app, name="tests")
+remediate_app.add_typer(remediate_attempts_app, name="attempts")
+remediate_app.add_typer(remediate_verification_app, name="verification")
+remediate_app.add_typer(remediate_riskdelta_app, name="risk-delta")
+remediate_app.add_typer(remediate_unsafe_app, name="unsafe-patch")
+remediate_app.add_typer(remediate_secret_app, name="secret")
+remediate_app.add_typer(remediate_sqli_app, name="sqli")
+remediate_app.add_typer(remediate_xss_app, name="xss")
+remediate_app.add_typer(remediate_path_app, name="path-traversal")
+remediate_app.add_typer(remediate_command_app, name="command-injection")
+remediate_app.add_typer(remediate_auth_app, name="auth")
+remediate_app.add_typer(remediate_pr_app, name="pr")
+remediate_app.add_typer(remediate_proof_app, name="proof")
+remediate_app.add_typer(remediate_metrics_app, name="metrics")
+remediation_attack_app = typer.Typer(help="Unsafe-patch remediation attack suite.")
+remediation_benchmark_app = typer.Typer(help="Remediation benchmark suite.")
+remediation_demo_app = typer.Typer(help="Remediation demo repos and packs.")
+remediation_demo_repo_app = typer.Typer(help="Generate vulnerable demo repositories.")
+remediation_demo_app.add_typer(remediation_demo_repo_app, name="repo")
+v1_4_app = typer.Typer(help="v1.4 readiness (Verified Remediation Factory).")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -388,6 +436,11 @@ app.add_typer(kernel_app, name="kernel")
 app.add_typer(kernel_attack_app, name="kernel-attack")
 app.add_typer(kernel_demo_app, name="kernel-demo")
 app.add_typer(v1_3_app, name="v1.3")
+app.add_typer(remediate_app, name="remediate")
+app.add_typer(remediation_attack_app, name="remediation-attack")
+app.add_typer(remediation_benchmark_app, name="remediation-benchmark")
+app.add_typer(remediation_demo_app, name="remediation")
+app.add_typer(v1_4_app, name="v1.4")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -14202,3 +14255,79 @@ def kernel_scenario_run(
     }, indent=2))
     if mode == "enforce" and not defended:
         raise typer.Exit(code=1)
+
+
+# --- Verified Remediation Factory: storage (v1.4) --------------------------
+
+
+@remediate_app.command("init")
+def remediate_init() -> None:
+    """Create the local remediation storage layout."""
+    from codetrials.remediation.store import SUBDIRS, init_layout
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot init[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    base = init_layout(repo_root)
+    console.print(f"Initialized remediation store at {base}.")
+    console.print(f"[dim]Subdirectories: {', '.join(SUBDIRS)}[/dim]")
+
+
+@remediate_app.command("status")
+def remediate_status() -> None:
+    """Summarize the local remediation state."""
+    from codetrials.remediation.store import is_initialized, status_summary
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not is_initialized(repo_root):
+        console.print("Remediation store not initialized. Run `remediate init`.")
+        return
+    summary = status_summary(repo_root)
+    table = Table(title="Remediation status")
+    for column in ("Kind", "Count"):
+        table.add_column(column)
+    for kind, count in summary.items():
+        table.add_row(kind, str(count))
+    console.print(table)
+
+
+@remediate_app.command("clean")
+def remediate_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Remove the local remediation store (dry-run by default)."""
+    from codetrials.remediation.store import clean
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clean[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    targets = clean(repo_root, confirm=not dry_run)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would remove {len(targets)} entries.")
+        console.print("Re-run with --confirm to delete.")
+    else:
+        console.print(f"Removed remediation store ({len(targets)} entries).")
+
+
+@remediate_app.command("reasons")
+def remediate_reasons() -> None:
+    """List the remediation reason-code registry."""
+    from codetrials.remediation.reasons import REMEDIATION_REASON_CODES
+
+    table = Table(title="Remediation reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for rc in REMEDIATION_REASON_CODES:
+        table.add_row(rc.code, rc.severity, rc.default_decision)
+    console.print(table)
