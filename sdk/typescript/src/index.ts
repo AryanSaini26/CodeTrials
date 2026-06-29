@@ -88,3 +88,6 @@ export * from "./context.js";
 
 // CodeTrials Agent Execution Kernel SDK exports.
 export * from "./kernel.js";
+
+// CodeTrials Verified Remediation SDK exports.
+export * from "./remediation.js";
