@@ -14582,3 +14582,98 @@ def remediate_queue_explain(
     finding = finding_from_dict(cast("dict[str, object]", record))
     assert isinstance(finding, Finding)
     console.print(explain_queue_entry(finding))
+
+
+# --- Verified Remediation Factory: exploitability (v1.4) -------------------
+
+
+def _load_finding_or_exit(repo_root: Path, finding_id: str):  # type: ignore[no-untyped-def]
+    from codetrials.remediation import finding_from_dict
+    from codetrials.remediation.store import load_record
+
+    record = load_record(repo_root, "findings", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No such finding:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    return finding_from_dict(cast("dict[str, object]", record))
+
+
+@remediate_app.command("verify")
+def remediate_verify(
+    finding_id: Annotated[str, typer.Argument()],
+    generate_regression_test: Annotated[
+        bool, typer.Option("--generate-regression-test")
+    ] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify exploitability or impact of a finding (safe local checks)."""
+    import json as _json
+
+    from codetrials.remediation.exploitability import verify_finding
+    from codetrials.remediation.store import save_finding_artifact, save_record
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    proof = verify_finding(finding, generate_regression_test=generate_regression_test)
+    save_record(repo_root, "exploitability", finding_id, proof.to_dict())
+    save_finding_artifact(repo_root, finding_id, "exploitability-proof.json", proof.to_dict())
+    color = {"verified_exploitable": "red", "false_positive_candidate": "yellow"}.get(
+        proof.verification_status, "cyan"
+    )
+    console.print(f"Status: [{color}]{proof.verification_status}[/{color}] "
+                  f"(method: {proof.method})")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(proof.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote exploitability proof to {out}.")
+
+
+@remediate_exploit_app.command("show")
+def remediate_exploitability_show(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show the exploitability proof for a finding."""
+    import json as _json
+
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "exploitability", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No proof for:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))
+
+
+@remediate_exploit_app.command("report")
+def remediate_exploitability_report(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("exploitability-report.html"),
+) -> None:
+    """Render an exploitability report as HTML."""
+    from codetrials.remediation.exploitability import (
+        exploitability_report_html,
+        proof_from_dict,
+    )
+    from codetrials.remediation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "exploitability", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No proof for:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    proof = proof_from_dict(cast("dict[str, object]", record))
+    out.write_text(exploitability_report_html(proof), encoding="utf-8")
+    console.print(f"Wrote exploitability report to {out}.")
