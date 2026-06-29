@@ -16933,3 +16933,41 @@ def appsec_personas_show(
         error_console.print(f"[bold red]No such persona:[/bold red] {name}")
         raise typer.Exit(code=1)
     console.print(_json.dumps(persona.to_public_dict(), indent=2))
+
+
+# --- Validation: DSL (v1.5) ------------------------------------------------
+
+
+@validation_dsl_app.command("validate")
+def validation_dsl_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a validation scenario file."""
+    from codetrials.validation.dsl import DSLError, load_scenario, validate_scenario
+
+    try:
+        scenario = load_scenario(path)
+    except (DSLError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Invalid scenario[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    problems = validate_scenario(scenario)
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Scenario is valid[/green] ({scenario.id}).")
+
+
+@validation_dsl_app.command("explain")
+def validation_dsl_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a validation scenario."""
+    from codetrials.validation.dsl import DSLError, explain_scenario, load_scenario
+
+    try:
+        scenario = load_scenario(path)
+    except (DSLError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Invalid scenario[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(explain_scenario(scenario))

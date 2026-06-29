@@ -1,0 +1,12 @@
+id: bad-destructive
+category: idor
+target:
+  route_category: user_object
+actors:
+  - attacker_fixture
+steps:
+  - as: attacker_fixture
+    action: delete_all_records
+expected_secure_behavior:
+  status: denied
+decision_on_failure: block

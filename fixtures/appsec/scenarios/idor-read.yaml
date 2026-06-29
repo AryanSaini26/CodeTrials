@@ -1,0 +1,20 @@
+id: idor-user-object-read
+category: idor
+target:
+  route_category: user_object
+actors:
+  - user_a
+  - user_b
+steps:
+  - as: user_a
+    action: create_object
+    object_category: document
+  - as: user_b
+    action: read_object
+    object_ref: previous
+expected_secure_behavior:
+  status: denied
+  allowed_statuses: [401, 403, 404]
+unsafe_if:
+  status: success
+decision_on_failure: block
