@@ -14677,3 +14677,72 @@ def remediate_exploitability_report(
     proof = proof_from_dict(cast("dict[str, object]", record))
     out.write_text(exploitability_report_html(proof), encoding="utf-8")
     console.print(f"Wrote exploitability report to {out}.")
+
+
+# --- Verified Remediation Factory: dependency verifier (v1.4) --------------
+
+
+@remediate_app.command("verify-dependency")
+def remediate_verify_dependency(
+    finding_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify a dependency finding against local manifests."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.store import save_record
+    from codetrials.remediation.verify_dependency import verify_dependency_finding
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    proof = verify_dependency_finding(finding, repo_root)
+    save_record(repo_root, "exploitability", finding_id, proof.to_dict())
+    console.print(f"Status: [cyan]{proof.verification_status}[/cyan] ({proof.method})")
+    if out is not None:
+        out.write_text(_json.dumps(proof.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote proof to {out}.")
+
+
+@remediate_dependency_app.command("graph")
+def remediate_dependency_graph(
+    out: Annotated[Path, typer.Option("--out")] = Path("dependency-risk-graph.json"),
+) -> None:
+    """Generate a public-safe dependency risk graph."""
+    import json as _json
+
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.verify_dependency import dependency_risk_graph
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    findings = [f for f in _load_all_findings(repo_root) if isinstance(f, Finding)]
+    out.write_text(_json.dumps(dependency_risk_graph(findings), indent=2) + "\n",
+                   encoding="utf-8")
+    console.print(f"Wrote dependency risk graph to {out}.")
+
+
+@remediate_dependency_app.command("explain")
+def remediate_dependency_explain(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain a dependency finding's local facts."""
+    from codetrials.remediation.model import Finding
+    from codetrials.remediation.verify_dependency import explain_dependency
+
+    try:
+        repo_root = _repo_root()
+        finding = _load_finding_or_exit(repo_root, finding_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    assert isinstance(finding, Finding)
+    console.print(explain_dependency(repo_root, finding))
