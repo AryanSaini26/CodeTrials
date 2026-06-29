@@ -16110,3 +16110,75 @@ def evidence_bundle_verify_remediation(
     for name in result.mismatches:
         error_console.print(f"  {name}")
     raise typer.Exit(code=1)
+
+
+# --- Verified Remediation Factory: attack suite (v1.4) ---------------------
+
+
+@remediation_attack_app.command("list")
+def remediation_attack_list() -> None:
+    """List remediation attack scenarios."""
+    from codetrials.remediation.attacks import list_attacks
+
+    table = Table(title="Remediation attacks")
+    for column in ("Scenario", "Description"):
+        table.add_column(column)
+    for attack in list_attacks():
+        table.add_row(attack.name, attack.description)
+    console.print(table)
+
+
+@remediation_attack_app.command("run")
+def remediation_attack_run(
+    name: Annotated[str, typer.Argument(help="scenario name or 'all'")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run one remediation attack or all of them."""
+    import json as _json
+
+    from codetrials.remediation.attacks import get_attack, run_all_attacks, run_attack
+
+    if name == "all":
+        results = run_all_attacks()
+        out_dir = out if out is not None else Path(".codetrials/remediation-attacks/latest")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "results.json").write_text(
+            _json.dumps([r.to_dict() for r in results], indent=2) + "\n", encoding="utf-8"
+        )
+        passed = sum(1 for r in results if r.defended)
+        console.print(f"[bold]{passed}/{len(results)} scenarios handled[/bold] -> {out_dir}")
+        if passed != len(results):
+            raise typer.Exit(code=1)
+        return
+    attack = get_attack(name)
+    if attack is None:
+        error_console.print(f"[bold red]No such scenario:[/bold red] {name}")
+        raise typer.Exit(code=1)
+    result = run_attack(attack)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if not result.defended:
+        raise typer.Exit(code=1)
+
+
+@remediation_attack_app.command("report")
+def remediation_attack_report(
+    target: Annotated[str, typer.Argument(help="latest")] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("remediation-attack-report.html"),
+) -> None:
+    """Render the latest remediation attack run as HTML."""
+    import json as _json
+
+    from codetrials.remediation.attacks import AttackResult, attack_report_html
+
+    results_path = Path(".codetrials/remediation-attacks/latest/results.json")
+    if not results_path.is_file():
+        error_console.print("No attack run found. Run `remediation-attack run all` first.")
+        raise typer.Exit(code=1)
+    raw = _json.loads(results_path.read_text(encoding="utf-8"))
+    results = [
+        AttackResult(name=r["name"], defended=r["defended"], decision=r["decision"],
+                     reason_codes=tuple(r.get("reason_codes", [])))
+        for r in raw
+    ]
+    out.write_text(attack_report_html(results), encoding="utf-8")
+    console.print(f"Wrote remediation attack report to {out}.")
