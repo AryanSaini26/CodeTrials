@@ -16971,3 +16971,129 @@ def validation_dsl_explain(
         error_console.print(f"[bold red]Invalid scenario[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(explain_scenario(scenario))
+
+
+# --- Validation: campaigns (v1.5) ------------------------------------------
+
+
+def _twin_id(repo_root: Path) -> str:
+    from codetrials.appsec_twin.store import load_latest, repo_ref_hash
+
+    manifest = load_latest(repo_root, "twin-manifest.json")
+    if isinstance(manifest, dict):
+        return str(cast("dict[str, object]", manifest).get("twin_id", ""))
+    return f"twin_{repo_ref_hash(repo_root)[:12]}"
+
+
+@validation_campaign_app.command("generate")
+def validation_campaign_generate(
+    from_findings: Annotated[bool, typer.Option("--from-findings")] = False,
+    category: Annotated[str | None, typer.Option("--category")] = None,
+    twin: Annotated[str, typer.Option("--twin")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a validation campaign from findings or by category."""
+    import json as _json
+
+    from codetrials.validation.campaign import (
+        _load_findings,
+        generate_by_category,
+        generate_from_findings,
+    )
+    from codetrials.validation.store import init_layout, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot generate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    twin_id = _twin_id(repo_root)
+    if category is not None:
+        campaign = generate_by_category(twin_id, category)
+    elif from_findings:
+        campaign = generate_from_findings(twin_id, _load_findings(repo_root))
+    else:
+        error_console.print("Provide --from-findings or --category.")
+        raise typer.Exit(code=2)
+    init_layout(repo_root)
+    save_record(repo_root, "campaigns", campaign.campaign_id, campaign.to_dict())
+    console.print(
+        f"Generated campaign {campaign.campaign_id}: "
+        f"{len(campaign.scenario_ids)} scenario(s), risk {campaign.risk}."
+    )
+    if out is not None:
+        out_dir = out if out.suffix == "" else out.parent
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out / "campaign.json" if out.suffix == "" else out
+        target.write_text(_json.dumps(campaign.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote campaign to {target}.")
+
+
+@validation_campaign_app.command("list")
+def validation_campaign_list() -> None:
+    """List validation campaigns."""
+    from codetrials.validation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "campaigns")]
+    if not records:
+        console.print("No campaigns yet. Run `validation campaign generate`.")
+        return
+    table = Table(title="Validation campaigns")
+    for column in ("Campaign", "Source", "Scenarios", "Risk"):
+        table.add_column(column)
+    for r in records:
+        table.add_row(str(r.get("campaign_id", "")), str(r.get("source", "")),
+                      str(len(cast("list[object]", r.get("scenario_ids", [])))),
+                      str(r.get("risk", "")))
+    console.print(table)
+
+
+@validation_campaign_app.command("show")
+def validation_campaign_show(
+    campaign_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show a validation campaign."""
+    import json as _json
+
+    from codetrials.validation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "campaigns", campaign_id)
+    if record is None:
+        error_console.print(f"[bold red]No such campaign:[/bold red] {campaign_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(record, indent=2))
+
+
+@validation_campaign_app.command("validate")
+def validation_campaign_validate(
+    campaign_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Validate a validation campaign."""
+    from codetrials.validation.campaign import campaign_from_dict, validate_campaign
+    from codetrials.validation.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot validate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "campaigns", campaign_id)
+    if record is None:
+        error_console.print(f"[bold red]No such campaign:[/bold red] {campaign_id}")
+        raise typer.Exit(code=1)
+    problems = validate_campaign(campaign_from_dict(cast("dict[str, object]", record)))
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Campaign is valid.[/green]")
