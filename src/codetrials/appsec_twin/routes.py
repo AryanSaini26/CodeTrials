@@ -89,6 +89,8 @@ def discover_routes(repo_root: Path) -> list[RouteModel]:
         elif path.name.lower() in ("openapi.yaml", "openapi.yml", "openapi.json",
                                    "swagger.json"):
             _discover_openapi(text, routes)
+        elif suffix in (".graphql", ".gql"):
+            _discover_graphql(text, routes)
     return list(routes.values())
 
 
@@ -126,4 +128,19 @@ def _discover_openapi(text: str, routes: dict[str, RouteModel]) -> None:
         for method in re.findall(r"(?mi)^\s{4}(get|post|put|patch|delete):", block):
             route = _make_route(method, endpoint, "openapi",
                                 auth="yes" if secured else "unknown")
+            routes[route.route_id] = route
+
+
+_GRAPHQL_BLOCK = re.compile(r"(?ms)type\s+(Query|Mutation)\s*\{(.*?)\}")
+_GRAPHQL_FIELD = re.compile(r"(?m)^\s*([A-Za-z_]\w*)\s*(?:\([^)]*\))?\s*:")
+
+
+def _discover_graphql(text: str, routes: dict[str, RouteModel]) -> None:
+    for block_match in _GRAPHQL_BLOCK.finditer(text):
+        op_type, body = block_match.group(1), block_match.group(2)
+        # Queries map to GET-like reads; mutations map to POST-like writes.
+        method = "GET" if op_type == "Query" else "POST"
+        for field_match in _GRAPHQL_FIELD.finditer(body):
+            operation = f"graphql:{op_type}.{field_match.group(1)}"
+            route = _make_route(method, operation, "graphql", auth="unknown")
             routes[route.route_id] = route

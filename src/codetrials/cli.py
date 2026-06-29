@@ -16587,3 +16587,80 @@ def appsec_surface_export(
     surface = surface_from_dict(cast("dict[str, object]", record))
     out.write_text(_json.dumps(surface.to_public_dict(), indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote surface to {out}.")
+
+
+# --- AppSec Digital Twin: route discovery (v1.5) ---------------------------
+
+
+@appsec_routes_app.command("discover")
+def appsec_routes_discover(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+) -> None:
+    """Discover API routes and store the route model."""
+    from codetrials.appsec_twin.routes import discover_routes
+    from codetrials.appsec_twin.store import init_layout, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot discover[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    routes = discover_routes(repo.resolve())
+    init_layout(repo_root)
+    save_latest(repo_root, "route-model.json", {"routes": [r.to_dict() for r in routes]})
+    console.print(f"Discovered {len(routes)} route(s).")
+
+
+def _load_routes(repo_root: Path):  # type: ignore[no-untyped-def]
+    from codetrials.appsec_twin.model import route_from_dict
+    from codetrials.appsec_twin.store import load_latest
+
+    record = load_latest(repo_root, "route-model.json")
+    if not isinstance(record, dict):
+        record = load_latest(repo_root, "surface.json")
+    if not isinstance(record, dict):
+        return []
+    raw = cast("dict[str, object]", record).get("routes", [])
+    return [route_from_dict(cast("dict[str, object]", r)) for r in cast("list[object]", raw)]
+
+
+@appsec_routes_app.command("list")
+def appsec_routes_list() -> None:
+    """List discovered routes (public-safe)."""
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    routes = _load_routes(repo_root)
+    if not routes:
+        console.print("No routes yet. Run `appsec-twin routes discover`.")
+        return
+    table = Table(title="Routes")
+    for column in ("Route", "Method", "Category", "Framework", "Auth", "Sensitive"):
+        table.add_column(column)
+    for route in routes:
+        table.add_row(route.route_id, route.method, route.endpoint_category,
+                      route.framework, route.auth_required,
+                      "yes" if route.sensitive else "no")
+    console.print(table)
+
+
+@appsec_routes_app.command("show")
+def appsec_routes_show(
+    route_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one route (public-safe)."""
+    import json as _json
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for route in _load_routes(repo_root):
+        if route.route_id == route_id:
+            console.print(_json.dumps(route.to_dict(), indent=2))
+            return
+    error_console.print(f"[bold red]No such route:[/bold red] {route_id}")
+    raise typer.Exit(code=1)

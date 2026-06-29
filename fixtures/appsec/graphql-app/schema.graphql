@@ -1,0 +1,12 @@
+type Query {
+  me: User
+  account(id: ID!): Account
+}
+
+type Mutation {
+  updateAccount(id: ID!, name: String!): Account
+  deleteUser(id: ID!): Boolean
+}
+
+type User { id: ID! }
+type Account { id: ID! owner: User }
