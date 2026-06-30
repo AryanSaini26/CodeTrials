@@ -17263,3 +17263,32 @@ def validation_injection_report(
     except GitError as error:
         error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+
+
+# --- Validation: file access (v1.5) ----------------------------------------
+
+
+@validation_file_app.command("run")
+def validation_file_run(
+    twin: Annotated[str, typer.Option("--twin")] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+) -> None:
+    """Run path-traversal / file-access validation."""
+    try:
+        _validation_category_run("path_traversal", mode)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@validation_file_app.command("report")
+def validation_file_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("file-access-validation.html"),
+) -> None:
+    """Render the file-access validation report."""
+    try:
+        _validation_category_report("path_traversal", out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
