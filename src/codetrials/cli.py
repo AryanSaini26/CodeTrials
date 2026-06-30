@@ -19905,3 +19905,38 @@ def release_benchmark_report(
     out.write_text(
         release_benchmark_report_html(suite, run_release_benchmark(suite)), encoding="utf-8")
     console.print(f"Wrote release benchmark report to {out}.")
+
+
+# --- AI Release Assurance Control Plane: demo repos and fixtures (v1.6) -----
+
+
+@ra_demo_repo_app.command("create")
+def release_assurance_demo_repo_create(
+    template: Annotated[str, typer.Option("--template")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a synthetic demo service repository."""
+    from codetrials.release_assurance.demo_repo import TEMPLATES, create_demo_repo
+
+    if template not in TEMPLATES:
+        error_console.print(f"[bold red]Unknown template:[/bold red] {template}")
+        console.print(f"Available: {', '.join(TEMPLATES)}")
+        raise typer.Exit(code=1)
+    path = create_demo_repo(template, out)
+    console.print(f"Generated demo repo '{template}' at {path}.")
+
+
+@release_assurance_app.command("demo-fixture")
+def release_assurance_demo_fixture(
+    scenario: Annotated[str, typer.Option("--scenario")],
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/demo-fixtures"),
+) -> None:
+    """Generate a deterministic release fixture for a demo scenario."""
+    from codetrials.release_assurance.demo_repo import SCENARIOS, create_demo_fixture
+
+    if scenario not in SCENARIOS:
+        error_console.print(f"[bold red]Unknown scenario:[/bold red] {scenario}")
+        console.print(f"Available: {', '.join(SCENARIOS)}")
+        raise typer.Exit(code=1)
+    path = create_demo_fixture(scenario, out)
+    console.print(f"Generated demo fixture '{scenario}' at {path}.")
