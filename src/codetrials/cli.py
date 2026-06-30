@@ -19693,3 +19693,52 @@ def release_assurance_failure_report(
         raise typer.Exit(code=2) from error
     out.write_text(failure_report_html(_ra_failure(repo_root)), encoding="utf-8")
     console.print(f"Wrote release failure report to {out}.")
+
+
+# --- AI Release Assurance Control Plane: intelligence integration (v1.6) ----
+
+
+@release_assurance_app.command("intelligence")
+def release_assurance_intelligence(
+    advisories: Annotated[bool, typer.Option("--advisories")] = False,
+) -> None:
+    """Show aggregate-only release contribution buckets (and optional advisories)."""
+    import json as _json
+
+    from codetrials.release_assurance.intelligence_link import (
+        build_release_advisories,
+        contribution_is_aggregate_only,
+        release_contribution_buckets,
+    )
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot aggregate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    buckets = release_contribution_buckets(repo_root)
+    if not contribution_is_aggregate_only(buckets):
+        error_console.print("[bold red]Contribution is not aggregate-only; refusing.[/bold red]")
+        raise typer.Exit(code=1)
+    payload: dict[str, object] = {"contribution_buckets": buckets}
+    if advisories:
+        payload["advisories"] = build_release_advisories(buckets)
+    console.print(_json.dumps(payload, indent=2))
+
+
+@release_assurance_app.command("policy-pack")
+def release_assurance_policy_pack(
+    name: Annotated[str, typer.Option("--name")] = "ai-release-monitoring",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Emit an aggregate-derived release policy pack."""
+    import json as _json
+
+    from codetrials.release_assurance.intelligence_link import release_policy_pack
+
+    pack = release_policy_pack(name)
+    if out is not None:
+        out.write_text(_json.dumps(pack, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote release policy pack to {out}.")
+    else:
+        console.print(_json.dumps(pack, indent=2))
