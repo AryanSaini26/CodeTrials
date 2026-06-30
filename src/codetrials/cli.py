@@ -17321,3 +17321,62 @@ def validation_ssrf_report(
     except GitError as error:
         error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+
+
+# --- Validation: dependency reachability (v1.5) ----------------------------
+
+
+@validation_depreach_app.command("run")
+def validation_depreach_run() -> None:
+    """Assess reachability of vulnerable dependencies."""
+    import json as _json
+
+    from codetrials.validation.validators.dependency import assess_all
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    results = assess_all(repo_root)
+    console.print(_json.dumps([r.to_dict() for r in results], indent=2))
+
+
+@validation_depreach_app.command("explain")
+def validation_depreach_explain(
+    finding_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain a dependency finding's reachability."""
+    from codetrials.remediation.store import load_record
+    from codetrials.validation.validators.dependency import assess_reachability
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "findings", finding_id)
+    if record is None:
+        error_console.print(f"[bold red]No such finding:[/bold red] {finding_id}")
+        raise typer.Exit(code=1)
+    result = assess_reachability(repo_root, cast("dict[str, object]", record))
+    console.print(
+        f"{result.package} ({result.dependency_type}): {result.reachability} "
+        f"-> {result.decision}. Signals: {', '.join(result.signals)}."
+    )
+
+
+@validation_depreach_app.command("report")
+def validation_depreach_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("dependency-reachability.html"),
+) -> None:
+    """Render the dependency reachability report."""
+    from codetrials.validation.validators.dependency import assess_all, reachability_report_html
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(reachability_report_html(assess_all(repo_root)), encoding="utf-8")
+    console.print(f"Wrote dependency reachability report to {out}.")
