@@ -19228,3 +19228,76 @@ def release_assurance_outcome_explain(
     cand = _ra_load(repo_root, "release-candidate.json")
     cand_id = str(cand.get("release_candidate_id", "latest")) if cand else "latest"
     console.print(explain_outcome(evaluate_outcome(telemetry or {}, candidate_id=cand_id)))
+
+
+# --- AI Release Assurance Control Plane: rollback plan (v1.6) ---------------
+
+
+@release_assurance_app.command("rollback-plan")
+def release_assurance_rollback_plan(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a safe rollback plan (never executes a rollback)."""
+    import json as _json
+
+    from codetrials.release_assurance.rollback import build_rollback_plan
+    from codetrials.release_assurance.store import save_latest, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan rollback[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    cand = _ra_load(repo_root, "release-candidate.json")
+    header = _ra_pr_header(repo_root)
+    outcome = _ra_load(repo_root, "outcome.json")
+    if cand is None or header is None:
+        error_console.print("Missing inputs. Run `release-assurance collect` first.")
+        raise typer.Exit(code=1)
+    plan = build_rollback_plan(cand, header, outcome or {})
+    save_latest(repo_root, "rollback-plan.json", plan.to_dict())
+    save_record(repo_root, "releases", plan.rollback_plan_id, plan.to_dict())
+    console.print(f"Rollback plan {plan.rollback_plan_id}: type [bold]{plan.rollback_type}[/bold] "
+                  "(requires confirmation).")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote rollback plan to {out}.")
+
+
+@release_assurance_app.command("rollback-plan-explain")
+def release_assurance_rollback_plan_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a rollback plan file."""
+    import json as _json
+
+    from codetrials.release_assurance.rollback import explain_rollback_plan, plan_from_dict
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    item = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    console.print(explain_rollback_plan(plan_from_dict(item)))
+
+
+@release_assurance_app.command("rollback-plan-validate")
+def release_assurance_rollback_plan_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a rollback plan file."""
+    import json as _json
+
+    from codetrials.release_assurance.rollback import plan_from_dict, validate_rollback_plan
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    item = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    problems = validate_rollback_plan(plan_from_dict(item))
+    if problems:
+        for problem in problems:
+            error_console.print(f"[bold red]- {problem}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print("Rollback plan is valid.")
