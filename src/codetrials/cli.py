@@ -124,6 +124,7 @@ approvals_app = typer.Typer(help="Review and resolve approvals for risky changes
 rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
+incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
 runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
@@ -222,6 +223,7 @@ app.add_typer(approvals_app, name="approvals")
 app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
+app.add_typer(incident_app, name="incident")
 app.add_typer(runtime_app, name="runtime")
 app.add_typer(intent_app, name="intent")
 app.add_typer(stage_app, name="stage")
@@ -10100,6 +10102,77 @@ def release_package(
         error_console.print(f"[bold red]Cannot build release package[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote release package: {path.resolve()}")
+
+
+# --- AI Change Incident Forensics ---------------------------------------
+
+
+@incident_app.command("init")
+def incident_init() -> None:
+    """Create the local incident-forensics storage layout."""
+    from codetrials.incident import init_layout
+
+    try:
+        base = init_layout(_repo_root())
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot initialize incident storage[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Initialized incident storage at {base}.")
+
+
+@incident_app.command("status")
+def incident_status() -> None:
+    """Show local incident-forensics storage status."""
+    from codetrials.incident import status_summary
+
+    try:
+        summary = status_summary(_repo_root())
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot inspect incident storage[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials incident storage")
+    table.add_column("Item")
+    table.add_column("Status")
+    table.add_column("Detail")
+    table.add_row(
+        "initialized",
+        "yes" if summary["initialized"] else "no",
+        str(summary["base_dir"]),
+    )
+    for key, value in summary.items():
+        if key in {"initialized", "base_dir"}:
+            continue
+        if isinstance(value, bool):
+            table.add_row(key, "present" if value else "missing", "")
+        else:
+            table.add_row(key, str(value), "record(s)")
+    console.print(table)
+
+
+@incident_app.command("clean")
+def incident_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Preview managed paths.")] = True,
+    confirm: Annotated[
+        bool,
+        typer.Option("--confirm", help="Delete .codetrials/incidents; required for mutation."),
+    ] = False,
+) -> None:
+    """Clean managed incident workspaces. Dry-run unless --confirm is passed."""
+    from codetrials.incident import clean_layout
+
+    try:
+        result = clean_layout(_repo_root(), confirm=confirm)
+    except (GitError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot clean incident storage[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    action = "Deleted" if result.deleted else "Would delete"
+    if dry_run and not confirm:
+        action = "Would delete"
+    console.print(f"{action} {result.base_dir}.")
+    for target in result.targets:
+        console.print(f"  {target}")
+    if not confirm:
+        console.print("Dry run only. Re-run with --confirm to delete managed incident storage.")
 
 
 # --- Intelligence Network: contribution schema and privacy ----------------

@@ -1,0 +1,113 @@
+"""Local storage for AI Change Incident Forensics.
+
+The v1.7 incident layer is local-first and fixture-driven. It stores only managed
+CodeTrials artifacts under ``.codetrials/incidents``. Public artifacts use
+redacted summaries, categories, buckets, and hashes; raw provider payloads should
+be referenced by ``raw_private_ref`` in later phases, not copied here.
+"""
+
+from __future__ import annotations
+
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+INCIDENT_LATEST_FILES: tuple[str, ...] = (
+    "incident.json",
+    "linked-release.json",
+    "timeline.json",
+    "causal-graph.json",
+    "attribution.json",
+    "failure-classification.json",
+    "recovery-plan.json",
+    "recovery-verification.json",
+    "postmortem.md",
+    "followups.json",
+    "policy-update-plan.json",
+    "incident-proof.json",
+)
+
+INCIDENT_RECORD_DIRS: tuple[str, ...] = (
+    "incidents",
+    "timelines",
+    "causal-graphs",
+    "proofs",
+    "evidence",
+    "demo-fixtures",
+)
+
+INCIDENT_LATEST_DIRS: tuple[str, ...] = ("reports",)
+
+
+@dataclass(frozen=True, slots=True)
+class IncidentCleanResult:
+    base_dir: Path
+    targets: tuple[Path, ...]
+    deleted: bool
+
+
+def incident_base_dir(repo_root: Path) -> Path:
+    return repo_root / ".codetrials" / "incidents"
+
+
+def incident_latest_dir(repo_root: Path) -> Path:
+    return incident_base_dir(repo_root) / "latest"
+
+
+def init_layout(repo_root: Path) -> Path:
+    base = incident_base_dir(repo_root)
+    latest = incident_latest_dir(repo_root)
+    latest.mkdir(parents=True, exist_ok=True)
+    for directory in INCIDENT_LATEST_DIRS:
+        (latest / directory).mkdir(parents=True, exist_ok=True)
+    for directory in INCIDENT_RECORD_DIRS:
+        (base / directory).mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def is_initialized(repo_root: Path) -> bool:
+    base = incident_base_dir(repo_root)
+    return base.is_dir() and incident_latest_dir(repo_root).is_dir()
+
+
+def status_summary(repo_root: Path) -> dict[str, object]:
+    base = incident_base_dir(repo_root)
+    latest = incident_latest_dir(repo_root)
+    summary: dict[str, object] = {
+        "initialized": is_initialized(repo_root),
+        "base_dir": str(base),
+    }
+    for name in INCIDENT_LATEST_FILES:
+        summary[name] = (latest / name).is_file()
+    for name in INCIDENT_RECORD_DIRS:
+        directory = base / name
+        summary[name] = (
+            len([p for p in directory.iterdir() if not p.name.startswith(".")])
+            if directory.is_dir()
+            else 0
+        )
+    return summary
+
+
+def _managed_base(repo_root: Path) -> Path:
+    root = repo_root.resolve()
+    base = incident_base_dir(root).resolve()
+    codetrials_dir = (root / ".codetrials").resolve()
+    try:
+        base.relative_to(codetrials_dir)
+    except ValueError as error:
+        raise ValueError(f"refusing to manage path outside .codetrials: {base}") from error
+    if base == codetrials_dir:
+        raise ValueError("refusing to clean the entire .codetrials directory")
+    return base
+
+
+def clean_layout(repo_root: Path, *, confirm: bool = False) -> IncidentCleanResult:
+    base = _managed_base(repo_root)
+    if not base.exists():
+        return IncidentCleanResult(base_dir=base, targets=(), deleted=False)
+    targets = tuple(sorted(base.iterdir()))
+    if confirm:
+        shutil.rmtree(base)
+        return IncidentCleanResult(base_dir=base, targets=targets, deleted=True)
+    return IncidentCleanResult(base_dir=base, targets=targets, deleted=False)

@@ -12,6 +12,8 @@ observability or incident-management platform.
 - Added the v1.7 engineering integration map for Incident Forensics and Recovery, including
   exact reuse boundaries, duplicate-risk areas, command groups, storage/API/dashboard/SDK
   implications, privacy boundaries, test strategy, and the minimum end-to-end demo path.
+- Added the `incident` CLI group with `init`, `status`, and confirm-gated `clean` commands
+  plus the managed `.codetrials/incidents/` storage layout.
 
 ### AI Release Assurance Control Plane (v1.6)
 
