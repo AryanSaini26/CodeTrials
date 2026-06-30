@@ -18969,3 +18969,88 @@ def release_assurance_simulate_report(
                                window=history)
     out.write_text(simulation_report_html(result), encoding="utf-8")
     console.print(f"Wrote release simulation report to {out}.")
+
+
+# --- AI Release Assurance Control Plane: release gate (v1.6) ----------------
+
+
+def _ra_gate_inputs(repo_root: Path) -> tuple[dict[str, object], ...] | None:
+    candidate = _ra_load(repo_root, "release-candidate.json")
+    evidence = _ra_load(repo_root, "collected-evidence.json")
+    profile = _ra_load(repo_root, "risk-profile.json")
+    plan = _ra_load(repo_root, "release-plan.json")
+    if candidate is None or evidence is None or profile is None or plan is None:
+        return None
+    return candidate, evidence, profile, plan
+
+
+def _ra_monitor_pack_present(repo_root: Path) -> bool:
+    from codetrials.release_assurance.store import latest_dir
+
+    return (latest_dir(repo_root) / "monitor-pack" / "manifest.json").is_file()
+
+
+@release_assurance_app.command("gate")
+def release_assurance_gate(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate the release gate (observe/warn/enforce)."""
+    import json as _json
+
+    from codetrials.release_assurance.gate import evaluate_gate
+    from codetrials.release_assurance.store import save_latest, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot gate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    inputs = _ra_gate_inputs(repo_root)
+    if inputs is None:
+        error_console.print("Missing inputs. Run collect, risk-profile, and plan first.")
+        raise typer.Exit(code=1)
+    rollback_present = _ra_load(repo_root, "rollback-plan.json") is not None
+    result = evaluate_gate(
+        *inputs, mode=mode,
+        monitor_pack_present=_ra_monitor_pack_present(repo_root),
+        rollback_plan_present=rollback_present,
+    )
+    save_latest(repo_root, "gate-result.json", result.to_dict())
+    save_record(repo_root, "releases", result.gate_result_id, result.to_dict())
+    colour = "green" if result.decision == "release_allowed" else "yellow"
+    if result.decision in ("release_blocked", "release_hold"):
+        colour = "red"
+    console.print(f"Gate: [{colour}]{result.decision}[/{colour}] (mode {result.mode}).")
+    for action in result.required_actions:
+        console.print(f"  - {action}")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote gate result to {out}.")
+    if result.enforced and result.decision in ("release_blocked", "release_hold"):
+        raise typer.Exit(code=1)
+
+
+@release_assurance_app.command("gate-explain")
+def release_assurance_gate_explain(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the release gate decision."""
+    from codetrials.release_assurance.gate import evaluate_gate, explain_gate
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    inputs = _ra_gate_inputs(repo_root)
+    if inputs is None:
+        error_console.print("Missing inputs. Run collect, risk-profile, and plan first.")
+        raise typer.Exit(code=1)
+    rollback_present = _ra_load(repo_root, "rollback-plan.json") is not None
+    result = evaluate_gate(*inputs, mode="observe",
+                           monitor_pack_present=_ra_monitor_pack_present(repo_root),
+                           rollback_plan_present=rollback_present)
+    console.print(explain_gate(result))

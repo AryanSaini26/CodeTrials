@@ -90,6 +90,8 @@ def _sha(text: str) -> str:
 
 
 def _bucket_for(kind: str, raw: dict[str, object]) -> str:
+    if "approved" in raw:
+        return "approved" if bool(raw["approved"]) else "not_approved"
     if "decision" in raw:
         return str(raw["decision"])
     for key in ("trust_bucket", "coverage_bucket", "findings_bucket",
