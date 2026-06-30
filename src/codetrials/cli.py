@@ -17747,3 +17747,78 @@ def remediate_from_validation(
     if out is not None:
         out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         console.print(f"Wrote remediation summary to {out}.")
+
+
+# --- Validation: PR gate (v1.5) --------------------------------------------
+
+
+@validation_app.command("pr-gate")
+def validation_pr_gate(
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    repo: Annotated[str | None, typer.Option("--repo")] = None,
+    pr: Annotated[int | None, typer.Option("--pr")] = None,
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+) -> None:
+    """Run the PR validation gate against a PR fixture."""
+    import json as _json
+
+    from codetrials.validation.pr_gate import run_pr_gate
+    from codetrials.validation.store import init_layout, save_record
+
+    if from_fixture is None:
+        if repo is not None and pr is not None:
+            console.print(f"[yellow]Dry-run[/yellow]: would gate {repo}#{pr} (provide "
+                          "--from-fixture for local evaluation).")
+            return
+        error_console.print("Provide --from-fixture <pr.json> (or --repo/--pr --dry-run).")
+        raise typer.Exit(code=2)
+    if not from_fixture.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
+        raise typer.Exit(code=1)
+    result = run_pr_gate(_load_pr_diff(from_fixture), mode="observe" if dry_run else mode)
+    try:
+        repo_root = _repo_root()
+        init_layout(repo_root)
+        save_record(repo_root, "runs", "pr-gate-latest", result.to_dict())
+    except GitError:
+        pass
+    color = "green" if result.passed else "red"
+    console.print(f"PR gate: [{color}]{result.decision}[/{color}] "
+                  f"({len(result.reason_codes)} reason code(s)).")
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if not result.passed and not dry_run:
+        raise typer.Exit(code=1)
+
+
+@validation_app.command("pr-comment")
+def validation_pr_comment(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path, typer.Option("--out")] = Path("validation-pr-comment.md"),
+) -> None:
+    """Render the PR validation comment."""
+    from codetrials.validation.pr_gate import render_comment, run_pr_gate
+
+    if not from_fixture.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
+        raise typer.Exit(code=1)
+    out.write_text(render_comment(run_pr_gate(_load_pr_diff(from_fixture))), encoding="utf-8")
+    console.print(f"Wrote PR validation comment to {out}.")
+
+
+@validation_app.command("pr-check")
+def validation_pr_check(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path, typer.Option("--out")] = Path("validation-check-run.json"),
+) -> None:
+    """Render the PR validation check payload."""
+    import json as _json
+
+    from codetrials.validation.pr_gate import render_check, run_pr_gate
+
+    if not from_fixture.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
+        raise typer.Exit(code=1)
+    payload = render_check(run_pr_gate(_load_pr_diff(from_fixture)))
+    out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote PR validation check to {out}.")
