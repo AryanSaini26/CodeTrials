@@ -18129,3 +18129,28 @@ def validation_benchmark_report(
         encoding="utf-8",
     )
     console.print(f"Wrote validation benchmark report to {out}.")
+
+
+@appsec_demo_repo_app.command("list")
+def appsec_demo_repo_list() -> None:
+    """List AppSec demo repository templates."""
+    from codetrials.appsec_twin.demo_repo import TEMPLATES
+
+    for template in TEMPLATES:
+        console.print(f"  - {template}")
+
+
+@appsec_demo_repo_app.command("create")
+def appsec_demo_repo_create(
+    template: Annotated[str, typer.Option("--template")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate an intentionally vulnerable web-app demo repository."""
+    from codetrials.appsec_twin.demo_repo import TEMPLATES, create_demo_repo
+
+    if template not in TEMPLATES:
+        error_console.print(f"[bold red]Unknown template:[/bold red] {template}")
+        console.print(f"Available: {', '.join(TEMPLATES)}")
+        raise typer.Exit(code=1)
+    path = create_demo_repo(template, out)
+    console.print(f"Generated AppSec demo repo '{template}' at {path}.")
