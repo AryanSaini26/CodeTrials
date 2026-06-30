@@ -94,3 +94,6 @@ export * from "./remediation.js";
 
 // CodeTrials AppSec Digital Twin + Validation Lab SDK exports.
 export * from "./appsec.js";
+
+// CodeTrials AI Release Assurance Control Plane SDK exports.
+export * from "./release.js";
