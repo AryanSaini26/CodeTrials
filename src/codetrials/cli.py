@@ -19829,3 +19829,26 @@ def release_assurance_metrics_report(
         raise typer.Exit(code=2) from error
     out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
     console.print(f"Wrote release-assurance metrics report to {out}.")
+
+
+# --- AI Release Assurance Control Plane: API (v1.6) -------------------------
+
+
+@release_assurance_app.command("api")
+def release_assurance_api(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8092,
+) -> None:
+    """Serve the AI Release Assurance API (OpenAPI at /openapi.json)."""
+    import uvicorn
+
+    from codetrials.release_assurance.api import create_release_assurance_api
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start Release Assurance API[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Release Assurance API: http://{host}:{port} (OpenAPI: /openapi.json)")
+    uvicorn.run(create_release_assurance_api(repo_root), host=host, port=port,
+                log_level="warning")
