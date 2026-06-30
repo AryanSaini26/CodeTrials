@@ -1,3 +1,4 @@
+# pyright: reportArgumentType=false
 """Tests for the safe validation DSL (Phase 9)."""
 
 from __future__ import annotations

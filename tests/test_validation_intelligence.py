@@ -1,3 +1,4 @@
+# pyright: reportOperatorIssue=false
 """Tests for validation Intelligence integration (Phase 25). Privacy-focused."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# pyright: reportArgumentType=false
 """Tests for the validation campaign model (Phase 10)."""
 
 from __future__ import annotations

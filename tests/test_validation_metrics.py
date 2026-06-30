@@ -1,3 +1,4 @@
+# pyright: reportOperatorIssue=false
 """Tests for validation metrics (Phase 26)."""
 
 from __future__ import annotations

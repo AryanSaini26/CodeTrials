@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from codetrials.appsec_twin.auth import infer_auth_model
-from codetrials.appsec_twin.store import init_layout as twin_init, save_latest
+from codetrials.appsec_twin.store import init_layout as twin_init
+from codetrials.appsec_twin.store import save_latest
 from codetrials.remediation.store import init_layout as rem_init
 from codetrials.remediation.store import save_record as rem_save
 from codetrials.validation.campaign import generate_by_category, generate_from_findings

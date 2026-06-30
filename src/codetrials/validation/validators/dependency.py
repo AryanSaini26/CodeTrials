@@ -90,8 +90,9 @@ def assess_all(repo_root: Path) -> list[ReachabilityResult]:
 
     results: list[ReachabilityResult] = []
     for record in list_records(repo_root, "findings"):
-        if isinstance(record, dict) and record.get("category") == "dependency":
-            results.append(assess_reachability(repo_root, cast("dict[str, object]", record)))
+        typed = cast("dict[str, object]", record)
+        if isinstance(record, dict) and typed.get("category") == "dependency":
+            results.append(assess_reachability(repo_root, typed))
     return results
 
 

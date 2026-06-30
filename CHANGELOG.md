@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### AppSec Digital Twin and Autonomous Exploit Validation Lab (v1.5)
+
+A safe, local-first validation layer that builds a digital twin of an application's
+security-relevant surface (routes, authorization boundaries, data ownership), generates
+per-category validation campaigns, and reproduces exploit paths **only** against the local
+twin — never a real, third-party, or production system. It emits HMAC-signed,
+offline-verifiable validation proofs and regression packs, gates pull requests, and feeds
+aggregate-only learning back into the Intelligence Network. A finding is labeled exploitable
+only after a safe local reproduction; otherwise it is recorded as
+`EXPLOITABILITY_NOT_REPRODUCED`. Public artifacts carry only categories, CWE/CVE IDs, hashes,
+buckets, decisions, and reason codes — never source, diffs, paths, secrets, or payloads.
+Surfaces: `appsec-twin`/`validation` CLI groups, `/app/appsec-twin/*` dashboard,
+`/api/appsec-twin/v1/*` and `/api/validation/v1/*` APIs, Python/TypeScript SDKs, a benchmark
+suite, demo repo and demo pack generators, and `codetrials v1.5 readiness`.
+
 ### Verified Remediation Factory (v1.4)
 
 An AppSec automation layer that turns security findings into verified, safe-to-review pull

@@ -1,3 +1,4 @@
+# pyright: reportOperatorIssue=false
 """Tests for app surface discovery (Phase 3). Safe fixtures only."""
 
 from __future__ import annotations

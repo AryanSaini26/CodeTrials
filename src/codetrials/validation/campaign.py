@@ -34,7 +34,7 @@ def _scenario(
     )
 
 
-def _builtin_scenarios() -> dict[str, list[Scenario]]:
+def builtin_scenarios() -> dict[str, list[Scenario]]:
     return {
         "broken_access_control": [
             _scenario("anonymous-access-protected-route", "broken_access_control", "admin",
@@ -119,7 +119,7 @@ class Campaign:
 
 
 def _build(twin_id: str, source: str, categories: list[str]) -> Campaign:
-    library = _builtin_scenarios()
+    library = builtin_scenarios()
     scenarios: list[Scenario] = []
     for category in categories:
         scenarios.extend(library.get(category, []))
@@ -205,7 +205,7 @@ def explain_campaign(campaign: Campaign) -> str:
     return "\n".join(lines)
 
 
-def _load_findings(repo_root: Path) -> list[dict[str, object]]:
+def load_findings(repo_root: Path) -> list[dict[str, object]]:
     from codetrials.remediation.store import list_records
 
     return [cast("dict[str, object]", r) for r in list_records(repo_root, "findings")]

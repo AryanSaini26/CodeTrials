@@ -1,7 +1,10 @@
 """CodeTrials command-line interface."""
 
 from pathlib import Path
-from typing import Annotated, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, cast
+
+if TYPE_CHECKING:
+    from codetrials.appsec_twin.model import RouteModel
 
 import typer
 from rich.console import Console
@@ -16611,7 +16614,7 @@ def appsec_routes_discover(
     console.print(f"Discovered {len(routes)} route(s).")
 
 
-def _load_routes(repo_root: Path):  # type: ignore[no-untyped-def]
+def _load_routes(repo_root: Path) -> "list[RouteModel]":
     from codetrials.appsec_twin.model import route_from_dict
     from codetrials.appsec_twin.store import load_latest
 
@@ -16996,9 +16999,9 @@ def validation_campaign_generate(
     import json as _json
 
     from codetrials.validation.campaign import (
-        _load_findings,
         generate_by_category,
         generate_from_findings,
+        load_findings,
     )
     from codetrials.validation.store import init_layout, save_record
 
@@ -17011,7 +17014,7 @@ def validation_campaign_generate(
     if category is not None:
         campaign = generate_by_category(twin_id, category)
     elif from_findings:
-        campaign = generate_from_findings(twin_id, _load_findings(repo_root))
+        campaign = generate_from_findings(twin_id, load_findings(repo_root))
     else:
         error_console.print("Provide --from-findings or --category.")
         raise typer.Exit(code=2)
@@ -17385,7 +17388,7 @@ def validation_depreach_report(
 # --- Validation: supply-chain (v1.5) ---------------------------------------
 
 
-def _load_pr_diff(path: Path) -> str:
+def _load_pr_diff_fixture(path: Path) -> str:
     import json as _json
 
     raw = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
@@ -17405,7 +17408,7 @@ def validation_supply_run(
     if from_fixture is None or not from_fixture.is_file():
         error_console.print("Provide --from-fixture <pr.json>.")
         raise typer.Exit(code=2)
-    scan = scan_supply_chain(_load_pr_diff(from_fixture))
+    scan = scan_supply_chain(_load_pr_diff_fixture(from_fixture))
     console.print(_json.dumps(scan.to_dict(), indent=2))
     if scan.decision == "block":
         raise typer.Exit(code=1)
@@ -17425,7 +17428,7 @@ def validation_supply_report(
     if not from_fixture.is_file():
         error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
         raise typer.Exit(code=1)
-    out.write_text(supply_chain_report_html(scan_supply_chain(_load_pr_diff(from_fixture))),
+    out.write_text(supply_chain_report_html(scan_supply_chain(_load_pr_diff_fixture(from_fixture))),
                    encoding="utf-8")
     console.print(f"Wrote supply-chain report to {out}.")
 
@@ -17778,7 +17781,7 @@ def validation_pr_gate(
     if not from_fixture.is_file():
         error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
         raise typer.Exit(code=1)
-    result = run_pr_gate(_load_pr_diff(from_fixture), mode="observe" if dry_run else mode)
+    result = run_pr_gate(_load_pr_diff_fixture(from_fixture), mode="observe" if dry_run else mode)
     try:
         repo_root = _repo_root()
         init_layout(repo_root)
@@ -17804,7 +17807,8 @@ def validation_pr_comment(
     if not from_fixture.is_file():
         error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
         raise typer.Exit(code=1)
-    out.write_text(render_comment(run_pr_gate(_load_pr_diff(from_fixture))), encoding="utf-8")
+    comment = render_comment(run_pr_gate(_load_pr_diff_fixture(from_fixture)))
+    out.write_text(comment, encoding="utf-8")
     console.print(f"Wrote PR validation comment to {out}.")
 
 
@@ -17821,7 +17825,7 @@ def validation_pr_check(
     if not from_fixture.is_file():
         error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
         raise typer.Exit(code=1)
-    payload = render_check(run_pr_gate(_load_pr_diff(from_fixture)))
+    payload = render_check(run_pr_gate(_load_pr_diff_fixture(from_fixture)))
     out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote PR validation check to {out}.")
 
@@ -18170,3 +18174,40 @@ def appsec_twin_demo_pack(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote AppSec twin demo pack to {path}.")
+
+
+@v1_5_app.command("readiness")
+def v1_5_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.5 readiness checklist (AppSec Digital Twin)."""
+    from codetrials.release.v1_5 import (
+        v1_5_readiness,
+        v1_5_readiness_markdown,
+        v1_5_readiness_summary,
+        write_readiness_reports,
+    )
+
+    try:
+        repo_root = _repo_root()
+        checks = v1_5_readiness(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_5_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v1_5_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.5 readiness to {out}.")
+    table = Table(title="CodeTrials v1.5 readiness")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)

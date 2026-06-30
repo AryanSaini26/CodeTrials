@@ -70,7 +70,7 @@ def _has_finding(repo_root: Path, category: str) -> bool:
     if target is None:
         return False
     for record in list_records(repo_root, "findings"):
-        if isinstance(record, dict) and record.get("category") == target:
+        if isinstance(record, dict) and cast("dict[str, object]", record).get("category") == target:
             return True
     return False
 

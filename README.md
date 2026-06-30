@@ -273,6 +273,34 @@ verification gates passed. See the
 [architecture](docs/architecture/verified-remediation-factory.md) and
 [threat model](docs/security/remediation-threat-model.md).
 
+## AppSec Digital Twin and Validation Lab
+
+CodeTrials can now **safely prove or disprove whether a finding is actually exploitable**. The
+**AppSec Digital Twin and Autonomous Exploit Validation Lab** (v1.5) reconstructs an app's
+routes, authorization boundaries, and data ownership from source, stands up a local-sim twin,
+and runs per-category validation campaigns that reproduce exploit paths **only** against the
+twin — never a real, third-party, or production system. It emits signed, offline-verifiable
+validation proofs and regression packs:
+
+```bash
+codetrials appsec-twin demo-repo create --template fastapi-idor --out app/
+codetrials appsec-twin discover                          # routes + auth boundaries from source
+codetrials appsec-twin compose                           # build the local-sim twin
+codetrials validation run --category idor                # reproduce the exploit path safely
+codetrials validation exploit-graph latest --out graph.dot
+codetrials validation proof latest --out validation-proof.json
+codetrials validation proof verify validation-proof.json
+codetrials validation regression create latest           # fails if the weakness returns
+codetrials appsec-twin demo-pack --scenario idor --out appsec-twin-demo/
+codetrials v1.5 readiness
+```
+
+The wedge is *"a finding is exploitable only when reproduced safely and locally."* CodeTrials
+ships no offensive tooling, never targets real systems, never auto-exploits, and records
+findings it cannot reproduce as `EXPLOITABILITY_NOT_REPRODUCED`. See the
+[architecture](docs/architecture/appsec-digital-twin.md) and
+[threat model](docs/security/appsec-digital-twin-threat-model.md).
+
 ## Agent Execution Kernel
 
 CodeTrials can now **safely execute** agent work inside a hardened, replayable,

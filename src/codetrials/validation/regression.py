@@ -98,7 +98,7 @@ class RegressionResult:
 def run_regression_pack(repo_root: Path, pack_id: str) -> RegressionResult:
     """Re-evaluate the pack's scenarios; a scenario still validating is a failure."""
     from codetrials.appsec_twin.store import load_latest
-    from codetrials.validation.campaign import _builtin_scenarios
+    from codetrials.validation.campaign import builtin_scenarios
     from codetrials.validation.store import load_record as load_pack
     from codetrials.validation.validators import evaluate_scenario
 
@@ -107,7 +107,7 @@ def run_regression_pack(repo_root: Path, pack_id: str) -> RegressionResult:
         return RegressionResult(pack_id, False, ("pack not found",))
     scenario_ids = set(cast("list[str]", cast("dict[str, object]", manifest).get(
         "scenario_ids", [])))
-    library = _builtin_scenarios()
+    library = builtin_scenarios()
     failures: list[str] = []
     _ = load_latest  # twin state informs evaluation via repo_root
     for scenarios in library.values():
