@@ -473,6 +473,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     _register_kernel_routes(app, root)
     _register_remediation_routes(app, root)
+    _register_appsec_routes(app, root)
     return app
 
 
@@ -920,3 +921,149 @@ def _register_remediation_routes(app: FastAPI, root: Path) -> None:
         return _remediation_page(
             "Remediation readiness",
             "<p>Run <code>codetrials v1.4 readiness</code> for the full checklist.</p>")
+
+
+def _appsec_page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+        f"<body><h1>{title}</h1>{body}"
+        "<p><a href='/app/appsec-twin'>&larr; AppSec Digital Twin</a></p></body></html>"
+    )
+
+
+def _register_appsec_routes(app: FastAPI, root: Path) -> None:
+    """AppSec Digital Twin dashboard routes (public-safe inline HTML)."""
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _latest(name: str) -> object | None:
+        from codetrials.appsec_twin.store import load_latest
+
+        return load_latest(root, name)
+
+    def _val_records(kind: str) -> list[dict[str, object]]:
+        from codetrials.validation.store import list_records
+
+        return [cast("dict[str, object]", r) for r in list_records(root, kind)
+                if isinstance(r, dict)]
+
+    @_both("/appsec-twin")
+    def appsec_index() -> HTMLResponse:
+        manifest = _latest("twin-manifest.json")
+        body = (
+            "<p>A safe local model of the application for exploit validation.</p>"
+            "<p><a href='/app/appsec-twin/surface'>Surface</a> · "
+            "<a href='/app/appsec-twin/routes'>Routes</a> · "
+            "<a href='/app/appsec-twin/auth'>Auth</a> · "
+            "<a href='/app/appsec-twin/data'>Data</a> · "
+            "<a href='/app/appsec-twin/campaigns'>Campaigns</a> · "
+            "<a href='/app/appsec-twin/runs'>Runs</a> · "
+            "<a href='/app/appsec-twin/metrics'>Metrics</a> · "
+            "<a href='/app/appsec-twin/readiness'>Readiness</a></p>"
+            f"<pre>{_json.dumps(manifest, indent=2)}</pre>"
+        )
+        return _appsec_page("AppSec Digital Twin", body)
+
+    def _model_page(title: str, name: str) -> HTMLResponse:
+        return _appsec_page(title, f"<pre>{_json.dumps(_latest(name), indent=2)}</pre>")
+
+    @_both("/appsec-twin/surface")
+    def appsec_surface() -> HTMLResponse:
+        return _model_page("Surface", "surface.json")
+
+    @_both("/appsec-twin/routes")
+    def appsec_routes() -> HTMLResponse:
+        surface = _latest("surface.json")
+        routes = cast("list[object]",
+                      cast("dict[str, object]", surface).get("routes", [])) \
+            if isinstance(surface, dict) else []
+        rows = "".join(
+            f"<tr><td>{cast('dict[str, object]', r).get('route_id')}</td>"
+            f"<td>{cast('dict[str, object]', r).get('method')}</td>"
+            f"<td>{cast('dict[str, object]', r).get('endpoint_category')}</td></tr>"
+            for r in routes
+        )
+        return _appsec_page(
+            "Routes", "<table border='1' cellpadding='6'><tr><th>Route</th><th>Method</th>"
+            f"<th>Category</th></tr>{rows}</table>")
+
+    @_both("/appsec-twin/auth")
+    def appsec_auth() -> HTMLResponse:
+        return _model_page("Auth model", "auth-model.json")
+
+    @_both("/appsec-twin/data")
+    def appsec_data() -> HTMLResponse:
+        return _model_page("Data model", "data-model.json")
+
+    @_both("/appsec-twin/campaigns")
+    def appsec_campaigns() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{c.get('campaign_id')}</td><td>{c.get('source')}</td>"
+            f"<td>{c.get('risk')}</td></tr>"
+            for c in _val_records("campaigns")
+        )
+        return _appsec_page(
+            "Campaigns", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/appsec-twin/runs")
+    def appsec_runs() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td><a href='/app/appsec-twin/exploit-graphs/{r.get('run_id')}'>"
+            f"{r.get('run_id')}</a></td><td>{r.get('status')}</td></tr>"
+            for r in _val_records("runs")
+        )
+        return _appsec_page(
+            "Runs", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/appsec-twin/exploit-graphs/{run_id}")
+    def appsec_exploit_graph(run_id: str) -> HTMLResponse:
+        from codetrials.validation.exploit_graph import build_exploit_graph
+        from codetrials.validation.store import load_record
+
+        run = load_record(root, "runs", run_id)
+        if not isinstance(run, dict):
+            return _appsec_page("Exploit graph", f"<p>No run {run_id}.</p>")
+        graph = build_exploit_graph(cast("dict[str, object]", run))
+        return _appsec_page(f"Exploit graph {run_id}",
+                            f"<pre>{_json.dumps(graph.to_dict(), indent=2)}</pre>")
+
+    @_both("/appsec-twin/proofs")
+    def appsec_proofs() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{p.get('proof_id')}</td><td>{p.get('decision')}</td></tr>"
+            for p in _val_records("proofs")
+        )
+        return _appsec_page("Proofs", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/appsec-twin/regression-packs")
+    def appsec_regression_packs() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{p.get('pack_id')}</td><td>{p.get('scenario_count')}</td></tr>"
+            for p in _val_records("regression-packs")
+        )
+        return _appsec_page(
+            "Regression packs", f"<table border='1' cellpadding='6'>{rows}</table>")
+
+    @_both("/appsec-twin/metrics")
+    def appsec_metrics() -> HTMLResponse:
+        from codetrials.validation.metrics import compute_metrics
+
+        return _appsec_page(
+            "Metrics", f"<pre>{_json.dumps(compute_metrics(root), indent=2)}</pre>")
+
+    @_both("/appsec-twin/readiness")
+    def appsec_readiness() -> HTMLResponse:
+        return _appsec_page(
+            "Readiness",
+            "<p>Run <code>codetrials v1.5 readiness</code> for the full checklist.</p>")
