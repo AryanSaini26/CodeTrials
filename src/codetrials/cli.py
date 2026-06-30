@@ -19054,3 +19054,61 @@ def release_assurance_gate_explain(
                            monitor_pack_present=_ra_monitor_pack_present(repo_root),
                            rollback_plan_present=rollback_present)
     console.print(explain_gate(result))
+
+
+# --- AI Release Assurance Control Plane: monitor pack (v1.6) ----------------
+
+
+@release_assurance_app.command("monitor-pack")
+def release_assurance_monitor_pack(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a post-release monitor pack."""
+    from codetrials.release_assurance.monitor_pack import build_monitor_pack, write_monitor_pack
+    from codetrials.release_assurance.store import latest_dir
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build monitor pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    cand = _ra_load(repo_root, "release-candidate.json")
+    blast = _ra_load(repo_root, "blast-radius.json")
+    plan = _ra_load(repo_root, "release-plan.json")
+    if cand is None or blast is None or plan is None:
+        error_console.print("Missing inputs. Run collect, blast-radius, and plan first.")
+        raise typer.Exit(code=1)
+    pack = build_monitor_pack(cand, blast, plan)
+    out_dir = out if out is not None else latest_dir(repo_root) / "monitor-pack"
+    write_monitor_pack(pack, out_dir)
+    # Also mirror into the latest pointer location so the gate can detect it.
+    write_monitor_pack(pack, latest_dir(repo_root) / "monitor-pack")
+    console.print(
+        f"Wrote monitor pack {pack.pack_id} ({len(pack.monitors)} monitors) to {out_dir}."
+    )
+
+
+@release_assurance_app.command("monitor-pack-validate")
+def release_assurance_monitor_pack_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a monitor pack directory."""
+    from codetrials.release_assurance.monitor_pack import validate_monitor_pack
+
+    problems = validate_monitor_pack(path)
+    if problems:
+        for problem in problems:
+            error_console.print(f"[bold red]- {problem}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print("Monitor pack is valid.")
+
+
+@release_assurance_app.command("monitor-pack-explain")
+def release_assurance_monitor_pack_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a monitor pack directory."""
+    from codetrials.release_assurance.monitor_pack import explain_monitor_pack
+
+    console.print(explain_monitor_pack(path))
