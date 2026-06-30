@@ -19852,3 +19852,56 @@ def release_assurance_api(
     console.print(f"Release Assurance API: http://{host}:{port} (OpenAPI: /openapi.json)")
     uvicorn.run(create_release_assurance_api(repo_root), host=host, port=port,
                 log_level="warning")
+
+
+# --- AI Release Assurance Control Plane: benchmark (v1.6) -------------------
+
+
+@release_benchmark_app.command("list")
+def release_benchmark_list() -> None:
+    """List release benchmark suites."""
+    from codetrials.release_assurance.benchmark import RELEASE_SUITES
+
+    for suite in RELEASE_SUITES:
+        console.print(f"  - {suite}")
+
+
+@release_benchmark_app.command("run")
+def release_benchmark_run(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a release benchmark suite against local fixtures."""
+    import json as _json
+
+    from codetrials.release_assurance.benchmark import RELEASE_SUITES, run_release_benchmark
+
+    if suite not in RELEASE_SUITES:
+        error_console.print(f"[bold red]Unknown suite:[/bold red] {suite}")
+        raise typer.Exit(code=1)
+    cases = run_release_benchmark(suite)
+    payload = [c.to_dict() for c in cases]
+    out_dir = out if out is not None else Path(".codetrials/release-benchmarks/latest")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    matched = sum(1 for c in cases if c.matched)
+    console.print(
+        f"[bold]{matched}/{len(cases)} scenarios matched their expected decision[/bold] "
+        "(local fixtures)."
+    )
+
+
+@release_benchmark_app.command("report")
+def release_benchmark_report(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path("release-benchmark.html"),
+) -> None:
+    """Render a release benchmark report."""
+    from codetrials.release_assurance.benchmark import (
+        release_benchmark_report_html,
+        run_release_benchmark,
+    )
+
+    out.write_text(
+        release_benchmark_report_html(suite, run_release_benchmark(suite)), encoding="utf-8")
+    console.print(f"Wrote release benchmark report to {out}.")
