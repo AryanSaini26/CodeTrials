@@ -273,6 +273,36 @@ verification gates passed. See the
 [architecture](docs/architecture/verified-remediation-factory.md) and
 [threat model](docs/security/remediation-threat-model.md).
 
+## AI Release Assurance Control Plane
+
+CodeTrials can now **decide whether an AI-generated change is safe to release and prove the
+outcome**. The **AI Release Assurance Control Plane** (v1.6) collects all pre-merge evidence,
+profiles release risk and blast radius, generates a release plan and monitor pack, evaluates a
+release gate, signs a release attestation, then replays post-release telemetry, evaluates the
+outcome, and generates a rollback plan — all local-first and fixture-driven:
+
+```bash
+codetrials release-assurance collect --from-pr-fixture fixtures/releases/ai-pr-payment-change.json
+codetrials release-assurance risk-profile latest
+codetrials release-assurance blast-radius latest
+codetrials release-assurance plan latest --strategy canary
+codetrials release-assurance monitor-pack latest
+codetrials release-assurance gate latest --mode enforce
+codetrials release-assurance attest latest --out release-attestation.json
+codetrials release-assurance attest-verify release-attestation.json
+codetrials release-assurance telemetry replay --fixture fixtures/releases/telemetry/payment-regression.json
+codetrials release-assurance outcome latest
+codetrials release-assurance rollback-plan latest
+codetrials release-assurance demo-pack --scenario ai-payment-regression --out release-assurance-demo/
+codetrials v1.6 readiness
+```
+
+The wedge is *"CodeTrials decides whether an AI change is safe to release and proves the
+outcome."* It is not a deployment platform: it never auto-deploys and never auto-rolls back
+production. Every artifact is public-safe and the attestation verifies offline. See the
+[architecture](docs/architecture/ai-release-assurance-control-plane.md) and
+[threat model](docs/security/release-assurance-threat-model.md).
+
 ## AppSec Digital Twin and Validation Lab
 
 CodeTrials can now **safely prove or disprove whether a finding is actually exploitable**. The

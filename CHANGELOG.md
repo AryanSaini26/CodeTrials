@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### AI Release Assurance Control Plane (v1.6)
+
+A developer-native release gate for AI-generated software changes. CodeTrials collects all
+pre-merge evidence (ACV, AI-SBOM, policy/context/kernel/remediation/validation proofs, PR
+firewall, tests, CODEOWNERS), builds a release risk profile and blast-radius map, generates a
+release plan and monitor pack, evaluates a release gate (observe/warn/enforce), and emits an
+HMAC-signed, offline-verifiable release attestation plus a verifiable evidence bundle. After
+release it replays privacy-safe telemetry, evaluates the outcome (healthy/degraded/unsafe/
+unknown), classifies the failure mode, and generates a rollback **plan** — never auto-deploying
+or auto-rolling back production. Outcomes feed the Intelligence Network as aggregate-only
+buckets. It is local-first, fixture-driven, and GitHub-native; deployment and observability
+provider adapters run in fixture mode by default. Public artifacts carry only categories,
+buckets, decisions, reason codes, hashes, and signatures — never source, paths, logs, secrets,
+or production identifiers, and no fabricated production/customer/revenue metrics. Surfaces:
+`release-assurance`/`release-benchmark` CLI groups, `/app/release-assurance/*` dashboard,
+`/api/release-assurance/v1/*` API, Python/TypeScript SDKs, a benchmark suite, demo repo/fixture
+and demo pack generators, and `codetrials v1.6 readiness`.
+
 ### AppSec Digital Twin and Autonomous Exploit Validation Lab (v1.5)
 
 A safe, local-first validation layer that builds a digital twin of an application's
