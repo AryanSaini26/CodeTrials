@@ -18917,3 +18917,55 @@ def release_assurance_plan_validate(
             error_console.print(f"[bold red]- {problem}[/bold red]")
         raise typer.Exit(code=1)
     console.print("Release plan is valid.")
+
+
+# --- AI Release Assurance Control Plane: simulation (v1.6) ------------------
+
+
+@release_assurance_app.command("simulate")
+def release_assurance_simulate(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    history: Annotated[str, typer.Option("--history")] = "90d",
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Simulate what the release gate would have done over recent history."""
+    import json as _json
+
+    from codetrials.release_assurance.policy import compile_policy, load_policy
+    from codetrials.release_assurance.simulate import simulate_releases, simulation_summary
+    from codetrials.release_assurance.store import save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot simulate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    policy_dict = load_policy(policy) if policy is not None else compile_policy(repo_root)
+    result = simulate_releases(policy_dict, _ra_load_history(repo_root), window=history)
+    save_latest(repo_root, "release-simulation.json", result.to_dict())
+    console.print(simulation_summary(result))
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote simulation to {out}.")
+
+
+@release_assurance_app.command("simulate-report")
+def release_assurance_simulate_report(
+    history: Annotated[str, typer.Option("--history")] = "90d",
+    out: Annotated[Path, typer.Option("--out")] = Path("release-simulation.html"),
+) -> None:
+    """Render the release simulation report."""
+    from codetrials.release_assurance.policy import compile_policy
+    from codetrials.release_assurance.simulate import simulate_releases, simulation_report_html
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    result = simulate_releases(compile_policy(repo_root), _ra_load_history(repo_root),
+                               window=history)
+    out.write_text(simulation_report_html(result), encoding="utf-8")
+    console.print(f"Wrote release simulation report to {out}.")
