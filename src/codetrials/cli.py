@@ -19174,3 +19174,57 @@ def release_assurance_telemetry_summarize(
         error_console.print("No telemetry. Run `release-assurance telemetry replay` first.")
         raise typer.Exit(code=1)
     console.print(summarize_telemetry(parse_telemetry(record)))
+
+
+# --- AI Release Assurance Control Plane: post-release outcome (v1.6) --------
+
+
+@release_assurance_app.command("outcome")
+def release_assurance_outcome(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate the post-release outcome from telemetry."""
+    import json as _json
+
+    from codetrials.release_assurance.outcome import evaluate_outcome
+    from codetrials.release_assurance.store import save_latest, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot evaluate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    telemetry = _ra_load(repo_root, "telemetry-summary.json")
+    cand = _ra_load(repo_root, "release-candidate.json")
+    cand_id = str(cand.get("release_candidate_id", "latest")) if cand else "latest"
+    outcome = evaluate_outcome(telemetry or {}, candidate_id=cand_id)
+    save_latest(repo_root, "outcome.json", outcome.to_dict())
+    save_record(repo_root, "outcomes", outcome.outcome_id, outcome.to_dict())
+    colour = "green" if outcome.decision == "release_outcome_healthy" else "yellow"
+    if outcome.decision == "release_outcome_unsafe":
+        colour = "red"
+    console.print(f"Outcome: [{colour}]{outcome.decision}[/{colour}] "
+                  f"(rollback required {outcome.rollback_required}).")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(outcome.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote outcome to {out}.")
+
+
+@release_assurance_app.command("outcome-explain")
+def release_assurance_outcome_explain(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the post-release outcome."""
+    from codetrials.release_assurance.outcome import evaluate_outcome, explain_outcome
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    telemetry = _ra_load(repo_root, "telemetry-summary.json")
+    cand = _ra_load(repo_root, "release-candidate.json")
+    cand_id = str(cand.get("release_candidate_id", "latest")) if cand else "latest"
+    console.print(explain_outcome(evaluate_outcome(telemetry or {}, candidate_id=cand_id)))
