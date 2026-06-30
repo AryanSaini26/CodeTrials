@@ -17624,3 +17624,85 @@ def validation_proof_bundle(
         error_console.print(f"[bold red]Cannot bundle[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote validation proof bundle to {out}.")
+
+
+# --- Validation: regression packs (v1.5) -----------------------------------
+
+
+@validation_regression_app.command("create")
+def validation_regression_create(
+    run_id: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/validation/regression-packs/latest"),
+) -> None:
+    """Create a regression pack from validated exploit paths."""
+    from codetrials.validation.regression import build_regression_pack, write_regression_pack
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    pack = build_regression_pack(repo_root, run_id)
+    if pack is None:
+        error_console.print(f"[bold red]No such run:[/bold red] {run_id}")
+        raise typer.Exit(code=1)
+    path = write_regression_pack(repo_root, pack, out)
+    console.print(f"Wrote regression pack {pack.pack_id} ({len(pack.scenario_ids)} scenarios) "
+                  f"to {path}.")
+
+
+@validation_regression_app.command("list")
+def validation_regression_list() -> None:
+    """List regression packs."""
+    from codetrials.validation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "regression-packs")]
+    if not records:
+        console.print("No regression packs yet.")
+        return
+    table = Table(title="Regression packs")
+    for column in ("Pack", "Run", "Scenarios"):
+        table.add_column(column)
+    for r in records:
+        table.add_row(str(r.get("pack_id", "")), str(r.get("run_id", "")),
+                      str(r.get("scenario_count", 0)))
+    console.print(table)
+
+
+@validation_regression_app.command("run")
+def validation_regression_run(
+    pack_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Re-run a regression pack (fails if an exploit reproduces)."""
+    import json as _json
+
+    from codetrials.validation.regression import run_regression_pack
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    result = run_regression_pack(repo_root, pack_id)
+    console.print(_json.dumps(result.to_dict(), indent=2))
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@validation_regression_app.command("verify")
+def validation_regression_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a regression pack's structure."""
+    from codetrials.validation.regression import verify_regression_pack
+
+    if verify_regression_pack(path):
+        console.print("[green]Regression pack is valid.[/green]")
+    else:
+        error_console.print("[bold red]Invalid regression pack.[/bold red]")
+        raise typer.Exit(code=1)
