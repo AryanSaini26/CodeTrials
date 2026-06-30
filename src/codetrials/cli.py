@@ -19535,3 +19535,48 @@ def release_assurance_deployment_check(
     out.write_text(_json.dumps(render_deployment_check(gate, plan), indent=2) + "\n",
                    encoding="utf-8")
     console.print(f"Wrote deployment check to {out}.")
+
+
+# --- AI Release Assurance Control Plane: deployment providers (v1.6) --------
+
+
+@ra_providers_app.command("list")
+def release_assurance_providers_list() -> None:
+    """List deployment providers."""
+    from codetrials.release_assurance.providers import list_providers
+
+    for provider in list_providers():
+        console.print(f"  - {provider}")
+
+
+@ra_providers_app.command("doctor")
+def release_assurance_providers_doctor() -> None:
+    """Show deployment provider availability (fixture/live)."""
+    from codetrials.release_assurance.providers import doctor
+
+    table = Table(title="Deployment providers")
+    for column in ("Provider", "Mode", "Detail"):
+        table.add_column(column)
+    for status in doctor():
+        table.add_row(status.provider, status.mode, status.detail)
+    console.print(table)
+
+
+@ra_providers_app.command("fixture")
+def release_assurance_providers_fixture(
+    provider: Annotated[str, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("provider-fixture.json"),
+) -> None:
+    """Generate a synthetic deployment provider fixture (no real deployment)."""
+    import json as _json
+
+    from codetrials.release_assurance.providers import ProviderError, fixture_record
+
+    normalized = provider.replace("-", "_")
+    try:
+        record = fixture_record(normalized)
+    except ProviderError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    out.write_text(_json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote {normalized} fixture to {out}.")
