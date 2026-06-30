@@ -18763,3 +18763,79 @@ def release_assurance_risk_profile_explain(
         error_console.print("Missing inputs. Run `release-assurance collect` first.")
         raise typer.Exit(code=1)
     console.print(explain_risk_profile(build_risk_profile(*inputs)))
+
+
+# --- AI Release Assurance Control Plane: release policy (v1.6) --------------
+
+
+def _ra_load_history(repo_root: Path) -> list[dict[str, object]]:
+    import json as _json
+
+    path = repo_root / "fixtures" / "releases" / "release-history.json"
+    if not path.is_file():
+        return []
+    raw = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    return [cast("dict[str, object]", r) for r in cast("list[object]", raw.get("releases", []))]
+
+
+@ra_policy_app.command("compile")
+def release_assurance_policy_compile(
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path, typer.Option("--out")] = Path("release-policy.yaml"),
+) -> None:
+    """Compile a release policy from repo facts and defaults."""
+    from codetrials.release_assurance.policy import compile_policy, policy_to_yaml
+
+    policy = compile_policy(repo.resolve())
+    out.write_text(policy_to_yaml(policy), encoding="utf-8")
+    console.print(f"Wrote release policy to {out}.")
+
+
+@ra_policy_app.command("validate")
+def release_assurance_policy_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a release policy file."""
+    from codetrials.release_assurance.policy import load_policy, validate_policy
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    problems = validate_policy(load_policy(path))
+    if problems:
+        for problem in problems:
+            error_console.print(f"[bold red]- {problem}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print("Release policy is valid.")
+
+
+@ra_policy_app.command("explain")
+def release_assurance_policy_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a release policy file."""
+    from codetrials.release_assurance.policy import explain_policy, load_policy
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    console.print(explain_policy(load_policy(path)))
+
+
+@ra_policy_app.command("simulate")
+def release_assurance_policy_simulate(
+    history: Annotated[str, typer.Option("--history")] = "90d",
+) -> None:
+    """Simulate the compiled policy against local release history."""
+    import json as _json
+
+    from codetrials.release_assurance.policy import compile_policy, simulate_policy
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot simulate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    result = simulate_policy(compile_policy(repo_root), _ra_load_history(repo_root))
+    result["window"] = history
+    console.print(_json.dumps(result, indent=2))

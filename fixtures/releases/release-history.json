@@ -1,0 +1,13 @@
+{
+  "window": "90d",
+  "releases": [
+    {"overall_risk": "low", "evidence_complete": "true", "outcome": "healthy"},
+    {"overall_risk": "low", "evidence_complete": "true", "outcome": "healthy"},
+    {"overall_risk": "medium", "evidence_complete": "true", "outcome": "healthy"},
+    {"overall_risk": "medium", "evidence_complete": "true", "outcome": "degraded"},
+    {"overall_risk": "high", "evidence_complete": "true", "outcome": "healthy"},
+    {"overall_risk": "high", "evidence_complete": "false", "outcome": "unsafe"},
+    {"overall_risk": "critical", "evidence_complete": "false", "outcome": "unsafe"},
+    {"overall_risk": "low", "evidence_complete": "true", "outcome": "healthy"}
+  ]
+}
