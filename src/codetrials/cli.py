@@ -450,6 +450,50 @@ validation_app.add_typer(validation_depreach_app, name="dependency-reachability"
 validation_app.add_typer(validation_supply_app, name="supply-chain")
 validation_benchmark_app = typer.Typer(help="Validation benchmark suite.")
 v1_5_app = typer.Typer(help="v1.5 readiness (AppSec Digital Twin).")
+# --- AI Release Assurance Control Plane (v1.6) -----------------------------
+release_assurance_app = typer.Typer(help="CodeTrials AI Release Assurance Control Plane.")
+ra_evidence_app = typer.Typer(help="Collected pre-merge release evidence.")
+ra_candidates_app = typer.Typer(help="Release candidates.")
+ra_service_map_app = typer.Typer(help="Service and ownership mapping.")
+ra_blast_radius_app = typer.Typer(help="Release blast radius.")
+ra_risk_profile_app = typer.Typer(help="Release risk profile.")
+ra_policy_app = typer.Typer(help="Release policy.")
+ra_plan_app = typer.Typer(help="Release plans.")
+ra_gate_app = typer.Typer(help="Release gate.")
+ra_monitor_pack_app = typer.Typer(help="Post-release monitor packs.")
+ra_telemetry_app = typer.Typer(help="Post-release telemetry.")
+ra_outcome_app = typer.Typer(help="Post-release outcome.")
+ra_rollback_app = typer.Typer(help="Rollback plans.")
+ra_attest_app = typer.Typer(help="Release attestations.")
+ra_evidence_bundle_app = typer.Typer(help="Release evidence bundles.")
+ra_providers_app = typer.Typer(help="Deployment provider adapters.")
+ra_observability_app = typer.Typer(help="Observability provider adapters.")
+ra_failure_app = typer.Typer(help="Change failure-mode classifier.")
+ra_compliance_app = typer.Typer(help="Compliance evidence mapping.")
+ra_metrics_app = typer.Typer(help="Release-assurance metrics.")
+ra_demo_repo_app = typer.Typer(help="Release demo repos and fixtures.")
+release_benchmark_app = typer.Typer(help="Release-assurance benchmark suite.")
+v1_6_app = typer.Typer(help="v1.6 readiness (AI Release Assurance Control Plane).")
+release_assurance_app.add_typer(ra_evidence_app, name="evidence")
+release_assurance_app.add_typer(ra_candidates_app, name="candidates")
+release_assurance_app.add_typer(ra_service_map_app, name="service-map")
+release_assurance_app.add_typer(ra_blast_radius_app, name="blast-radius")
+release_assurance_app.add_typer(ra_risk_profile_app, name="risk-profile")
+release_assurance_app.add_typer(ra_policy_app, name="policy")
+release_assurance_app.add_typer(ra_plan_app, name="plan")
+release_assurance_app.add_typer(ra_gate_app, name="gate")
+release_assurance_app.add_typer(ra_monitor_pack_app, name="monitor-pack")
+release_assurance_app.add_typer(ra_telemetry_app, name="telemetry")
+release_assurance_app.add_typer(ra_outcome_app, name="outcome")
+release_assurance_app.add_typer(ra_rollback_app, name="rollback-plan")
+release_assurance_app.add_typer(ra_attest_app, name="attest")
+release_assurance_app.add_typer(ra_evidence_bundle_app, name="evidence-bundle")
+release_assurance_app.add_typer(ra_providers_app, name="providers")
+release_assurance_app.add_typer(ra_observability_app, name="observability")
+release_assurance_app.add_typer(ra_failure_app, name="failure")
+release_assurance_app.add_typer(ra_compliance_app, name="compliance")
+release_assurance_app.add_typer(ra_metrics_app, name="metrics")
+release_assurance_app.add_typer(ra_demo_repo_app, name="demo-repo")
 app.add_typer(control_plane_app, name="control-plane")
 app.add_typer(enforcement_app, name="enforcement")
 app.add_typer(owners_app, name="owners")
@@ -497,6 +541,9 @@ app.add_typer(appsec_twin_app, name="appsec-twin")
 app.add_typer(validation_app, name="validation")
 app.add_typer(validation_benchmark_app, name="validation-benchmark")
 app.add_typer(v1_5_app, name="v1.5")
+app.add_typer(release_assurance_app, name="release-assurance")
+app.add_typer(release_benchmark_app, name="release-benchmark")
+app.add_typer(v1_6_app, name="v1.6")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -18211,3 +18258,79 @@ def v1_5_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- AI Release Assurance Control Plane: storage (v1.6) --------------------
+
+
+@release_assurance_app.command("init")
+def release_assurance_init() -> None:
+    """Create the local Release Assurance storage layout."""
+    from codetrials.release_assurance.store import RECORD_KINDS, init_layout
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot init[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    base = init_layout(repo_root)
+    console.print(f"Initialized Release Assurance at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+
+
+@release_assurance_app.command("status")
+def release_assurance_status() -> None:
+    """Summarize the local Release Assurance state."""
+    from codetrials.release_assurance.store import is_initialized, status_summary
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not is_initialized(repo_root):
+        console.print("Release Assurance not initialized. Run `release-assurance init`.")
+        return
+    summary = status_summary(repo_root)
+    table = Table(title="Release Assurance status")
+    for column in ("Item", "Value"):
+        table.add_column(column)
+    for key, value in summary.items():
+        table.add_row(key, str(value))
+    console.print(table)
+
+
+@release_assurance_app.command("clean")
+def release_assurance_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Remove the local Release Assurance store (dry-run by default)."""
+    from codetrials.release_assurance.store import clean
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clean[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    targets = clean(repo_root, confirm=not dry_run)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would remove {len(targets)} entries.")
+        console.print("Re-run with --confirm to delete.")
+    else:
+        console.print(f"Removed Release Assurance store ({len(targets)} entries).")
+
+
+@release_assurance_app.command("reasons")
+def release_assurance_reasons() -> None:
+    """List the release-assurance reason-code registry."""
+    from codetrials.release_assurance.reasons import RELEASE_REASON_CODES
+
+    table = Table(title="Release-assurance reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for rc in RELEASE_REASON_CODES:
+        table.add_row(rc.code, rc.severity, rc.default_decision)
+    console.print(table)
