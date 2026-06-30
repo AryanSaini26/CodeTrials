@@ -17906,3 +17906,72 @@ def validation_schedule_report(
     ]
     out.write_text(schedule_report_html(schedules), encoding="utf-8")
     console.print(f"Wrote validation schedule report to {out}.")
+
+
+# --- Validation: attack packs (v1.5) ---------------------------------------
+
+
+@validation_packs_app.command("list")
+def validation_packs_list() -> None:
+    """List validation attack packs."""
+    from codetrials.validation.packs import list_packs
+
+    table = Table(title="Validation packs")
+    for column in ("Pack", "Category", "Title"):
+        table.add_column(column)
+    for pack in list_packs():
+        table.add_row(pack.pack_id, pack.category, pack.title)
+    console.print(table)
+
+
+@validation_packs_app.command("show")
+def validation_packs_show(
+    pack_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show a validation pack."""
+    import json as _json
+
+    from codetrials.validation.packs import get_pack
+
+    pack = get_pack(pack_id)
+    if pack is None:
+        error_console.print(f"[bold red]No such pack:[/bold red] {pack_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(pack.to_dict(), indent=2))
+
+
+@validation_packs_app.command("install")
+def validation_packs_install(
+    pack_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Install a validation pack locally."""
+    from codetrials.validation.packs import install_pack
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot install[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    pack = install_pack(repo_root, pack_id)
+    if pack is None:
+        error_console.print(f"[bold red]No such pack:[/bold red] {pack_id}")
+        raise typer.Exit(code=1)
+    console.print(f"Installed pack {pack.pack_id} (hash {pack.content_hash()[:12]}).")
+
+
+@validation_packs_app.command("verify")
+def validation_packs_verify() -> None:
+    """Verify installed validation packs against the registry."""
+    from codetrials.validation.packs import verify_packs
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot verify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    problems = verify_packs(repo_root)
+    if problems:
+        for problem in problems:
+            error_console.print(f"[red]- {problem}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]All installed packs verify.[/green]")
