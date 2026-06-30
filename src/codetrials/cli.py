@@ -17706,3 +17706,44 @@ def validation_regression_verify(
     else:
         error_console.print("[bold red]Invalid regression pack.[/bold red]")
         raise typer.Exit(code=1)
+
+
+# --- Remediation: from-validation integration (v1.5) -----------------------
+
+
+@remediate_app.command("from-validation")
+def remediate_from_validation(
+    run_id: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan, attempt, and verify remediation for a validated exploit path."""
+    import json as _json
+
+    from codetrials.validation.remediation_link import (
+        run_validation_remediation,
+        validation_proof_link,
+    )
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    outcome = run_validation_remediation(repo_root, run_id)
+    if outcome is None:
+        error_console.print("No validated findings in that run.")
+        raise typer.Exit(code=1)
+    finding, result = outcome
+    link = validation_proof_link(repo_root, run_id)
+    color = {"verified_fix": "green"}.get(result.decision, "red")
+    console.print(
+        f"Finding {finding.finding_id}: [{color}]{result.decision}[/{color}] "
+        f"(validation: {link['decision']})."
+    )
+    payload = {
+        "finding_id": finding.finding_id, "decision": result.decision,
+        "risk_reduced": result.risk_delta.risk_reduced, "validation_link": link,
+    }
+    if out is not None:
+        out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote remediation summary to {out}.")
