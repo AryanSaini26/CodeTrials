@@ -125,6 +125,8 @@ rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
+incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
+incident_app.add_typer(incident_signals_app, name="signals")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
 runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
@@ -10173,6 +10175,85 @@ def incident_clean(
         console.print(f"  {target}")
     if not confirm:
         console.print("Dry run only. Re-run with --confirm to delete managed incident storage.")
+
+
+@incident_signals_app.command("validate")
+def incident_signals_validate(
+    incident_json: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, resolve_path=True),
+    ],
+) -> None:
+    """Validate and save a privacy-safe incident signal JSON file."""
+    from codetrials.incident import (
+        IncidentSignalError,
+        load_incident_signal_file,
+        save_incident_signal,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal_file(incident_json)
+        path = save_incident_signal(repo_root, signal)
+    except (GitError, IncidentSignalError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Invalid incident signal[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "[bold green]Incident signal is valid.[/bold green] "
+        f"{signal.incident_id} · {signal.severity} · {signal.status}"
+    )
+    console.print(f"Saved sanitized signal to {path}.")
+
+
+@incident_signals_app.command("show")
+def incident_signals_show(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")],
+) -> None:
+    """Show a saved privacy-safe incident signal."""
+    from codetrials.incident import IncidentSignalError, load_incident_signal
+
+    try:
+        signal = load_incident_signal(_repo_root(), incident_id)
+    except (GitError, IncidentSignalError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show incident signal[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Incident signal: {signal.incident_id}")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("source", signal.source)
+    table.add_row("status", signal.status)
+    table.add_row("severity", signal.severity)
+    table.add_row("started_at", signal.started_at)
+    table.add_row("detected_at", signal.detected_at)
+    table.add_row("resolved_at", signal.resolved_at or "")
+    table.add_row("services", ", ".join(signal.affected_service_categories))
+    table.add_row("signals", ", ".join(signal.signal_categories))
+    table.add_row("telemetry", ", ".join(signal.telemetry_buckets))
+    table.add_row("summary", signal.public_safe_summary)
+    table.add_row("raw_private_ref", signal.raw_private_ref or "")
+    console.print(table)
+
+
+@incident_signals_app.command("export")
+def incident_signals_export(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")],
+    out: Annotated[Path, typer.Option("--out", help="Output JSON path.")],
+) -> None:
+    """Export a saved privacy-safe incident signal JSON file."""
+    from codetrials.incident import (
+        IncidentSignalError,
+        incident_signal_to_json,
+        load_incident_signal,
+    )
+
+    try:
+        signal = load_incident_signal(_repo_root(), incident_id)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(incident_signal_to_json(signal), encoding="utf-8")
+    except (GitError, IncidentSignalError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export incident signal[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Exported incident signal {signal.incident_id} to {out}.")
 
 
 # --- Intelligence Network: contribution schema and privacy ----------------

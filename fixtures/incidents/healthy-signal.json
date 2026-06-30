@@ -1,0 +1,23 @@
+{
+  "affected_service_categories": [
+    "checkout",
+    "payments"
+  ],
+  "detected_at": "2026-06-30T12:02:00Z",
+  "incident_id": "ctinc_healthy_checkout",
+  "public_safe_summary": "Checkout telemetry is within the expected baseline after the AI-assisted release.",
+  "raw_private_ref": "fixture://incidents/healthy",
+  "resolved_at": "2026-06-30T12:05:00Z",
+  "schema_version": "1.0",
+  "severity": "low",
+  "signal_categories": [
+    "latency"
+  ],
+  "source": "fixture",
+  "started_at": "2026-06-30T12:00:00Z",
+  "status": "resolved",
+  "telemetry_buckets": [
+    "checkout-p50-normal",
+    "checkout-p95-normal"
+  ]
+}

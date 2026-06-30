@@ -14,6 +14,9 @@ observability or incident-management platform.
   implications, privacy boundaries, test strategy, and the minimum end-to-end demo path.
 - Added the `incident` CLI group with `init`, `status`, and confirm-gated `clean` commands
   plus the managed `.codetrials/incidents/` storage layout.
+- Added the privacy-safe incident signal model with fixture/status/severity/category
+  validation, secret redaction, private-summary rejection, managed signal persistence, and
+  `incident signals validate/show/export` commands.
 
 ### AI Release Assurance Control Plane (v1.6)
 

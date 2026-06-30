@@ -1,0 +1,19 @@
+{
+  "affected_service_categories": [
+    "unknown"
+  ],
+  "detected_at": "2026-06-30T15:00:00Z",
+  "incident_id": "ctinc_unknown_signal",
+  "public_safe_summary": "A fixture source reported incomplete incident metadata that is safe to retain for later enrichment.",
+  "raw_private_ref": "fixture://incidents/unknown",
+  "resolved_at": null,
+  "schema_version": "1.0",
+  "severity": "low",
+  "signal_categories": [
+    "error_rate"
+  ],
+  "source": "fixture",
+  "started_at": "2026-06-30T15:00:00Z",
+  "status": "unknown",
+  "telemetry_buckets": []
+}

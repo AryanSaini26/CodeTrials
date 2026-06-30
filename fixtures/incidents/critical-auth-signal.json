@@ -1,0 +1,24 @@
+{
+  "affected_service_categories": [
+    "auth",
+    "api"
+  ],
+  "detected_at": "2026-06-30T14:04:00Z",
+  "incident_id": "ctinc_critical_auth",
+  "public_safe_summary": "Authentication failures spiked for API requests shortly after deployment of an AI-assisted auth change.",
+  "raw_private_ref": "fixture://incidents/auth-critical",
+  "resolved_at": null,
+  "schema_version": "1.0",
+  "severity": "critical",
+  "signal_categories": [
+    "auth_failure_rate",
+    "error_rate"
+  ],
+  "source": "fixture",
+  "started_at": "2026-06-30T14:00:00Z",
+  "status": "open",
+  "telemetry_buckets": [
+    "auth-5xx-spike",
+    "api-auth-denials"
+  ]
+}

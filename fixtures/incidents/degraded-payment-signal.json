@@ -1,0 +1,24 @@
+{
+  "affected_service_categories": [
+    "payments",
+    "checkout"
+  ],
+  "detected_at": "2026-06-30T13:08:00Z",
+  "incident_id": "ctinc_degraded_payment",
+  "public_safe_summary": "Payment attempts show elevated latency and intermittent failures after a recent AI-assisted change.",
+  "raw_private_ref": "fixture://incidents/payment-degraded",
+  "resolved_at": null,
+  "schema_version": "1.0",
+  "severity": "medium",
+  "signal_categories": [
+    "latency",
+    "payment_failure_rate"
+  ],
+  "source": "fixture",
+  "started_at": "2026-06-30T13:00:00Z",
+  "status": "investigating",
+  "telemetry_buckets": [
+    "payment-p95-high",
+    "payment-failures-above-baseline"
+  ]
+}

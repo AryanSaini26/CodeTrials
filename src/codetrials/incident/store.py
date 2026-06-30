@@ -8,9 +8,18 @@ be referenced by ``raw_private_ref`` in later phases, not copied here.
 
 from __future__ import annotations
 
+import json
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
+
+from codetrials.incident.model import (
+    IncidentSignal,
+    incident_signal_to_json,
+    validate_incident_signal,
+)
 
 INCIDENT_LATEST_FILES: tuple[str, ...] = (
     "incident.json",
@@ -111,3 +120,28 @@ def clean_layout(repo_root: Path, *, confirm: bool = False) -> IncidentCleanResu
         shutil.rmtree(base)
         return IncidentCleanResult(base_dir=base, targets=targets, deleted=True)
     return IncidentCleanResult(base_dir=base, targets=targets, deleted=False)
+
+
+def save_incident_signal(repo_root: Path, signal: IncidentSignal) -> Path:
+    base = init_layout(repo_root)
+    record_path = base / "incidents" / f"{signal.incident_id}.json"
+    text = incident_signal_to_json(signal)
+    record_path.write_text(text, encoding="utf-8")
+    (incident_latest_dir(repo_root) / "incident.json").write_text(text, encoding="utf-8")
+    return record_path
+
+
+def load_incident_signal(repo_root: Path, incident_id: str) -> IncidentSignal:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "incident.json"
+    else:
+        path = incident_base_dir(repo_root) / "incidents" / f"{incident_id}.json"
+    try:
+        data: object = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise FileNotFoundError(f"incident signal not found: {incident_id}") from error
+    if not isinstance(data, dict):
+        raise ValueError(f"incident signal file must contain an object: {path}")
+    payload = cast(Mapping[str, object], data)
+    return validate_incident_signal(payload)
