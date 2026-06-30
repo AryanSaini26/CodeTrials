@@ -18529,3 +18529,98 @@ def release_assurance_candidates_validate(
             error_console.print(f"[bold red]- {problem}[/bold red]")
         raise typer.Exit(code=1)
     console.print("Release candidate is valid.")
+
+
+# --- AI Release Assurance Control Plane: service & ownership map (v1.6) -----
+
+
+def _ra_pr_header(repo_root: Path) -> dict[str, object] | None:
+    from codetrials.release_assurance.store import load_latest
+
+    header = load_latest(repo_root, "pr-header.json")
+    return cast("dict[str, object]", header) if isinstance(header, dict) else None
+
+
+@release_assurance_app.command("service-map")
+def release_assurance_service_map(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Map changed routes/dependencies to service categories and owners."""
+    import json as _json
+
+    from codetrials.release_assurance.service_map import build_service_map
+    from codetrials.release_assurance.store import save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot map[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    header = _ra_pr_header(repo_root)
+    if header is None:
+        error_console.print("No collected evidence. Run `release-assurance collect`.")
+        raise typer.Exit(code=1)
+    service_map = build_service_map(header)
+    save_latest(repo_root, "service-map.json", service_map.to_dict())
+    save_latest(repo_root, "owners.json", {"owners": [o.to_dict() for o in service_map.owners]})
+    console.print(
+        f"Mapped {len(service_map.services)} service(s); "
+        f"{'unknown ownership present' if service_map.unknown_ownership else 'all owned'}."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(service_map.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote service map to {out}.")
+
+
+@release_assurance_app.command("owners")
+def release_assurance_owners(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show owner categories for changed services (public-safe)."""
+    import json as _json
+
+    from codetrials.release_assurance.service_map import build_service_map
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot map owners[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    header = _ra_pr_header(repo_root)
+    if header is None:
+        error_console.print("No collected evidence. Run `release-assurance collect`.")
+        raise typer.Exit(code=1)
+    service_map = build_service_map(header)
+    payload = {"owners": [o.to_dict() for o in service_map.owners]}
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote owners to {out}.")
+    table = Table(title="Service owners")
+    for column in ("Service", "Owner", "Confidence"):
+        table.add_column(column)
+    for owner in service_map.owners:
+        table.add_row(owner.service_category, owner.owner_category, owner.confidence)
+    console.print(table)
+
+
+@ra_service_map_app.command("explain")
+def release_assurance_service_map_explain(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the service and ownership map."""
+    from codetrials.release_assurance.service_map import build_service_map, explain_service_map
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    header = _ra_pr_header(repo_root)
+    if header is None:
+        error_console.print("No collected evidence. Run `release-assurance collect`.")
+        raise typer.Exit(code=1)
+    console.print(explain_service_map(build_service_map(header)))
