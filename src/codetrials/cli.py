@@ -17428,3 +17428,108 @@ def validation_supply_report(
     out.write_text(supply_chain_report_html(scan_supply_chain(_load_pr_diff(from_fixture))),
                    encoding="utf-8")
     console.print(f"Wrote supply-chain report to {out}.")
+
+
+# --- Validation: exploit path graph (v1.5) ---------------------------------
+
+
+def _build_graph_for(repo_root: Path, run_id: str):  # type: ignore[no-untyped-def]
+    from codetrials.validation.exploit_graph import build_exploit_graph
+    from codetrials.validation.store import load_record
+
+    record = load_record(repo_root, "runs", run_id)
+    if record is None:
+        return None
+    return build_exploit_graph(cast("dict[str, object]", record))
+
+
+@validation_exploit_graph_app.callback(invoke_without_command=True)
+def validation_exploit_graph_callback(
+    ctx: typer.Context,
+    run_id: Annotated[str | None, typer.Argument()] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an exploit path graph for a run."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if run_id is None:
+        console.print("Usage: validation exploit-graph RUN_ID [--out graph.json]")
+        raise typer.Exit(code=0)
+    import json as _json
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    graph = _build_graph_for(repo_root, run_id)
+    if graph is None:
+        error_console.print(f"[bold red]No such run:[/bold red] {run_id}")
+        raise typer.Exit(code=1)
+    text = _json.dumps(graph.to_dict(), indent=2)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote exploit graph to {out}.")
+    else:
+        console.print(text)
+
+
+@validation_exploit_graph_app.command("show")
+def validation_exploit_graph_show(
+    graph_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the exploit graph for the latest run."""
+    import json as _json
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    graph = _build_graph_for(repo_root, "latest")
+    if graph is None:
+        console.print("No runs yet.")
+        return
+    console.print(_json.dumps(graph.to_dict(), indent=2))
+
+
+@validation_exploit_graph_app.command("export")
+def validation_exploit_graph_export(
+    run_id: Annotated[str, typer.Argument()] = "latest",
+    fmt: Annotated[str, typer.Option("--format")] = "dot",
+    out: Annotated[Path, typer.Option("--out")] = Path("exploit-graph.dot"),
+) -> None:
+    """Export the exploit graph (DOT)."""
+    from codetrials.validation.exploit_graph import to_dot
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot export[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    graph = _build_graph_for(repo_root, run_id)
+    if graph is None:
+        error_console.print(f"[bold red]No such run:[/bold red] {run_id}")
+        raise typer.Exit(code=1)
+    out.write_text(to_dot(graph), encoding="utf-8")
+    console.print(f"Wrote exploit graph ({fmt}) to {out}.")
+
+
+@validation_exploit_graph_app.command("explain")
+def validation_exploit_graph_explain(
+    run_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the exploit graph for a run."""
+    from codetrials.validation.exploit_graph import explain_graph
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    graph = _build_graph_for(repo_root, run_id)
+    if graph is None:
+        console.print("No runs yet.")
+        return
+    console.print(explain_graph(graph))
