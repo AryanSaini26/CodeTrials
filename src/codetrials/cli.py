@@ -17234,3 +17234,32 @@ def validation_auth_report(
     except GitError as error:
         error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+
+
+# --- Validation: injection (v1.5) ------------------------------------------
+
+
+@validation_injection_app.command("run")
+def validation_injection_run(
+    twin: Annotated[str, typer.Option("--twin")] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+) -> None:
+    """Run injection (SQLi/XSS/command) validation."""
+    try:
+        _validation_category_run("sqli", mode)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@validation_injection_app.command("report")
+def validation_injection_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("injection-validation.html"),
+) -> None:
+    """Render the injection validation report."""
+    try:
+        _validation_category_report("sqli", out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
