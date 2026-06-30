@@ -17632,7 +17632,9 @@ def validation_proof_bundle(
 @validation_regression_app.command("create")
 def validation_regression_create(
     run_id: Annotated[str, typer.Argument()] = "latest",
-    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/validation/regression-packs/latest"),
+    out: Annotated[
+        Path, typer.Option("--out")
+    ] = Path(".codetrials/validation/regression-packs/latest"),
 ) -> None:
     """Create a regression pack from validated exploit paths."""
     from codetrials.validation.regression import build_regression_pack, write_regression_pack
@@ -18037,3 +18039,41 @@ def validation_metrics_report(
         raise typer.Exit(code=2) from error
     out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
     console.print(f"Wrote validation metrics report to {out}.")
+
+
+@appsec_twin_app.command("api")
+def appsec_twin_api(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8090,
+) -> None:
+    """Serve the AppSec Digital Twin + Validation Lab API (OpenAPI at /openapi.json)."""
+    import uvicorn
+
+    from codetrials.appsec_twin.api import create_appsec_api
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start AppSec API[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"AppSec API: http://{host}:{port} (OpenAPI: /openapi.json)")
+    uvicorn.run(create_appsec_api(repo_root), host=host, port=port, log_level="warning")
+
+
+@validation_app.command("api")
+def validation_api(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535)] = 8090,
+) -> None:
+    """Serve the Validation Lab API (OpenAPI at /openapi.json)."""
+    import uvicorn
+
+    from codetrials.validation.api import create_validation_api
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot start Validation API[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Validation API: http://{host}:{port} (OpenAPI: /openapi.json)")
+    uvicorn.run(create_validation_api(repo_root), host=host, port=port, log_level="warning")
