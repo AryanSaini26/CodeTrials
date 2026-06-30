@@ -1,0 +1,9 @@
+{
+  "release_candidate_id": "latest",
+  "window": "1h",
+  "metrics": [
+    {"name": "error_rate", "baseline_bucket": "low", "current_bucket": "low", "trend": "stable"},
+    {"name": "p95_latency", "baseline_bucket": "medium", "current_bucket": "medium", "trend": "stable"},
+    {"name": "payment_failures", "baseline_bucket": "low", "current_bucket": "low", "trend": "stable"}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "release_candidate_id": "latest",
+  "window": "15m",
+  "metrics": [
+    {"name": "issues", "baseline_bucket": "low", "current_bucket": "critical", "trend": "worsening"},
+    {"name": "error_rate", "baseline_bucket": "low", "current_bucket": "high", "trend": "worsening"}
+  ]
+}

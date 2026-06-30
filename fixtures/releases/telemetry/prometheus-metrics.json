@@ -1,0 +1,9 @@
+{
+  "release_candidate_id": "latest",
+  "window": "15m",
+  "metrics": [
+    {"name": "http_error_rate", "baseline_bucket": "low", "current_bucket": "high", "trend": "worsening"},
+    {"name": "request_latency", "baseline_bucket": "medium", "current_bucket": "high", "trend": "worsening"},
+    {"name": "availability", "baseline_bucket": "high", "current_bucket": "medium", "trend": "worsening"}
+  ]
+}

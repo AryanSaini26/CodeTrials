@@ -19580,3 +19580,56 @@ def release_assurance_providers_fixture(
         raise typer.Exit(code=1) from error
     out.write_text(_json.dumps(record, indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote {normalized} fixture to {out}.")
+
+
+# --- AI Release Assurance Control Plane: observability providers (v1.6) -----
+
+
+@ra_observability_app.command("providers")
+def release_assurance_observability_providers() -> None:
+    """List observability providers."""
+    from codetrials.release_assurance.observability import list_providers
+
+    for provider in list_providers():
+        console.print(f"  - {provider}")
+
+
+@ra_observability_app.command("doctor")
+def release_assurance_observability_doctor() -> None:
+    """Show observability provider availability (fixture/live)."""
+    from codetrials.release_assurance.observability import doctor
+
+    table = Table(title="Observability providers")
+    for column in ("Provider", "Mode", "Detail"):
+        table.add_column(column)
+    for status in doctor():
+        table.add_row(str(status["provider"]), str(status["mode"]), str(status["detail"]))
+    console.print(table)
+
+
+@ra_observability_app.command("import")
+def release_assurance_observability_import(
+    path: Annotated[Path, typer.Argument()],
+    from_provider: Annotated[str, typer.Option("--from")] = "custom-json",
+) -> None:
+    """Import telemetry from a provider fixture and store the normalized summary."""
+    from codetrials.release_assurance.observability import (
+        ObservabilityError,
+        import_telemetry_file,
+    )
+    from codetrials.release_assurance.store import init_layout, save_latest
+    from codetrials.release_assurance.telemetry import summarize_telemetry
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot import[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    try:
+        summary = import_telemetry_file(from_provider, path)
+    except ObservabilityError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    init_layout(repo_root)
+    save_latest(repo_root, "telemetry-summary.json", summary.to_dict())
+    console.print(summarize_telemetry(summary))
