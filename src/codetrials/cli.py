@@ -19742,3 +19742,54 @@ def release_assurance_policy_pack(
         console.print(f"Wrote release policy pack to {out}.")
     else:
         console.print(_json.dumps(pack, indent=2))
+
+
+# --- AI Release Assurance Control Plane: compliance mapping (v1.6) ----------
+
+
+@ra_compliance_app.command("map")
+def release_assurance_compliance_map(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    framework: Annotated[str, typer.Option("--framework")] = "ssdf",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Map release evidence to a compliance framework (assistance, not certification)."""
+    import json as _json
+
+    from codetrials.release_assurance.compliance import map_compliance
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot map[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    evidence = _ra_load(repo_root, "collected-evidence.json") or {}
+    present: set[str] = set()
+    if _ra_load(repo_root, "release-attestation.json") is not None:
+        present.add("release-attestation")
+    report = map_compliance(framework, evidence, present)
+    data = report.to_dict()
+    console.print(f"{data['satisfied']}/{data['total']} {report.framework.upper()} "
+                  "controls supported (assistance only).")
+    if out is not None:
+        out.write_text(_json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote compliance map to {out}.")
+
+
+@ra_compliance_app.command("report")
+def release_assurance_compliance_report(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    framework: Annotated[str, typer.Option("--framework")] = "ssdf",
+    out: Annotated[Path, typer.Option("--out")] = Path("compliance-evidence.html"),
+) -> None:
+    """Render a compliance evidence report."""
+    from codetrials.release_assurance.compliance import compliance_report_html, map_compliance
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    evidence = _ra_load(repo_root, "collected-evidence.json") or {}
+    out.write_text(compliance_report_html(map_compliance(framework, evidence)), encoding="utf-8")
+    console.print(f"Wrote compliance evidence report to {out}.")
