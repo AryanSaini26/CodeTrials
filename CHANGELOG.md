@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### AI Change Incident Forensics and Recovery (v1.7)
+
+CodeTrials now starts the incident-forensics layer for AI-generated software changes:
+reconstructing incident timelines, correlating incidents to AI release evidence, assessing
+AI-change contribution, guiding recovery, and preventing recurrence without becoming an
+observability or incident-management platform.
+
+- Added the v1.7 engineering integration map for Incident Forensics and Recovery, including
+  exact reuse boundaries, duplicate-risk areas, command groups, storage/API/dashboard/SDK
+  implications, privacy boundaries, test strategy, and the minimum end-to-end demo path.
+
 ### AI Release Assurance Control Plane (v1.6)
 
 A developer-native release gate for AI-generated software changes. CodeTrials collects all
