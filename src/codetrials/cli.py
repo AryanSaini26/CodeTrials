@@ -19403,3 +19403,55 @@ def release_assurance_attest_explain(
         error_console.print(f"[bold red]No such file:[/bold red] {path}")
         raise typer.Exit(code=1)
     console.print(explain_attestation(load_release_attestation(path)))
+
+
+# --- AI Release Assurance Control Plane: evidence bundle (v1.6) -------------
+
+
+@release_assurance_app.command("evidence-bundle")
+def release_assurance_evidence_bundle(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("release-evidence-bundle.zip"),
+) -> None:
+    """Build a release evidence bundle (zip) from the latest artifacts."""
+    from codetrials.release_assurance.evidence import BundleError, build_release_evidence_bundle
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    try:
+        path = build_release_evidence_bundle(repo_root, out)
+    except BundleError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote release evidence bundle to {path}.")
+
+
+@release_assurance_app.command("evidence-bundle-verify")
+def release_assurance_evidence_bundle_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a release evidence bundle."""
+    from codetrials.release_assurance.evidence import verify_release_evidence_bundle
+
+    result = verify_release_evidence_bundle(path)
+    if result.verified:
+        console.print(
+            f"[green]Release evidence bundle verified[/green] "
+            f"({result.members_checked} members, attestation verified).")
+        return
+    for problem in result.problems:
+        error_console.print(f"[bold red]- {problem}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+@release_assurance_app.command("evidence-bundle-explain")
+def release_assurance_evidence_bundle_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a release evidence bundle."""
+    from codetrials.release_assurance.evidence import explain_release_evidence_bundle
+
+    console.print(explain_release_evidence_bundle(path))
