@@ -19455,3 +19455,83 @@ def release_assurance_evidence_bundle_explain(
     from codetrials.release_assurance.evidence import explain_release_evidence_bundle
 
     console.print(explain_release_evidence_bundle(path))
+
+
+# --- AI Release Assurance Control Plane: GitHub artifacts (v1.6) ------------
+
+
+def _ra_monitor_list(repo_root: Path) -> list[str]:
+    manifest = _ra_monitor_pack_manifest(repo_root)
+    if manifest is None:
+        return []
+    return [str(m) for m in cast("list[object]", manifest.get("monitors", []))]
+
+
+@release_assurance_app.command("pr-check")
+def release_assurance_pr_check(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("release-check-run.json"),
+) -> None:
+    """Render a GitHub check-run payload for the release decision."""
+    import json as _json
+
+    from codetrials.release_assurance.pr import render_check
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot render[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    gate = _ra_load(repo_root, "gate-result.json")
+    if gate is None:
+        error_console.print("No gate result. Run `release-assurance gate` first.")
+        raise typer.Exit(code=1)
+    out.write_text(_json.dumps(render_check(gate), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote release check run to {out}.")
+
+
+@release_assurance_app.command("pr-comment")
+def release_assurance_pr_comment(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("release-comment.md"),
+) -> None:
+    """Render a GitHub PR comment for the release decision."""
+    from codetrials.release_assurance.pr import render_comment
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot render[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    gate = _ra_load(repo_root, "gate-result.json")
+    plan = _ra_load(repo_root, "release-plan.json")
+    if gate is None or plan is None:
+        error_console.print("Missing gate or plan. Run gate and plan first.")
+        raise typer.Exit(code=1)
+    out.write_text(render_comment(gate, plan, _ra_monitor_list(repo_root)), encoding="utf-8")
+    console.print(f"Wrote release PR comment to {out}.")
+
+
+@release_assurance_app.command("deployment-check")
+def release_assurance_deployment_check(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("deployment-check.json"),
+) -> None:
+    """Render a deployment-check payload for the release decision."""
+    import json as _json
+
+    from codetrials.release_assurance.pr import render_deployment_check
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot render[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    gate = _ra_load(repo_root, "gate-result.json")
+    plan = _ra_load(repo_root, "release-plan.json")
+    if gate is None or plan is None:
+        error_console.print("Missing gate or plan. Run gate and plan first.")
+        raise typer.Exit(code=1)
+    out.write_text(_json.dumps(render_deployment_check(gate, plan), indent=2) + "\n",
+                   encoding="utf-8")
+    console.print(f"Wrote deployment check to {out}.")
