@@ -474,6 +474,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     _register_kernel_routes(app, root)
     _register_remediation_routes(app, root)
     _register_appsec_routes(app, root)
+    _register_release_assurance_routes(app, root)
     return app
 
 
@@ -1067,3 +1068,144 @@ def _register_appsec_routes(app: FastAPI, root: Path) -> None:
         return _appsec_page(
             "Readiness",
             "<p>Run <code>codetrials v1.5 readiness</code> for the full checklist.</p>")
+
+
+def _release_assurance_page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+        f"<body><h1>{title}</h1>{body}"
+        "<p><a href='/app/release-assurance'>&larr; Release Assurance</a></p></body></html>"
+    )
+
+
+def _register_release_assurance_routes(app: FastAPI, root: Path) -> None:
+    """AI Release Assurance Control Plane dashboard routes (public-safe inline HTML)."""
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _latest(name: str) -> object | None:
+        from codetrials.release_assurance.store import load_latest
+
+        return load_latest(root, name)
+
+    def _records(kind: str) -> list[dict[str, object]]:
+        from codetrials.release_assurance.store import list_records
+
+        return [cast("dict[str, object]", r) for r in list_records(root, kind)
+                if isinstance(r, dict)]
+
+    def _model_page(title: str, name: str) -> HTMLResponse:
+        return _release_assurance_page(
+            title, f"<pre>{_json.dumps(_latest(name), indent=2)}</pre>")
+
+    @_both("/release-assurance")
+    def ra_index() -> HTMLResponse:
+        candidate = _latest("release-candidate.json")
+        links = " · ".join(
+            f"<a href='/app/release-assurance/{slug}'>{label}</a>" for slug, label in (
+                ("candidates", "Candidates"), ("risk", "Risk"),
+                ("blast-radius", "Blast radius"), ("plans", "Plans"), ("gates", "Gates"),
+                ("monitor-packs", "Monitor packs"), ("outcomes", "Outcomes"),
+                ("rollbacks", "Rollbacks"), ("attestations", "Attestations"),
+                ("compliance", "Compliance"), ("metrics", "Metrics"),
+                ("readiness", "Readiness")))
+        body = (
+            "<p>Decide whether an AI-generated change is safe to release and prove the outcome.</p>"
+            f"<p>{links}</p><pre>{_json.dumps(candidate, indent=2)}</pre>")
+        return _release_assurance_page("Release Assurance", body)
+
+    @_both("/release-assurance/candidates")
+    def ra_candidates() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{r.get('release_candidate_id')}</td><td>{r.get('change_type')}</td>"
+            f"<td>{r.get('agent_category')}</td></tr>"
+            for r in _records("releases") if r.get("release_candidate_id")
+            and "change_type" in r)
+        return _release_assurance_page(
+            "Candidates", "<table border='1' cellpadding='6'><tr><th>ID</th><th>Change</th>"
+            f"<th>Agent</th></tr>{rows}</table>")
+
+    @_both("/release-assurance/risk")
+    def ra_risk() -> HTMLResponse:
+        return _model_page("Risk profile", "risk-profile.json")
+
+    @_both("/release-assurance/blast-radius")
+    def ra_blast() -> HTMLResponse:
+        return _model_page("Blast radius", "blast-radius.json")
+
+    @_both("/release-assurance/plans")
+    def ra_plans() -> HTMLResponse:
+        return _model_page("Release plan", "release-plan.json")
+
+    @_both("/release-assurance/gates")
+    def ra_gates() -> HTMLResponse:
+        return _model_page("Gate result", "gate-result.json")
+
+    @_both("/release-assurance/monitor-packs")
+    def ra_monitor_packs() -> HTMLResponse:
+        from codetrials.release_assurance.store import latest_dir
+
+        manifest = latest_dir(root) / "monitor-pack" / "manifest.json"
+        data: object = (_json.loads(manifest.read_text(encoding="utf-8"))
+                        if manifest.is_file() else {})
+        return _release_assurance_page("Monitor packs", f"<pre>{_json.dumps(data, indent=2)}</pre>")
+
+    @_both("/release-assurance/outcomes")
+    def ra_outcomes() -> HTMLResponse:
+        return _model_page("Outcome", "outcome.json")
+
+    @_both("/release-assurance/rollbacks")
+    def ra_rollbacks() -> HTMLResponse:
+        return _model_page("Rollback plan", "rollback-plan.json")
+
+    @_both("/release-assurance/attestations")
+    def ra_attestations() -> HTMLResponse:
+        attestation = _latest("release-attestation.json")
+        verified = False
+        if isinstance(attestation, dict):
+            from codetrials.release_assurance.attestation import (
+                attestation_from_dict,
+                verify_release_attestation,
+            )
+
+            verified = verify_release_attestation(
+                attestation_from_dict(cast("dict[str, object]", attestation)))
+        return _release_assurance_page(
+            "Attestations",
+            f"<p>Verified: <strong>{verified}</strong></p>"
+            f"<pre>{_json.dumps(attestation, indent=2)}</pre>")
+
+    @_both("/release-assurance/compliance")
+    def ra_compliance() -> HTMLResponse:
+        from codetrials.release_assurance.compliance import map_compliance
+
+        evidence = _latest("collected-evidence.json")
+        evidence_dict = cast("dict[str, object]", evidence) if isinstance(evidence, dict) else {}
+        report = map_compliance("ssdf", evidence_dict)
+        return _release_assurance_page(
+            "Compliance", f"<pre>{_json.dumps(report.to_dict(), indent=2)}</pre>")
+
+    @_both("/release-assurance/metrics")
+    def ra_metrics() -> HTMLResponse:
+        from codetrials.release_assurance.metrics import compute_metrics
+
+        return _release_assurance_page(
+            "Metrics", f"<pre>{_json.dumps(compute_metrics(root), indent=2)}</pre>")
+
+    @_both("/release-assurance/readiness")
+    def ra_readiness() -> HTMLResponse:
+        from codetrials.release_assurance.store import status_summary
+
+        return _release_assurance_page(
+            "Readiness", f"<pre>{_json.dumps(status_summary(root), indent=2)}</pre>")
