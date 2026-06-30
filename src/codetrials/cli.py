@@ -17292,3 +17292,32 @@ def validation_file_report(
     except GitError as error:
         error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+
+
+# --- Validation: SSRF (v1.5) -----------------------------------------------
+
+
+@validation_ssrf_app.command("run")
+def validation_ssrf_run(
+    twin: Annotated[str, typer.Option("--twin")] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+) -> None:
+    """Run SSRF / egress validation (local mocked network only)."""
+    try:
+        _validation_category_run("ssrf", mode)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@validation_ssrf_app.command("report")
+def validation_ssrf_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("ssrf-validation.html"),
+) -> None:
+    """Render the SSRF validation report."""
+    try:
+        _validation_category_report("ssrf", out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
