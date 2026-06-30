@@ -1,0 +1,12 @@
+{
+  "telemetry_id": "cttel_healthy",
+  "schema_version": "1.0",
+  "release_candidate_id": "latest",
+  "source": "fixture",
+  "window": "1h",
+  "signals": [
+    {"category": "error_rate", "baseline_bucket": "low", "current_bucket": "low", "trend": "stable"},
+    {"category": "payment_failure_rate", "baseline_bucket": "low", "current_bucket": "low", "trend": "stable"},
+    {"category": "latency", "baseline_bucket": "medium", "current_bucket": "medium", "trend": "stable"}
+  ]
+}

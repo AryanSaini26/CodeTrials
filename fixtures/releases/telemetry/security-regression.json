@@ -1,0 +1,12 @@
+{
+  "telemetry_id": "cttel_secreg",
+  "schema_version": "1.0",
+  "release_candidate_id": "latest",
+  "source": "fixture",
+  "window": "15m",
+  "signals": [
+    {"category": "error_rate", "baseline_bucket": "low", "current_bucket": "medium", "trend": "worsening"},
+    {"category": "security_validation_regression", "baseline_bucket": "low", "current_bucket": "critical", "trend": "worsening"},
+    {"category": "auth_failure_rate", "baseline_bucket": "low", "current_bucket": "high", "trend": "worsening"}
+  ]
+}

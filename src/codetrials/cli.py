@@ -19112,3 +19112,65 @@ def release_assurance_monitor_pack_explain(
     from codetrials.release_assurance.monitor_pack import explain_monitor_pack
 
     console.print(explain_monitor_pack(path))
+
+
+# --- AI Release Assurance Control Plane: telemetry (v1.6) -------------------
+
+
+@ra_telemetry_app.command("replay")
+def release_assurance_telemetry_replay(
+    fixture: Annotated[Path, typer.Option("--fixture")],
+) -> None:
+    """Replay a post-release telemetry fixture and store its summary."""
+    from codetrials.release_assurance.store import init_layout, save_latest
+    from codetrials.release_assurance.telemetry import load_telemetry, summarize_telemetry
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot replay[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not fixture.is_file():
+        error_console.print(f"[bold red]No such fixture:[/bold red] {fixture}")
+        raise typer.Exit(code=1)
+    summary = load_telemetry(fixture)
+    init_layout(repo_root)
+    save_latest(repo_root, "telemetry-summary.json", summary.to_dict())
+    console.print(summarize_telemetry(summary))
+
+
+@ra_telemetry_app.command("validate")
+def release_assurance_telemetry_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a telemetry fixture."""
+    from codetrials.release_assurance.telemetry import load_telemetry, validate_telemetry
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    problems = validate_telemetry(load_telemetry(path))
+    if problems:
+        for problem in problems:
+            error_console.print(f"[bold red]- {problem}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print("Telemetry is valid.")
+
+
+@ra_telemetry_app.command("summarize")
+def release_assurance_telemetry_summarize(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Summarize the stored post-release telemetry."""
+    from codetrials.release_assurance.telemetry import parse_telemetry, summarize_telemetry
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot summarize[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = _ra_load(repo_root, "telemetry-summary.json")
+    if record is None:
+        error_console.print("No telemetry. Run `release-assurance telemetry replay` first.")
+        raise typer.Exit(code=1)
+    console.print(summarize_telemetry(parse_telemetry(record)))

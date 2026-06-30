@@ -1,0 +1,13 @@
+{
+  "telemetry_id": "cttel_paymentreg",
+  "schema_version": "1.0",
+  "release_candidate_id": "latest",
+  "source": "fixture",
+  "window": "15m",
+  "signals": [
+    {"category": "error_rate", "baseline_bucket": "low", "current_bucket": "critical", "trend": "worsening"},
+    {"category": "payment_failure_rate", "baseline_bucket": "low", "current_bucket": "high", "trend": "worsening"},
+    {"category": "latency", "baseline_bucket": "medium", "current_bucket": "high", "trend": "worsening"},
+    {"category": "availability", "baseline_bucket": "high", "current_bucket": "medium", "trend": "worsening"}
+  ]
+}
