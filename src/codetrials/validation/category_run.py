@@ -26,10 +26,10 @@ _CATEGORY_TITLES = {
 
 
 def run_category(repo_root: Path, category: str, *, mode: str = "enforce") -> RunResult:
+    from typing import cast
+
     from codetrials.appsec_twin.store import load_latest, repo_ref_hash
     from codetrials.validation.store import init_layout, save_record
-
-    from typing import cast
 
     manifest = load_latest(repo_root, "twin-manifest.json")
     twin_id = (

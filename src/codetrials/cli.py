@@ -17533,3 +17533,94 @@ def validation_exploit_graph_explain(
         console.print("No runs yet.")
         return
     console.print(explain_graph(graph))
+
+
+# --- Validation: proof (v1.5) ----------------------------------------------
+
+
+@validation_proof_app.callback(invoke_without_command=True)
+def validation_proof_callback(
+    ctx: typer.Context,
+    run_id: Annotated[str | None, typer.Argument()] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed validation proof for a run."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if run_id is None:
+        console.print("Usage: validation proof RUN_ID|latest [--out proof.json]")
+        raise typer.Exit(code=0)
+    from codetrials.validation.proof import (
+        ValidationProofError,
+        build_validation_proof,
+        validation_proof_to_json,
+    )
+    from codetrials.validation.store import save_record
+
+    try:
+        repo_root = _repo_root()
+        proof = build_validation_proof(repo_root, run_id)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    except ValidationProofError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    save_record(repo_root, "proofs", proof.proof_id, proof.to_dict())
+    text = validation_proof_to_json(proof)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote validation proof to {out}.")
+    else:
+        console.print(text)
+
+
+@validation_proof_app.command("verify")
+def validation_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a validation proof's signature."""
+    from codetrials.validation.proof import (
+        ValidationProofError,
+        load_validation_proof,
+        verify_validation_proof,
+    )
+
+    try:
+        proof = load_validation_proof(path)
+    except (OSError, ValueError, ValidationProofError) as error:
+        error_console.print(f"[bold red]Invalid proof[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if verify_validation_proof(proof):
+        console.print(f"[green]Validation proof verified[/green] ({proof.decision}).")
+    else:
+        error_console.print("[bold red]Validation proof FAILED verification[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@validation_proof_app.command("explain")
+def validation_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a validation proof."""
+    from codetrials.validation.proof import explain_validation_proof, load_validation_proof
+
+    console.print(explain_validation_proof(load_validation_proof(path)))
+
+
+@validation_proof_app.command("bundle")
+def validation_proof_bundle(
+    run_id: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("validation-proof-bundle.zip"),
+) -> None:
+    """Bundle the validation proof and linked artifacts."""
+    from codetrials.validation.proof import bundle_proof
+
+    try:
+        repo_root = _repo_root()
+        bundle_proof(repo_root, run_id, out)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote validation proof bundle to {out}.")
