@@ -452,20 +452,13 @@ validation_benchmark_app = typer.Typer(help="Validation benchmark suite.")
 v1_5_app = typer.Typer(help="v1.5 readiness (AppSec Digital Twin).")
 # --- AI Release Assurance Control Plane (v1.6) -----------------------------
 release_assurance_app = typer.Typer(help="CodeTrials AI Release Assurance Control Plane.")
+# Subgroups are used only where there is no bare `<group> latest` primary action; groups whose
+# primary is `<group> latest` are plain commands with `<group>-<verb>` helpers (Typer cannot
+# have a command and a subgroup share a name).
 ra_evidence_app = typer.Typer(help="Collected pre-merge release evidence.")
 ra_candidates_app = typer.Typer(help="Release candidates.")
-ra_service_map_app = typer.Typer(help="Service and ownership mapping.")
-ra_blast_radius_app = typer.Typer(help="Release blast radius.")
-ra_risk_profile_app = typer.Typer(help="Release risk profile.")
 ra_policy_app = typer.Typer(help="Release policy.")
-ra_plan_app = typer.Typer(help="Release plans.")
-ra_gate_app = typer.Typer(help="Release gate.")
-ra_monitor_pack_app = typer.Typer(help="Post-release monitor packs.")
 ra_telemetry_app = typer.Typer(help="Post-release telemetry.")
-ra_outcome_app = typer.Typer(help="Post-release outcome.")
-ra_rollback_app = typer.Typer(help="Rollback plans.")
-ra_attest_app = typer.Typer(help="Release attestations.")
-ra_evidence_bundle_app = typer.Typer(help="Release evidence bundles.")
 ra_providers_app = typer.Typer(help="Deployment provider adapters.")
 ra_observability_app = typer.Typer(help="Observability provider adapters.")
 ra_failure_app = typer.Typer(help="Change failure-mode classifier.")
@@ -476,18 +469,8 @@ release_benchmark_app = typer.Typer(help="Release-assurance benchmark suite.")
 v1_6_app = typer.Typer(help="v1.6 readiness (AI Release Assurance Control Plane).")
 release_assurance_app.add_typer(ra_evidence_app, name="evidence")
 release_assurance_app.add_typer(ra_candidates_app, name="candidates")
-release_assurance_app.add_typer(ra_service_map_app, name="service-map")
-release_assurance_app.add_typer(ra_blast_radius_app, name="blast-radius")
-release_assurance_app.add_typer(ra_risk_profile_app, name="risk-profile")
 release_assurance_app.add_typer(ra_policy_app, name="policy")
-release_assurance_app.add_typer(ra_plan_app, name="plan")
-release_assurance_app.add_typer(ra_gate_app, name="gate")
-release_assurance_app.add_typer(ra_monitor_pack_app, name="monitor-pack")
 release_assurance_app.add_typer(ra_telemetry_app, name="telemetry")
-release_assurance_app.add_typer(ra_outcome_app, name="outcome")
-release_assurance_app.add_typer(ra_rollback_app, name="rollback-plan")
-release_assurance_app.add_typer(ra_attest_app, name="attest")
-release_assurance_app.add_typer(ra_evidence_bundle_app, name="evidence-bundle")
 release_assurance_app.add_typer(ra_providers_app, name="providers")
 release_assurance_app.add_typer(ra_observability_app, name="observability")
 release_assurance_app.add_typer(ra_failure_app, name="failure")
@@ -18607,7 +18590,7 @@ def release_assurance_owners(
     console.print(table)
 
 
-@ra_service_map_app.command("explain")
+@release_assurance_app.command("service-map-explain")
 def release_assurance_service_map_explain(
     candidate: Annotated[str, typer.Argument()] = "latest",
 ) -> None:
@@ -18668,7 +18651,7 @@ def release_assurance_blast_radius(
         console.print(f"Wrote blast radius to {out}.")
 
 
-@ra_blast_radius_app.command("explain")
+@release_assurance_app.command("blast-radius-explain")
 def release_assurance_blast_radius_explain(
     candidate: Annotated[str, typer.Argument()] = "latest",
 ) -> None:
@@ -18746,7 +18729,7 @@ def release_assurance_risk_profile(
         console.print(f"Wrote risk profile to {out}.")
 
 
-@ra_risk_profile_app.command("explain")
+@release_assurance_app.command("risk-profile-explain")
 def release_assurance_risk_profile_explain(
     candidate: Annotated[str, typer.Argument()] = "latest",
 ) -> None:
@@ -18839,3 +18822,98 @@ def release_assurance_policy_simulate(
     result = simulate_policy(compile_policy(repo_root), _ra_load_history(repo_root))
     result["window"] = history
     console.print(_json.dumps(result, indent=2))
+
+
+# --- AI Release Assurance Control Plane: release plan (v1.6) ----------------
+
+
+def _ra_missing_required(repo_root: Path) -> bool:
+    """True if a policy-required evidence kind is absent for this candidate."""
+    from codetrials.release_assurance.policy import compile_policy
+
+    evidence = _ra_load(repo_root, "collected-evidence.json")
+    candidate = _ra_load(repo_root, "release-candidate.json")
+    if evidence is None or candidate is None:
+        return False
+    missing = {str(m) for m in cast("list[object]", evidence.get("missing", []))}
+    policy = compile_policy(repo_root)
+    required = policy.get("required_evidence")
+    needed: set[str] = set()
+    if isinstance(required, dict):
+        ai = cast("dict[str, object]", required).get("ai_generated", [])
+        if str(candidate.get("change_type")) == "ai_generated" and isinstance(ai, list):
+            needed |= {str(x) for x in cast("list[object]", ai)}
+    return bool(needed & missing)
+
+
+@release_assurance_app.command("plan")
+def release_assurance_plan(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    strategy: Annotated[str, typer.Option("--strategy")] = "auto",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a release plan from the risk profile and policy."""
+    import json as _json
+
+    from codetrials.release_assurance.plan import build_plan
+    from codetrials.release_assurance.policy import compile_policy
+    from codetrials.release_assurance.store import save_latest, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    profile = _ra_load(repo_root, "risk-profile.json")
+    if profile is None:
+        error_console.print("No risk profile. Run `release-assurance risk-profile` first.")
+        raise typer.Exit(code=1)
+    plan = build_plan(profile, compile_policy(repo_root), strategy=strategy,
+                      missing_required_evidence=_ra_missing_required(repo_root))
+    save_latest(repo_root, "release-plan.json", plan.to_dict())
+    save_record(repo_root, "releases", f"{plan.plan_id}", plan.to_dict())
+    console.print(
+        f"Plan {plan.plan_id}: strategy [bold]{plan.strategy}[/bold], "
+        f"rollback required {plan.rollback_required}."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote release plan to {out}.")
+
+
+@release_assurance_app.command("plan-explain")
+def release_assurance_plan_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a release plan file."""
+    import json as _json
+
+    from codetrials.release_assurance.plan import explain_plan, plan_from_dict
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    item = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    console.print(explain_plan(plan_from_dict(item)))
+
+
+@release_assurance_app.command("plan-validate")
+def release_assurance_plan_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a release plan file."""
+    import json as _json
+
+    from codetrials.release_assurance.plan import plan_from_dict, validate_plan
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    item = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    problems = validate_plan(plan_from_dict(item))
+    if problems:
+        for problem in problems:
+            error_console.print(f"[bold red]- {problem}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print("Release plan is valid.")
