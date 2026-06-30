@@ -17822,3 +17822,87 @@ def validation_pr_check(
     payload = render_check(run_pr_gate(_load_pr_diff(from_fixture)))
     out.write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote PR validation check to {out}.")
+
+
+# --- Validation: scheduler (v1.5) ------------------------------------------
+
+
+@validation_schedule_app.command("create")
+def validation_schedule_create(
+    campaign: Annotated[str, typer.Option("--campaign")] = "broken_access_control",
+    cadence: Annotated[str, typer.Option("--cadence")] = "daily",
+    trigger: Annotated[str, typer.Option("--trigger")] = "scheduled",
+) -> None:
+    """Create a validation schedule."""
+    from codetrials.validation.scheduler import create_schedule
+    from codetrials.validation.store import init_layout, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot create[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    schedule = create_schedule(campaign.replace("-", "_"), cadence, trigger)
+    init_layout(repo_root)
+    save_record(repo_root, "schedules", schedule.schedule_id, schedule.to_dict())
+    console.print(f"Created schedule {schedule.schedule_id} ({schedule.cadence}).")
+
+
+@validation_schedule_app.command("list")
+def validation_schedule_list() -> None:
+    """List validation schedules."""
+    from codetrials.validation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "schedules")]
+    if not records:
+        console.print("No schedules yet.")
+        return
+    table = Table(title="Validation schedules")
+    for column in ("Schedule", "Category", "Cadence", "Next due"):
+        table.add_column(column)
+    for r in records:
+        table.add_row(str(r.get("schedule_id", "")), str(r.get("campaign_category", "")),
+                      str(r.get("cadence", "")), str(r.get("next_due", "")))
+    console.print(table)
+
+
+@validation_schedule_app.command("run")
+def validation_schedule_run(
+    which: Annotated[str, typer.Argument(help="'due'")] = "due",
+) -> None:
+    """Run due validation schedules."""
+    from codetrials.validation.scheduler import run_due
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    run_ids = run_due(repo_root)
+    console.print(f"Ran {len(run_ids)} due schedule(s).")
+
+
+@validation_schedule_app.command("report")
+def validation_schedule_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("validation-schedule.html"),
+) -> None:
+    """Render the validation schedule report."""
+    from codetrials.validation.scheduler import schedule_from_dict, schedule_report_html
+    from codetrials.validation.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    schedules = [
+        schedule_from_dict(cast("dict[str, object]", r))
+        for r in list_records(repo_root, "schedules") if isinstance(r, dict)
+    ]
+    out.write_text(schedule_report_html(schedules), encoding="utf-8")
+    console.print(f"Wrote validation schedule report to {out}.")
