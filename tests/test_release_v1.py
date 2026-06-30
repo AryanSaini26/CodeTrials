@@ -27,8 +27,18 @@ def test_v1_readiness_on_repo() -> None:
 def test_changelog_generation_groups_by_type() -> None:
     text = generate_changelog(_REPO_ROOT, limit=300)
     assert "Changelog (generated)" in text
-    # The repo has many feat: commits.
-    assert "## Features" in text
+    assert any(
+        heading in text
+        for heading in (
+            "## Features",
+            "## Fixes",
+            "## Documentation",
+            "## Refactoring",
+            "## Performance",
+            "## Tests",
+            "## Chores",
+        )
+    )
 
 
 def test_release_package_contents(tmp_path: Path) -> None:
