@@ -18353,7 +18353,13 @@ def release_assurance_collect(
         collect_from_payload,
         pr_header,
     )
-    from codetrials.release_assurance.store import init_layout, save_latest
+    from codetrials.release_assurance.model import build_candidate
+    from codetrials.release_assurance.store import (
+        init_layout,
+        repo_ref_hash,
+        save_latest,
+        save_record,
+    )
 
     try:
         repo_root = _repo_root()
@@ -18378,8 +18384,13 @@ def release_assurance_collect(
     init_layout(repo_root)
     save_latest(repo_root, "collected-evidence.json", context.to_dict())
     save_latest(repo_root, "pr-header.json", header)
+    candidate = build_candidate(header, context.context_hash, repo_ref_hash(repo_root))
+    save_latest(repo_root, "release-candidate.json", candidate.to_dict())
+    save_record(repo_root, "releases", candidate.release_candidate_id, candidate.to_dict())
     console.print(
-        f"Collected evidence context {context.evidence_context_id}: "
+        f"Collected evidence context {context.evidence_context_id} "
+        f"-> candidate {candidate.release_candidate_id} "
+        f"({candidate.change_type}/{candidate.agent_category}): "
         f"{len(context.items)} items, {len(context.missing)} missing."
     )
     if context.missing:
@@ -18445,3 +18456,76 @@ def release_assurance_evidence_show(
             return
     error_console.print(f"[bold red]No such evidence kind:[/bold red] {artifact_id}")
     raise typer.Exit(code=1)
+
+
+# --- AI Release Assurance Control Plane: release candidates (v1.6) ---------
+
+
+@ra_candidates_app.command("list")
+def release_assurance_candidates_list() -> None:
+    """List release candidates (public-safe)."""
+    from codetrials.release_assurance.store import list_records
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    records = [cast("dict[str, object]", r) for r in list_records(repo_root, "releases")]
+    if not records:
+        console.print("No release candidates. Run `release-assurance collect`.")
+        return
+    table = Table(title="Release candidates")
+    for column in ("ID", "Source", "Change", "Agent", "Created"):
+        table.add_column(column)
+    for record in records:
+        table.add_row(str(record.get("release_candidate_id")), str(record.get("source")),
+                      str(record.get("change_type")), str(record.get("agent_category")),
+                      str(record.get("created_at")))
+    console.print(table)
+
+
+@ra_candidates_app.command("show")
+def release_assurance_candidates_show(
+    release_candidate_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show one release candidate (public-safe)."""
+    import json as _json
+
+    from codetrials.release_assurance.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "releases", release_candidate_id)
+    if not isinstance(record, dict):
+        error_console.print(f"[bold red]No such candidate:[/bold red] {release_candidate_id}")
+        raise typer.Exit(code=1)
+    console.print(_json.dumps(cast("dict[str, object]", record), indent=2))
+
+
+@ra_candidates_app.command("validate")
+def release_assurance_candidates_validate(
+    release_candidate_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Validate a release candidate against the schema."""
+    from codetrials.release_assurance.model import candidate_from_dict, validate_candidate
+    from codetrials.release_assurance.store import load_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot validate[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    record = load_record(repo_root, "releases", release_candidate_id)
+    if not isinstance(record, dict):
+        error_console.print(f"[bold red]No such candidate:[/bold red] {release_candidate_id}")
+        raise typer.Exit(code=1)
+    problems = validate_candidate(candidate_from_dict(cast("dict[str, object]", record)))
+    if problems:
+        for problem in problems:
+            error_console.print(f"[bold red]- {problem}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print("Release candidate is valid.")
