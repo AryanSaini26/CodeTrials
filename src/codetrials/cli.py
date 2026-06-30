@@ -19793,3 +19793,39 @@ def release_assurance_compliance_report(
     evidence = _ra_load(repo_root, "collected-evidence.json") or {}
     out.write_text(compliance_report_html(map_compliance(framework, evidence)), encoding="utf-8")
     console.print(f"Wrote compliance evidence report to {out}.")
+
+
+# --- AI Release Assurance Control Plane: metrics (v1.6) ---------------------
+
+
+@ra_metrics_app.callback(invoke_without_command=True)
+def release_assurance_metrics(ctx: typer.Context) -> None:
+    """Show release-assurance metrics from local data."""
+    import json as _json
+
+    from codetrials.release_assurance.metrics import compute_metrics
+
+    if ctx.invoked_subcommand is not None:
+        return
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(compute_metrics(repo_root), indent=2))
+
+
+@ra_metrics_app.command("report")
+def release_assurance_metrics_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("release-assurance-metrics.html"),
+) -> None:
+    """Render the release-assurance metrics report."""
+    from codetrials.release_assurance.metrics import compute_metrics, metrics_report_html
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
+    console.print(f"Wrote release-assurance metrics report to {out}.")
