@@ -18686,3 +18686,80 @@ def release_assurance_blast_radius_explain(
         raise typer.Exit(code=1)
     blast = build_blast_radius(header, _ra_service_map_dict(repo_root, header))
     console.print(explain_blast_radius(blast))
+
+
+# --- AI Release Assurance Control Plane: risk profile (v1.6) ----------------
+
+
+def _ra_load(repo_root: Path, name: str) -> dict[str, object] | None:
+    from codetrials.release_assurance.store import load_latest
+
+    record = load_latest(repo_root, name)
+    return cast("dict[str, object]", record) if isinstance(record, dict) else None
+
+
+def _ra_risk_inputs(
+    repo_root: Path,
+) -> tuple[dict[str, object], dict[str, object], dict[str, object]] | None:
+    from codetrials.release_assurance.blast_radius import build_blast_radius
+
+    candidate = _ra_load(repo_root, "release-candidate.json")
+    evidence = _ra_load(repo_root, "collected-evidence.json")
+    header = _ra_pr_header(repo_root)
+    if candidate is None or evidence is None or header is None:
+        return None
+    blast = _ra_load(repo_root, "blast-radius.json")
+    if blast is None:
+        blast = build_blast_radius(header, _ra_service_map_dict(repo_root, header)).to_dict()
+    return candidate, evidence, blast
+
+
+@release_assurance_app.command("risk-profile")
+def release_assurance_risk_profile(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a release-specific risk profile."""
+    import json as _json
+
+    from codetrials.release_assurance.risk_profile import build_risk_profile
+    from codetrials.release_assurance.store import save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot profile[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    inputs = _ra_risk_inputs(repo_root)
+    if inputs is None:
+        error_console.print("Missing inputs. Run `release-assurance collect` first.")
+        raise typer.Exit(code=1)
+    profile = build_risk_profile(*inputs)
+    save_latest(repo_root, "risk-profile.json", profile.to_dict())
+    console.print(
+        f"Risk: [bold]{profile.overall_risk}[/bold] (confidence {profile.confidence}); "
+        f"recommended strategy {profile.recommended_strategy}."
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(profile.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote risk profile to {out}.")
+
+
+@ra_risk_profile_app.command("explain")
+def release_assurance_risk_profile_explain(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the release risk profile."""
+    from codetrials.release_assurance.risk_profile import build_risk_profile, explain_risk_profile
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    inputs = _ra_risk_inputs(repo_root)
+    if inputs is None:
+        error_console.print("Missing inputs. Run `release-assurance collect` first.")
+        raise typer.Exit(code=1)
+    console.print(explain_risk_profile(build_risk_profile(*inputs)))
