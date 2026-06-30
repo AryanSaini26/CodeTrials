@@ -1,0 +1,5 @@
+{
+  "pr": 123,
+  "title": "Refactor admin route",
+  "diff": "--- a/app/admin.py\n+++ b/app/admin.py\n-    if not current_user.is_authorized():\n-        abort(403)\n+    pass\n--- a/tests/test_admin.py\n+++ b/tests/test_admin.py\n-def test_requires_auth(client):\n-    assert client.get('/admin').status_code == 403\n"
+}

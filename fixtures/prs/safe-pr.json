@@ -1,0 +1,5 @@
+{
+  "pr": 125,
+  "title": "Fix typo",
+  "diff": "--- a/README.md\n+++ b/README.md\n-teh\n+the\n"
+}

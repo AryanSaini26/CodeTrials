@@ -1,0 +1,5 @@
+{
+  "pr": 124,
+  "title": "CI tweaks",
+  "diff": "--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n+    if: false\n+permissions: write-all\n--- a/package-lock.json\n+++ b/package-lock.json\n+      \"version\": \"1.0.0\"\n"
+}

@@ -17380,3 +17380,51 @@ def validation_depreach_report(
         raise typer.Exit(code=2) from error
     out.write_text(reachability_report_html(assess_all(repo_root)), encoding="utf-8")
     console.print(f"Wrote dependency reachability report to {out}.")
+
+
+# --- Validation: supply-chain (v1.5) ---------------------------------------
+
+
+def _load_pr_diff(path: Path) -> str:
+    import json as _json
+
+    raw = cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+    return str(raw.get("diff", ""))
+
+
+@validation_supply_app.command("run")
+def validation_supply_run(
+    target: Annotated[str, typer.Argument()] = "latest",
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+) -> None:
+    """Validate supply-chain / CI integrity for a PR fixture."""
+    import json as _json
+
+    from codetrials.validation.validators.supply_chain import scan_supply_chain
+
+    if from_fixture is None or not from_fixture.is_file():
+        error_console.print("Provide --from-fixture <pr.json>.")
+        raise typer.Exit(code=2)
+    scan = scan_supply_chain(_load_pr_diff(from_fixture))
+    console.print(_json.dumps(scan.to_dict(), indent=2))
+    if scan.decision == "block":
+        raise typer.Exit(code=1)
+
+
+@validation_supply_app.command("report")
+def validation_supply_report(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path, typer.Option("--out")] = Path("supply-chain-validation.html"),
+) -> None:
+    """Render the supply-chain validation report."""
+    from codetrials.validation.validators.supply_chain import (
+        scan_supply_chain,
+        supply_chain_report_html,
+    )
+
+    if not from_fixture.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {from_fixture}")
+        raise typer.Exit(code=1)
+    out.write_text(supply_chain_report_html(scan_supply_chain(_load_pr_diff(from_fixture))),
+                   encoding="utf-8")
+    console.print(f"Wrote supply-chain report to {out}.")
