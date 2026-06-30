@@ -19940,3 +19940,22 @@ def release_assurance_demo_fixture(
         raise typer.Exit(code=1)
     path = create_demo_fixture(scenario, out)
     console.print(f"Generated demo fixture '{scenario}' at {path}.")
+
+
+# --- AI Release Assurance Control Plane: demo pack (v1.6) -------------------
+
+
+@release_assurance_app.command("demo-pack")
+def release_assurance_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "ai-payment-regression",
+    out: Annotated[Path, typer.Option("--out")] = Path("release-assurance-demo/"),
+) -> None:
+    """Generate a polished, honest release assurance demo pack from real local output."""
+    from codetrials.release_assurance.demo_pack import DemoPackError, generate_demo_pack
+
+    try:
+        path = generate_demo_pack(scenario, out)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote release assurance demo pack to {path}.")
