@@ -1,0 +1,37 @@
+{
+  "pr": {
+    "number": 4821,
+    "title": "Refactor payment capture and retry logic",
+    "source": "github_pr",
+    "change_type": "ai_generated",
+    "agent_category": "claude",
+    "base_sha": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+    "head_sha": "f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1",
+    "files_changed": 9,
+    "lines_changed": 412,
+    "routes_touched": ["payment", "payment", "api"],
+    "sensitive_domains": ["payments"],
+    "dependencies_changed": ["stripe"],
+    "feature_flag": "payments_v2_capture",
+    "rollback_available": true
+  },
+  "evidence": {
+    "acv_package": {"present": true, "hash": "sha256:acv-0001"},
+    "ai_sbom": {"present": true, "hash": "sha256:sbom-0001"},
+    "policy_proof": {"present": true, "hash": "sha256:policy-0001", "verified": true},
+    "context_proof": {"present": true, "hash": "sha256:context-0001", "verified": true},
+    "kernel_proof": {"present": true, "hash": "sha256:kernel-0001", "verified": true},
+    "remediation_proof": {"present": false},
+    "validation_proof": {"present": true, "hash": "sha256:validation-0001", "verified": true},
+    "pr_firewall_result": {"present": true, "decision": "allow"},
+    "validation_pr_gate_result": {"present": true, "decision": "allow"},
+    "test_results": {"present": true, "passed": true, "coverage_bucket": "medium"},
+    "security_scan_summary": {"present": true, "findings_bucket": "low"},
+    "codeowners_approvals": {"present": true, "approved": true, "owner_category": "payments"},
+    "agent_attestation": {"present": true, "hash": "sha256:agentatt-0001"},
+    "agent_passport": {"present": true, "trust_bucket": "medium"},
+    "risk_graph": {"present": true, "hash": "sha256:riskgraph-0001"},
+    "appsec_twin_manifest": {"present": true, "hash": "sha256:twin-0001"},
+    "release_history": {"present": true, "prior_releases_bucket": "high"}
+  }
+}

@@ -18334,3 +18334,114 @@ def release_assurance_reasons() -> None:
     for rc in RELEASE_REASON_CODES:
         table.add_row(rc.code, rc.severity, rc.default_decision)
     console.print(table)
+
+
+# --- AI Release Assurance Control Plane: evidence collector (v1.6) ---------
+
+
+@release_assurance_app.command("collect")
+def release_assurance_collect(
+    from_pr_fixture: Annotated[Path | None, typer.Option("--from-pr-fixture")] = None,
+    from_latest_pr: Annotated[bool, typer.Option("--from-latest-pr")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Collect all pre-merge evidence into one release evidence context."""
+    import json as _json
+
+    from codetrials.release_assurance.collect import (
+        CollectError,
+        collect_from_payload,
+        pr_header,
+    )
+    from codetrials.release_assurance.store import init_layout, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot collect[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if from_pr_fixture is None and not from_latest_pr:
+        error_console.print("Provide --from-pr-fixture PATH or --from-latest-pr.")
+        raise typer.Exit(code=2)
+    default_fixture = repo_root / "fixtures" / "releases" / "ai-pr-payment-change.json"
+    source_path = from_pr_fixture or default_fixture
+    if not source_path.is_file():
+        error_console.print(f"[bold red]No such fixture:[/bold red] {source_path}")
+        raise typer.Exit(code=1)
+    payload = cast("dict[str, object]", _json.loads(source_path.read_text(encoding="utf-8")))
+    try:
+        context = collect_from_payload(payload)
+        header = pr_header(payload)
+    except CollectError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    init_layout(repo_root)
+    save_latest(repo_root, "collected-evidence.json", context.to_dict())
+    save_latest(repo_root, "pr-header.json", header)
+    console.print(
+        f"Collected evidence context {context.evidence_context_id}: "
+        f"{len(context.items)} items, {len(context.missing)} missing."
+    )
+    if context.missing:
+        console.print(f"[yellow]Missing:[/yellow] {', '.join(context.missing)}")
+    if out is not None:
+        out_dir = out if out.suffix == "" else out.parent
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out / "collected-evidence.json" if out.suffix == "" else out
+        target.write_text(_json.dumps(context.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote collected evidence to {target}.")
+
+
+@ra_evidence_app.command("list")
+def release_assurance_evidence_list(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """List collected evidence items (public-safe)."""
+    from codetrials.release_assurance.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot list[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    context = load_latest(repo_root, "collected-evidence.json")
+    if not isinstance(context, dict):
+        console.print("No collected evidence. Run `release-assurance collect`.")
+        return
+    items = cast("list[object]", cast("dict[str, object]", context).get("items", []))
+    table = Table(title=f"Collected evidence ({candidate})")
+    for column in ("Kind", "Present", "Verified", "Bucket"):
+        table.add_column(column)
+    for item in items:
+        record = cast("dict[str, object]", item)
+        table.add_row(str(record.get("kind")), str(record.get("present")),
+                      str(record.get("verified")), str(record.get("bucket")))
+    console.print(table)
+
+
+@ra_evidence_app.command("show")
+def release_assurance_evidence_show(
+    artifact_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Show one collected evidence item by kind (public-safe)."""
+    import json as _json
+
+    from codetrials.release_assurance.store import load_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot show[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    context = load_latest(repo_root, "collected-evidence.json")
+    if not isinstance(context, dict):
+        error_console.print("No collected evidence. Run `release-assurance collect`.")
+        raise typer.Exit(code=1)
+    items = cast("list[object]", cast("dict[str, object]", context).get("items", []))
+    for item in items:
+        record = cast("dict[str, object]", item)
+        if record.get("kind") == artifact_id:
+            console.print(_json.dumps(record, indent=2))
+            return
+    error_console.print(f"[bold red]No such evidence kind:[/bold red] {artifact_id}")
+    raise typer.Exit(code=1)
