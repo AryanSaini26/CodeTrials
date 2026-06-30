@@ -86,6 +86,7 @@ def evaluate_gate(
     mode: str = "enforce",
     monitor_pack_present: bool = False,
     rollback_plan_present: bool = False,
+    rollback_available: bool = False,
 ) -> GateResult:
     mode = mode if mode in MODES else "enforce"
     index = _evidence_index(evidence)
@@ -112,7 +113,7 @@ def evaluate_gate(
                                 "PUBLIC_API_CHANGED", "DATABASE_MIGRATION_CHANGED"})
     if sensitive and not monitor_pack_present:
         codes.append("MONITOR_PACK_MISSING")
-    if rollback_required and not rollback_plan_present:
+    if rollback_required and not rollback_plan_present and not rollback_available:
         codes.append("ROLLBACK_PLAN_MISSING")
     if strategy in ("canary", "staged_rollout", "blue_green"):
         codes.append("CANARY_REQUIRED")

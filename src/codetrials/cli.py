@@ -19012,10 +19012,13 @@ def release_assurance_gate(
         error_console.print("Missing inputs. Run collect, risk-profile, and plan first.")
         raise typer.Exit(code=1)
     rollback_present = _ra_load(repo_root, "rollback-plan.json") is not None
+    header = _ra_pr_header(repo_root)
+    rollback_available = bool(header.get("rollback_available")) if header else False
     result = evaluate_gate(
         *inputs, mode=mode,
         monitor_pack_present=_ra_monitor_pack_present(repo_root),
         rollback_plan_present=rollback_present,
+        rollback_available=rollback_available,
     )
     save_latest(repo_root, "gate-result.json", result.to_dict())
     save_record(repo_root, "releases", result.gate_result_id, result.to_dict())
@@ -19050,9 +19053,12 @@ def release_assurance_gate_explain(
         error_console.print("Missing inputs. Run collect, risk-profile, and plan first.")
         raise typer.Exit(code=1)
     rollback_present = _ra_load(repo_root, "rollback-plan.json") is not None
+    header = _ra_pr_header(repo_root)
+    rollback_available = bool(header.get("rollback_available")) if header else False
     result = evaluate_gate(*inputs, mode="observe",
                            monitor_pack_present=_ra_monitor_pack_present(repo_root),
-                           rollback_plan_present=rollback_present)
+                           rollback_plan_present=rollback_present,
+                           rollback_available=rollback_available)
     console.print(explain_gate(result))
 
 
@@ -19301,3 +19307,99 @@ def release_assurance_rollback_plan_validate(
             error_console.print(f"[bold red]- {problem}[/bold red]")
         raise typer.Exit(code=1)
     console.print("Rollback plan is valid.")
+
+
+# --- AI Release Assurance Control Plane: release attestation (v1.6) ---------
+
+
+def _ra_monitor_pack_manifest(repo_root: Path) -> dict[str, object] | None:
+    import json as _json
+
+    from codetrials.release_assurance.store import latest_dir
+
+    path = latest_dir(repo_root) / "monitor-pack" / "manifest.json"
+    if not path.is_file():
+        return None
+    return cast("dict[str, object]", _json.loads(path.read_text(encoding="utf-8")))
+
+
+@release_assurance_app.command("attest")
+def release_assurance_attest(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed release attestation binding all artifacts."""
+    from codetrials.release_assurance.attestation import (
+        AttestationError,
+        attestation_to_json,
+        build_release_attestation,
+        verify_release_attestation,
+    )
+    from codetrials.release_assurance.store import save_latest, save_record
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot attest[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    try:
+        attestation = build_release_attestation(
+            candidate=_ra_load(repo_root, "release-candidate.json"),
+            evidence=_ra_load(repo_root, "collected-evidence.json"),
+            risk_profile=_ra_load(repo_root, "risk-profile.json"),
+            blast_radius=_ra_load(repo_root, "blast-radius.json"),
+            plan=_ra_load(repo_root, "release-plan.json"),
+            gate_result=_ra_load(repo_root, "gate-result.json"),
+            monitor_pack=_ra_monitor_pack_manifest(repo_root),
+            outcome=_ra_load(repo_root, "outcome.json"),
+            rollback_plan=_ra_load(repo_root, "rollback-plan.json"),
+        )
+    except AttestationError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+    save_latest(repo_root, "release-attestation.json", attestation.to_dict())
+    save_record(repo_root, "attestations", attestation.attestation_id, attestation.to_dict())
+    verified = verify_release_attestation(attestation)
+    console.print(f"Attestation {attestation.attestation_id}: decision {attestation.decision}, "
+                  f"verified {verified}.")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(attestation_to_json(attestation), encoding="utf-8")
+        console.print(f"Wrote release attestation to {out}.")
+
+
+@release_assurance_app.command("attest-verify")
+def release_assurance_attest_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a release attestation's signature."""
+    from codetrials.release_assurance.attestation import (
+        load_release_attestation,
+        verify_release_attestation,
+    )
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    attestation = load_release_attestation(path)
+    if verify_release_attestation(attestation):
+        console.print(f"[green]Release attestation verified[/green] ({attestation.decision}).")
+    else:
+        error_console.print("[bold red]Release attestation FAILED verification[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@release_assurance_app.command("attest-explain")
+def release_assurance_attest_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a release attestation file."""
+    from codetrials.release_assurance.attestation import (
+        explain_attestation,
+        load_release_attestation,
+    )
+
+    if not path.is_file():
+        error_console.print(f"[bold red]No such file:[/bold red] {path}")
+        raise typer.Exit(code=1)
+    console.print(explain_attestation(load_release_attestation(path)))
