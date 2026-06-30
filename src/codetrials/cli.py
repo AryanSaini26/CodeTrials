@@ -18077,3 +18077,55 @@ def validation_api(
         raise typer.Exit(code=2) from error
     console.print(f"Validation API: http://{host}:{port} (OpenAPI: /openapi.json)")
     uvicorn.run(create_validation_api(repo_root), host=host, port=port, log_level="warning")
+
+
+@validation_benchmark_app.command("list")
+def validation_benchmark_list() -> None:
+    """List validation benchmark suites."""
+    from codetrials.validation.benchmark import VALIDATION_SUITES
+
+    for suite in VALIDATION_SUITES:
+        console.print(f"  - {suite}")
+
+
+@validation_benchmark_app.command("run")
+def validation_benchmark_run(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a validation benchmark suite against local fixtures."""
+    import json as _json
+
+    from codetrials.validation.benchmark import VALIDATION_SUITES, run_validation_benchmark
+
+    if suite not in VALIDATION_SUITES:
+        error_console.print(f"[bold red]Unknown suite:[/bold red] {suite}")
+        raise typer.Exit(code=1)
+    cases = run_validation_benchmark(suite)
+    payload = [c.to_dict() for c in cases]
+    out_dir = out if out is not None else Path(".codetrials/validation-benchmarks/latest")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(_json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    reproduced = sum(1 for c in cases if c.exploit_reproduced)
+    console.print(
+        f"[bold]{reproduced}/{len(cases)} categories reproduced an exploit path[/bold] "
+        "(local fixtures)."
+    )
+
+
+@validation_benchmark_app.command("report")
+def validation_benchmark_report(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path("validation-benchmark.html"),
+) -> None:
+    """Render a validation benchmark report."""
+    from codetrials.validation.benchmark import (
+        run_validation_benchmark,
+        validation_benchmark_report_html,
+    )
+
+    out.write_text(
+        validation_benchmark_report_html(suite, run_validation_benchmark(suite)),
+        encoding="utf-8",
+    )
+    console.print(f"Wrote validation benchmark report to {out}.")
