@@ -18001,3 +18001,39 @@ def validation_intelligence(
         console.print(f"Wrote validation contribution to {out}.")
     else:
         console.print(text)
+
+
+# --- Validation: metrics (v1.5) --------------------------------------------
+
+
+@validation_metrics_app.callback(invoke_without_command=True)
+def validation_metrics_callback(ctx: typer.Context) -> None:
+    """Show validation metrics from real local data."""
+    if ctx.invoked_subcommand is not None:
+        return
+    import json as _json
+
+    from codetrials.validation.metrics import compute_metrics
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot compute metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(_json.dumps(compute_metrics(repo_root), indent=2))
+
+
+@validation_metrics_app.command("report")
+def validation_metrics_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("validation-metrics.html"),
+) -> None:
+    """Render the validation metrics report."""
+    from codetrials.validation.metrics import compute_metrics, metrics_report_html
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
+    console.print(f"Wrote validation metrics report to {out}.")
