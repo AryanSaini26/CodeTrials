@@ -1,0 +1,34 @@
+{
+  "pr": {
+    "number": 4840,
+    "title": "Rework session token validation and login flow",
+    "source": "github_pr",
+    "change_type": "ai_generated",
+    "agent_category": "claude",
+    "base_sha": "3333333333333333333333333333333333333333",
+    "head_sha": "4444444444444444444444444444444444444444",
+    "files_changed": 18,
+    "lines_changed": 640,
+    "routes_touched": ["auth", "auth", "admin", "api"],
+    "sensitive_domains": ["auth", "admin"],
+    "dependencies_changed": ["pyjwt"],
+    "database_migration_changed": true,
+    "ci_changed": false,
+    "iac_changed": false,
+    "feature_flag": null,
+    "rollback_available": false
+  },
+  "evidence": {
+    "acv_package": {"present": true, "hash": "sha256:acv-auth"},
+    "ai_sbom": {"present": true, "hash": "sha256:sbom-auth"},
+    "policy_proof": {"present": true, "hash": "sha256:policy-auth", "verified": true},
+    "context_proof": {"present": true, "hash": "sha256:context-auth", "verified": true},
+    "kernel_proof": {"present": true, "hash": "sha256:kernel-auth", "verified": true},
+    "validation_proof": {"present": false},
+    "pr_firewall_result": {"present": true, "decision": "warn"},
+    "test_results": {"present": true, "passed": true, "coverage_bucket": "low"},
+    "codeowners_approvals": {"present": true, "approved": false, "owner_category": "security"},
+    "agent_passport": {"present": true, "trust_bucket": "medium"},
+    "release_history": {"present": true, "prior_releases_bucket": "medium"}
+  }
+}

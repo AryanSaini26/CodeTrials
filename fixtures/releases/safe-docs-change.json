@@ -1,0 +1,31 @@
+{
+  "pr": {
+    "number": 4830,
+    "title": "Update README and architecture docs",
+    "source": "github_pr",
+    "change_type": "ai_generated",
+    "agent_category": "claude",
+    "base_sha": "1111111111111111111111111111111111111111",
+    "head_sha": "2222222222222222222222222222222222222222",
+    "files_changed": 2,
+    "lines_changed": 24,
+    "routes_touched": [],
+    "sensitive_domains": [],
+    "dependencies_changed": [],
+    "feature_flag": null,
+    "rollback_available": true
+  },
+  "evidence": {
+    "acv_package": {"present": true, "hash": "sha256:acv-docs"},
+    "ai_sbom": {"present": true, "hash": "sha256:sbom-docs"},
+    "policy_proof": {"present": true, "hash": "sha256:policy-docs", "verified": true},
+    "context_proof": {"present": true, "hash": "sha256:context-docs", "verified": true},
+    "kernel_proof": {"present": true, "hash": "sha256:kernel-docs", "verified": true},
+    "validation_proof": {"present": false},
+    "pr_firewall_result": {"present": true, "decision": "allow"},
+    "test_results": {"present": true, "passed": true, "coverage_bucket": "high"},
+    "codeowners_approvals": {"present": true, "approved": true, "owner_category": "docs"},
+    "agent_passport": {"present": true, "trust_bucket": "high"},
+    "release_history": {"present": true, "prior_releases_bucket": "high"}
+  }
+}

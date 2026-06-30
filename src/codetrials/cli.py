@@ -18624,3 +18624,65 @@ def release_assurance_service_map_explain(
         error_console.print("No collected evidence. Run `release-assurance collect`.")
         raise typer.Exit(code=1)
     console.print(explain_service_map(build_service_map(header)))
+
+
+# --- AI Release Assurance Control Plane: blast radius (v1.6) ----------------
+
+
+def _ra_service_map_dict(repo_root: Path, header: dict[str, object]) -> dict[str, object]:
+    from codetrials.release_assurance.service_map import build_service_map
+    from codetrials.release_assurance.store import load_latest
+
+    existing = load_latest(repo_root, "service-map.json")
+    if isinstance(existing, dict):
+        return cast("dict[str, object]", existing)
+    return build_service_map(header).to_dict()
+
+
+@release_assurance_app.command("blast-radius")
+def release_assurance_blast_radius(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Estimate release blast radius from evidence and service map."""
+    import json as _json
+
+    from codetrials.release_assurance.blast_radius import build_blast_radius
+    from codetrials.release_assurance.store import save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot analyze[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    header = _ra_pr_header(repo_root)
+    if header is None:
+        error_console.print("No collected evidence. Run `release-assurance collect`.")
+        raise typer.Exit(code=1)
+    blast = build_blast_radius(header, _ra_service_map_dict(repo_root, header))
+    save_latest(repo_root, "blast-radius.json", blast.to_dict())
+    console.print(f"Blast radius: [bold]{blast.overall}[/bold].")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_json.dumps(blast.to_dict(), indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote blast radius to {out}.")
+
+
+@ra_blast_radius_app.command("explain")
+def release_assurance_blast_radius_explain(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the blast radius."""
+    from codetrials.release_assurance.blast_radius import build_blast_radius, explain_blast_radius
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    header = _ra_pr_header(repo_root)
+    if header is None:
+        error_console.print("No collected evidence. Run `release-assurance collect`.")
+        raise typer.Exit(code=1)
+    blast = build_blast_radius(header, _ra_service_map_dict(repo_root, header))
+    console.print(explain_blast_radius(blast))

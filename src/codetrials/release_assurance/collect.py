@@ -182,6 +182,9 @@ def pr_header(payload: dict[str, object]) -> dict[str, object]:
         "routes_touched": raw.get("routes_touched", []),
         "sensitive_domains": raw.get("sensitive_domains", []),
         "dependencies_changed": raw.get("dependencies_changed", []),
+        "database_migration_changed": bool(raw.get("database_migration_changed", False)),
+        "ci_changed": bool(raw.get("ci_changed", False)),
+        "iac_changed": bool(raw.get("iac_changed", False)),
         "feature_flag": raw.get("feature_flag"),
         "rollback_available": bool(raw.get("rollback_available", False)),
     }
