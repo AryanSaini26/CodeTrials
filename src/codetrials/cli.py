@@ -19633,3 +19633,63 @@ def release_assurance_observability_import(
     init_layout(repo_root)
     save_latest(repo_root, "telemetry-summary.json", summary.to_dict())
     console.print(summarize_telemetry(summary))
+
+
+# --- AI Release Assurance Control Plane: failure classifier (v1.6) ----------
+
+
+def _ra_failure(repo_root: Path):
+    from codetrials.release_assurance.failure import classify_failure
+
+    outcome = _ra_load(repo_root, "outcome.json") or {}
+    telemetry = _ra_load(repo_root, "telemetry-summary.json") or {}
+    evidence = _ra_load(repo_root, "collected-evidence.json") or {}
+    return classify_failure(outcome, telemetry, evidence)
+
+
+@ra_failure_app.command("classify")
+def release_assurance_failure_classify(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Classify a post-release failure from telemetry and evidence."""
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot classify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    classification = _ra_failure(repo_root)
+    console.print(f"Primary failure category: [bold]{classification.primary_category}[/bold] "
+                  f"(confidence {classification.confidence}).")
+    for category in classification.categories:
+        console.print(f"  - {category}")
+
+
+@ra_failure_app.command("explain")
+def release_assurance_failure_explain(
+    candidate: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the failure classification."""
+    from codetrials.release_assurance.failure import explain_failure
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot explain[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_failure(_ra_failure(repo_root)))
+
+
+@ra_failure_app.command("report")
+def release_assurance_failure_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("release-failure-report.html"),
+) -> None:
+    """Render the failure classification report."""
+    from codetrials.release_assurance.failure import failure_report_html
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    out.write_text(failure_report_html(_ra_failure(repo_root)), encoding="utf-8")
+    console.print(f"Wrote release failure report to {out}.")
