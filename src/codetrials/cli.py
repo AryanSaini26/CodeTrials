@@ -17975,3 +17975,29 @@ def validation_packs_verify() -> None:
             error_console.print(f"[red]- {problem}[/red]")
         raise typer.Exit(code=1)
     console.print("[green]All installed packs verify.[/green]")
+
+
+# --- Validation: intelligence (v1.5) ---------------------------------------
+
+
+@validation_app.command("intelligence")
+def validation_intelligence(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the aggregate-only validation intelligence contribution."""
+    import json as _json
+
+    from codetrials.validation.intelligence_link import validation_contribution_buckets
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot build contribution[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    buckets = validation_contribution_buckets(repo_root)
+    text = _json.dumps(buckets, indent=2)
+    if out is not None:
+        out.write_text(text + "\n", encoding="utf-8")
+        console.print(f"Wrote validation contribution to {out}.")
+    else:
+        console.print(text)
