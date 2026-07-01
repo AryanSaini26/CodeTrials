@@ -58,6 +58,9 @@ observability or incident-management platform.
 - Added safe incident recovery runbooks and a confirm-gated, fixture-only recovery execution
   scaffold with dry-run defaults, manual-approval messaging, verification steps, and
   `incident runbook` / `incident recovery execute` commands.
+- Added aggregate-only incident Intelligence integration with bucket-only preview data,
+  signed incident advisories, an AI-change regression policy pack, and incident-aware
+  `intelligence preview/advisories/packs/apply` flows.
 
 ### AI Release Assurance Control Plane (v1.6)
 

@@ -11858,7 +11858,10 @@ def incident_signals_export(
 @intelligence_app.command("preview")
 def intelligence_preview(
     target: Annotated[str, typer.Argument(help="latest")] = "latest",
-    include: Annotated[str | None, typer.Option("--include", help="context-firewall")] = None,
+    include: Annotated[
+        str | None,
+        typer.Option("--include", help="context-firewall|incident"),
+    ] = None,
 ) -> None:
     """Show the exact anonymized aggregate payload that could be contributed."""
     import json as _json
@@ -11880,6 +11883,10 @@ def intelligence_preview(
         session_id = latest_session_id(repo_root)
         if session_id is not None:
             payload["context_firewall"] = context_contribution_buckets(repo_root, session_id)
+    if include == "incident":
+        from codetrials.incident.intelligence import incident_preview_payload
+
+        payload["incident"] = incident_preview_payload(repo_root, target)
     console.print("[bold]Exact anonymized payload (aggregate buckets only):[/bold]")
     console.print(_json.dumps(payload, indent=2))
     console.print(f"[dim]Wrote preview to {path}.[/dim]")
@@ -12116,7 +12123,10 @@ def intelligence_fingerprints_show(
 
 @intelligence_advisories_app.command("build")
 def intelligence_advisories_build(
-    from_source: Annotated[str | None, typer.Option("--from", help="context-attacks")] = None,
+    from_source: Annotated[
+        str | None,
+        typer.Option("--from", help="context-attacks|incidents"),
+    ] = None,
 ) -> None:
     """Build signed advisories (seed catalog plus locally derived)."""
     from codetrials.intelligence import build_advisories, load_fingerprints, save_advisories
@@ -12132,6 +12142,10 @@ def intelligence_advisories_build(
         from codetrials.context_firewall.intelligence_link import build_context_advisories
 
         advisories = [*advisories, *build_context_advisories(run_all_attacks())]
+    if from_source in {"incident", "incidents"}:
+        from codetrials.incident.intelligence import build_incident_advisories
+
+        advisories = [*advisories, *build_incident_advisories(repo_root)]
     save_advisories(repo_root, advisories)
     console.print(f"Built {len(advisories)} signed advisory(ies).")
 
@@ -12244,7 +12258,10 @@ def intelligence_update(
 @intelligence_packs_app.command("list")
 def intelligence_packs_list(
     source: Annotated[Path | None, typer.Option("--source")] = None,
-    pack_type: Annotated[str | None, typer.Option("--type", help="e.g. context-firewall")]
+    pack_type: Annotated[
+        str | None,
+        typer.Option("--type", help="e.g. context-firewall|incident"),
+    ]
     = None,
 ) -> None:
     """List available signed packs."""
@@ -12260,6 +12277,13 @@ def intelligence_packs_list(
     packs = feed.packs
     if pack_type == "context-firewall":
         packs = tuple(p for p in packs if any(a.startswith("CTX-") for a in p.advisory_ids))
+    if pack_type == "incident":
+        from codetrials.incident.intelligence import (
+            build_incident_advisories,
+            build_incident_policy_packs,
+        )
+
+        packs = tuple(build_incident_policy_packs(build_incident_advisories(repo_root)))
     table = Table(title="Intelligence packs")
     for column in ("Pack ID", "Version", "Advisories", "Applied"):
         table.add_column(column)
@@ -12315,6 +12339,16 @@ def intelligence_apply(
         error_console.print(f"[bold red]Cannot apply[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     target = get_pack(feed, pack)
+    if target is None and pack == "ai-change-regression-2026-07":
+        from codetrials.incident.intelligence import (
+            build_incident_advisories,
+            build_incident_policy_packs,
+        )
+
+        target = next(
+            iter(build_incident_policy_packs(build_incident_advisories(repo_root))),
+            None,
+        )
     if target is None:
         error_console.print(f"[bold red]No such pack:[/bold red] {pack}")
         raise typer.Exit(code=1)
