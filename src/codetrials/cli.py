@@ -130,6 +130,7 @@ incident_providers_app = typer.Typer(help="Fixture-first incident management pro
 incident_observability_app = typer.Typer(help="Correlate incident observability fixtures.")
 incident_recovery_app = typer.Typer(help="Safe incident recovery execution scaffolds.")
 incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
+incident_benchmark_app = typer.Typer(help="Incident forensics benchmark suite.")
 incident_app.add_typer(incident_adapters_app, name="adapters")
 incident_app.add_typer(incident_providers_app, name="providers")
 incident_app.add_typer(incident_observability_app, name="observability")
@@ -234,6 +235,7 @@ app.add_typer(rollout_app, name="rollout")
 app.add_typer(audit_app, name="audit")
 app.add_typer(release_app, name="release")
 app.add_typer(incident_app, name="incident")
+app.add_typer(incident_benchmark_app, name="incident-benchmark")
 app.add_typer(runtime_app, name="runtime")
 app.add_typer(intent_app, name="intent")
 app.add_typer(stage_app, name="stage")
@@ -21735,6 +21737,63 @@ def release_benchmark_report(
     out.write_text(
         release_benchmark_report_html(suite, run_release_benchmark(suite)), encoding="utf-8")
     console.print(f"Wrote release benchmark report to {out}.")
+
+
+# --- AI Change Incident Forensics: benchmark (v1.7) -------------------------
+
+
+@incident_benchmark_app.command("list")
+def incident_benchmark_list() -> None:
+    """List incident benchmark suites."""
+    from codetrials.incident.benchmark import INCIDENT_BENCHMARK_SUITES
+
+    for suite in INCIDENT_BENCHMARK_SUITES:
+        console.print(f"  - {suite}")
+
+
+@incident_benchmark_app.command("run")
+def incident_benchmark_run(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run an incident benchmark suite against safe local fixtures."""
+    from codetrials.incident.benchmark import (
+        INCIDENT_BENCHMARK_SUITES,
+        incident_benchmark_results_json,
+        run_incident_benchmark,
+    )
+
+    if suite not in INCIDENT_BENCHMARK_SUITES:
+        error_console.print(f"[bold red]Unknown suite:[/bold red] {suite}")
+        raise typer.Exit(code=1)
+    cases = run_incident_benchmark(suite)
+    out_dir = out if out is not None else Path(".codetrials/incident-benchmarks/latest")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(
+        incident_benchmark_results_json(cases), encoding="utf-8")
+    matched = sum(1 for case in cases if case.matched)
+    console.print(
+        f"[bold]{matched}/{len(cases)} scenarios matched their expected class[/bold] "
+        "(local fixtures; demo data)."
+    )
+
+
+@incident_benchmark_app.command("report")
+def incident_benchmark_report(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path("incident-benchmark.html"),
+) -> None:
+    """Render an incident benchmark report."""
+    from codetrials.incident.benchmark import (
+        incident_benchmark_report_html,
+        run_incident_benchmark,
+    )
+
+    out.write_text(
+        incident_benchmark_report_html(suite, run_incident_benchmark(suite)),
+        encoding="utf-8",
+    )
+    console.print(f"Wrote incident benchmark report to {out}.")
 
 
 # --- AI Release Assurance Control Plane: demo repos and fixtures (v1.6) -----

@@ -71,6 +71,9 @@ observability or incident-management platform.
 - Added Python and TypeScript incident SDK clients with examples for ingest, release
   linkage, timeline, causal graph, attribution, recovery, postmortem, proof verification,
   and metrics.
+- Added the local `incident-benchmark` suite with ten deterministic public-safe
+  AI-release incident scenarios, JSON results, offline HTML reports, demo-data labeling,
+  and CLI list/run/report commands.
 
 ### AI Release Assurance Control Plane (v1.6)
 
