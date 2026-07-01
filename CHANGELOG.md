@@ -50,6 +50,8 @@ observability or incident-management platform.
   summary, impact, attribution, timeline, recovery, follow-up, policy, proof, and limitation sections.
 - Added GitHub-native incident artifacts: PR comment Markdown, check-run JSON, and
   confirm-gated local issue drafts with public-safe summaries and proof verification instructions.
+- Added fixture-first incident provider registry commands for PagerDuty, Rootly, incident.io,
+  Opsgenie, Slack, Jira, Linear, GitHub Issues, and custom JSON sanitized incident fixtures.
 
 ### AI Release Assurance Control Plane (v1.6)
 

@@ -26,6 +26,11 @@ INCIDENT_ADAPTERS: tuple[str, ...] = (
     "pagerduty_incident",
     "rootly_incident",
     "incident_io_incident",
+    "opsgenie_incident",
+    "slack_incident",
+    "jira_incident",
+    "linear_incident",
+    "github_issues_incident",
     "github_actions_failure",
 )
 
@@ -38,6 +43,11 @@ _TOKEN_ENV: dict[str, str] = {
     "pagerduty_incident": "PAGERDUTY_API_TOKEN",
     "rootly_incident": "ROOTLY_API_TOKEN",
     "incident_io_incident": "INCIDENT_IO_API_TOKEN",
+    "opsgenie_incident": "OPSGENIE_API_TOKEN",
+    "slack_incident": "SLACK_BOT_TOKEN",
+    "jira_incident": "JIRA_API_TOKEN",
+    "linear_incident": "LINEAR_API_KEY",
+    "github_issues_incident": "GITHUB_TOKEN",
     "github_actions_failure": "GITHUB_TOKEN",
 }
 
@@ -50,6 +60,11 @@ _PROVIDER_SOURCE: dict[str, str] = {
     "pagerduty_incident": "pagerduty",
     "rootly_incident": "rootly",
     "incident_io_incident": "incident_io",
+    "opsgenie_incident": "opsgenie",
+    "slack_incident": "slack",
+    "jira_incident": "jira",
+    "linear_incident": "linear",
+    "github_issues_incident": "github_issues",
     "github_actions_failure": "github_actions",
 }
 

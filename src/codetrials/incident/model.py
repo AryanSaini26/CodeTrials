@@ -23,6 +23,11 @@ INCIDENT_SOURCES: tuple[str, ...] = (
     "pagerduty",
     "rootly",
     "incident_io",
+    "opsgenie",
+    "slack",
+    "jira",
+    "linear",
+    "github_issues",
     "github_actions",
     "custom",
 )

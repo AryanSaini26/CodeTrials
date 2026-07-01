@@ -135,6 +135,15 @@ from codetrials.incident.proof import (
     verify_incident_proof_file,
     write_incident_proof,
 )
+from codetrials.incident.providers import (
+    INCIDENT_PROVIDERS,
+    IncidentProviderError,
+    IncidentProviderStatus,
+    doctor_providers,
+    list_providers,
+    provider_fixture,
+    write_provider_fixture,
+)
 from codetrials.incident.recovery import (
     RECOVERY_OPTIONS,
     IncidentRecoveryPlan,
@@ -216,6 +225,7 @@ __all__ = [
     "INCIDENT_EVIDENCE_BUNDLE_VERSION",
     "INCIDENT_LATEST_FILES",
     "INCIDENT_PROOF_VERSION",
+    "INCIDENT_PROVIDERS",
     "INCIDENT_RECORD_DIRS",
     "INCIDENT_SCHEMA_VERSION",
     "INCIDENT_SEVERITIES",
@@ -253,6 +263,8 @@ __all__ = [
     "IncidentProof",
     "IncidentProofError",
     "IncidentProofVerification",
+    "IncidentProviderError",
+    "IncidentProviderStatus",
     "IncidentRecoveryPlan",
     "IncidentRecoveryPlanError",
     "IncidentRecoveryVerification",
@@ -286,6 +298,7 @@ __all__ = [
     "classify_incident_failure",
     "clean_layout",
     "doctor",
+    "doctor_providers",
     "explain_attribution",
     "explain_causal_graph",
     "explain_failure_classification",
@@ -316,6 +329,7 @@ __all__ = [
     "link_release_records",
     "linkage_result_to_json",
     "list_adapters",
+    "list_providers",
     "load_attribution",
     "load_attribution_file",
     "load_causal_graph",
@@ -345,6 +359,7 @@ __all__ = [
     "policy_update_plan_from_dict",
     "policy_update_plan_to_json",
     "privacy_check_postmortem",
+    "provider_fixture",
     "recovery_plan_from_dict",
     "recovery_plan_to_json",
     "recovery_verification_to_json",
@@ -378,4 +393,5 @@ __all__ = [
     "verify_recovery",
     "write_incident_proof",
     "write_incident_report",
+    "write_provider_fixture",
 ]

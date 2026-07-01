@@ -126,8 +126,10 @@ audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
 incident_adapters_app = typer.Typer(help="List and diagnose incident ingestion adapters.")
+incident_providers_app = typer.Typer(help="Fixture-first incident management providers.")
 incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
 incident_app.add_typer(incident_adapters_app, name="adapters")
+incident_app.add_typer(incident_providers_app, name="providers")
 incident_app.add_typer(incident_signals_app, name="signals")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
@@ -10252,6 +10254,55 @@ def incident_adapters_doctor() -> None:
             status.detail,
         )
     console.print(table)
+
+
+@incident_providers_app.command("list")
+def incident_providers_list() -> None:
+    """List fixture-first incident management providers."""
+    from codetrials.incident import list_providers
+
+    table = Table(title="CodeTrials incident providers")
+    table.add_column("Provider")
+    table.add_column("Mode")
+    for provider in list_providers():
+        table.add_row(provider, "fixture")
+    console.print(table)
+
+
+@incident_providers_app.command("doctor")
+def incident_providers_doctor() -> None:
+    """Show provider fixture readiness and live-token status."""
+    from codetrials.incident import doctor_providers
+
+    table = Table(title="CodeTrials incident provider doctor")
+    table.add_column("Provider")
+    table.add_column("Fixture")
+    table.add_column("Live")
+    table.add_column("Detail")
+    for status in doctor_providers():
+        table.add_row(
+            status.provider,
+            "yes" if status.fixture_available else "no",
+            "yes" if status.live_available else "no",
+            status.detail,
+        )
+    console.print(table)
+
+
+@incident_providers_app.command("fixture")
+def incident_providers_fixture(
+    provider: Annotated[str, typer.Argument(help="Provider name.")],
+    out: Annotated[Path, typer.Option("--out", help="Output incident JSON path.")],
+) -> None:
+    """Generate a sanitized incident fixture for a provider."""
+    from codetrials.incident import IncidentProviderError, write_provider_fixture
+
+    try:
+        path = write_provider_fixture(provider, out)
+    except (IncidentProviderError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate provider fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident provider fixture written: {path}")
 
 
 @incident_app.command("link-release")
