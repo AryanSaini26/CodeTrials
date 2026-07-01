@@ -74,6 +74,10 @@ observability or incident-management platform.
 - Added the local `incident-benchmark` suite with ten deterministic public-safe
   AI-release incident scenarios, JSON results, offline HTML reports, demo-data labeling,
   and CLI list/run/report commands.
+- Added deterministic `incident demo-fixture` generation for payment, auth, latency,
+  dependency, monitor, feature-flag, unrelated, insufficient-evidence, successful-rollback,
+  and failed-recovery scenarios with public-safe incident, release, telemetry, and
+  expected-attribution artifacts.
 
 ### AI Release Assurance Control Plane (v1.6)
 

@@ -131,11 +131,13 @@ incident_observability_app = typer.Typer(help="Correlate incident observability 
 incident_recovery_app = typer.Typer(help="Safe incident recovery execution scaffolds.")
 incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
 incident_benchmark_app = typer.Typer(help="Incident forensics benchmark suite.")
+incident_demo_fixture_app = typer.Typer(help="Generate deterministic incident demo fixtures.")
 incident_app.add_typer(incident_adapters_app, name="adapters")
 incident_app.add_typer(incident_providers_app, name="providers")
 incident_app.add_typer(incident_observability_app, name="observability")
 incident_app.add_typer(incident_recovery_app, name="recovery")
 incident_app.add_typer(incident_signals_app, name="signals")
+incident_app.add_typer(incident_demo_fixture_app, name="demo-fixture")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
 runtime_proxy_app = typer.Typer(help="Manage the local Runtime proxy.")
@@ -10231,6 +10233,40 @@ def incident_clean(
         console.print(f"  {target}")
     if not confirm:
         console.print("Dry run only. Re-run with --confirm to delete managed incident storage.")
+
+
+@incident_demo_fixture_app.command("list")
+def incident_demo_fixture_list() -> None:
+    """List deterministic incident demo fixture scenarios."""
+    from codetrials.incident.demo_fixture import list_demo_fixture_scenarios
+
+    for scenario in list_demo_fixture_scenarios():
+        console.print(f"  - {scenario}")
+
+
+@incident_demo_fixture_app.command("create")
+def incident_demo_fixture_create(
+    scenario: Annotated[
+        str,
+        typer.Option("--scenario", help="Demo fixture scenario to create."),
+    ],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output directory for generated fixture bundles."),
+    ] = None,
+) -> None:
+    """Create a deterministic public-safe incident demo fixture."""
+    from codetrials.incident.demo_fixture import write_demo_fixture
+    from codetrials.incident.store import incident_base_dir
+
+    repo_root = _repo_root()
+    out_dir = out if out is not None else incident_base_dir(repo_root) / "demo-fixtures"
+    try:
+        path = write_demo_fixture(scenario, out_dir)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot create demo fixture[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote incident demo fixture: {path}")
 
 
 @incident_app.command("ingest")
