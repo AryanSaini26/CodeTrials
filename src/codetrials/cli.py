@@ -10159,6 +10159,52 @@ def incident_status() -> None:
     console.print(table)
 
 
+@incident_app.command("metrics")
+def incident_metrics(
+    action: Annotated[
+        str,
+        typer.Argument(help="'report' to write HTML, otherwise show metrics."),
+    ] = "show",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path for `incident metrics report`."),
+    ] = Path("incident-metrics.html"),
+) -> None:
+    """Show local incident metrics or write an offline HTML report."""
+    import json as _json
+
+    from codetrials.incident.metrics import (
+        compute_incident_metrics,
+        incident_metrics_report_html,
+    )
+
+    try:
+        metrics = compute_incident_metrics(_repo_root())
+    except (GitError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot compute incident metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if action == "report":
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(incident_metrics_report_html(metrics), encoding="utf-8")
+        console.print(f"Wrote incident metrics report to {out}.")
+        return
+    if action != "show":
+        error_console.print(f"[bold red]Unknown incident metrics action:[/bold red] {action}")
+        raise typer.Exit(code=2)
+    table = Table(title="CodeTrials incident metrics")
+    table.add_column("Metric")
+    table.add_column("Value")
+    for key, value in metrics.to_dict().items():
+        table.add_row(
+            key,
+            _json.dumps(value, sort_keys=True) if isinstance(value, dict) else str(value),
+        )
+    console.print(table)
+    if metrics.demo_mode:
+        console.print("[yellow]Demo mode: no local incident artifacts found.[/yellow]")
+    console.print(f"[dim]Estimates: {metrics.estimates_note}[/dim]")
+
+
 @incident_app.command("clean")
 def incident_clean(
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Preview managed paths.")] = True,

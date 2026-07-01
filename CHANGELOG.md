@@ -61,6 +61,8 @@ observability or incident-management platform.
 - Added aggregate-only incident Intelligence integration with bucket-only preview data,
   signed incident advisories, an AI-change regression policy pack, and incident-aware
   `intelligence preview/advisories/packs/apply` flows.
+- Added local incident metrics with honest demo-mode zeros, clearly labeled estimate buckets,
+  offline HTML reports, and `incident metrics` / `incident metrics report` commands.
 
 ### AI Release Assurance Control Plane (v1.6)
 
