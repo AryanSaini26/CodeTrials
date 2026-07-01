@@ -15,6 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from codetrials.incident.attribution import (
+    IncidentAttribution,
+    attribution_to_json,
+    load_attribution_file,
+)
 from codetrials.incident.causal_graph import (
     IncidentCausalGraph,
     causal_graph_to_json,
@@ -221,3 +226,26 @@ def load_causal_graph(repo_root: Path, incident_id: str = "latest") -> IncidentC
     else:
         path = incident_base_dir(repo_root) / "causal-graphs" / f"{incident_id}.json"
     return load_causal_graph_file(path)
+
+
+def save_attribution(repo_root: Path, attribution: IncidentAttribution) -> Path:
+    init_layout(repo_root)
+    text = attribution_to_json(attribution)
+    path = incident_latest_dir(repo_root) / "attribution.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{attribution.incident_id}-attribution.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_attribution(repo_root: Path, incident_id: str = "latest") -> IncidentAttribution:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "attribution.json"
+    else:
+        path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-attribution.json"
+    return load_attribution_file(path)

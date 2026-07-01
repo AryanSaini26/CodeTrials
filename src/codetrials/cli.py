@@ -10519,6 +10519,60 @@ def _incident_causal_graph_explain(incident_id: str) -> None:
     console.print(graph.explanation)
 
 
+@incident_app.command("ai-change-attribution")
+def incident_ai_change_attribution(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain'."),
+    ] = "latest",
+    attribution_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using explain."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output attribution JSON path.")] = None,
+) -> None:
+    """Assess whether an AI-generated change contributed to an incident."""
+    if incident_id == "explain":
+        _incident_ai_change_attribution_explain(attribution_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentAttributionError,
+        attribution_to_json,
+        build_attribution,
+        load_incident_signal,
+        load_release_linkage,
+        save_attribution,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        linkage = load_release_linkage(repo_root, incident_id)
+        attribution = build_attribution(signal, linkage)
+        path = save_attribution(repo_root, attribution)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(attribution_to_json(attribution), encoding="utf-8")
+    except (GitError, IncidentAttributionError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build attribution[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "AI-change attribution: "
+        f"{attribution.classification} ({attribution.confidence}) · {path}"
+    )
+
+
+def _incident_ai_change_attribution_explain(incident_id: str) -> None:
+    from codetrials.incident import IncidentAttributionError, explain_attribution, load_attribution
+
+    try:
+        attribution = load_attribution(_repo_root(), incident_id)
+    except (GitError, IncidentAttributionError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain attribution[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_attribution(attribution))
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

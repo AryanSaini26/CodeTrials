@@ -26,6 +26,8 @@ observability or incident-management platform.
   persisted `timeline.json`, and `incident timeline latest/show/explain`.
 - Added public-safe causal evidence graph generation with incident/signal/monitor/service/
   release/AI-change nodes, DOT export, persisted `causal-graph.json`, and explanations.
+- Added AI-change attribution classification with supporting/counter evidence hashes,
+  explicit limitations, persisted `attribution.json`, and explainable CLI output.
 
 ### AI Release Assurance Control Plane (v1.6)
 
