@@ -17,6 +17,9 @@ observability or incident-management platform.
 - Added the privacy-safe incident signal model with fixture/status/severity/category
   validation, secret redaction, private-summary rejection, managed signal persistence, and
   `incident signals validate/show/export` commands.
+- Added fixture-first incident ingestion adapters for fixture, custom JSON, Prometheus,
+  Datadog, Sentry, PagerDuty, Rootly, incident.io, and GitHub Actions failure payloads, plus
+  `incident ingest` and `incident adapters list/doctor`.
 
 ### AI Release Assurance Control Plane (v1.6)
 

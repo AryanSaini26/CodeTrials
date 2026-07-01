@@ -125,7 +125,9 @@ rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
+incident_adapters_app = typer.Typer(help="List and diagnose incident ingestion adapters.")
 incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
+incident_app.add_typer(incident_adapters_app, name="adapters")
 incident_app.add_typer(incident_signals_app, name="signals")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
@@ -10175,6 +10177,81 @@ def incident_clean(
         console.print(f"  {target}")
     if not confirm:
         console.print("Dry run only. Re-run with --confirm to delete managed incident storage.")
+
+
+@incident_app.command("ingest")
+def incident_ingest(
+    from_adapter: Annotated[
+        str,
+        typer.Option("--from", help="fixture|custom-json|prometheus-alert|..."),
+    ],
+    incident_json: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, resolve_path=True),
+    ],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Optional directory to also receive incident.json."),
+    ] = None,
+) -> None:
+    """Ingest an incident fixture through a fixture-first adapter."""
+    from codetrials.incident import (
+        IncidentAdapterError,
+        incident_signal_to_json,
+        ingest_incident_file,
+        save_incident_signal,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = ingest_incident_file(from_adapter, incident_json)
+        path = save_incident_signal(repo_root, signal)
+        if out is not None:
+            out.mkdir(parents=True, exist_ok=True)
+            (out / "incident.json").write_text(incident_signal_to_json(signal), encoding="utf-8")
+    except (GitError, IncidentAdapterError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot ingest incident[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "[bold green]Incident ingested.[/bold green] "
+        f"{signal.incident_id} · {signal.source} · {signal.severity} · {signal.status}"
+    )
+    console.print(f"Saved sanitized signal to {path}.")
+    if out is not None:
+        console.print(f"Wrote latest incident artifact to {out / 'incident.json'}.")
+
+
+@incident_adapters_app.command("list")
+def incident_adapters_list() -> None:
+    """List fixture-first incident ingestion adapters."""
+    from codetrials.incident import list_adapters
+
+    table = Table(title="CodeTrials incident adapters")
+    table.add_column("Adapter")
+    table.add_column("Mode")
+    for adapter in list_adapters():
+        table.add_row(adapter, "fixture-first")
+    console.print(table)
+
+
+@incident_adapters_app.command("doctor")
+def incident_adapters_doctor() -> None:
+    """Show incident adapter fixture/live-token readiness."""
+    from codetrials.incident import doctor
+
+    table = Table(title="CodeTrials incident adapter doctor")
+    table.add_column("Adapter")
+    table.add_column("Available")
+    table.add_column("Mode")
+    table.add_column("Detail")
+    for status in doctor():
+        table.add_row(
+            status.adapter,
+            "yes" if status.available else "no",
+            status.mode,
+            status.detail,
+        )
+    console.print(table)
 
 
 @incident_signals_app.command("validate")

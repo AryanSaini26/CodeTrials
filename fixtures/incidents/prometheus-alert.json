@@ -1,0 +1,15 @@
+{
+  "alert_id": "prom-payment-errors",
+  "annotations": {
+    "runbook": "fixture"
+  },
+  "fired_at": "2026-06-30T17:00:00Z",
+  "labels": {
+    "service": "payments",
+    "severity": "critical"
+  },
+  "metric": "payment_failures",
+  "status": "firing",
+  "summary": "Prometheus alert detected elevated payment failures",
+  "window": "10m"
+}

@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-06-30T17:20:00Z",
+  "issue_id": "sentry-auth-errors",
+  "level": "fatal",
+  "service": "auth",
+  "status": "unresolved",
+  "title": "Sentry issue shows authentication exception spike"
+}

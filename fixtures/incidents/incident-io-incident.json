@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-06-30T17:35:00Z",
+  "id": "incio-auth-regression",
+  "service": "auth",
+  "severity": "sev1",
+  "status": "investigating",
+  "title": "incident.io record for auth regression"
+}

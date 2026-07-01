@@ -1,0 +1,10 @@
+{
+  "conclusion": "failure",
+  "job": "release-gate",
+  "run_completed_at": "2026-06-30T17:45:00Z",
+  "run_id": "gha-12345",
+  "run_started_at": "2026-06-30T17:40:00Z",
+  "service": "ci",
+  "workflow": "Release Assurance",
+  "title": "GitHub Actions release-gate workflow failed"
+}

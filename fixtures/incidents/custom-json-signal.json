@@ -1,0 +1,21 @@
+{
+  "affected_service_categories": [
+    "api"
+  ],
+  "detected_at": "2026-06-30T16:30:00Z",
+  "incident_id": "ctinc_custom_api_latency",
+  "public_safe_summary": "Internal telemetry reported elevated API latency after an AI-assisted routing change.",
+  "raw_private_ref": "custom://internal/incident/api-latency",
+  "resolved_at": null,
+  "schema_version": "1.0",
+  "severity": "medium",
+  "signal_categories": [
+    "latency"
+  ],
+  "source": "custom",
+  "started_at": "2026-06-30T16:25:00Z",
+  "status": "investigating",
+  "telemetry_buckets": [
+    "api-p95-high"
+  ]
+}

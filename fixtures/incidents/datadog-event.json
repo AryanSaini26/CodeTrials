@@ -1,0 +1,10 @@
+{
+  "alert_status": "triggered",
+  "created_at": "2026-06-30T17:15:00Z",
+  "event_id": "dd-latency-checkout",
+  "metric_name": "p95_latency",
+  "service": "checkout",
+  "severity": "warning",
+  "title": "Datadog monitor detected checkout latency regression",
+  "window": "15m"
+}

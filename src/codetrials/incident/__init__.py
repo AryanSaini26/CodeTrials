@@ -1,5 +1,14 @@
 """AI Change Incident Forensics and Recovery."""
 
+from codetrials.incident.adapters import (
+    INCIDENT_ADAPTERS,
+    IncidentAdapterError,
+    IncidentAdapterStatus,
+    doctor,
+    ingest_incident,
+    ingest_incident_file,
+    list_adapters,
+)
 from codetrials.incident.model import (
     INCIDENT_SCHEMA_VERSION,
     INCIDENT_SEVERITIES,
@@ -26,6 +35,7 @@ from codetrials.incident.store import (
 )
 
 __all__ = [
+    "INCIDENT_ADAPTERS",
     "INCIDENT_LATEST_FILES",
     "INCIDENT_RECORD_DIRS",
     "INCIDENT_SCHEMA_VERSION",
@@ -33,14 +43,20 @@ __all__ = [
     "INCIDENT_SIGNAL_CATEGORIES",
     "INCIDENT_SOURCES",
     "INCIDENT_STATUSES",
+    "IncidentAdapterError",
+    "IncidentAdapterStatus",
     "IncidentSignal",
     "IncidentSignalError",
     "clean_layout",
+    "doctor",
     "incident_base_dir",
     "incident_latest_dir",
     "incident_signal_to_json",
+    "ingest_incident",
+    "ingest_incident_file",
     "init_layout",
     "is_initialized",
+    "list_adapters",
     "load_incident_signal",
     "load_incident_signal_file",
     "save_incident_signal",

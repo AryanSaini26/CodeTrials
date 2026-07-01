@@ -1,0 +1,8 @@
+{
+  "incident_id": "pd-payment-triggered",
+  "service": "payments",
+  "status": "triggered",
+  "title": "PagerDuty incident for payment authorization failures",
+  "triggered_at": "2026-06-30T17:25:00Z",
+  "urgency": "high"
+}
