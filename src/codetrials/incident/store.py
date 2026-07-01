@@ -30,6 +30,11 @@ from codetrials.incident.failure import (
     failure_classification_to_json,
     load_failure_classification_file,
 )
+from codetrials.incident.impact import (
+    IncidentImpact,
+    impact_to_json,
+    load_impact_file,
+)
 from codetrials.incident.linkage import (
     IncidentReleaseLinkResult,
     linkage_result_to_json,
@@ -53,6 +58,7 @@ INCIDENT_LATEST_FILES: tuple[str, ...] = (
     "causal-graph.json",
     "attribution.json",
     "failure-classification.json",
+    "impact.json",
     "recovery-plan.json",
     "recovery-verification.json",
     "postmortem.md",
@@ -287,3 +293,22 @@ def load_failure_classification(
             / f"{incident_id}-failure-classification.json"
         )
     return load_failure_classification_file(path)
+
+
+def save_impact(repo_root: Path, impact: IncidentImpact) -> Path:
+    init_layout(repo_root)
+    text = impact_to_json(impact)
+    path = incident_latest_dir(repo_root) / "impact.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = incident_base_dir(repo_root) / "evidence" / f"{impact.incident_id}-impact.json"
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_impact(repo_root: Path, incident_id: str = "latest") -> IncidentImpact:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "impact.json"
+    else:
+        path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-impact.json"
+    return load_impact_file(path)

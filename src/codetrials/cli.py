@@ -10646,6 +10646,63 @@ def _incident_classify_explain(incident_id: str) -> None:
     console.print(explain_failure_classification(classification))
 
 
+@incident_app.command("impact")
+def incident_impact(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain'."),
+    ] = "latest",
+    impact_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using explain."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output impact JSON path.")] = None,
+) -> None:
+    """Estimate privacy-safe incident severity and impact buckets."""
+    if incident_id == "explain":
+        _incident_impact_explain(impact_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentImpactError,
+        build_incident_impact,
+        impact_to_json,
+        load_failure_classification,
+        load_incident_signal,
+        save_impact,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            classification = load_failure_classification(repo_root, incident_id)
+        except (OSError, ValueError):
+            classification = None
+        impact = build_incident_impact(signal, classification=classification)
+        path = save_impact(repo_root, impact)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(impact_to_json(impact), encoding="utf-8")
+    except (GitError, IncidentImpactError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot estimate incident impact[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Incident impact: "
+        f"{impact.severity_bucket} · {impact.customer_impact_bucket} customer impact · {path}"
+    )
+
+
+def _incident_impact_explain(incident_id: str) -> None:
+    from codetrials.incident import IncidentImpactError, explain_impact, load_impact
+
+    try:
+        impact = load_impact(_repo_root(), incident_id)
+    except (GitError, IncidentImpactError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain incident impact[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_impact(impact))
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

@@ -30,6 +30,8 @@ observability or incident-management platform.
   explicit limitations, persisted `attribution.json`, and explainable CLI output.
 - Added incident failure-mode classification v2 for payment/auth/latency/error-rate,
   validation, monitor, release-gate, observability, and unknown categories.
+- Added privacy-safe incident impact buckets for severity, duration, service/route,
+  customer, revenue, security, compliance, data, latency, and error-rate dimensions.
 
 ### AI Release Assurance Control Plane (v1.6)
 
