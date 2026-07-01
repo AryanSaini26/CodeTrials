@@ -1,0 +1,16 @@
+{
+  "agent_category": "claude",
+  "change_type": "ai_generated",
+  "evidence_complete": true,
+  "monitor_categories": [
+    "error_rate",
+    "payment_failure_rate"
+  ],
+  "outcome": "degraded",
+  "release_candidate_id": "ctrel_payment_ai_001",
+  "released_at": "2026-06-30T15:55:00Z",
+  "service_categories": [
+    "payments",
+    "checkout"
+  ]
+}

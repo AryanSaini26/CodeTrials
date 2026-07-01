@@ -20,6 +20,8 @@ observability or incident-management platform.
 - Added fixture-first incident ingestion adapters for fixture, custom JSON, Prometheus,
   Datadog, Sentry, PagerDuty, Rootly, incident.io, and GitHub Actions failure payloads, plus
   `incident ingest` and `incident adapters list/doctor`.
+- Added the incident release-linkage engine with candidate ranking, insufficient-evidence
+  handling, persisted `linked-release.json`, and `incident link-release .../explain`.
 
 ### AI Release Assurance Control Plane (v1.6)
 

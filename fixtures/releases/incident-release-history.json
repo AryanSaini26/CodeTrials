@@ -1,0 +1,38 @@
+{
+  "releases": [
+    {
+      "agent_category": "codex",
+      "change_type": "ai_generated",
+      "evidence_complete": true,
+      "monitor_categories": [
+        "latency"
+      ],
+      "outcome": "healthy",
+      "release_candidate_id": "ctrel_docs_ai_002",
+      "released_at": "2026-06-30T15:50:00Z",
+      "service_categories": [
+        "docs"
+      ]
+    },
+    {
+      "agent_category": "claude",
+      "change_type": "ai_generated",
+      "evidence_complete": true,
+      "monitor_categories": [
+        "error_rate",
+        "payment_failure_rate"
+      ],
+      "outcome": "degraded",
+      "release_candidate_id": "ctrel_payment_ai_001",
+      "released_at": "2026-06-30T15:55:00Z",
+      "service_categories": [
+        "payments",
+        "checkout"
+      ]
+    },
+    {
+      "evidence_complete": false,
+      "release_candidate_id": "ctrel_unknown_003"
+    }
+  ]
+}

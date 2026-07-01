@@ -10254,6 +10254,84 @@ def incident_adapters_doctor() -> None:
     console.print(table)
 
 
+@incident_app.command("link-release")
+def incident_link_release(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain' to show the saved explanation."),
+    ] = "latest",
+    explain_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using 'explain'."),
+    ] = None,
+    release: Annotated[
+        Path | None,
+        typer.Option("--release", help="Single release attestation/evidence JSON."),
+    ] = None,
+    from_release_history: Annotated[
+        Path | None,
+        typer.Option("--from-release-history", help="Release history JSON with a releases array."),
+    ] = None,
+) -> None:
+    """Link an incident to release evidence, or explain a saved linkage."""
+    if incident_id == "explain":
+        _incident_link_release_explain(explain_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentLinkageError,
+        link_release_file,
+        load_incident_signal,
+        save_release_linkage,
+    )
+
+    if (release is None) == (from_release_history is None):
+        error_console.print(
+            "[bold red]Cannot link release[/bold red]\n"
+            "Provide exactly one of --release or --from-release-history."
+        )
+        raise typer.Exit(code=2)
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        evidence_path = release if release is not None else from_release_history
+        assert evidence_path is not None
+        result = link_release_file(signal, evidence_path, history=from_release_history is not None)
+        path = save_release_linkage(repo_root, result)
+    except (GitError, IncidentLinkageError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot link release[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Incident release linkage: {result.incident_id}")
+    table.add_column("Rank", justify="right")
+    table.add_column("Release")
+    table.add_column("Decision")
+    table.add_column("Score", justify="right")
+    table.add_column("Signals")
+    for candidate in result.candidates:
+        table.add_row(
+            str(candidate.rank),
+            candidate.release_id,
+            candidate.decision,
+            str(candidate.score),
+            ", ".join(candidate.evidence_signals),
+        )
+    console.print(table)
+    console.print(f"Status: {result.status}")
+    if result.linked_release_id is not None:
+        console.print(f"Linked release: {result.linked_release_id}")
+    console.print(f"Saved linkage result to {path}.")
+
+
+def _incident_link_release_explain(incident_id: str) -> None:
+    from codetrials.incident import IncidentLinkageError, load_release_linkage
+
+    try:
+        result = load_release_linkage(_repo_root(), incident_id)
+    except (GitError, IncidentLinkageError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain release linkage[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(result.explanation)
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

@@ -9,6 +9,16 @@ from codetrials.incident.adapters import (
     ingest_incident_file,
     list_adapters,
 )
+from codetrials.incident.linkage import (
+    IncidentLinkageError,
+    IncidentReleaseCandidate,
+    IncidentReleaseLinkResult,
+    explain_linkage,
+    link_release_file,
+    link_release_records,
+    linkage_result_to_json,
+    load_linkage_result_file,
+)
 from codetrials.incident.model import (
     INCIDENT_SCHEMA_VERSION,
     INCIDENT_SEVERITIES,
@@ -30,7 +40,9 @@ from codetrials.incident.store import (
     init_layout,
     is_initialized,
     load_incident_signal,
+    load_release_linkage,
     save_incident_signal,
+    save_release_linkage,
     status_summary,
 )
 
@@ -45,10 +57,14 @@ __all__ = [
     "INCIDENT_STATUSES",
     "IncidentAdapterError",
     "IncidentAdapterStatus",
+    "IncidentLinkageError",
+    "IncidentReleaseCandidate",
+    "IncidentReleaseLinkResult",
     "IncidentSignal",
     "IncidentSignalError",
     "clean_layout",
     "doctor",
+    "explain_linkage",
     "incident_base_dir",
     "incident_latest_dir",
     "incident_signal_to_json",
@@ -56,10 +72,16 @@ __all__ = [
     "ingest_incident_file",
     "init_layout",
     "is_initialized",
+    "link_release_file",
+    "link_release_records",
+    "linkage_result_to_json",
     "list_adapters",
     "load_incident_signal",
     "load_incident_signal_file",
+    "load_linkage_result_file",
+    "load_release_linkage",
     "save_incident_signal",
+    "save_release_linkage",
     "status_summary",
     "validate_incident_signal",
 ]

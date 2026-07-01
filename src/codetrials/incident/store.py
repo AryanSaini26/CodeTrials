@@ -15,6 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from codetrials.incident.linkage import (
+    IncidentReleaseLinkResult,
+    linkage_result_to_json,
+    load_linkage_result_file,
+)
 from codetrials.incident.model import (
     IncidentSignal,
     incident_signal_to_json,
@@ -145,3 +150,26 @@ def load_incident_signal(repo_root: Path, incident_id: str) -> IncidentSignal:
         raise ValueError(f"incident signal file must contain an object: {path}")
     payload = cast(Mapping[str, object], data)
     return validate_incident_signal(payload)
+
+
+def save_release_linkage(repo_root: Path, result: IncidentReleaseLinkResult) -> Path:
+    init_layout(repo_root)
+    text = linkage_result_to_json(result)
+    path = incident_latest_dir(repo_root) / "linked-release.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "incidents"
+        / f"{result.incident_id}-linked-release.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_release_linkage(repo_root: Path, incident_id: str = "latest") -> IncidentReleaseLinkResult:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "linked-release.json"
+    else:
+        path = incident_base_dir(repo_root) / "incidents" / f"{incident_id}-linked-release.json"
+    return load_linkage_result_file(path)
