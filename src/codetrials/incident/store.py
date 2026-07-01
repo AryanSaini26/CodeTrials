@@ -91,6 +91,9 @@ INCIDENT_LATEST_FILES: tuple[str, ...] = (
     "followups.json",
     "policy-update-plan.json",
     "incident-proof.json",
+    "pr-comment.md",
+    "pr-check.json",
+    "github-issue.json",
 )
 
 INCIDENT_RECORD_DIRS: tuple[str, ...] = (

@@ -55,6 +55,16 @@ from codetrials.incident.followups import (
     load_followups_file,
     render_followups_markdown,
 )
+from codetrials.incident.github_artifacts import (
+    COMMENT_MARKER,
+    IncidentGitHubArtifactError,
+    IncidentIssueDraft,
+    build_incident_issue_draft,
+    build_incident_pr_check,
+    incident_pr_check_to_json,
+    issue_draft_to_json,
+    render_incident_pr_comment,
+)
 from codetrials.incident.impact import (
     IMPACT_DIMENSIONS,
     IncidentImpact,
@@ -198,6 +208,7 @@ from codetrials.incident.timeline import (
 )
 
 __all__ = [
+    "COMMENT_MARKER",
     "FAILURE_CATEGORIES",
     "FOLLOWUP_CATEGORIES",
     "IMPACT_DIMENSIONS",
@@ -230,8 +241,10 @@ __all__ = [
     "IncidentFollowupTask",
     "IncidentFollowups",
     "IncidentFollowupsError",
+    "IncidentGitHubArtifactError",
     "IncidentImpact",
     "IncidentImpactError",
+    "IncidentIssueDraft",
     "IncidentLinkageError",
     "IncidentPolicyUpdate",
     "IncidentPolicyUpdateError",
@@ -261,6 +274,8 @@ __all__ = [
     "build_causal_graph",
     "build_incident_evidence_bundle",
     "build_incident_impact",
+    "build_incident_issue_draft",
+    "build_incident_pr_check",
     "build_incident_proof",
     "build_policy_update_plan",
     "build_recovery_plan",
@@ -289,12 +304,14 @@ __all__ = [
     "impact_to_json",
     "incident_base_dir",
     "incident_latest_dir",
+    "incident_pr_check_to_json",
     "incident_proof_to_json",
     "incident_signal_to_json",
     "ingest_incident",
     "ingest_incident_file",
     "init_layout",
     "is_initialized",
+    "issue_draft_to_json",
     "link_release_file",
     "link_release_records",
     "linkage_result_to_json",
@@ -332,6 +349,7 @@ __all__ = [
     "recovery_plan_to_json",
     "recovery_verification_to_json",
     "render_followups_markdown",
+    "render_incident_pr_comment",
     "render_incident_report_html",
     "render_incident_report_markdown",
     "render_policy_update_patch",

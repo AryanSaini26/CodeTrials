@@ -48,6 +48,8 @@ observability or incident-management platform.
   proof cross-checks, verification/explanation commands, and public evidence-link metadata.
 - Added human-readable incident forensics reports in offline HTML and Markdown with
   summary, impact, attribution, timeline, recovery, follow-up, policy, proof, and limitation sections.
+- Added GitHub-native incident artifacts: PR comment Markdown, check-run JSON, and
+  confirm-gated local issue drafts with public-safe summaries and proof verification instructions.
 
 ### AI Release Assurance Control Plane (v1.6)
 

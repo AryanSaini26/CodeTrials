@@ -11447,6 +11447,92 @@ def incident_report(
     console.print(f"Incident report written: {path}")
 
 
+@incident_app.command("pr-comment")
+def incident_pr_comment(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out", help="Output Markdown path.")] = None,
+) -> None:
+    """Generate a GitHub PR comment for an incident."""
+    from codetrials.incident import IncidentGitHubArtifactError, render_incident_pr_comment
+    from codetrials.incident.store import incident_latest_dir
+
+    try:
+        repo_root = _repo_root()
+        text = render_incident_pr_comment(repo_root, incident_id)
+        path = out or incident_latest_dir(repo_root) / "pr-comment.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except (GitError, IncidentGitHubArtifactError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate incident PR comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident PR comment written: {path}")
+
+
+@incident_app.command("pr-check")
+def incident_pr_check(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out", help="Output JSON path.")] = None,
+) -> None:
+    """Generate a GitHub check-run payload for an incident."""
+    from codetrials.incident import (
+        IncidentGitHubArtifactError,
+        build_incident_pr_check,
+        incident_pr_check_to_json,
+    )
+    from codetrials.incident.store import incident_latest_dir
+
+    try:
+        repo_root = _repo_root()
+        payload = build_incident_pr_check(repo_root, incident_id)
+        path = out or incident_latest_dir(repo_root) / "pr-check.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(incident_pr_check_to_json(payload), encoding="utf-8")
+    except (GitError, IncidentGitHubArtifactError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate incident PR check[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident PR check written: {path}")
+
+
+@incident_app.command("issue-create")
+def incident_issue_create(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Print the issue draft.")] = False,
+    confirm: Annotated[
+        bool,
+        typer.Option("--confirm", help="Write the managed local issue draft artifact."),
+    ] = False,
+) -> None:
+    """Create a local GitHub issue draft; no GitHub API call is made."""
+    from codetrials.incident import (
+        IncidentGitHubArtifactError,
+        build_incident_issue_draft,
+        issue_draft_to_json,
+    )
+
+    if dry_run and confirm:
+        error_console.print(
+            "[bold red]Cannot create incident issue draft[/bold red]\n"
+            "choose only one of --dry-run or --confirm"
+        )
+        raise typer.Exit(code=2)
+    if not dry_run and not confirm:
+        error_console.print(
+            "[bold red]Cannot create incident issue draft[/bold red]\n"
+            "--dry-run or --confirm is required"
+        )
+        raise typer.Exit(code=2)
+    try:
+        draft = build_incident_issue_draft(_repo_root(), incident_id, confirm=confirm)
+    except (GitError, IncidentGitHubArtifactError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot create incident issue draft[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if dry_run:
+        console.print(issue_draft_to_json(draft))
+        console.print("[yellow]Dry run only. Re-run with --confirm to write the draft.[/yellow]")
+    else:
+        console.print(f"Incident issue draft written: {draft.artifact_path}")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[
