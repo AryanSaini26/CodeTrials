@@ -15,6 +15,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from codetrials.incident.causal_graph import (
+    IncidentCausalGraph,
+    causal_graph_to_json,
+    load_causal_graph_file,
+)
 from codetrials.incident.linkage import (
     IncidentReleaseLinkResult,
     linkage_result_to_json,
@@ -197,3 +202,22 @@ def load_incident_timeline(repo_root: Path, incident_id: str = "latest") -> Inci
     else:
         path = incident_base_dir(repo_root) / "timelines" / f"{incident_id}.json"
     return load_timeline_file(path)
+
+
+def save_causal_graph(repo_root: Path, graph: IncidentCausalGraph) -> Path:
+    init_layout(repo_root)
+    text = causal_graph_to_json(graph)
+    path = incident_latest_dir(repo_root) / "causal-graph.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = incident_base_dir(repo_root) / "causal-graphs" / f"{graph.incident_id}.json"
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_causal_graph(repo_root: Path, incident_id: str = "latest") -> IncidentCausalGraph:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "causal-graph.json"
+    else:
+        path = incident_base_dir(repo_root) / "causal-graphs" / f"{incident_id}.json"
+    return load_causal_graph_file(path)

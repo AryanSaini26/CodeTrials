@@ -10428,6 +10428,97 @@ def _incident_timeline_explain(incident_id: str) -> None:
     console.print(timeline.explanation)
 
 
+@incident_app.command("causal-graph")
+def incident_causal_graph(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'export'/'explain'."),
+    ] = "latest",
+    graph_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using export/explain."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output graph path.")] = None,
+    format_: Annotated[str, typer.Option("--format", help="json|dot")] = "json",
+) -> None:
+    """Build, export, or explain a public-safe causal evidence graph."""
+    if incident_id == "export":
+        _incident_causal_graph_export(graph_incident_id or "latest", out, format_)
+        return
+    if incident_id == "explain":
+        _incident_causal_graph_explain(graph_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentCausalGraphError,
+        build_causal_graph,
+        causal_graph_to_json,
+        load_incident_signal,
+        load_incident_timeline,
+        load_release_linkage,
+        save_causal_graph,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            linkage = load_release_linkage(repo_root, incident_id)
+        except (OSError, ValueError):
+            linkage = None
+        try:
+            timeline = load_incident_timeline(repo_root, incident_id)
+        except (OSError, ValueError):
+            timeline = None
+        graph = build_causal_graph(signal, linkage=linkage, timeline=timeline)
+        path = save_causal_graph(repo_root, graph)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(causal_graph_to_json(graph), encoding="utf-8")
+    except (GitError, IncidentCausalGraphError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build causal graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Built causal graph with {len(graph.nodes)} node(s), {len(graph.edges)} edge(s): {path}."
+    )
+
+
+def _incident_causal_graph_export(incident_id: str, out: Path | None, format_: str) -> None:
+    from codetrials.incident import (
+        IncidentCausalGraphError,
+        causal_graph_to_dot,
+        causal_graph_to_json,
+        load_causal_graph,
+    )
+
+    if out is None:
+        error_console.print("[bold red]Cannot export causal graph[/bold red]\n--out is required.")
+        raise typer.Exit(code=2)
+    try:
+        graph = load_causal_graph(_repo_root(), incident_id)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if format_ == "dot":
+            out.write_text(causal_graph_to_dot(graph), encoding="utf-8")
+        elif format_ == "json":
+            out.write_text(causal_graph_to_json(graph), encoding="utf-8")
+        else:
+            raise IncidentCausalGraphError("--format must be json or dot")
+    except (GitError, IncidentCausalGraphError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export causal graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Exported causal graph to {out}.")
+
+
+def _incident_causal_graph_explain(incident_id: str) -> None:
+    from codetrials.incident import IncidentCausalGraphError, load_causal_graph
+
+    try:
+        graph = load_causal_graph(_repo_root(), incident_id)
+    except (GitError, IncidentCausalGraphError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain causal graph[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(graph.explanation)
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

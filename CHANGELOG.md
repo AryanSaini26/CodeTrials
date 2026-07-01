@@ -24,6 +24,8 @@ observability or incident-management platform.
   handling, persisted `linked-release.json`, and `incident link-release .../explain`.
 - Added public-safe incident timeline generation with sorted event models, artifact hashes,
   persisted `timeline.json`, and `incident timeline latest/show/explain`.
+- Added public-safe causal evidence graph generation with incident/signal/monitor/service/
+  release/AI-change nodes, DOT export, persisted `causal-graph.json`, and explanations.
 
 ### AI Release Assurance Control Plane (v1.6)
 
