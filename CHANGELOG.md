@@ -65,6 +65,9 @@ observability or incident-management platform.
   offline HTML reports, and `incident metrics` / `incident metrics report` commands.
 - Added local incident dashboard pages for incident lists, detail, timeline, causal graph,
   attribution, recovery, postmortem, follow-ups, proof, metrics, and readiness views.
+- Added stable incident API endpoints for ingest, list/show, release linkage, timeline,
+  causal graph, attribution, recovery plan, postmortem, proof verification, metrics,
+  OpenAPI generation, bearer-token auth, validation, and recursive output redaction.
 
 ### AI Release Assurance Control Plane (v1.6)
 

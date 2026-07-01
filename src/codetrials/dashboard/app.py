@@ -475,6 +475,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     _register_remediation_routes(app, root)
     _register_appsec_routes(app, root)
     _register_release_assurance_routes(app, root)
+    from codetrials.incident.api import register_incident_api
+
+    register_incident_api(app, root)
     _register_incident_routes(app, root)
     return app
 
