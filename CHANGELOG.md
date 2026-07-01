@@ -42,6 +42,8 @@ observability or incident-management platform.
   monitor, rollback, agent-routing, intelligence, and runbook recurrence-prevention work.
 - Added incident policy update plans with concrete public-safe patches, explanations,
   dry-run previews, confirm-gated managed application artifacts, and invalid-plan rejection.
+- Added tamper-evident incident proof packages with public-safe artifact hashes, local
+  signatures, proof verification/explanation, and ZIP bundling for incident evidence.
 
 ### AI Release Assurance Control Plane (v1.6)
 

@@ -56,6 +56,11 @@ from codetrials.incident.policy_update import (
     policy_update_plan_to_json,
 )
 from codetrials.incident.postmortem import load_postmortem_file
+from codetrials.incident.proof import (
+    IncidentProof,
+    incident_proof_to_json,
+    load_incident_proof_file,
+)
 from codetrials.incident.recovery import (
     IncidentRecoveryPlan,
     load_recovery_plan_file,
@@ -456,3 +461,22 @@ def load_policy_update_plan(
     else:
         path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-policy-update-plan.json"
     return load_policy_update_plan_file(path)
+
+
+def save_incident_proof(repo_root: Path, proof: IncidentProof) -> Path:
+    init_layout(repo_root)
+    text = incident_proof_to_json(proof)
+    path = incident_latest_dir(repo_root) / "incident-proof.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = incident_base_dir(repo_root) / "proofs" / f"{proof.proof_id}.json"
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_incident_proof(repo_root: Path, incident_id: str = "latest") -> IncidentProof:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "incident-proof.json"
+    else:
+        path = incident_base_dir(repo_root) / "proofs" / f"{incident_id}.json"
+    return load_incident_proof_file(path)

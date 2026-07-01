@@ -11243,6 +11243,107 @@ def _incident_policy_update_apply(*, dry_run: bool, confirm: bool) -> None:
         console.print("[yellow]Dry run only. Re-run with --confirm to write the artifact.[/yellow]")
 
 
+@incident_app.command("proof")
+def incident_proof(
+    target: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'verify'/'explain'/'bundle'."),
+    ] = "latest",
+    proof_target: Annotated[
+        str | None,
+        typer.Argument(help="Proof path for verify/explain, or incident ID for bundle."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output proof or ZIP path.")] = None,
+) -> None:
+    """Generate, verify, explain, or bundle an incident proof artifact."""
+    if target == "verify":
+        if proof_target is None:
+            error_console.print(
+                "[bold red]Cannot verify incident proof[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_proof_verify(Path(proof_target))
+        return
+    if target == "explain":
+        if proof_target is None:
+            error_console.print(
+                "[bold red]Cannot explain incident proof[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_proof_explain(Path(proof_target))
+        return
+    if target == "bundle":
+        _incident_proof_bundle(proof_target or "latest", out)
+        return
+    from codetrials.incident import (
+        IncidentProofError,
+        build_incident_proof,
+        incident_proof_to_json,
+        save_incident_proof,
+    )
+
+    try:
+        repo_root = _repo_root()
+        proof = build_incident_proof(repo_root, target)
+        path = save_incident_proof(repo_root, proof)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(incident_proof_to_json(proof), encoding="utf-8")
+    except (GitError, IncidentProofError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate incident proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident proof: {proof.proof_id} · {proof.decision} · {path}")
+    if out is not None:
+        console.print(f"Wrote incident proof JSON to {out}.")
+
+
+def _incident_proof_verify(path: Path) -> None:
+    from codetrials.incident import IncidentProofError, verify_incident_proof_file
+
+    try:
+        verification = verify_incident_proof_file(_repo_root(), path)
+    except (GitError, IncidentProofError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot verify incident proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not verification.valid:
+        error_console.print("[bold red]Incident proof is invalid[/bold red]")
+        for error in verification.errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=1)
+    console.print("[bold green]Incident proof verified.[/bold green]")
+
+
+def _incident_proof_explain(path: Path) -> None:
+    from codetrials.incident import (
+        IncidentProofError,
+        explain_incident_proof,
+        load_incident_proof_file,
+        verify_incident_proof,
+    )
+
+    try:
+        proof = load_incident_proof_file(path)
+        verification = verify_incident_proof(proof, repo_root=_repo_root())
+    except (GitError, IncidentProofError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain incident proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_incident_proof(proof, verification))
+
+
+def _incident_proof_bundle(incident_id: str, out: Path | None) -> None:
+    from codetrials.incident import IncidentProofError, bundle_incident_proof
+
+    if out is None:
+        error_console.print("[bold red]Cannot bundle incident proof[/bold red]\n--out is required")
+        raise typer.Exit(code=2)
+    try:
+        path = bundle_incident_proof(_repo_root(), incident_id, out)
+    except (GitError, IncidentProofError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot bundle incident proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident proof bundle written: {path}")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[
