@@ -30,6 +30,11 @@ from codetrials.incident.failure import (
     failure_classification_to_json,
     load_failure_classification_file,
 )
+from codetrials.incident.followups import (
+    IncidentFollowups,
+    followups_to_json,
+    load_followups_file,
+)
 from codetrials.incident.impact import (
     IncidentImpact,
     impact_to_json,
@@ -397,3 +402,26 @@ def load_postmortem(repo_root: Path, incident_id: str = "latest") -> str:
     else:
         path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-postmortem.md"
     return load_postmortem_file(path)
+
+
+def save_followups(repo_root: Path, followups: IncidentFollowups) -> Path:
+    init_layout(repo_root)
+    text = followups_to_json(followups)
+    path = incident_latest_dir(repo_root) / "followups.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{followups.incident_id}-followups.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_followups(repo_root: Path, incident_id: str = "latest") -> IncidentFollowups:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "followups.json"
+    else:
+        path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-followups.json"
+    return load_followups_file(path)

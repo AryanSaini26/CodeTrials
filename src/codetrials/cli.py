@@ -11033,6 +11033,99 @@ def _incident_postmortem_privacy_check(path: Path) -> None:
     console.print("[bold green]Postmortem privacy check passed.[/bold green]")
 
 
+@incident_app.command("followups")
+def incident_followups(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'render'."),
+    ] = "latest",
+    followups_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using render."),
+    ] = None,
+    format_: Annotated[
+        str,
+        typer.Option("--format", help="Render format; markdown for v1.7."),
+    ] = "markdown",
+    out: Annotated[Path | None, typer.Option("--out", help="Output path.")] = None,
+) -> None:
+    """Generate or render incident follow-up tasks."""
+    if incident_id == "render":
+        _incident_followups_render(followups_incident_id or "latest", format_, out)
+        return
+    from codetrials.incident import (
+        IncidentFollowupsError,
+        followups_to_json,
+        generate_followups,
+        load_attribution,
+        load_failure_classification,
+        load_incident_signal,
+        load_recovery_plan,
+        load_recovery_verification,
+        save_followups,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            classification = load_failure_classification(repo_root, incident_id)
+        except (OSError, ValueError):
+            classification = None
+        try:
+            recovery_plan = load_recovery_plan(repo_root, incident_id)
+        except (OSError, ValueError):
+            recovery_plan = None
+        try:
+            recovery_verification = load_recovery_verification(repo_root, incident_id)
+        except (OSError, ValueError):
+            recovery_verification = None
+        try:
+            attribution = load_attribution(repo_root, incident_id)
+        except (OSError, ValueError):
+            attribution = None
+        followups = generate_followups(
+            signal,
+            classification=classification,
+            recovery_plan=recovery_plan,
+            recovery_verification=recovery_verification,
+            attribution=attribution,
+        )
+        path = save_followups(repo_root, followups)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(followups_to_json(followups), encoding="utf-8")
+    except (GitError, IncidentFollowupsError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate followups[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated {len(followups.tasks)} incident follow-up task(s): {path}")
+
+
+def _incident_followups_render(incident_id: str, format_: str, out: Path | None) -> None:
+    from codetrials.incident import (
+        IncidentFollowupsError,
+        load_followups,
+        render_followups_markdown,
+    )
+
+    if out is None:
+        error_console.print("[bold red]Cannot render followups[/bold red]\n--out is required")
+        raise typer.Exit(code=2)
+    if format_ != "markdown":
+        error_console.print(
+            "[bold red]Cannot render followups[/bold red]\n--format must be markdown"
+        )
+        raise typer.Exit(code=2)
+    try:
+        followups = load_followups(_repo_root(), incident_id)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(render_followups_markdown(followups), encoding="utf-8")
+    except (GitError, IncidentFollowupsError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot render followups[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Rendered incident follow-ups to {out}.")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

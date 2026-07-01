@@ -38,6 +38,8 @@ observability or incident-management platform.
   outcomes plus blocking regression evidence and explainable CLI output.
 - Added privacy-safe incident postmortem drafts with required sections,
   validation, privacy checks, evidence hashes, confidence language, and blameful wording guards.
+- Added incident follow-up task generation and Markdown rendering for validation,
+  monitor, rollback, agent-routing, intelligence, and runbook recurrence-prevention work.
 
 ### AI Release Assurance Control Plane (v1.6)
 
