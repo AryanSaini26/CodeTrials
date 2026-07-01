@@ -40,6 +40,8 @@ observability or incident-management platform.
   validation, privacy checks, evidence hashes, confidence language, and blameful wording guards.
 - Added incident follow-up task generation and Markdown rendering for validation,
   monitor, rollback, agent-routing, intelligence, and runbook recurrence-prevention work.
+- Added incident policy update plans with concrete public-safe patches, explanations,
+  dry-run previews, confirm-gated managed application artifacts, and invalid-plan rejection.
 
 ### AI Release Assurance Control Plane (v1.6)
 

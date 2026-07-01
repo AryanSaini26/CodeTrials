@@ -11126,6 +11126,123 @@ def _incident_followups_render(incident_id: str, format_: str, out: Path | None)
     console.print(f"Rendered incident follow-ups to {out}.")
 
 
+@incident_app.command("policy-update")
+def incident_policy_update(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain'/'apply'."),
+    ] = "latest",
+    policy_update_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using explain."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output policy-update-plan JSON path."),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Preview policy patch without writing application artifact.",
+        ),
+    ] = False,
+    confirm: Annotated[
+        bool,
+        typer.Option("--confirm", help="Write managed policy patch application artifact."),
+    ] = False,
+) -> None:
+    """Generate, explain, or safely apply an incident policy update plan."""
+    if incident_id == "explain":
+        _incident_policy_update_explain(policy_update_incident_id or "latest")
+        return
+    if incident_id == "apply":
+        _incident_policy_update_apply(dry_run=dry_run, confirm=confirm)
+        return
+    from codetrials.incident import (
+        IncidentPolicyUpdateError,
+        build_policy_update_plan,
+        load_failure_classification,
+        load_followups,
+        load_incident_signal,
+        load_recovery_verification,
+        policy_update_plan_to_json,
+        save_policy_update_plan,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            classification = load_failure_classification(repo_root, incident_id)
+        except (OSError, ValueError):
+            classification = None
+        try:
+            followups = load_followups(repo_root, incident_id)
+        except (OSError, ValueError):
+            followups = None
+        try:
+            recovery_verification = load_recovery_verification(repo_root, incident_id)
+        except (OSError, ValueError):
+            recovery_verification = None
+        plan = build_policy_update_plan(
+            signal,
+            classification=classification,
+            followups=followups,
+            recovery_verification=recovery_verification,
+        )
+        path = save_policy_update_plan(repo_root, plan)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(policy_update_plan_to_json(plan), encoding="utf-8")
+    except (GitError, IncidentPolicyUpdateError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate policy update plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated {len(plan.updates)} incident policy update(s): {path}")
+
+
+def _incident_policy_update_explain(incident_id: str) -> None:
+    from codetrials.incident import (
+        IncidentPolicyUpdateError,
+        explain_policy_update_plan,
+        load_policy_update_plan,
+    )
+
+    try:
+        plan = load_policy_update_plan(_repo_root(), incident_id)
+    except (GitError, IncidentPolicyUpdateError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain policy update plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_policy_update_plan(plan))
+
+
+def _incident_policy_update_apply(*, dry_run: bool, confirm: bool) -> None:
+    from codetrials.incident import (
+        IncidentPolicyUpdateError,
+        apply_policy_update_plan,
+        incident_latest_dir,
+        load_policy_update_plan,
+    )
+
+    try:
+        repo_root = _repo_root()
+        plan = load_policy_update_plan(repo_root, "latest")
+        artifact_path = incident_latest_dir(repo_root) / "policy-update-application.patch"
+        result = apply_policy_update_plan(
+            plan,
+            confirm=confirm and not dry_run,
+            artifact_path=artifact_path,
+        )
+    except (GitError, IncidentPolicyUpdateError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot apply policy update plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(result.patch_text)
+    if result.applied:
+        console.print(f"[bold green]Policy update artifact written:[/bold green] {artifact_path}")
+    else:
+        console.print("[yellow]Dry run only. Re-run with --confirm to write the artifact.[/yellow]")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

@@ -50,6 +50,11 @@ from codetrials.incident.model import (
     incident_signal_to_json,
     validate_incident_signal,
 )
+from codetrials.incident.policy_update import (
+    IncidentPolicyUpdatePlan,
+    load_policy_update_plan_file,
+    policy_update_plan_to_json,
+)
 from codetrials.incident.postmortem import load_postmortem_file
 from codetrials.incident.recovery import (
     IncidentRecoveryPlan,
@@ -425,3 +430,29 @@ def load_followups(repo_root: Path, incident_id: str = "latest") -> IncidentFoll
     else:
         path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-followups.json"
     return load_followups_file(path)
+
+
+def save_policy_update_plan(repo_root: Path, plan: IncidentPolicyUpdatePlan) -> Path:
+    init_layout(repo_root)
+    text = policy_update_plan_to_json(plan)
+    path = incident_latest_dir(repo_root) / "policy-update-plan.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{plan.incident_id}-policy-update-plan.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_policy_update_plan(
+    repo_root: Path,
+    incident_id: str = "latest",
+) -> IncidentPolicyUpdatePlan:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "policy-update-plan.json"
+    else:
+        path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-policy-update-plan.json"
+    return load_policy_update_plan_file(path)
