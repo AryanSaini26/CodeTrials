@@ -52,6 +52,9 @@ observability or incident-management platform.
   confirm-gated local issue drafts with public-safe summaries and proof verification instructions.
 - Added fixture-first incident provider registry commands for PagerDuty, Rootly, incident.io,
   Opsgenie, Slack, Jira, Linear, GitHub Issues, and custom JSON sanitized incident fixtures.
+- Added incident observability correlation adapters for Prometheus, Datadog, Grafana,
+  Sentry, Honeycomb, New Relic, GitHub Actions, and custom JSON fixtures with public-safe
+  correlation artifacts and `incident observability correlate/explain` commands.
 
 ### AI Release Assurance Control Plane (v1.6)
 

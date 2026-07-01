@@ -50,6 +50,11 @@ from codetrials.incident.model import (
     incident_signal_to_json,
     validate_incident_signal,
 )
+from codetrials.incident.observability import (
+    IncidentObservabilityCorrelation,
+    load_observability_correlation_file,
+    observability_correlation_to_json,
+)
 from codetrials.incident.policy_update import (
     IncidentPolicyUpdatePlan,
     load_policy_update_plan_file,
@@ -94,6 +99,7 @@ INCIDENT_LATEST_FILES: tuple[str, ...] = (
     "pr-comment.md",
     "pr-check.json",
     "github-issue.json",
+    "observability-correlation.json",
 )
 
 INCIDENT_RECORD_DIRS: tuple[str, ...] = (
@@ -483,3 +489,36 @@ def load_incident_proof(repo_root: Path, incident_id: str = "latest") -> Inciden
     else:
         path = incident_base_dir(repo_root) / "proofs" / f"{incident_id}.json"
     return load_incident_proof_file(path)
+
+
+def save_observability_correlation(
+    repo_root: Path,
+    correlation: IncidentObservabilityCorrelation,
+) -> Path:
+    init_layout(repo_root)
+    text = observability_correlation_to_json(correlation)
+    path = incident_latest_dir(repo_root) / "observability-correlation.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{correlation.incident_id}-observability-correlation.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_observability_correlation(
+    repo_root: Path,
+    incident_id: str = "latest",
+) -> IncidentObservabilityCorrelation:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "observability-correlation.json"
+    else:
+        path = (
+            incident_base_dir(repo_root)
+            / "evidence"
+            / f"{incident_id}-observability-correlation.json"
+        )
+    return load_observability_correlation_file(path)

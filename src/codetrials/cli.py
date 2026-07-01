@@ -127,9 +127,11 @@ release_app = typer.Typer(help="Release-readiness checks for launch.")
 incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
 incident_adapters_app = typer.Typer(help="List and diagnose incident ingestion adapters.")
 incident_providers_app = typer.Typer(help="Fixture-first incident management providers.")
+incident_observability_app = typer.Typer(help="Correlate incident observability fixtures.")
 incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
 incident_app.add_typer(incident_adapters_app, name="adapters")
 incident_app.add_typer(incident_providers_app, name="providers")
+incident_app.add_typer(incident_observability_app, name="observability")
 incident_app.add_typer(incident_signals_app, name="signals")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
@@ -10303,6 +10305,78 @@ def incident_providers_fixture(
         error_console.print(f"[bold red]Cannot generate provider fixture[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Incident provider fixture written: {path}")
+
+
+@incident_observability_app.command("correlate")
+def incident_observability_correlate(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Optional path to also write correlation JSON."),
+    ] = None,
+) -> None:
+    """Correlate a sanitized incident signal with observability fixtures."""
+    from codetrials.incident import (
+        IncidentObservabilityError,
+        correlate_observability,
+        load_incident_signal,
+        observability_correlation_to_json,
+        save_observability_correlation,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        correlation = correlate_observability(signal)
+        path = save_observability_correlation(repo_root, correlation)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(observability_correlation_to_json(correlation), encoding="utf-8")
+    except (GitError, IncidentObservabilityError, FileNotFoundError, OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot correlate incident observability[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+
+    table = Table(title="CodeTrials incident observability correlation")
+    table.add_column("Provider")
+    table.add_column("Status")
+    table.add_column("Score")
+    table.add_column("Reasons")
+    for match in correlation.matches:
+        table.add_row(
+            match.provider,
+            "matched" if match.matched else "not matched",
+            str(match.score),
+            ", ".join(match.reason_codes),
+        )
+    console.print(table)
+    console.print(
+        f"{correlation.incident_id}: {correlation.status}; saved correlation to {path}."
+    )
+    if out is not None:
+        console.print(f"Wrote correlation JSON to {out}.")
+
+
+@incident_observability_app.command("explain")
+def incident_observability_explain(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+) -> None:
+    """Explain the saved incident observability correlation."""
+    from codetrials.incident import (
+        IncidentObservabilityError,
+        explain_observability_correlation,
+        load_observability_correlation,
+    )
+
+    try:
+        correlation = load_observability_correlation(_repo_root(), incident_id)
+    except (GitError, IncidentObservabilityError, FileNotFoundError, OSError) as error:
+        error_console.print(
+            f"[bold red]Cannot explain incident observability[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(explain_observability_correlation(correlation))
 
 
 @incident_app.command("link-release")
