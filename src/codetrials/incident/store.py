@@ -45,6 +45,11 @@ from codetrials.incident.model import (
     incident_signal_to_json,
     validate_incident_signal,
 )
+from codetrials.incident.recovery import (
+    IncidentRecoveryPlan,
+    load_recovery_plan_file,
+    recovery_plan_to_json,
+)
 from codetrials.incident.timeline import (
     IncidentTimeline,
     load_timeline_file,
@@ -312,3 +317,26 @@ def load_impact(repo_root: Path, incident_id: str = "latest") -> IncidentImpact:
     else:
         path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-impact.json"
     return load_impact_file(path)
+
+
+def save_recovery_plan(repo_root: Path, plan: IncidentRecoveryPlan) -> Path:
+    init_layout(repo_root)
+    text = recovery_plan_to_json(plan)
+    path = incident_latest_dir(repo_root) / "recovery-plan.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{plan.incident_id}-recovery-plan.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_recovery_plan(repo_root: Path, incident_id: str = "latest") -> IncidentRecoveryPlan:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "recovery-plan.json"
+    else:
+        path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-recovery-plan.json"
+    return load_recovery_plan_file(path)

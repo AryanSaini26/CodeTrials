@@ -32,6 +32,8 @@ observability or incident-management platform.
   validation, monitor, release-gate, observability, and unknown categories.
 - Added privacy-safe incident impact buckets for severity, duration, service/route,
   customer, revenue, security, compliance, data, latency, and error-rate dimensions.
+- Added safe incident recovery plans with rollback, feature-flag, patch-forward,
+  release-gate, config, scaling, agent-route, and manual-escalation options.
 
 ### AI Release Assurance Control Plane (v1.6)
 

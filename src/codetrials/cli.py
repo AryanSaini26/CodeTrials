@@ -10703,6 +10703,125 @@ def _incident_impact_explain(incident_id: str) -> None:
     console.print(explain_impact(impact))
 
 
+@incident_app.command("recovery-plan")
+def incident_recovery_plan(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain'/'validate'."),
+    ] = "latest",
+    recovery_plan_target: Annotated[
+        str | None,
+        typer.Argument(help="Plan path for explain/validate."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output recovery-plan JSON path."),
+    ] = None,
+) -> None:
+    """Generate, explain, or validate a safe incident recovery plan."""
+    if incident_id == "explain":
+        if recovery_plan_target is None:
+            error_console.print(
+                "[bold red]Cannot explain recovery plan[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_recovery_plan_explain(Path(recovery_plan_target))
+        return
+    if incident_id == "validate":
+        if recovery_plan_target is None:
+            error_console.print(
+                "[bold red]Cannot validate recovery plan[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_recovery_plan_validate(Path(recovery_plan_target))
+        return
+    from codetrials.incident import (
+        IncidentRecoveryPlanError,
+        build_recovery_plan,
+        load_attribution,
+        load_failure_classification,
+        load_impact,
+        load_incident_signal,
+        load_release_linkage,
+        recovery_plan_to_json,
+        save_recovery_plan,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            linkage = load_release_linkage(repo_root, incident_id)
+        except (OSError, ValueError):
+            linkage = None
+        try:
+            classification = load_failure_classification(repo_root, incident_id)
+        except (OSError, ValueError):
+            classification = None
+        try:
+            impact = load_impact(repo_root, incident_id)
+        except (OSError, ValueError):
+            impact = None
+        try:
+            attribution = load_attribution(repo_root, incident_id)
+        except (OSError, ValueError):
+            attribution = None
+        plan = build_recovery_plan(
+            signal,
+            linkage=linkage,
+            classification=classification,
+            impact=impact,
+            attribution=attribution,
+        )
+        path = save_recovery_plan(repo_root, plan)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(recovery_plan_to_json(plan), encoding="utf-8")
+    except (GitError, IncidentRecoveryPlanError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build recovery plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Incident recovery plan: "
+        f"{plan.recommended_option} · approval required: {plan.requires_approval} · {path}"
+    )
+
+
+def _incident_recovery_plan_explain(path: Path) -> None:
+    from codetrials.incident import (
+        IncidentRecoveryPlanError,
+        explain_recovery_plan,
+        load_recovery_plan_file,
+    )
+
+    try:
+        plan = load_recovery_plan_file(path)
+    except (IncidentRecoveryPlanError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain recovery plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_recovery_plan(plan))
+
+
+def _incident_recovery_plan_validate(path: Path) -> None:
+    from codetrials.incident import (
+        IncidentRecoveryPlanError,
+        load_recovery_plan_file,
+        validate_recovery_plan,
+    )
+
+    try:
+        plan = load_recovery_plan_file(path)
+        problems = validate_recovery_plan(plan)
+    except (IncidentRecoveryPlanError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot validate recovery plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if problems:
+        error_console.print("[bold red]Recovery plan is invalid[/bold red]")
+        for problem in problems:
+            error_console.print(f"- {problem}")
+        raise typer.Exit(code=1)
+    console.print("[bold green]Recovery plan is valid.[/bold green]")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[
