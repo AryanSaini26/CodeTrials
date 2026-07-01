@@ -25,6 +25,11 @@ from codetrials.incident.model import (
     incident_signal_to_json,
     validate_incident_signal,
 )
+from codetrials.incident.timeline import (
+    IncidentTimeline,
+    load_timeline_file,
+    timeline_to_json,
+)
 
 INCIDENT_LATEST_FILES: tuple[str, ...] = (
     "incident.json",
@@ -173,3 +178,22 @@ def load_release_linkage(repo_root: Path, incident_id: str = "latest") -> Incide
     else:
         path = incident_base_dir(repo_root) / "incidents" / f"{incident_id}-linked-release.json"
     return load_linkage_result_file(path)
+
+
+def save_incident_timeline(repo_root: Path, timeline: IncidentTimeline) -> Path:
+    init_layout(repo_root)
+    text = timeline_to_json(timeline)
+    path = incident_latest_dir(repo_root) / "timeline.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = incident_base_dir(repo_root) / "timelines" / f"{timeline.incident_id}.json"
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_incident_timeline(repo_root: Path, incident_id: str = "latest") -> IncidentTimeline:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "timeline.json"
+    else:
+        path = incident_base_dir(repo_root) / "timelines" / f"{incident_id}.json"
+    return load_timeline_file(path)

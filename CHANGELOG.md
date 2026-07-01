@@ -22,6 +22,8 @@ observability or incident-management platform.
   `incident ingest` and `incident adapters list/doctor`.
 - Added the incident release-linkage engine with candidate ranking, insufficient-evidence
   handling, persisted `linked-release.json`, and `incident link-release .../explain`.
+- Added public-safe incident timeline generation with sorted event models, artifact hashes,
+  persisted `timeline.json`, and `incident timeline latest/show/explain`.
 
 ### AI Release Assurance Control Plane (v1.6)
 

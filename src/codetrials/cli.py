@@ -10332,6 +10332,102 @@ def _incident_link_release_explain(incident_id: str) -> None:
     console.print(result.explanation)
 
 
+@incident_app.command("timeline")
+def incident_timeline(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'show'/'explain'."),
+    ] = "latest",
+    timeline_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using show/explain."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output timeline JSON path.")] = None,
+) -> None:
+    """Build, show, or explain a public-safe incident timeline."""
+    if incident_id == "show":
+        _incident_timeline_show(timeline_incident_id or "latest")
+        return
+    if incident_id == "explain":
+        _incident_timeline_explain(timeline_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentTimelineError,
+        build_timeline,
+        incident_base_dir,
+        incident_latest_dir,
+        load_incident_signal,
+        load_release_linkage,
+        save_incident_timeline,
+        timeline_to_json,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        linkage = None
+        linked_artifact = incident_latest_dir(repo_root) / "linked-release.json"
+        try:
+            linkage = load_release_linkage(repo_root, incident_id)
+        except (IncidentTimelineError, OSError, ValueError):
+            linkage = None
+        incident_artifact = (
+            incident_latest_dir(repo_root) / "incident.json"
+            if incident_id == "latest"
+            else incident_base_dir(repo_root) / "incidents" / f"{incident_id}.json"
+        )
+        timeline = build_timeline(
+            signal,
+            linked_release=linkage,
+            incident_artifact=incident_artifact,
+            linked_release_artifact=linked_artifact,
+        )
+        path = save_incident_timeline(repo_root, timeline)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(timeline_to_json(timeline), encoding="utf-8")
+    except (GitError, IncidentTimelineError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build incident timeline[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Built incident timeline with {len(timeline.events)} event(s): {path}.")
+    if out is not None:
+        console.print(f"Wrote timeline JSON to {out}.")
+
+
+def _incident_timeline_show(incident_id: str) -> None:
+    from codetrials.incident import IncidentTimelineError, load_incident_timeline
+
+    try:
+        timeline = load_incident_timeline(_repo_root(), incident_id)
+    except (GitError, IncidentTimelineError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot show incident timeline[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Incident timeline: {timeline.incident_id}")
+    table.add_column("Time")
+    table.add_column("Category")
+    table.add_column("Source")
+    table.add_column("Summary")
+    for event in timeline.events:
+        table.add_row(
+            event.timestamp,
+            event.category,
+            event.source,
+            event.public_safe_summary,
+        )
+    console.print(table)
+
+
+def _incident_timeline_explain(incident_id: str) -> None:
+    from codetrials.incident import IncidentTimelineError, load_incident_timeline
+
+    try:
+        timeline = load_incident_timeline(_repo_root(), incident_id)
+    except (GitError, IncidentTimelineError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain incident timeline[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(timeline.explanation)
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[
