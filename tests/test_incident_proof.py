@@ -49,7 +49,7 @@ INCIDENTS = Path(__file__).parents[1] / "fixtures" / "incidents"
 RELEASES = Path(__file__).parents[1] / "fixtures" / "releases"
 
 
-def _full_incident_fixture(root: Path) -> None:
+def full_incident_fixture(root: Path) -> None:
     signal = load_incident_signal_file(INCIDENTS / "payment-error-spike-after-ai-release.json")
     linkage = link_release_file(signal, RELEASES / "incident-matching-release.json")
     save_incident_signal(root, signal)
@@ -121,7 +121,7 @@ def _full_incident_fixture(root: Path) -> None:
 
 def test_incident_proof_generated_verified_and_public_safe(tmp_path: Path) -> None:
     root = create_repository(tmp_path / "repo")
-    _full_incident_fixture(root)
+    full_incident_fixture(root)
 
     proof = build_incident_proof(root)
     path = save_incident_proof(root, proof)
@@ -153,7 +153,7 @@ def test_incident_proof_detects_tampered_artifacts(
     expected_error: str,
 ) -> None:
     root = create_repository(tmp_path / "repo")
-    _full_incident_fixture(root)
+    full_incident_fixture(root)
     proof = build_incident_proof(root)
     path = save_incident_proof(root, proof)
     target = incident_latest_dir(root) / filename
@@ -173,7 +173,7 @@ def test_incident_proof_detects_tampered_artifacts(
 
 def test_incident_proof_requires_linked_release_evidence(tmp_path: Path) -> None:
     root = create_repository(tmp_path / "repo")
-    _full_incident_fixture(root)
+    full_incident_fixture(root)
     proof = build_incident_proof(root)
     missing_linkage = replace(proof, linked_release_hash="")
 
@@ -189,7 +189,7 @@ def test_incident_proof_cli_generate_verify_explain_and_bundle(
 ) -> None:
     root = create_repository(tmp_path / "repo")
     monkeypatch.chdir(root)
-    _full_incident_fixture(root)
+    full_incident_fixture(root)
     proof_out = tmp_path / "incident-proof.json"
     bundle_out = tmp_path / "incident-proof-bundle.zip"
 
@@ -215,7 +215,7 @@ def test_incident_proof_cli_generate_verify_explain_and_bundle(
 
 def test_incident_proof_tampered_payload_fails_signature(tmp_path: Path) -> None:
     root = create_repository(tmp_path / "repo")
-    _full_incident_fixture(root)
+    full_incident_fixture(root)
     proof = build_incident_proof(root)
     path = tmp_path / "incident-proof.json"
     path.write_text(incident_proof_to_json(proof), encoding="utf-8")

@@ -11344,6 +11344,89 @@ def _incident_proof_bundle(incident_id: str, out: Path | None) -> None:
     console.print(f"Incident proof bundle written: {path}")
 
 
+@incident_app.command("evidence")
+def incident_evidence(
+    target: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'verify'/'explain'."),
+    ] = "latest",
+    bundle_target: Annotated[
+        str | None,
+        typer.Argument(help="Bundle path for verify/explain."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output incident evidence bundle ZIP path."),
+    ] = None,
+) -> None:
+    """Build, verify, or explain a complete incident evidence bundle."""
+    if target == "verify":
+        if bundle_target is None:
+            error_console.print(
+                "[bold red]Cannot verify incident evidence bundle[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_evidence_verify(Path(bundle_target))
+        return
+    if target == "explain":
+        if bundle_target is None:
+            error_console.print(
+                "[bold red]Cannot explain incident evidence bundle[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_evidence_explain(Path(bundle_target))
+        return
+    from codetrials.incident import IncidentEvidenceBundleError, build_incident_evidence_bundle
+
+    if out is None:
+        error_console.print(
+            "[bold red]Cannot build incident evidence bundle[/bold red]\n--out is required"
+        )
+        raise typer.Exit(code=2)
+    try:
+        path = build_incident_evidence_bundle(_repo_root(), target, out)
+    except (GitError, IncidentEvidenceBundleError, OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot build incident evidence bundle[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident evidence bundle written: {path}")
+
+
+def _incident_evidence_verify(path: Path) -> None:
+    from codetrials.incident import IncidentEvidenceBundleError, verify_incident_evidence_bundle
+
+    try:
+        verification = verify_incident_evidence_bundle(path)
+    except (IncidentEvidenceBundleError, OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot verify incident evidence bundle[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    if not verification.verified:
+        error_console.print("[bold red]Incident evidence bundle is invalid[/bold red]")
+        for problem in verification.problems:
+            error_console.print(f"- {problem}")
+        raise typer.Exit(code=1)
+    console.print(
+        "[bold green]Incident evidence bundle verified.[/bold green] "
+        f"{verification.members_checked} member(s) checked."
+    )
+
+
+def _incident_evidence_explain(path: Path) -> None:
+    from codetrials.incident import IncidentEvidenceBundleError, explain_incident_evidence_bundle
+
+    try:
+        explanation = explain_incident_evidence_bundle(path)
+    except (IncidentEvidenceBundleError, OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot explain incident evidence bundle[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(explanation)
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[
