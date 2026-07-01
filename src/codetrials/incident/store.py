@@ -50,6 +50,11 @@ from codetrials.incident.recovery import (
     load_recovery_plan_file,
     recovery_plan_to_json,
 )
+from codetrials.incident.recovery_verification import (
+    IncidentRecoveryVerification,
+    load_recovery_verification_file,
+    recovery_verification_to_json,
+)
 from codetrials.incident.timeline import (
     IncidentTimeline,
     load_timeline_file,
@@ -340,3 +345,36 @@ def load_recovery_plan(repo_root: Path, incident_id: str = "latest") -> Incident
     else:
         path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-recovery-plan.json"
     return load_recovery_plan_file(path)
+
+
+def save_recovery_verification(
+    repo_root: Path,
+    verification: IncidentRecoveryVerification,
+) -> Path:
+    init_layout(repo_root)
+    text = recovery_verification_to_json(verification)
+    path = incident_latest_dir(repo_root) / "recovery-verification.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{verification.incident_id}-recovery-verification.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_recovery_verification(
+    repo_root: Path,
+    incident_id: str = "latest",
+) -> IncidentRecoveryVerification:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "recovery-verification.json"
+    else:
+        path = (
+            incident_base_dir(repo_root)
+            / "evidence"
+            / f"{incident_id}-recovery-verification.json"
+        )
+    return load_recovery_verification_file(path)

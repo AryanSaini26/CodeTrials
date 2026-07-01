@@ -34,6 +34,8 @@ observability or incident-management platform.
   customer, revenue, security, compliance, data, latency, and error-rate dimensions.
 - Added safe incident recovery plans with rollback, feature-flag, patch-forward,
   release-gate, config, scaling, agent-route, and manual-escalation options.
+- Added fixture-first recovery verification with verified, not-verified, and unknown
+  outcomes plus blocking regression evidence and explainable CLI output.
 
 ### AI Release Assurance Control Plane (v1.6)
 

@@ -10822,6 +10822,91 @@ def _incident_recovery_plan_validate(path: Path) -> None:
     console.print("[bold green]Recovery plan is valid.[/bold green]")
 
 
+@incident_app.command("verify-recovery")
+def incident_verify_recovery(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain'."),
+    ] = "latest",
+    verify_recovery_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using explain."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output recovery-verification JSON path."),
+    ] = None,
+) -> None:
+    """Verify a recovery path using local fixture and bucketed evidence."""
+    if incident_id == "explain":
+        _incident_verify_recovery_explain(verify_recovery_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentRecoveryVerificationError,
+        load_failure_classification,
+        load_impact,
+        load_incident_signal,
+        load_recovery_plan,
+        load_release_linkage,
+        recovery_verification_to_json,
+        save_recovery_verification,
+        verify_recovery,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            plan = load_recovery_plan(repo_root, incident_id)
+        except (OSError, ValueError):
+            plan = None
+        try:
+            linkage = load_release_linkage(repo_root, incident_id)
+        except (OSError, ValueError):
+            linkage = None
+        try:
+            classification = load_failure_classification(repo_root, incident_id)
+        except (OSError, ValueError):
+            classification = None
+        try:
+            impact = load_impact(repo_root, incident_id)
+        except (OSError, ValueError):
+            impact = None
+        verification = verify_recovery(
+            signal,
+            plan=plan,
+            linkage=linkage,
+            classification=classification,
+            impact=impact,
+        )
+        path = save_recovery_verification(repo_root, verification)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(recovery_verification_to_json(verification), encoding="utf-8")
+    except (GitError, IncidentRecoveryVerificationError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot verify recovery[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Incident recovery verification: "
+        f"{verification.status} · recovered: {verification.recovered} · {path}"
+    )
+
+
+def _incident_verify_recovery_explain(incident_id: str) -> None:
+    from codetrials.incident import (
+        IncidentRecoveryVerificationError,
+        explain_recovery_verification,
+        load_recovery_verification,
+    )
+
+    try:
+        verification = load_recovery_verification(_repo_root(), incident_id)
+    except (GitError, IncidentRecoveryVerificationError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain recovery verification[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_recovery_verification(verification))
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[
