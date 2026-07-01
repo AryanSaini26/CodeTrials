@@ -25,6 +25,11 @@ from codetrials.incident.causal_graph import (
     causal_graph_to_json,
     load_causal_graph_file,
 )
+from codetrials.incident.failure import (
+    IncidentFailureClassification,
+    failure_classification_to_json,
+    load_failure_classification_file,
+)
 from codetrials.incident.linkage import (
     IncidentReleaseLinkResult,
     linkage_result_to_json,
@@ -249,3 +254,36 @@ def load_attribution(repo_root: Path, incident_id: str = "latest") -> IncidentAt
     else:
         path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-attribution.json"
     return load_attribution_file(path)
+
+
+def save_failure_classification(
+    repo_root: Path,
+    classification: IncidentFailureClassification,
+) -> Path:
+    init_layout(repo_root)
+    text = failure_classification_to_json(classification)
+    path = incident_latest_dir(repo_root) / "failure-classification.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{classification.incident_id}-failure-classification.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_failure_classification(
+    repo_root: Path,
+    incident_id: str = "latest",
+) -> IncidentFailureClassification:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "failure-classification.json"
+    else:
+        path = (
+            incident_base_dir(repo_root)
+            / "evidence"
+            / f"{incident_id}-failure-classification.json"
+        )
+    return load_failure_classification_file(path)

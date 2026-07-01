@@ -10573,6 +10573,79 @@ def _incident_ai_change_attribution_explain(incident_id: str) -> None:
     console.print(explain_attribution(attribution))
 
 
+@incident_app.command("classify")
+def incident_classify(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'explain'."),
+    ] = "latest",
+    classify_incident_id: Annotated[
+        str | None,
+        typer.Argument(help="Incident ID when using explain."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output failure-classification JSON path."),
+    ] = None,
+) -> None:
+    """Classify the public-safe incident failure mode."""
+    if incident_id == "explain":
+        _incident_classify_explain(classify_incident_id or "latest")
+        return
+    from codetrials.incident import (
+        IncidentFailureClassificationError,
+        classify_incident_failure,
+        failure_classification_to_json,
+        load_attribution,
+        load_incident_signal,
+        load_release_linkage,
+        save_failure_classification,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            linkage = load_release_linkage(repo_root, incident_id)
+        except (OSError, ValueError):
+            linkage = None
+        try:
+            attribution = load_attribution(repo_root, incident_id)
+        except (OSError, ValueError):
+            attribution = None
+        classification = classify_incident_failure(
+            signal,
+            linkage=linkage,
+            attribution=attribution,
+        )
+        path = save_failure_classification(repo_root, classification)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(failure_classification_to_json(classification), encoding="utf-8")
+    except (GitError, IncidentFailureClassificationError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot classify incident[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Incident failure classification: "
+        f"{classification.primary_category} ({classification.confidence}) · {path}"
+    )
+
+
+def _incident_classify_explain(incident_id: str) -> None:
+    from codetrials.incident import (
+        IncidentFailureClassificationError,
+        explain_failure_classification,
+        load_failure_classification,
+    )
+
+    try:
+        classification = load_failure_classification(_repo_root(), incident_id)
+    except (GitError, IncidentFailureClassificationError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain failure classification[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_failure_classification(classification))
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

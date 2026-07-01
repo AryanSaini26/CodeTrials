@@ -28,6 +28,8 @@ observability or incident-management platform.
   release/AI-change nodes, DOT export, persisted `causal-graph.json`, and explanations.
 - Added AI-change attribution classification with supporting/counter evidence hashes,
   explicit limitations, persisted `attribution.json`, and explainable CLI output.
+- Added incident failure-mode classification v2 for payment/auth/latency/error-rate,
+  validation, monitor, release-gate, observability, and unknown categories.
 
 ### AI Release Assurance Control Plane (v1.6)
 
