@@ -145,6 +145,12 @@ from codetrials.incident.recovery_verification import (
     recovery_verification_to_json,
     verify_recovery,
 )
+from codetrials.incident.report import (
+    IncidentReportError,
+    render_incident_report_html,
+    render_incident_report_markdown,
+    write_incident_report,
+)
 from codetrials.incident.store import (
     INCIDENT_LATEST_FILES,
     INCIDENT_RECORD_DIRS,
@@ -240,6 +246,7 @@ __all__ = [
     "IncidentRecoveryVerificationError",
     "IncidentReleaseCandidate",
     "IncidentReleaseLinkResult",
+    "IncidentReportError",
     "IncidentSignal",
     "IncidentSignalError",
     "IncidentTimeline",
@@ -325,6 +332,8 @@ __all__ = [
     "recovery_plan_to_json",
     "recovery_verification_to_json",
     "render_followups_markdown",
+    "render_incident_report_html",
+    "render_incident_report_markdown",
     "render_policy_update_patch",
     "save_attribution",
     "save_causal_graph",
@@ -350,4 +359,5 @@ __all__ = [
     "verify_incident_proof_file",
     "verify_recovery",
     "write_incident_proof",
+    "write_incident_report",
 ]

@@ -11427,6 +11427,26 @@ def _incident_evidence_explain(path: Path) -> None:
     console.print(explanation)
 
 
+@incident_app.command("report")
+def incident_report(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out", help="Output report path.")] = None,
+    format_: Annotated[str, typer.Option("--format", help="html|markdown.")] = "html",
+) -> None:
+    """Generate a human-readable incident forensics report."""
+    from codetrials.incident import IncidentReportError, write_incident_report
+
+    if out is None:
+        suffix = "md" if format_ == "markdown" else "html"
+        out = Path(f"incident-forensics-report.{suffix}")
+    try:
+        path = write_incident_report(_repo_root(), incident_id, out, format_=format_)
+    except (GitError, IncidentReportError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate incident report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident report written: {path}")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

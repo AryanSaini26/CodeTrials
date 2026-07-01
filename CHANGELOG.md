@@ -46,6 +46,8 @@ observability or incident-management platform.
   signatures, proof verification/explanation, and ZIP bundling for incident evidence.
 - Added complete incident evidence bundles with fixed public artifact layout, SHA manifests,
   proof cross-checks, verification/explanation commands, and public evidence-link metadata.
+- Added human-readable incident forensics reports in offline HTML and Markdown with
+  summary, impact, attribution, timeline, recovery, follow-up, policy, proof, and limitation sections.
 
 ### AI Release Assurance Control Plane (v1.6)
 
