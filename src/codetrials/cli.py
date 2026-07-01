@@ -10907,6 +10907,132 @@ def _incident_verify_recovery_explain(incident_id: str) -> None:
     console.print(explain_recovery_verification(verification))
 
 
+@incident_app.command("postmortem")
+def incident_postmortem(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'validate'/'privacy-check'."),
+    ] = "latest",
+    postmortem_target: Annotated[
+        str | None,
+        typer.Argument(help="Postmortem path for validate/privacy-check."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output postmortem path.")] = None,
+) -> None:
+    """Generate, validate, or privacy-check a postmortem draft."""
+    if incident_id == "validate":
+        if postmortem_target is None:
+            error_console.print("[bold red]Cannot validate postmortem[/bold red]\npath is required")
+            raise typer.Exit(code=2)
+        _incident_postmortem_validate(Path(postmortem_target))
+        return
+    if incident_id == "privacy-check":
+        if postmortem_target is None:
+            error_console.print(
+                "[bold red]Cannot privacy-check postmortem[/bold red]\npath is required"
+            )
+            raise typer.Exit(code=2)
+        _incident_postmortem_privacy_check(Path(postmortem_target))
+        return
+    from codetrials.incident import (
+        IncidentPostmortemError,
+        generate_postmortem,
+        load_attribution,
+        load_failure_classification,
+        load_impact,
+        load_incident_signal,
+        load_incident_timeline,
+        load_recovery_plan,
+        load_recovery_verification,
+        save_postmortem,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            timeline = load_incident_timeline(repo_root, incident_id)
+        except (OSError, ValueError):
+            timeline = None
+        try:
+            attribution = load_attribution(repo_root, incident_id)
+        except (OSError, ValueError):
+            attribution = None
+        try:
+            classification = load_failure_classification(repo_root, incident_id)
+        except (OSError, ValueError):
+            classification = None
+        try:
+            impact = load_impact(repo_root, incident_id)
+        except (OSError, ValueError):
+            impact = None
+        try:
+            recovery_plan = load_recovery_plan(repo_root, incident_id)
+        except (OSError, ValueError):
+            recovery_plan = None
+        try:
+            recovery_verification = load_recovery_verification(repo_root, incident_id)
+        except (OSError, ValueError):
+            recovery_verification = None
+        text = generate_postmortem(
+            signal,
+            timeline=timeline,
+            attribution=attribution,
+            classification=classification,
+            impact=impact,
+            recovery_plan=recovery_plan,
+            recovery_verification=recovery_verification,
+        )
+        path = save_postmortem(repo_root, signal.incident_id, text)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text, encoding="utf-8")
+    except (GitError, IncidentPostmortemError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate postmortem[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Incident postmortem draft written: {path}")
+
+
+def _incident_postmortem_validate(path: Path) -> None:
+    from codetrials.incident import (
+        IncidentPostmortemError,
+        load_postmortem_file,
+        validate_postmortem_text,
+    )
+
+    try:
+        validation = validate_postmortem_text(load_postmortem_file(path))
+    except (IncidentPostmortemError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot validate postmortem[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not validation.valid:
+        error_console.print("[bold red]Postmortem is invalid[/bold red]")
+        for problem in validation.problems:
+            error_console.print(f"- {problem}")
+        raise typer.Exit(code=1)
+    console.print("[bold green]Postmortem is valid.[/bold green]")
+
+
+def _incident_postmortem_privacy_check(path: Path) -> None:
+    from codetrials.incident import (
+        IncidentPostmortemError,
+        load_postmortem_file,
+        privacy_check_postmortem,
+    )
+
+    try:
+        problems = privacy_check_postmortem(load_postmortem_file(path))
+    except (IncidentPostmortemError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot privacy-check postmortem[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if problems:
+        error_console.print("[bold red]Postmortem privacy check failed[/bold red]")
+        for problem in problems:
+            error_console.print(f"- {problem}")
+        raise typer.Exit(code=1)
+    console.print("[bold green]Postmortem privacy check passed.[/bold green]")
+
+
 @incident_signals_app.command("validate")
 def incident_signals_validate(
     incident_json: Annotated[

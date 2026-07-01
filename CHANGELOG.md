@@ -36,6 +36,8 @@ observability or incident-management platform.
   release-gate, config, scaling, agent-route, and manual-escalation options.
 - Added fixture-first recovery verification with verified, not-verified, and unknown
   outcomes plus blocking regression evidence and explainable CLI output.
+- Added privacy-safe incident postmortem drafts with required sections,
+  validation, privacy checks, evidence hashes, confidence language, and blameful wording guards.
 
 ### AI Release Assurance Control Plane (v1.6)
 

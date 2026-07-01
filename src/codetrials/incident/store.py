@@ -45,6 +45,7 @@ from codetrials.incident.model import (
     incident_signal_to_json,
     validate_incident_signal,
 )
+from codetrials.incident.postmortem import load_postmortem_file
 from codetrials.incident.recovery import (
     IncidentRecoveryPlan,
     load_recovery_plan_file,
@@ -378,3 +379,21 @@ def load_recovery_verification(
             / f"{incident_id}-recovery-verification.json"
         )
     return load_recovery_verification_file(path)
+
+
+def save_postmortem(repo_root: Path, incident_id: str, text: str) -> Path:
+    init_layout(repo_root)
+    path = incident_latest_dir(repo_root) / "postmortem.md"
+    path.write_text(text, encoding="utf-8")
+    record_path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-postmortem.md"
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_postmortem(repo_root: Path, incident_id: str = "latest") -> str:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "postmortem.md"
+    else:
+        path = incident_base_dir(repo_root) / "evidence" / f"{incident_id}-postmortem.md"
+    return load_postmortem_file(path)
