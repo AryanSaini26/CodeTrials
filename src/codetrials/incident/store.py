@@ -76,6 +76,12 @@ from codetrials.incident.recovery_verification import (
     load_recovery_verification_file,
     recovery_verification_to_json,
 )
+from codetrials.incident.runbook import (
+    IncidentRecoveryExecution,
+    IncidentRunbook,
+    load_recovery_execution_file,
+    recovery_execution_to_json,
+)
 from codetrials.incident.timeline import (
     IncidentTimeline,
     load_timeline_file,
@@ -92,6 +98,8 @@ INCIDENT_LATEST_FILES: tuple[str, ...] = (
     "impact.json",
     "recovery-plan.json",
     "recovery-verification.json",
+    "runbook.md",
+    "recovery-execution.json",
     "postmortem.md",
     "followups.json",
     "policy-update-plan.json",
@@ -403,6 +411,48 @@ def load_recovery_verification(
             / f"{incident_id}-recovery-verification.json"
         )
     return load_recovery_verification_file(path)
+
+
+def save_runbook(repo_root: Path, runbook: IncidentRunbook) -> Path:
+    init_layout(repo_root)
+    path = incident_latest_dir(repo_root) / "runbook.md"
+    path.write_text(runbook.markdown, encoding="utf-8")
+    record_path = incident_base_dir(repo_root) / "evidence" / f"{runbook.incident_id}-runbook.md"
+    record_path.write_text(runbook.markdown, encoding="utf-8")
+    return path
+
+
+def save_recovery_execution(
+    repo_root: Path,
+    execution: IncidentRecoveryExecution,
+) -> Path:
+    init_layout(repo_root)
+    text = recovery_execution_to_json(execution)
+    path = incident_latest_dir(repo_root) / "recovery-execution.json"
+    path.write_text(text, encoding="utf-8")
+    record_path = (
+        incident_base_dir(repo_root)
+        / "evidence"
+        / f"{execution.incident_id}-recovery-execution.json"
+    )
+    record_path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_recovery_execution(
+    repo_root: Path,
+    incident_id: str = "latest",
+) -> IncidentRecoveryExecution:
+    init_layout(repo_root)
+    if incident_id == "latest":
+        path = incident_latest_dir(repo_root) / "recovery-execution.json"
+    else:
+        path = (
+            incident_base_dir(repo_root)
+            / "evidence"
+            / f"{incident_id}-recovery-execution.json"
+        )
+    return load_recovery_execution_file(path)
 
 
 def save_postmortem(repo_root: Path, incident_id: str, text: str) -> Path:

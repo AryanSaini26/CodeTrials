@@ -128,10 +128,12 @@ incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
 incident_adapters_app = typer.Typer(help="List and diagnose incident ingestion adapters.")
 incident_providers_app = typer.Typer(help="Fixture-first incident management providers.")
 incident_observability_app = typer.Typer(help="Correlate incident observability fixtures.")
+incident_recovery_app = typer.Typer(help="Safe incident recovery execution scaffolds.")
 incident_signals_app = typer.Typer(help="Validate and inspect incident signals.")
 incident_app.add_typer(incident_adapters_app, name="adapters")
 incident_app.add_typer(incident_providers_app, name="providers")
 incident_app.add_typer(incident_observability_app, name="observability")
+incident_app.add_typer(incident_recovery_app, name="recovery")
 incident_app.add_typer(incident_signals_app, name="signals")
 runtime_app = typer.Typer(help="Pre-action runtime enforcement sessions.")
 runtime_session_app = typer.Typer(help="Create and inspect runtime sessions.")
@@ -10826,6 +10828,119 @@ def _incident_impact_explain(incident_id: str) -> None:
         error_console.print(f"[bold red]Cannot explain incident impact[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(explain_impact(impact))
+
+
+@incident_app.command("runbook")
+def incident_runbook(
+    incident_id: Annotated[
+        str,
+        typer.Argument(help="Incident ID/latest, or 'validate'."),
+    ] = "latest",
+    runbook_path: Annotated[
+        str | None,
+        typer.Argument(help="Runbook path when using validate."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out", help="Output runbook Markdown path.")] = None,
+) -> None:
+    """Generate or validate a safe incident recovery runbook."""
+    if incident_id == "validate":
+        if runbook_path is None:
+            error_console.print("[bold red]Cannot validate runbook[/bold red]\npath is required")
+            raise typer.Exit(code=2)
+        _incident_runbook_validate(Path(runbook_path))
+        return
+    from codetrials.incident import (
+        IncidentRunbookError,
+        generate_runbook,
+        load_incident_signal,
+        load_recovery_plan,
+        load_recovery_verification,
+        save_runbook,
+    )
+
+    try:
+        repo_root = _repo_root()
+        signal = load_incident_signal(repo_root, incident_id)
+        try:
+            plan = load_recovery_plan(repo_root, incident_id)
+        except (OSError, ValueError):
+            plan = None
+        try:
+            verification = load_recovery_verification(repo_root, incident_id)
+        except (OSError, ValueError):
+            verification = None
+        runbook = generate_runbook(signal, plan=plan, verification=verification)
+        path = save_runbook(repo_root, runbook)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(runbook.markdown, encoding="utf-8")
+    except (GitError, IncidentRunbookError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build incident runbook[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Incident runbook: "
+        f"{runbook.recommended_option} · approval required: {runbook.requires_approval} · {path}"
+    )
+    if out is not None:
+        console.print(f"Wrote runbook Markdown to {out}.")
+
+
+def _incident_runbook_validate(path: Path) -> None:
+    from codetrials.incident import IncidentRunbookError, validate_runbook_text
+
+    try:
+        problems = validate_runbook_text(path.read_text(encoding="utf-8"))
+    except (IncidentRunbookError, OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot validate runbook[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if problems:
+        error_console.print("[bold red]Runbook is invalid[/bold red]")
+        for problem in problems:
+            error_console.print(f"- {problem}")
+        raise typer.Exit(code=1)
+    console.print("[bold green]Runbook is valid.[/bold green]")
+
+
+@incident_recovery_app.command("execute")
+def incident_recovery_execute(
+    incident_id: Annotated[str, typer.Argument(help="Incident ID or latest.")] = "latest",
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Render fixture commands without confirming."),
+    ] = True,
+    confirm: Annotated[
+        bool,
+        typer.Option("--confirm", help="Confirm fixture-only execution scaffold."),
+    ] = False,
+) -> None:
+    """Render a confirm-gated, fixture-only recovery execution scaffold."""
+    from codetrials.incident import (
+        IncidentRecoveryPlanError,
+        IncidentRunbookError,
+        explain_recovery_execution,
+        load_recovery_plan,
+        plan_recovery_execution,
+        save_recovery_execution,
+    )
+
+    try:
+        repo_root = _repo_root()
+        plan = load_recovery_plan(repo_root, incident_id)
+        execution = plan_recovery_execution(plan, confirm=confirm)
+        path = save_recovery_execution(repo_root, execution)
+    except (
+        GitError,
+        IncidentRecoveryPlanError,
+        IncidentRunbookError,
+        OSError,
+        ValueError,
+    ) as error:
+        error_console.print(f"[bold red]Cannot execute recovery scaffold[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not dry_run and not confirm:
+        console.print("[yellow]No --confirm supplied; defaulting to dry-run.[/yellow]")
+    console.print(explain_recovery_execution(execution))
+    console.print(f"Saved recovery execution scaffold to {path}.")
 
 
 @incident_app.command("recovery-plan")

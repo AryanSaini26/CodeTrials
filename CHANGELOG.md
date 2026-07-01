@@ -55,6 +55,9 @@ observability or incident-management platform.
 - Added incident observability correlation adapters for Prometheus, Datadog, Grafana,
   Sentry, Honeycomb, New Relic, GitHub Actions, and custom JSON fixtures with public-safe
   correlation artifacts and `incident observability correlate/explain` commands.
+- Added safe incident recovery runbooks and a confirm-gated, fixture-only recovery execution
+  scaffold with dry-run defaults, manual-approval messaging, verification steps, and
+  `incident runbook` / `incident recovery execute` commands.
 
 ### AI Release Assurance Control Plane (v1.6)
 
