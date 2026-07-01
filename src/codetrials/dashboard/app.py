@@ -475,6 +475,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     _register_remediation_routes(app, root)
     _register_appsec_routes(app, root)
     _register_release_assurance_routes(app, root)
+    _register_incident_routes(app, root)
     return app
 
 
@@ -1209,3 +1210,280 @@ def _register_release_assurance_routes(app: FastAPI, root: Path) -> None:
 
         return _release_assurance_page(
             "Readiness", f"<pre>{_json.dumps(status_summary(root), indent=2)}</pre>")
+
+
+def _incident_page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{html_escape(title)}</title>"
+        "</head>"
+        f"<body><h1>{html_escape(title)}</h1>{body}"
+        "<p><a href='/app/incidents'>&larr; Incidents</a></p></body></html>"
+    )
+
+
+def _register_incident_routes(app: FastAPI, root: Path) -> None:
+    """AI Change Incident Forensics dashboard routes (public-safe inline HTML)."""
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _incident_ids() -> tuple[str, ...]:
+        from codetrials.incident.model import load_incident_signal_file
+        from codetrials.incident.store import incident_base_dir
+
+        incidents = incident_base_dir(root) / "incidents"
+        if not incidents.is_dir():
+            return ()
+        ids: list[str] = []
+        for path in sorted(incidents.glob("*.json")):
+            try:
+                ids.append(load_incident_signal_file(path).incident_id)
+            except ValueError:
+                continue
+        return tuple(ids)
+
+    def _json_pre(value: object) -> str:
+        return f"<pre>{html_escape(_json.dumps(value, indent=2, sort_keys=True))}</pre>"
+
+    def _latest_or_id(incident_id: str) -> str:
+        if incident_id != "latest":
+            return incident_id
+        ids = _incident_ids()
+        return ids[-1] if ids else "latest"
+
+    def _load_signal(incident_id: str):
+        from codetrials.incident.store import load_incident_signal
+
+        return load_incident_signal(root, incident_id)
+
+    def _optional(call: Callable[[], object]) -> object | None:
+        try:
+            return call()
+        except (OSError, ValueError):
+            return None
+
+    def _summary(incident_id: str) -> str:
+        signal = _load_signal(incident_id)
+        rows = (
+            ("Incident", signal.incident_id),
+            ("Status", signal.status),
+            ("Severity", signal.severity),
+            ("Signals", ", ".join(signal.signal_categories)),
+            ("Services", ", ".join(signal.affected_service_categories)),
+            ("Summary", signal.public_safe_summary),
+        )
+        table = "".join(
+            f"<tr><th>{html_escape(label)}</th><td>{html_escape(value)}</td></tr>"
+            for label, value in rows
+        )
+        return f"<table border='1' cellpadding='6'>{table}</table>"
+
+    @_both("/incidents")
+    def incidents_index() -> HTMLResponse:
+        ids = _incident_ids()
+        latest = ids[-1] if ids else "latest"
+        links = (
+            "<p>"
+            "<a href='/app/incidents/list'>List</a> · "
+            f"<a href='/app/incidents/{html_escape(latest)}'>Latest incident</a> · "
+            "<a href='/app/incidents/metrics'>Metrics</a> · "
+            "<a href='/app/incidents/readiness'>Readiness</a>"
+            "</p>"
+        )
+        body = (
+            "<p>AI Change Incident Forensics uses public-safe local artifacts only.</p>"
+            f"{links}<p>Incidents: {len(ids)}</p>"
+        )
+        return _incident_page("Incidents", body)
+
+    @_both("/incidents/list")
+    def incidents_list() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td><a href='/app/incidents/{html_escape(incident_id)}'>"
+            f"{html_escape(incident_id)}</a></td></tr>"
+            for incident_id in _incident_ids()
+        )
+        return _incident_page(
+            "Incident list",
+            "<table border='1' cellpadding='6'><tr><th>Incident</th></tr>"
+            f"{rows}</table>",
+        )
+
+    @_both("/incidents/metrics")
+    def incidents_metrics() -> HTMLResponse:
+        from codetrials.incident.metrics import compute_incident_metrics
+
+        metrics = compute_incident_metrics(root)
+        return _incident_page("Incident metrics", _json_pre(metrics.to_dict()))
+
+    @_both("/incidents/readiness")
+    def incidents_readiness() -> HTMLResponse:
+        from codetrials.incident.store import status_summary
+
+        return _incident_page("Incident readiness", _json_pre(status_summary(root)))
+
+    @_both("/incidents/{incident_id}")
+    def incident_detail(incident_id: str) -> HTMLResponse:
+        selected = _latest_or_id(incident_id)
+        signal = _load_signal(selected)
+        links = " · ".join(
+            f"<a href='/app/incidents/{html_escape(selected)}/{slug}'>{label}</a>"
+            for slug, label in (
+                ("timeline", "Timeline"),
+                ("causal-graph", "Causal graph"),
+                ("attribution", "Attribution"),
+                ("recovery", "Recovery"),
+                ("postmortem", "Postmortem"),
+                ("followups", "Follow-ups"),
+                ("proof", "Proof"),
+            )
+        )
+        from codetrials.incident.intelligence import incident_preview_payload
+        from codetrials.incident.store import (
+            load_failure_classification,
+            load_impact,
+            load_policy_update_plan,
+            load_release_linkage,
+        )
+
+        body = (
+            _summary(selected)
+            + f"<p>{links}</p>"
+            + "<h2>Linked release</h2>"
+            + _json_pre(_to_public_dict(_optional(lambda: load_release_linkage(root, selected))))
+            + "<h2>Failure mode</h2>"
+            + _json_pre(
+                _to_public_dict(_optional(lambda: load_failure_classification(root, selected)))
+            )
+            + "<h2>Impact buckets</h2>"
+            + _json_pre(_to_public_dict(_optional(lambda: load_impact(root, selected))))
+            + "<h2>Policy update plan</h2>"
+            + _json_pre(_to_public_dict(_optional(lambda: load_policy_update_plan(root, selected))))
+            + "<h2>Intelligence contribution preview</h2>"
+            + _json_pre(incident_preview_payload(root, selected))
+            + "<h2>Limitations</h2>"
+            + "<p>Public-safe dashboard view: no private code, event bodies, "
+            "secrets, or customer data.</p>"
+        )
+        return _incident_page(f"Incident {signal.incident_id}", body)
+
+    @_both("/incidents/{incident_id}/timeline")
+    def incident_timeline(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.store import load_incident_timeline
+
+        selected = _latest_or_id(incident_id)
+        return _incident_page(
+            "Incident timeline",
+            _summary(selected)
+            + _json_pre(_to_public_dict(_optional(lambda: load_incident_timeline(root, selected)))),
+        )
+
+    @_both("/incidents/{incident_id}/causal-graph")
+    def incident_causal_graph(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.store import load_causal_graph
+
+        selected = _latest_or_id(incident_id)
+        return _incident_page(
+            "Incident causal graph",
+            _summary(selected)
+            + _json_pre(_to_public_dict(_optional(lambda: load_causal_graph(root, selected)))),
+        )
+
+    @_both("/incidents/{incident_id}/attribution")
+    def incident_attribution(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.store import load_attribution
+
+        selected = _latest_or_id(incident_id)
+        return _incident_page(
+            "Incident attribution",
+            _summary(selected)
+            + _json_pre(_to_public_dict(_optional(lambda: load_attribution(root, selected)))),
+        )
+
+    @_both("/incidents/{incident_id}/recovery")
+    def incident_recovery(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.store import load_recovery_plan, load_recovery_verification
+
+        selected = _latest_or_id(incident_id)
+        body = (
+            _summary(selected)
+            + "<h2>Recovery plan</h2>"
+            + _json_pre(_to_public_dict(_optional(lambda: load_recovery_plan(root, selected))))
+            + "<h2>Recovery verification</h2>"
+            + _json_pre(
+                _to_public_dict(_optional(lambda: load_recovery_verification(root, selected)))
+            )
+        )
+        return _incident_page("Incident recovery", body)
+
+    @_both("/incidents/{incident_id}/postmortem")
+    def incident_postmortem(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.store import load_postmortem
+
+        selected = _latest_or_id(incident_id)
+        text = _optional(lambda: load_postmortem(root, selected))
+        return _incident_page(
+            "Incident postmortem",
+            _summary(selected) + f"<pre>{html_escape(str(text or 'not available'))}</pre>",
+        )
+
+    @_both("/incidents/{incident_id}/followups")
+    def incident_followups(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.store import load_followups
+
+        selected = _latest_or_id(incident_id)
+        return _incident_page(
+            "Incident follow-ups",
+            _summary(selected)
+            + _json_pre(_to_public_dict(_optional(lambda: load_followups(root, selected)))),
+        )
+
+    @_both("/incidents/{incident_id}/proof")
+    def incident_proof(incident_id: str) -> HTMLResponse:
+        from codetrials.incident.proof import IncidentProof, verify_incident_proof
+        from codetrials.incident.store import load_incident_proof
+
+        selected = _latest_or_id(incident_id)
+        proof = _optional(lambda: load_incident_proof(root, selected))
+        verification = (
+            verify_incident_proof(
+                cast(IncidentProof, proof),
+                repo_root=root,
+                incident_id=selected,
+            ).to_dict()
+            if proof is not None
+            else {"valid": False, "errors": ["proof unavailable"]}
+        )
+        body = (
+            _summary(selected)
+            + "<h2>Proof verification</h2>"
+            + _json_pre(verification)
+            + "<h2>Proof</h2>"
+            + _json_pre(_to_public_dict(proof))
+        )
+        return _incident_page("Incident proof", body)
+
+
+def _to_public_dict(value: object) -> object:
+    if value is None:
+        return {"available": False}
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return to_dict()
+    return value
+
+
+def html_escape(value: object) -> str:
+    import html
+
+    return html.escape(str(value))

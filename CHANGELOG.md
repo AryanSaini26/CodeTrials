@@ -63,6 +63,8 @@ observability or incident-management platform.
   `intelligence preview/advisories/packs/apply` flows.
 - Added local incident metrics with honest demo-mode zeros, clearly labeled estimate buckets,
   offline HTML reports, and `incident metrics` / `incident metrics report` commands.
+- Added local incident dashboard pages for incident lists, detail, timeline, causal graph,
+  attribution, recovery, postmortem, follow-ups, proof, metrics, and readiness views.
 
 ### AI Release Assurance Control Plane (v1.6)
 
