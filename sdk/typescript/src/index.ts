@@ -97,3 +97,6 @@ export * from "./appsec.js";
 
 // CodeTrials AI Release Assurance Control Plane SDK exports.
 export * from "./release.js";
+
+// CodeTrials AI Change Incident Forensics SDK exports.
+export * from "./incident.js";

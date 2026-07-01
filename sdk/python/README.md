@@ -16,3 +16,19 @@ if not decision.allow:
 remote = CodeTrialsRuntime(base_url="http://localhost:8088", session_id="<session>")
 remote.preflight({"kind": "shell_command", "command": "rm -rf build"})
 ```
+
+## Incident forensics
+
+```python
+from codetrials_incident import IncidentClient
+
+incidents = IncidentClient(base_url="http://localhost:8765")
+ingested = incidents.ingest_incident(signal_payload)
+incident_id = ingested["incident"]["incident_id"]
+incidents.link_incident_to_release(incident_id, release_payload)
+incidents.analyze_ai_change_attribution(incident_id)
+incidents.generate_recovery_plan(incident_id)
+incidents.generate_postmortem(incident_id)
+proof = incidents.get_incident_proof(incident_id)
+incidents.verify_incident_proof(proof["proof"]["proof_id"])
+```

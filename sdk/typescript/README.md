@@ -17,3 +17,19 @@ if (!decision.allowed) {
 ```
 
 Start the API with `codetrials runtime api --port 8088`.
+
+## Incident forensics
+
+```ts
+import { IncidentClient } from "@codetrials/runtime";
+
+const incidents = new IncidentClient({ baseUrl: "http://localhost:8765" });
+const ingested = await incidents.ingestIncident(signalPayload);
+const incidentId = (ingested.incident as Record<string, unknown>).incident_id as string;
+await incidents.linkIncidentToRelease(incidentId, releasePayload);
+await incidents.analyzeAIChangeAttribution(incidentId);
+await incidents.generateRecoveryPlan(incidentId);
+await incidents.generatePostmortem(incidentId);
+const proof = await incidents.getIncidentProof(incidentId);
+await incidents.verifyIncidentProof((proof.proof as Record<string, unknown>).proof_id as string);
+```

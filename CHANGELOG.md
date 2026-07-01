@@ -68,6 +68,9 @@ observability or incident-management platform.
 - Added stable incident API endpoints for ingest, list/show, release linkage, timeline,
   causal graph, attribution, recovery plan, postmortem, proof verification, metrics,
   OpenAPI generation, bearer-token auth, validation, and recursive output redaction.
+- Added Python and TypeScript incident SDK clients with examples for ingest, release
+  linkage, timeline, causal graph, attribution, recovery, postmortem, proof verification,
+  and metrics.
 
 ### AI Release Assurance Control Plane (v1.6)
 
