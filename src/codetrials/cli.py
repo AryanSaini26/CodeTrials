@@ -22091,3 +22091,181 @@ def agentops_reasons() -> None:
         table.add_row(rc.code, rc.severity, rc.default_decision)
     console.print(table)
     console.print(f"[dim]Decision states: {', '.join(DECISION_STATES)}[/dim]")
+
+
+# --- AgentOps tasks (Phase 3) ---------------------------------------------
+def _agentops_load_tasks(repo_root: Path, name: str) -> list["dict[str, object]"]:
+    from codetrials.agentops.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    if not isinstance(raw, dict):
+        return []
+    items = raw.get("tasks", [])
+    return list(items) if isinstance(items, list) else []
+
+
+@ao_tasks_app.command("mine")
+def agentops_tasks_mine(
+    since: Annotated[str, typer.Option("--since")] = "180d",
+    limit: Annotated[int, typer.Option("--limit")] = 30,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    from_git: Annotated[bool, typer.Option("--from-git")] = False,
+    from_github_fixture: Annotated[Path | None, typer.Option("--from-github-fixture")] = None,
+) -> None:
+    """Mine public-safe tasks from Git history or a GitHub-history fixture."""
+    from codetrials.agentops.mine import MineError, mine_from_git, mine_from_github_fixture
+    from codetrials.agentops.store import init_layout, save_latest
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot mine[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    init_layout(repo_root)
+    try:
+        if from_github_fixture is not None:
+            tasks = mine_from_github_fixture(from_github_fixture, repo_root=repo_root)
+        else:
+            tasks = mine_from_git(repo_root, since=since, limit=limit)
+    except MineError as error:
+        error_console.print(f"[bold red]Mining failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = {"count": len(tasks), "tasks": [task.to_dict() for task in tasks]}
+    save_latest(repo_root, "tasks.json", payload)
+    if out is not None:
+        out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Mined {len(tasks)} tasks (source: "
+                  f"{'github-fixture' if from_github_fixture else 'git'}).")
+
+
+@ao_tasks_app.command("classify")
+def agentops_tasks_classify(
+    tasks: Annotated[Path | None, typer.Option("--tasks")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Classify mined tasks into category, risk domain, complexity, and guardrail profile."""
+    from codetrials.agentops.classify import classify_task
+    from codetrials.agentops.store import save_latest
+    from codetrials.agentops.task import task_from_dict
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot classify[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if tasks is not None:
+        raw = json.loads(tasks.read_text(encoding="utf-8"))
+        items = raw.get("tasks", []) if isinstance(raw, dict) else []
+    else:
+        items = _agentops_load_tasks(repo_root, "tasks.json")
+    classified = [classify_task(task_from_dict(item)) for item in items]
+    payload = {"count": len(classified), "tasks": [task.to_dict() for task in classified]}
+    save_latest(repo_root, "classified-tasks.json", payload)
+    if out is not None:
+        out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    table = Table(title="Classified tasks")
+    for column in ("Task", "Category", "Risk", "Complexity", "Guardrail"):
+        table.add_column(column)
+    for task in classified:
+        table.add_row(task.task_id, task.task_category, task.risk_domain,
+                      task.complexity_bucket, task.guardrail_profile)
+    console.print(table)
+
+
+@ao_tasks_app.command("classify-one")
+def agentops_tasks_classify_one(task_id: str) -> None:
+    """Classify a single stored task and print its explanation."""
+    from codetrials.agentops.classify import classification_explanation, classify_task
+    from codetrials.agentops.task import task_from_dict
+
+    repo_root = _repo_root()
+    for item in _agentops_load_tasks(repo_root, "tasks.json"):
+        if str(item.get("task_id")) == task_id:
+            task = classify_task(task_from_dict(item))
+            console.print(classification_explanation(task))
+            return
+    error_console.print(f"[red]Task {task_id} not found in mined tasks.[/red]")
+    raise typer.Exit(code=1)
+
+
+@ao_tasks_app.command("explain")
+def agentops_tasks_explain(task_id: str) -> None:
+    """Explain the classification of a stored (classified) task."""
+    from codetrials.agentops.classify import classification_explanation
+    from codetrials.agentops.task import task_from_dict
+
+    repo_root = _repo_root()
+    for name in ("classified-tasks.json", "tasks.json"):
+        for item in _agentops_load_tasks(repo_root, name):
+            if str(item.get("task_id")) == task_id:
+                console.print(classification_explanation(task_from_dict(item)))
+                return
+    error_console.print(f"[red]Task {task_id} not found.[/red]")
+    raise typer.Exit(code=1)
+
+
+@ao_tasks_app.command("list")
+def agentops_tasks_list() -> None:
+    """List classified tasks (falls back to mined tasks)."""
+    repo_root = _repo_root()
+    items = _agentops_load_tasks(repo_root, "classified-tasks.json") or \
+        _agentops_load_tasks(repo_root, "tasks.json")
+    if not items:
+        console.print("No tasks. Run `agentops tasks mine`.")
+        return
+    table = Table(title="AgentOps tasks")
+    for column in ("Task", "Source", "Category", "Guardrail"):
+        table.add_column(column)
+    for item in items:
+        table.add_row(str(item.get("task_id")), str(item.get("source")),
+                      str(item.get("task_category")), str(item.get("guardrail_profile")))
+    console.print(table)
+
+
+@ao_tasks_app.command("show")
+def agentops_tasks_show(task_id: str) -> None:
+    """Show a stored task as public-safe JSON."""
+    repo_root = _repo_root()
+    for name in ("classified-tasks.json", "tasks.json"):
+        for item in _agentops_load_tasks(repo_root, name):
+            if str(item.get("task_id")) == task_id:
+                console.print_json(json.dumps(item))
+                return
+    error_console.print(f"[red]Task {task_id} not found.[/red]")
+    raise typer.Exit(code=1)
+
+
+@ao_tasks_app.command("validate")
+def agentops_tasks_validate(task_id: str) -> None:
+    """Validate a stored task against the AgentOps task schema."""
+    from codetrials.agentops.task import find_forbidden_keys, task_from_dict, validate_task
+
+    repo_root = _repo_root()
+    for name in ("classified-tasks.json", "tasks.json"):
+        for item in _agentops_load_tasks(repo_root, name):
+            if str(item.get("task_id")) == task_id:
+                task = task_from_dict(item)
+                errors = validate_task(task) + [
+                    f"forbidden key: {key}" for key in find_forbidden_keys(task)
+                ]
+                if errors:
+                    for err in errors:
+                        error_console.print(f"[red]- {err}[/red]")
+                    raise typer.Exit(code=1)
+                console.print(f"Task {task_id} is valid and public-safe.")
+                return
+    error_console.print(f"[red]Task {task_id} not found.[/red]")
+    raise typer.Exit(code=1)
+
+
+@ao_tasks_app.command("export")
+def agentops_tasks_export(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Export classified (or mined) tasks to a file."""
+    repo_root = _repo_root()
+    items = _agentops_load_tasks(repo_root, "classified-tasks.json") or \
+        _agentops_load_tasks(repo_root, "tasks.json")
+    payload = {"count": len(items), "tasks": items}
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Exported {len(items)} tasks to {out}.")

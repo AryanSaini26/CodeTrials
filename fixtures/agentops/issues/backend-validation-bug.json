@@ -1,0 +1,8 @@
+{
+  "source": "github_issue",
+  "id": "I-777",
+  "title": "Backend validation bug: order total accepts negative quantities",
+  "files": ["src/api/orders.py", "src/api/validation.py", "tests/test_orders.py"],
+  "labels": ["bug", "backend"],
+  "lines_changed": 70
+}

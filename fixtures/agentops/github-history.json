@@ -1,0 +1,70 @@
+{
+  "repo_ref_hash": "fixturerepohash0001",
+  "pull_requests": [
+    {
+      "number": 101,
+      "title": "Fix null pointer in order validation",
+      "files": ["src/api/orders.py", "tests/test_orders.py"],
+      "labels": ["bug"],
+      "lines_changed": 60
+    },
+    {
+      "number": 102,
+      "title": "Update README with setup steps",
+      "files": ["README.md", "docs/setup.md"],
+      "labels": ["docs"],
+      "lines_changed": 30
+    },
+    {
+      "number": 103,
+      "title": "Add tests for pricing service",
+      "files": ["tests/test_pricing.py", "tests/test_pricing_edge.py"],
+      "labels": ["test"],
+      "lines_changed": 120
+    },
+    {
+      "number": 104,
+      "title": "Rotate auth session handling",
+      "files": ["src/auth/session.py", "src/auth/login.py"],
+      "labels": ["security"],
+      "lines_changed": 90
+    },
+    {
+      "number": 105,
+      "title": "Bump dependency versions",
+      "files": ["requirements.txt", "package.json"],
+      "labels": ["dependencies"],
+      "lines_changed": 15
+    },
+    {
+      "number": 106,
+      "title": "Harden CI workflow",
+      "files": [".github/workflows/ci.yml"],
+      "labels": ["ci"],
+      "lines_changed": 25
+    },
+    {
+      "number": 107,
+      "title": "Update payment checkout flow",
+      "files": ["src/payment/checkout.py", "src/payment/invoice.py"],
+      "labels": ["payment"],
+      "lines_changed": 140
+    },
+    {
+      "number": 108,
+      "title": "Add terraform for new queue",
+      "files": ["infra/terraform/queue.tf"],
+      "labels": ["infra"],
+      "lines_changed": 80
+    }
+  ],
+  "issues": [
+    {
+      "id": "I-201",
+      "title": "Backend API returns 500 on empty payload",
+      "files": ["src/api/handler.py"],
+      "labels": ["bug", "backend"],
+      "lines_changed": 45
+    }
+  ]
+}
