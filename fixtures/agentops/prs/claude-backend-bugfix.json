@@ -1,0 +1,9 @@
+{
+  "source": "github_pr",
+  "number": 512,
+  "observed_agent": "claude-code",
+  "title": "Fix backend validation for order totals",
+  "files": ["src/api/orders.py", "src/api/validation.py", "tests/test_orders.py"],
+  "labels": ["bug", "backend"],
+  "lines_changed": 70
+}

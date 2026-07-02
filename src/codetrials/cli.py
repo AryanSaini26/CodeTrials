@@ -22791,3 +22791,59 @@ def agentops_guardrails_explain(target: str = "latest") -> None:
         console.print("No guardrail plan. Run `agentops guardrails plan`.")
         return
     console.print(explain_guardrails(plan_from_dict(raw)))
+
+
+# --- AgentOps shadow mode (Phase 10) --------------------------------------
+@agentops_app.command("shadow")
+def agentops_shadow(
+    from_pr_fixture: Annotated[Path | None, typer.Option("--from-pr-fixture")] = None,
+    from_latest_pr: Annotated[bool, typer.Option("--from-latest-pr")] = False,
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compare CodeTrials' recommendation against the agent a team actually used."""
+    from codetrials.agentops.shadow import ShadowError, explain_shadow, shadow_decision
+    from codetrials.agentops.store import init_layout, save_latest, save_record
+
+    repo_root = _repo_root()
+    init_layout(repo_root)
+    if from_pr_fixture is None and not from_latest_pr:
+        error_console.print("[red]Provide --from-pr-fixture or --from-latest-pr.[/red]")
+        raise typer.Exit(code=2)
+    fixture = from_pr_fixture or (repo_root / "fixtures" / "agentops" / "prs"
+                                  / "claude-backend-bugfix.json")
+    policy_dict = _agentops_load_policy(repo_root, policy)
+    try:
+        decision = shadow_decision(fixture, policy_dict,
+                                   trust_model=_agentops_trust_model(repo_root),
+                                   repo_root=repo_root)
+    except ShadowError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    save_latest(repo_root, "shadow-decision.json", decision.to_dict())
+    save_record(repo_root, "shadows", decision.shadow_decision_id, decision.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(decision.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_shadow(decision))
+
+
+@agentops_app.command("shadow-report")
+def agentops_shadow_report(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an HTML report for the latest shadow decision."""
+    from codetrials.agentops.shadow import shadow_from_dict, shadow_report_html
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "shadow-decision.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No shadow decision. Run `agentops shadow` first.[/red]")
+        raise typer.Exit(code=1)
+    report = shadow_report_html(shadow_from_dict(raw))
+    if out is not None:
+        out.write_text(report, encoding="utf-8")
+        console.print(f"Wrote shadow report to {out}.")
+    else:
+        console.print(report)
