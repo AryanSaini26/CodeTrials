@@ -81,6 +81,9 @@ observability or incident-management platform.
 - Added `incident demo-pack` generation with real local incident artifacts, proof and
   evidence-bundle verification capture, dashboard walkthrough notes, 3-minute and
   10-minute scripts, architecture notes, screenshot guidance, and public-demo labeling.
+- Added v1.7 incident forensics architecture, causal graph, timeline, attribution,
+  recovery, postmortem, redaction, proof, provider fixture, observability, demo, and
+  readiness documentation with explicit privacy boundaries and limitations.
 
 ### AI Release Assurance Control Plane (v1.6)
 
