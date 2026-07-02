@@ -78,6 +78,9 @@ observability or incident-management platform.
   dependency, monitor, feature-flag, unrelated, insufficient-evidence, successful-rollback,
   and failed-recovery scenarios with public-safe incident, release, telemetry, and
   expected-attribution artifacts.
+- Added `incident demo-pack` generation with real local incident artifacts, proof and
+  evidence-bundle verification capture, dashboard walkthrough notes, 3-minute and
+  10-minute scripts, architecture notes, screenshot guidance, and public-demo labeling.
 
 ### AI Release Assurance Control Plane (v1.6)
 

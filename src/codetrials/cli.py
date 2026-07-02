@@ -10269,6 +10269,28 @@ def incident_demo_fixture_create(
     console.print(f"Wrote incident demo fixture: {path}")
 
 
+@incident_app.command("demo-pack")
+def incident_demo_pack(
+    scenario: Annotated[
+        str,
+        typer.Option("--scenario", help="Demo scenario, e.g. ai-payment-regression-incident."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output directory for the demo pack."),
+    ],
+) -> None:
+    """Generate a polished public-safe incident demo pack."""
+    from codetrials.incident.demo_pack import generate_incident_demo_pack
+
+    try:
+        path = generate_incident_demo_pack(scenario, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot generate incident demo pack[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote incident demo pack: {path}")
+
+
 @incident_app.command("ingest")
 def incident_ingest(
     from_adapter: Annotated[
