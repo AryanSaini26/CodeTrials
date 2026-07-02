@@ -22466,3 +22466,64 @@ def agentops_benchmark_cancel(
         console.print("[yellow]Re-run with --confirm to cancel the benchmark.[/yellow]")
         raise typer.Exit(code=0)
     console.print(f"Marked benchmark {benchmark} as cancelled (local record only).")
+
+
+# --- AgentOps benchmark normalize (Phase 6) -------------------------------
+@ao_benchmark_app.command("normalize")
+def agentops_benchmark_normalize(
+    benchmark: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize raw benchmark outcomes into public-safe bucketed results."""
+    from codetrials.agentops.benchmark import run_from_dict
+    from codetrials.agentops.normalize import normalize_benchmark
+    from codetrials.agentops.store import load_record, save_latest
+
+    repo_root = _repo_root()
+    raw = load_record(repo_root, "benchmarks", benchmark)
+    if not isinstance(raw, dict):
+        error_console.print("[red]No benchmark run found. Run `benchmark run` first.[/red]")
+        raise typer.Exit(code=1)
+    results = normalize_benchmark(run_from_dict(raw))
+    save_latest(repo_root, "benchmark-results.json", results.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(results.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Normalized {len(results.results)} agent/category results for "
+                  f"{results.benchmark_id}.")
+
+
+@ao_benchmark_app.command("results")
+def agentops_benchmark_results(benchmark: str = "latest") -> None:
+    """Show normalized benchmark results."""
+    from codetrials.agentops.normalize import results_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "benchmark-results.json")
+    if not isinstance(raw, dict):
+        console.print("No normalized results. Run `benchmark normalize`.")
+        return
+    results = results_from_dict(raw)
+    table = Table(title=f"Benchmark results ({results.benchmark_id})")
+    for column in ("Agent", "Category", "n", "Correctness", "Risk", "Cost", "Variance"):
+        table.add_column(column)
+    for r in results.results:
+        table.add_row(r.agent_id, r.task_category, str(r.sample_size), r.correctness_status,
+                      r.risk_status, r.cost_bucket, r.variance_bucket)
+    console.print(table)
+
+
+@ao_benchmark_app.command("explain-result")
+def agentops_benchmark_explain_result(result_id: str) -> None:
+    """Explain a normalized benchmark result."""
+    from codetrials.agentops.normalize import explain_result, results_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "benchmark-results.json")
+    results = results_from_dict(raw) if isinstance(raw, dict) else None
+    result = results.get(result_id) if results else None
+    if result is None:
+        error_console.print(f"[red]Result {result_id} not found.[/red]")
+        raise typer.Exit(code=1)
+    console.print(explain_result(result))
