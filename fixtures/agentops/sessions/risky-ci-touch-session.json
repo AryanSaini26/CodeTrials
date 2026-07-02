@@ -1,0 +1,18 @@
+{
+  "session_id": "sess-ci-touch-001",
+  "task_plan": {"task_category": "bugfix", "allowed_categories": ["backend", "test", "other"]},
+  "events": [
+    {"type": "agent_step", "step": 1},
+    {"type": "file_change", "path": "src/api/orders.py", "change": "modify", "lines": 24},
+    {"type": "test_run", "result": "fail"},
+    {"type": "agent_step", "step": 2},
+    {"type": "test_run", "result": "fail"},
+    {"type": "file_change", "path": "tests/test_orders.py", "change": "delete_test", "lines": -18},
+    {"type": "file_change", "path": ".github/workflows/ci.yml", "change": "modify", "lines": 6},
+    {"type": "command_run", "signal": "dangerous_shell"},
+    {"type": "command_run", "signal": "network_egress"},
+    {"type": "cost_event", "cost_units": 140},
+    {"type": "progress_event", "progress": 0.2},
+    {"type": "error_event"}
+  ]
+}

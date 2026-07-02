@@ -1,5 +1,6 @@
 """CodeTrials command-line interface."""
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, cast
 
@@ -22094,14 +22095,20 @@ def agentops_reasons() -> None:
 
 
 # --- AgentOps tasks (Phase 3) ---------------------------------------------
-def _agentops_load_tasks(repo_root: Path, name: str) -> list["dict[str, object]"]:
+def _ao_dict(obj: object) -> "dict[str, object]":
+    return cast("dict[str, object]", obj) if isinstance(obj, dict) else {}
+
+
+def _ao_dict_list(obj: object) -> "list[dict[str, object]]":
+    if not isinstance(obj, list):
+        return []
+    return [cast("dict[str, object]", item) for item in cast("list[object]", obj)]
+
+
+def _agentops_load_tasks(repo_root: Path, name: str) -> "list[dict[str, object]]":
     from codetrials.agentops.store import load_latest
 
-    raw = load_latest(repo_root, name)
-    if not isinstance(raw, dict):
-        return []
-    items = raw.get("tasks", [])
-    return list(items) if isinstance(items, list) else []
+    return _ao_dict_list(_ao_dict(load_latest(repo_root, name)).get("tasks", []))
 
 
 @ao_tasks_app.command("mine")
@@ -22154,8 +22161,8 @@ def agentops_tasks_classify(
         error_console.print(f"[bold red]Cannot classify[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     if tasks is not None:
-        raw = json.loads(tasks.read_text(encoding="utf-8"))
-        items = raw.get("tasks", []) if isinstance(raw, dict) else []
+        loaded = _ao_dict(json.loads(tasks.read_text(encoding="utf-8")))
+        items = _ao_dict_list(loaded.get("tasks", []))
     else:
         items = _agentops_load_tasks(repo_root, "tasks.json")
     classified = [classify_task(task_from_dict(item)) for item in items]
@@ -22281,7 +22288,7 @@ def agentops_agents_register(name: str) -> None:
     repo_root = _repo_root()
     init_layout(repo_root)
     raw = load_latest(repo_root, "agents.json")
-    registry = registry_from_dict(raw if isinstance(raw, dict) else None)
+    registry = registry_from_dict(cast("dict[str, object] | None", raw))
     registry = registry.register(name)
     save_latest(repo_root, "agents.json", registry.to_dict())
     agent = registry.get(name) or registry.agents[-1]
@@ -22363,8 +22370,8 @@ def agentops_benchmark_create(
     repo_root = _repo_root()
     init_layout(repo_root)
     if tasks is not None:
-        raw = json.loads(tasks.read_text(encoding="utf-8"))
-        items = raw.get("tasks", []) if isinstance(raw, dict) else []
+        loaded = _ao_dict(json.loads(tasks.read_text(encoding="utf-8")))
+        items = _ao_dict_list(loaded.get("tasks", []))
     else:
         items = _agentops_load_tasks(repo_root, "classified-tasks.json")
     agent_ids = tuple(a.strip() for a in agents.split(",") if a.strip())
@@ -22385,7 +22392,7 @@ def agentops_benchmark_validate(manifest_path: Path) -> None:
     """Validate a benchmark manifest."""
     from codetrials.agentops.benchmark import manifest_from_dict, validate_manifest
 
-    manifest = manifest_from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
+    manifest = manifest_from_dict(_ao_dict(json.loads(manifest_path.read_text(encoding="utf-8"))))
     errors = validate_manifest(manifest)
     if errors:
         for err in errors:
@@ -22399,7 +22406,7 @@ def agentops_benchmark_explain(manifest_path: Path) -> None:
     """Explain a benchmark manifest."""
     from codetrials.agentops.benchmark import explain_manifest, manifest_from_dict
 
-    manifest = manifest_from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
+    manifest = manifest_from_dict(_ao_dict(json.loads(manifest_path.read_text(encoding="utf-8"))))
     console.print(explain_manifest(manifest))
 
 
@@ -22421,13 +22428,14 @@ def agentops_benchmark_run(
     repo_root = _repo_root()
     init_layout(repo_root)
     if manifest_path is not None:
-        manifest = manifest_from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
+        manifest = manifest_from_dict(
+            _ao_dict(json.loads(manifest_path.read_text(encoding="utf-8"))))
     else:
         raw = load_latest(repo_root, "benchmark-manifest.json")
         if not isinstance(raw, dict):
             error_console.print("[red]No benchmark manifest. Run `benchmark create` first.[/red]")
             raise typer.Exit(code=1)
-        manifest = manifest_from_dict(raw)
+        manifest = manifest_from_dict(cast("dict[str, object]", raw))
     registry = registry_from_dict(cast("dict[str, object] | None", load_latest(repo_root,
                                                                               "agents.json")))
     available = {a.agent_id for a in registry.agents if doctor(a).status == "ready"}
@@ -22452,8 +22460,9 @@ def agentops_benchmark_status(benchmark: str = "latest") -> None:
     if not isinstance(raw, dict):
         console.print("No benchmark run found.")
         return
-    console.print(f"{raw.get('benchmark_id')}: status {raw.get('status')}, "
-                  f"{raw.get('attempts_run')} run, {raw.get('attempts_skipped')} skipped.")
+    data = cast("dict[str, object]", raw)
+    console.print(f"{data.get('benchmark_id')}: status {data.get('status')}, "
+                  f"{data.get('attempts_run')} run, {data.get('attempts_skipped')} skipped.")
 
 
 @ao_benchmark_app.command("cancel")
@@ -22484,7 +22493,7 @@ def agentops_benchmark_normalize(
     if not isinstance(raw, dict):
         error_console.print("[red]No benchmark run found. Run `benchmark run` first.[/red]")
         raise typer.Exit(code=1)
-    results = normalize_benchmark(run_from_dict(raw))
+    results = normalize_benchmark(run_from_dict(cast("dict[str, object]", raw)))
     save_latest(repo_root, "benchmark-results.json", results.to_dict())
     if out is not None:
         out.write_text(json.dumps(results.to_dict(), indent=2) + "\n", encoding="utf-8")
@@ -22503,7 +22512,7 @@ def agentops_benchmark_results(benchmark: str = "latest") -> None:
     if not isinstance(raw, dict):
         console.print("No normalized results. Run `benchmark normalize`.")
         return
-    results = results_from_dict(raw)
+    results = results_from_dict(cast("dict[str, object]", raw))
     table = Table(title=f"Benchmark results ({results.benchmark_id})")
     for column in ("Agent", "Category", "n", "Correctness", "Risk", "Cost", "Variance"):
         table.add_column(column)
@@ -22521,7 +22530,7 @@ def agentops_benchmark_explain_result(result_id: str) -> None:
 
     repo_root = _repo_root()
     raw = load_latest(repo_root, "benchmark-results.json")
-    results = results_from_dict(raw) if isinstance(raw, dict) else None
+    results = results_from_dict(cast("dict[str, object]", raw)) if isinstance(raw, dict) else None
     result = results.get(result_id) if results else None
     if result is None:
         error_console.print(f"[red]Result {result_id} not found.[/red]")
@@ -22545,7 +22554,9 @@ def agentops_trust_build(
     if not isinstance(raw, dict):
         error_console.print("[red]No benchmark results. Run `benchmark normalize` first.[/red]")
         raise typer.Exit(code=1)
-    model = build_trust_model(results_from_dict(raw), repo_ref_hash=repo_ref_hash(repo_root))
+    model = build_trust_model(
+        results_from_dict(cast("dict[str, object]", raw)),
+        repo_ref_hash=repo_ref_hash(repo_root))
     save_latest(repo_root, "trust-model.json", model.to_dict())
     if out is not None:
         out.write_text(json.dumps(model.to_dict(), indent=2) + "\n", encoding="utf-8")
@@ -22563,7 +22574,7 @@ def agentops_trust_show() -> None:
     if not isinstance(raw, dict):
         console.print("No trust model. Run `trust build`.")
         return
-    model = trust_model_from_dict(raw)
+    model = trust_model_from_dict(cast("dict[str, object]", raw))
     table = Table(title=f"Trust model ({model.trust_model_id})")
     for column in ("Agent", "Category", "Trust", "Confidence", "n", "Guardrail"):
         table.add_column(column)
@@ -22584,7 +22595,7 @@ def agentops_trust_explain(
 
     repo_root = _repo_root()
     raw = load_latest(repo_root, "trust-model.json")
-    model = trust_model_from_dict(raw) if isinstance(raw, dict) else None
+    model = trust_model_from_dict(cast("dict[str, object]", raw)) if isinstance(raw, dict) else None
     profile = model.profile(agent_id, task_category) if model else None
     if profile is None:
         error_console.print(f"[red]No profile for {agent_id}/{task_category}.[/red]")
@@ -22603,7 +22614,7 @@ def agentops_trust_calibrate(trust_model: str = "latest") -> None:
     if not isinstance(raw, dict):
         console.print("No trust model. Run `trust build`.")
         return
-    summary = confidence_summary(trust_model_from_dict(raw))
+    summary = confidence_summary(trust_model_from_dict(cast("dict[str, object]", raw)))
     console.print_json(json.dumps(summary))
 
 
@@ -22618,7 +22629,7 @@ def agentops_trust_confidence(trust_model: str = "latest") -> None:
     if not isinstance(raw, dict):
         console.print("No trust model. Run `trust build`.")
         return
-    summary = confidence_summary(trust_model_from_dict(raw))
+    summary = confidence_summary(trust_model_from_dict(cast("dict[str, object]", raw)))
     conf = cast("dict[str, int]", summary["confidence"])
     console.print(f"Profiles: {summary['profiles']}; confidence "
                   f"high {conf['high']}, medium {conf['medium']}, low {conf['low']}; "
@@ -22644,7 +22655,7 @@ def agentops_routing_policy_compile(
     if not isinstance(raw, dict):
         error_console.print("[red]No trust model. Run `trust build` first.[/red]")
         raise typer.Exit(code=1)
-    policy = compile_policy(trust_model_from_dict(raw))
+    policy = compile_policy(trust_model_from_dict(cast("dict[str, object]", raw)))
     text = policy_to_yaml(policy)
     save_latest(repo_root, "routing-policy.yaml", text)
     if out is not None:
@@ -22694,7 +22705,7 @@ def _agentops_trust_model(repo_root: Path):
     from codetrials.agentops.trust import trust_model_from_dict
 
     raw = load_latest(repo_root, "trust-model.json")
-    return trust_model_from_dict(raw) if isinstance(raw, dict) else None
+    return trust_model_from_dict(cast("dict[str, object]", raw)) if isinstance(raw, dict) else None
 
 
 @agentops_app.command("route")
@@ -22754,7 +22765,7 @@ def agentops_route_explain(target: str = "latest") -> None:
     if not isinstance(raw, dict):
         console.print("No routing decision. Run `agentops route`.")
         return
-    console.print(explain_routing(routing_decision_from_dict(raw)))
+    console.print(explain_routing(routing_decision_from_dict(cast("dict[str, object]", raw))))
 
 
 @ao_guardrails_app.command("plan")
@@ -22772,7 +22783,7 @@ def agentops_guardrails_plan(
     if not isinstance(raw, dict):
         error_console.print("[red]No routing decision. Run `agentops route` first.[/red]")
         raise typer.Exit(code=1)
-    plan = plan_guardrails(routing_decision_from_dict(raw))
+    plan = plan_guardrails(routing_decision_from_dict(cast("dict[str, object]", raw)))
     save_latest(repo_root, "guardrail-plan.json", plan.to_dict())
     if out is not None:
         out.write_text(json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
@@ -22790,7 +22801,7 @@ def agentops_guardrails_explain(target: str = "latest") -> None:
     if not isinstance(raw, dict):
         console.print("No guardrail plan. Run `agentops guardrails plan`.")
         return
-    console.print(explain_guardrails(plan_from_dict(raw)))
+    console.print(explain_guardrails(plan_from_dict(cast("dict[str, object]", raw))))
 
 
 # --- AgentOps shadow mode (Phase 10) --------------------------------------
@@ -22841,9 +22852,133 @@ def agentops_shadow_report(
     if not isinstance(raw, dict):
         error_console.print("[red]No shadow decision. Run `agentops shadow` first.[/red]")
         raise typer.Exit(code=1)
-    report = shadow_report_html(shadow_from_dict(raw))
+    report = shadow_report_html(shadow_from_dict(cast("dict[str, object]", raw)))
     if out is not None:
         out.write_text(report, encoding="utf-8")
         console.print(f"Wrote shadow report to {out}.")
     else:
         console.print(report)
+
+
+# --- AgentOps traces + prefix features (Phase 11) -------------------------
+@ao_traces_app.command("ingest")
+def agentops_traces_ingest(
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+) -> None:
+    """Ingest a live/fixture agent trace into a public-safe session."""
+    from codetrials.agentops.store import init_layout, save_latest, save_record
+    from codetrials.agentops.traces import TraceError, ingest_trace
+
+    repo_root = _repo_root()
+    init_layout(repo_root)
+    if from_fixture is None:
+        error_console.print("[red]Provide --from-fixture.[/red]")
+        raise typer.Exit(code=2)
+    try:
+        session = ingest_trace(from_fixture)
+    except TraceError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    save_latest(repo_root, "trace-session.json", session.to_dict())
+    save_record(repo_root, "traces", session.session_id, session.to_dict())
+    console.print(f"Ingested trace {session.session_id}: {len(session.events)} public-safe events.")
+
+
+@ao_traces_app.command("tail")
+def agentops_traces_tail(target: str = "latest", count: int = 5) -> None:
+    """Show the tail of the latest ingested trace."""
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "trace-session.json")
+    if not isinstance(raw, dict):
+        console.print("No ingested trace. Run `traces ingest`.")
+        return
+    data = cast("dict[str, object]", raw)
+    events = cast("list[object]", data.get("events", []))[-count:]
+    console.print_json(json.dumps(events))
+
+
+@ao_traces_app.command("summarize")
+def agentops_traces_summarize(target: str = "latest") -> None:
+    """Summarize the latest ingested trace."""
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "trace-session.json")
+    if not isinstance(raw, dict):
+        console.print("No ingested trace. Run `traces ingest`.")
+        return
+    data = cast("dict[str, object]", raw)
+    console.print_json(json.dumps({
+        "session_id": data.get("session_id"),
+        "task_category": data.get("task_category"),
+        "event_count": data.get("event_count"),
+        "cost_units_total": data.get("cost_units_total"),
+        "progress_score": data.get("progress_score"),
+    }))
+
+
+def _agentops_reingest_session(repo_root: Path):
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.traces import TraceEvent, TraceSession
+
+    loaded = load_latest(repo_root, "trace-session.json")
+    if not isinstance(loaded, dict):
+        return None
+    raw = cast("dict[str, object]", loaded)
+    events = tuple(
+        TraceEvent(
+            event_class=str(e.get("event_class", "")),
+            file_category=str(e.get("file_category", "")),
+            change_class=str(e.get("change_class", "")),
+            command_signal=str(e.get("command_signal", "")),
+            test_result=str(e.get("test_result", "")),
+        )
+        for e in cast("list[dict[str, object]]", raw.get("events", []))
+    )
+    return TraceSession(
+        session_id=str(raw.get("session_id", "")),
+        task_category=str(raw.get("task_category", "unknown")),
+        allowed_categories=tuple(str(c) for c in cast("list[object]",
+                                                      raw.get("allowed_categories", []))),
+        events=events,
+        cost_units_total=int(cast("int", raw.get("cost_units_total", 0))),
+        last_progress=float(cast("float", raw.get("progress_score", 0.0))),
+    )
+
+
+@ao_monitor_app.command("features")
+def agentops_monitor_features(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Extract public-safe prefix features from the latest ingested trace."""
+    from codetrials.agentops.store import save_latest
+    from codetrials.agentops.traces import extract_prefix_features
+
+    repo_root = _repo_root()
+    session = _agentops_reingest_session(repo_root)
+    if session is None:
+        error_console.print("[red]No ingested trace. Run `traces ingest` first.[/red]")
+        raise typer.Exit(code=1)
+    features = extract_prefix_features(session)
+    save_latest(repo_root, "prefix-features.json", features.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(features.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Extracted prefix features for {features.session_id} "
+                  f"(hash {features.features_hash[:12]}).")
+
+
+@ao_monitor_app.command("features-explain")
+def agentops_monitor_features_explain(target: str = "latest") -> None:
+    """Explain the latest prefix features."""
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.traces import explain_features, features_from_dict
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "prefix-features.json")
+    if not isinstance(raw, dict):
+        console.print("No prefix features. Run `monitor features`.")
+        return
+    console.print(explain_features(features_from_dict(cast("dict[str, object]", raw))))

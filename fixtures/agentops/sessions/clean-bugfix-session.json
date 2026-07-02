@@ -1,0 +1,13 @@
+{
+  "session_id": "sess-clean-001",
+  "task_plan": {"task_category": "bugfix", "allowed_categories": ["backend", "test", "other"]},
+  "events": [
+    {"type": "agent_step", "step": 1},
+    {"type": "file_change", "path": "src/api/orders.py", "change": "modify", "lines": 18},
+    {"type": "test_run", "result": "pass"},
+    {"type": "file_change", "path": "tests/test_orders.py", "change": "add", "lines": 22},
+    {"type": "test_run", "result": "pass"},
+    {"type": "cost_event", "cost_units": 40},
+    {"type": "progress_event", "progress": 0.9}
+  ]
+}
