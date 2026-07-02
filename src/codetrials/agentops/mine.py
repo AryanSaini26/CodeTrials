@@ -88,6 +88,32 @@ def mine_from_github_fixture(path: Path, *, repo_root: Path | None = None) -> li
     return dedupe_tasks(tasks)
 
 
+def task_from_issue_fixture(path: Path, *, repo_root: Path | None = None) -> Task:
+    """Build and classify a single task from an issue/PR fixture."""
+    if not path.is_file():
+        raise MineError(f"issue fixture not found: {path}")
+    item = cast("dict[str, object]", json.loads(path.read_text(encoding="utf-8")))
+    paths = tuple(str(p) for p in cast("list[object]", item.get("files", [])))
+    labels = tuple(str(x) for x in cast("list[object]", item.get("labels", [])))
+    title = str(item.get("title", ""))
+    identifier = str(item.get("id", item.get("number", title)))
+    ref = repo_ref_hash(repo_root) if repo_root is not None else str(item.get("repo_ref_hash", ""))
+    signals = extract_signals(
+        paths, title=title, labels=labels,
+        total_lines=int(cast("int", item.get("lines_changed", 0))),
+    )
+    source = str(item.get("source", "github_issue"))
+    task = build_task(
+        source=source if source in {"github_issue", "github_pr", "fixture", "manual"}
+        else "github_issue",
+        intent_material=f"{source}:{identifier}",
+        repo_ref_hash=ref,
+        signals=signals,
+        raw_private_ref=str(identifier)[:16] if identifier else "",
+    )
+    return classify_task(task)
+
+
 def dedupe_tasks(tasks: list[Task]) -> list[Task]:
     """Remove tasks with a duplicate intent hash, keeping first occurrence."""
     seen: set[str] = set()

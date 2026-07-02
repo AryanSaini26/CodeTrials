@@ -22673,3 +22673,121 @@ def agentops_routing_policy_explain(policy_path: Path) -> None:
     from codetrials.agentops.routing_policy import explain_policy, load_policy
 
     console.print(explain_policy(load_policy(policy_path.read_text(encoding="utf-8"))))
+
+
+# --- AgentOps route + guardrails (Phase 9) --------------------------------
+def _agentops_load_policy(repo_root: Path, policy_path: "Path | None") -> "dict[str, object]":
+    from codetrials.agentops.routing_policy import load_policy
+    from codetrials.agentops.store import latest_text
+
+    if policy_path is not None:
+        return load_policy(policy_path.read_text(encoding="utf-8"))
+    text = latest_text(repo_root, "routing-policy.yaml")
+    if text is None:
+        error_console.print("[red]No routing policy. Run `routing-policy compile` first.[/red]")
+        raise typer.Exit(code=1)
+    return load_policy(text)
+
+
+def _agentops_trust_model(repo_root: Path):
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.trust import trust_model_from_dict
+
+    raw = load_latest(repo_root, "trust-model.json")
+    return trust_model_from_dict(raw) if isinstance(raw, dict) else None
+
+
+@agentops_app.command("route")
+def agentops_route(
+    issue: Annotated[Path | None, typer.Option("--issue")] = None,
+    task: Annotated[str | None, typer.Option("--task")] = None,
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Route a new issue or stored task to an agent, fallback, human, shadow, or block."""
+    from codetrials.agentops.mine import MineError, task_from_issue_fixture
+    from codetrials.agentops.router import explain_routing, route_task
+    from codetrials.agentops.store import init_layout, save_latest, save_record
+    from codetrials.agentops.task import task_from_dict
+
+    repo_root = _repo_root()
+    init_layout(repo_root)
+    if issue is not None:
+        try:
+            routed_task = task_from_issue_fixture(issue, repo_root=repo_root)
+        except MineError as error:
+            error_console.print(f"[red]{error}[/red]")
+            raise typer.Exit(code=1) from error
+    elif task is not None:
+        found = None
+        for name in ("classified-tasks.json", "tasks.json"):
+            for item in _agentops_load_tasks(repo_root, name):
+                if str(item.get("task_id")) == task:
+                    found = task_from_dict(item)
+                    break
+            if found:
+                break
+        if found is None:
+            error_console.print(f"[red]Task {task} not found.[/red]")
+            raise typer.Exit(code=1)
+        routed_task = found
+    else:
+        error_console.print("[red]Provide --issue or --task.[/red]")
+        raise typer.Exit(code=2)
+    policy_dict = _agentops_load_policy(repo_root, policy)
+    decision = route_task(routed_task, policy_dict, trust_model=_agentops_trust_model(repo_root))
+    save_latest(repo_root, "routing-decision.json", decision.to_dict())
+    save_record(repo_root, "routing", decision.routing_decision_id, decision.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(decision.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_routing(decision))
+
+
+@agentops_app.command("route-explain")
+def agentops_route_explain(target: str = "latest") -> None:
+    """Explain the latest routing decision."""
+    from codetrials.agentops.router import explain_routing, routing_decision_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "routing-decision.json")
+    if not isinstance(raw, dict):
+        console.print("No routing decision. Run `agentops route`.")
+        return
+    console.print(explain_routing(routing_decision_from_dict(raw)))
+
+
+@ao_guardrails_app.command("plan")
+def agentops_guardrails_plan(
+    route: Annotated[str, typer.Option("--route")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan guardrails for the latest routing decision."""
+    from codetrials.agentops.guardrails import explain_guardrails, plan_guardrails
+    from codetrials.agentops.router import routing_decision_from_dict
+    from codetrials.agentops.store import load_latest, save_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "routing-decision.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No routing decision. Run `agentops route` first.[/red]")
+        raise typer.Exit(code=1)
+    plan = plan_guardrails(routing_decision_from_dict(raw))
+    save_latest(repo_root, "guardrail-plan.json", plan.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_guardrails(plan))
+
+
+@ao_guardrails_app.command("explain")
+def agentops_guardrails_explain(target: str = "latest") -> None:
+    """Explain the latest guardrail plan."""
+    from codetrials.agentops.guardrails import explain_guardrails, plan_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "guardrail-plan.json")
+    if not isinstance(raw, dict):
+        console.print("No guardrail plan. Run `agentops guardrails plan`.")
+        return
+    console.print(explain_guardrails(plan_from_dict(raw)))
