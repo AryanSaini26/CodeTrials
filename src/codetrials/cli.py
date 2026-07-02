@@ -484,6 +484,31 @@ ra_demo_repo_app = typer.Typer(help="Release demo repos and fixtures.")
 release_benchmark_app = typer.Typer(help="Release-assurance benchmark suite.")
 v1_6_app = typer.Typer(help="v1.6 readiness (AI Release Assurance Control Plane).")
 v1_7_app = typer.Typer(help="v1.7 readiness (AI Change Incident Forensics and Recovery).")
+# --- AgentOps Control Plane (v1.8) ----------------------------------------
+agentops_app = typer.Typer(help="CodeTrials AgentOps Control Plane for AI coding agents.")
+# Subgroups are used only where there is no bare `<group> latest` primary; groups whose primary is
+# `<group> latest` are plain commands with `<group>-<verb>` helpers (Typer cannot have a command
+# and a subgroup share a name).
+ao_tasks_app = typer.Typer(help="AgentOps tasks: mine, classify, and inspect.")
+ao_agents_app = typer.Typer(help="AgentOps agent registry.")
+ao_benchmark_app = typer.Typer(help="AgentOps private agent benchmark.")
+ao_trust_app = typer.Typer(help="AgentOps repo-specific trust model.")
+ao_routing_policy_app = typer.Typer(help="AgentOps routing policy.")
+ao_guardrails_app = typer.Typer(help="AgentOps guardrail planner.")
+ao_traces_app = typer.Typer(help="AgentOps live/fixture trace ingestion.")
+ao_monitor_app = typer.Typer(help="AgentOps early-warning monitor.")
+ao_public_benchmark_app = typer.Typer(help="AgentOps public benchmark scaffold.")
+agentops_benchmark_app = typer.Typer(help="AgentOps deterministic benchmark suite.")
+v1_8_app = typer.Typer(help="v1.8 readiness (AgentOps Control Plane).")
+agentops_app.add_typer(ao_tasks_app, name="tasks")
+agentops_app.add_typer(ao_agents_app, name="agents")
+agentops_app.add_typer(ao_benchmark_app, name="benchmark")
+agentops_app.add_typer(ao_trust_app, name="trust")
+agentops_app.add_typer(ao_routing_policy_app, name="routing-policy")
+agentops_app.add_typer(ao_guardrails_app, name="guardrails")
+agentops_app.add_typer(ao_traces_app, name="traces")
+agentops_app.add_typer(ao_monitor_app, name="monitor")
+agentops_app.add_typer(ao_public_benchmark_app, name="public-benchmark")
 release_assurance_app.add_typer(ra_evidence_app, name="evidence")
 release_assurance_app.add_typer(ra_candidates_app, name="candidates")
 release_assurance_app.add_typer(ra_policy_app, name="policy")
@@ -545,6 +570,9 @@ app.add_typer(release_assurance_app, name="release-assurance")
 app.add_typer(release_benchmark_app, name="release-benchmark")
 app.add_typer(v1_6_app, name="v1.6")
 app.add_typer(v1_7_app, name="v1.7")
+app.add_typer(agentops_app, name="agentops")
+app.add_typer(agentops_benchmark_app, name="agentops-benchmark")
+app.add_typer(v1_8_app, name="v1.8")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -21983,3 +22011,83 @@ def v1_7_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- AgentOps Control Plane (v1.8) ----------------------------------------
+@agentops_app.command("init")
+def agentops_init(
+    repo: Annotated[Path | None, typer.Option("--repo")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create the local AgentOps storage layout."""
+    from codetrials.agentops.store import RECORD_KINDS, init_layout
+
+    try:
+        repo_root = repo.resolve() if repo is not None else _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot init[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    base = init_layout(repo_root)
+    console.print(f"Initialized AgentOps at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        console.print(f"[dim]Latest artifacts will be written under {out}.[/dim]")
+
+
+@agentops_app.command("status")
+def agentops_status() -> None:
+    """Summarize the local AgentOps state."""
+    from codetrials.agentops.store import is_initialized, status_summary
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot read status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not is_initialized(repo_root):
+        console.print("AgentOps not initialized. Run `agentops init`.")
+        return
+    summary = status_summary(repo_root)
+    table = Table(title="AgentOps status")
+    for column in ("Item", "Value"):
+        table.add_column(column)
+    for key, value in summary.items():
+        table.add_row(key, str(value))
+    console.print(table)
+
+
+@agentops_app.command("clean")
+def agentops_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Remove the local AgentOps store (dry-run by default)."""
+    from codetrials.agentops.store import clean
+
+    try:
+        repo_root = _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot clean[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    targets = clean(repo_root, confirm=not dry_run)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would remove {len(targets)} entries.")
+        console.print("Re-run with --confirm to delete.")
+    else:
+        console.print(f"Removed AgentOps store ({len(targets)} entries).")
+
+
+@agentops_app.command("reasons")
+def agentops_reasons() -> None:
+    """List the AgentOps reason-code registry and decision states."""
+    from codetrials.agentops.reasons import AGENTOPS_REASON_CODES, DECISION_STATES
+
+    table = Table(title="AgentOps reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for rc in AGENTOPS_REASON_CODES:
+        table.add_row(rc.code, rc.severity, rc.default_decision)
+    console.print(table)
+    console.print(f"[dim]Decision states: {', '.join(DECISION_STATES)}[/dim]")
