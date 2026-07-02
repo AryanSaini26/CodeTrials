@@ -91,6 +91,7 @@ def v1_7_readiness(repo_root: Path) -> list[ReadinessCheck]:
         ),
         ("readiness doc", "docs/engineering/v1.7-ai-change-incident-forensics-readiness.md"),
         ("threat model", "docs/security/incident-forensics-threat-model.md"),
+        ("README incident docs", "README.md"),
         (
             "payment incident fixture",
             "fixtures/incidents/payment-error-spike-after-ai-release.json",
@@ -160,6 +161,7 @@ def v1_7_readiness(repo_root: Path) -> list[ReadinessCheck]:
     checks.append(_demo_fixture_check())
     checks.append(_demo_pack_check())
     checks.append(_redaction_check(repo_root))
+    checks.append(_readme_check(repo_root))
     checks.append(_changelog_check(repo_root))
     checks.append(_optional_live_provider_check())
     checks.append(_optional_production_observability_check())
@@ -320,6 +322,23 @@ def _changelog_check(repo_root: Path) -> ReadinessCheck:
         "incident: changelog",
         "ok" if documented else "fail",
         "milestone documented" if documented else "milestone missing",
+    )
+
+
+def _readme_check(repo_root: Path) -> ReadinessCheck:
+    readme = repo_root / "README.md"
+    text = readme.read_text(encoding="utf-8") if readme.is_file() else ""
+    needles = (
+        "AI Change Incident Forensics and Recovery",
+        "codetrials incident ingest",
+        "codetrials v1.7 readiness",
+    )
+    missing = [needle for needle in needles if needle not in text]
+    ok = readme.is_file() and not missing
+    return ReadinessCheck(
+        "incident: README",
+        "ok" if ok else "fail",
+        "v1.7 incident forensics documented" if ok else f"missing markers: {missing}",
     )
 
 

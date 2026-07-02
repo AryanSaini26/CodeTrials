@@ -26,6 +26,7 @@ def test_v1_7_readiness_has_no_required_failures() -> None:
     assert by_name["incident: end-to-end smoke"].status == "ok"
     assert by_name["incident: benchmark smoke"].status == "ok"
     assert by_name["incident: demo pack generation"].status == "ok"
+    assert by_name["incident: README"].status == "ok"
     assert by_name["incident: live provider credentials (optional)"].status == "warn"
 
 

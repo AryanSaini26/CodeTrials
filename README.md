@@ -187,6 +187,43 @@ site/agent-runs/<run-id>/{report.html,diff.patch,commands/...}
 
 These live outputs are the canonical report examples; no hosted service is required.
 
+## AI Change Incident Forensics and Recovery
+
+CodeTrials v1.7 adds a local, public-safe incident forensics loop for AI-generated changes. It
+ingests incident fixtures or provider-shaped payloads, links failures to release evidence,
+reconstructs timelines and causal graphs, estimates AI-change contribution, classifies failure
+modes, plans and verifies recovery, writes blameless postmortems, generates follow-up policy work,
+and signs/share incident evidence without collecting source code, raw logs, secrets, customer data,
+or private telemetry.
+
+The north-star demo is fully local:
+
+```console
+uv run codetrials incident ingest --from fixture fixtures/incidents/payment-error-spike-after-ai-release.json --out .codetrials/incidents/latest
+uv run codetrials incident link-release latest --release fixtures/releases/incident-matching-release.json
+uv run codetrials incident timeline latest --out .codetrials/incidents/latest/timeline.json
+uv run codetrials incident causal-graph latest --out .codetrials/incidents/latest/causal-graph.json
+uv run codetrials incident ai-change-attribution latest --out .codetrials/incidents/latest/attribution.json
+uv run codetrials incident recovery-plan latest --out .codetrials/incidents/latest/recovery-plan.json
+uv run codetrials incident proof latest --out .codetrials/incidents/latest/incident-proof.json
+uv run codetrials incident report latest --out incident-forensics-report.html
+uv run codetrials incident demo-pack --scenario ai-payment-regression-incident --out incident-demo/
+uv run codetrials v1.7 readiness
+```
+
+See the v1.7 docs for the architecture, threat model, proof format, redaction boundaries, demo
+script, and readiness checklist:
+
+- [Architecture](docs/architecture/ai-change-incident-forensics.md)
+- [Incident timeline format](docs/reliability/incident-timeline-format.md)
+- [AI-change attribution model](docs/reliability/ai-change-attribution-model.md)
+- [Recovery plan format](docs/reliability/recovery-plan-format.md)
+- [Incident proof format](docs/security/incident-proof-format.md)
+- [Redaction boundaries](docs/security/incident-redaction-boundaries.md)
+- [Threat model](docs/security/incident-forensics-threat-model.md)
+- [Demo script](docs/demo/incident-forensics-demo-script.md)
+- [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
+
 ## Scoring, ranking, and trust
 
 The documented score is:
