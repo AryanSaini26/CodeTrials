@@ -84,6 +84,9 @@ observability or incident-management platform.
 - Added v1.7 incident forensics architecture, causal graph, timeline, attribution,
   recovery, postmortem, redaction, proof, provider fixture, observability, demo, and
   readiness documentation with explicit privacy boundaries and limitations.
+- Added `codetrials v1.7 readiness`, which writes JSON, Markdown, and offline HTML
+  readiness reports covering incident commands, models, tests, docs, demos, redaction,
+  benchmark smoke checks, and optional live-provider boundaries.
 
 ### AI Release Assurance Control Plane (v1.6)
 

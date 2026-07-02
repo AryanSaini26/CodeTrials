@@ -483,6 +483,7 @@ ra_metrics_app = typer.Typer(help="Release-assurance metrics.")
 ra_demo_repo_app = typer.Typer(help="Release demo repos and fixtures.")
 release_benchmark_app = typer.Typer(help="Release-assurance benchmark suite.")
 v1_6_app = typer.Typer(help="v1.6 readiness (AI Release Assurance Control Plane).")
+v1_7_app = typer.Typer(help="v1.7 readiness (AI Change Incident Forensics and Recovery).")
 release_assurance_app.add_typer(ra_evidence_app, name="evidence")
 release_assurance_app.add_typer(ra_candidates_app, name="candidates")
 release_assurance_app.add_typer(ra_policy_app, name="policy")
@@ -543,6 +544,7 @@ app.add_typer(v1_5_app, name="v1.5")
 app.add_typer(release_assurance_app, name="release-assurance")
 app.add_typer(release_benchmark_app, name="release-benchmark")
 app.add_typer(v1_6_app, name="v1.6")
+app.add_typer(v1_7_app, name="v1.7")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -21937,6 +21939,44 @@ def v1_6_readiness_command(
         table.add_column(column)
     for check in checks:
         table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@v1_7_app.command("readiness")
+def v1_7_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.7 readiness checklist (AI Change Incident Forensics and Recovery)."""
+    from codetrials.release.v1_7 import (
+        v1_7_readiness,
+        v1_7_readiness_markdown,
+        v1_7_readiness_summary,
+        write_readiness_reports,
+    )
+
+    try:
+        repo_root = _repo_root()
+        checks = v1_7_readiness(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_7_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v1_7_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.7 readiness to {out}.")
+    table = Table(title="CodeTrials v1.7 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
     console.print(table)
     console.print(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
