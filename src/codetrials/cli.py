@@ -22527,3 +22527,99 @@ def agentops_benchmark_explain_result(result_id: str) -> None:
         error_console.print(f"[red]Result {result_id} not found.[/red]")
         raise typer.Exit(code=1)
     console.print(explain_result(result))
+
+
+# --- AgentOps trust model (Phase 7) ---------------------------------------
+@ao_trust_app.command("build")
+def agentops_trust_build(
+    benchmark: Annotated[str, typer.Option("--benchmark")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a repo-specific trust model from normalized benchmark results."""
+    from codetrials.agentops.normalize import results_from_dict
+    from codetrials.agentops.store import load_latest, repo_ref_hash, save_latest
+    from codetrials.agentops.trust import build_trust_model
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "benchmark-results.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No benchmark results. Run `benchmark normalize` first.[/red]")
+        raise typer.Exit(code=1)
+    model = build_trust_model(results_from_dict(raw), repo_ref_hash=repo_ref_hash(repo_root))
+    save_latest(repo_root, "trust-model.json", model.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(model.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Built {model.trust_model_id} with {len(model.agent_profiles)} profiles.")
+
+
+@ao_trust_app.command("show")
+def agentops_trust_show() -> None:
+    """Show the trust model as an agent/category matrix."""
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.trust import trust_model_from_dict
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "trust-model.json")
+    if not isinstance(raw, dict):
+        console.print("No trust model. Run `trust build`.")
+        return
+    model = trust_model_from_dict(raw)
+    table = Table(title=f"Trust model ({model.trust_model_id})")
+    for column in ("Agent", "Category", "Trust", "Confidence", "n", "Guardrail"):
+        table.add_column(column)
+    for p in model.agent_profiles:
+        table.add_row(p.agent_id, p.task_category, p.trust_level, p.confidence,
+                      str(p.sample_size), p.recommended_guardrail_profile)
+    console.print(table)
+
+
+@ao_trust_app.command("explain")
+def agentops_trust_explain(
+    agent_id: str,
+    task_category: Annotated[str, typer.Option("--task-category")] = "bugfix",
+) -> None:
+    """Explain one agent's trust for a task category."""
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.trust import explain_profile, trust_model_from_dict
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "trust-model.json")
+    model = trust_model_from_dict(raw) if isinstance(raw, dict) else None
+    profile = model.profile(agent_id, task_category) if model else None
+    if profile is None:
+        error_console.print(f"[red]No profile for {agent_id}/{task_category}.[/red]")
+        raise typer.Exit(code=1)
+    console.print(explain_profile(profile))
+
+
+@ao_trust_app.command("calibrate")
+def agentops_trust_calibrate(trust_model: str = "latest") -> None:
+    """Show calibration (confidence distribution) for the trust model."""
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.trust import confidence_summary, trust_model_from_dict
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "trust-model.json")
+    if not isinstance(raw, dict):
+        console.print("No trust model. Run `trust build`.")
+        return
+    summary = confidence_summary(trust_model_from_dict(raw))
+    console.print_json(json.dumps(summary))
+
+
+@ao_trust_app.command("confidence")
+def agentops_trust_confidence(trust_model: str = "latest") -> None:
+    """Show overall confidence and insufficient-evidence counts."""
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.trust import confidence_summary, trust_model_from_dict
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "trust-model.json")
+    if not isinstance(raw, dict):
+        console.print("No trust model. Run `trust build`.")
+        return
+    summary = confidence_summary(trust_model_from_dict(raw))
+    conf = cast("dict[str, int]", summary["confidence"])
+    console.print(f"Profiles: {summary['profiles']}; confidence "
+                  f"high {conf['high']}, medium {conf['medium']}, low {conf['low']}; "
+                  f"insufficient evidence: {summary['insufficient_evidence']}.")
