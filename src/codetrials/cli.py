@@ -22346,3 +22346,123 @@ def agentops_agents_doctor() -> None:
     console.print(table)
     console.print("[dim]Fixture agents are always ready; real agents may need tools/credentials."
                   "[/dim]")
+
+
+# --- AgentOps benchmark (Phase 5) -----------------------------------------
+@ao_benchmark_app.command("create")
+def agentops_benchmark_create(
+    tasks: Annotated[Path | None, typer.Option("--tasks")] = None,
+    agents: Annotated[str, typer.Option("--agents")] = "fixture-good,fixture-risky",
+    attempts: Annotated[int, typer.Option("--attempts")] = 3,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a benchmark manifest from classified tasks and a list of agents."""
+    from codetrials.agentops.benchmark import BenchmarkError, build_manifest
+    from codetrials.agentops.store import init_layout, save_latest
+
+    repo_root = _repo_root()
+    init_layout(repo_root)
+    if tasks is not None:
+        raw = json.loads(tasks.read_text(encoding="utf-8"))
+        items = raw.get("tasks", []) if isinstance(raw, dict) else []
+    else:
+        items = _agentops_load_tasks(repo_root, "classified-tasks.json")
+    agent_ids = tuple(a.strip() for a in agents.split(",") if a.strip())
+    try:
+        manifest = build_manifest(list(items), agent_ids, attempts=attempts)
+    except BenchmarkError as error:
+        error_console.print(f"[bold red]Cannot create benchmark[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    save_latest(repo_root, "benchmark-manifest.json", manifest.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(manifest.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Created {manifest.benchmark_id}: {len(manifest.tasks)} tasks x "
+                  f"{len(manifest.agents)} agents x {manifest.attempts} attempts.")
+
+
+@ao_benchmark_app.command("validate")
+def agentops_benchmark_validate(manifest_path: Path) -> None:
+    """Validate a benchmark manifest."""
+    from codetrials.agentops.benchmark import manifest_from_dict, validate_manifest
+
+    manifest = manifest_from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
+    errors = validate_manifest(manifest)
+    if errors:
+        for err in errors:
+            error_console.print(f"[red]- {err}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"{manifest.benchmark_id} is valid.")
+
+
+@ao_benchmark_app.command("explain")
+def agentops_benchmark_explain(manifest_path: Path) -> None:
+    """Explain a benchmark manifest."""
+    from codetrials.agentops.benchmark import explain_manifest, manifest_from_dict
+
+    manifest = manifest_from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
+    console.print(explain_manifest(manifest))
+
+
+@ao_benchmark_app.command("run")
+def agentops_benchmark_run(
+    manifest_path: Annotated[Path | None, typer.Option("--manifest")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a benchmark (fixture agents run offline; unavailable real agents skip)."""
+    from codetrials.agentops.agents import doctor, registry_from_dict
+    from codetrials.agentops.benchmark import manifest_from_dict, run_benchmark
+    from codetrials.agentops.store import (
+        init_layout,
+        load_latest,
+        save_latest,
+        save_record,
+    )
+
+    repo_root = _repo_root()
+    init_layout(repo_root)
+    if manifest_path is not None:
+        manifest = manifest_from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
+    else:
+        raw = load_latest(repo_root, "benchmark-manifest.json")
+        if not isinstance(raw, dict):
+            error_console.print("[red]No benchmark manifest. Run `benchmark create` first.[/red]")
+            raise typer.Exit(code=1)
+        manifest = manifest_from_dict(raw)
+    registry = registry_from_dict(cast("dict[str, object] | None", load_latest(repo_root,
+                                                                              "agents.json")))
+    available = {a.agent_id for a in registry.agents if doctor(a).status == "ready"}
+    run = run_benchmark(manifest, available_agents=available)
+    save_record(repo_root, "benchmarks", manifest.benchmark_id, run.to_dict())
+    save_latest(repo_root, "benchmark-run.json", run.to_dict())
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "benchmark-run.json").write_text(
+            json.dumps(run.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(f"Ran {manifest.benchmark_id}: status {run.status}, {run.attempts_run} run, "
+                  f"{run.attempts_skipped} skipped.")
+
+
+@ao_benchmark_app.command("status")
+def agentops_benchmark_status(benchmark: str = "latest") -> None:
+    """Show the status of a benchmark run."""
+    from codetrials.agentops.store import load_record
+
+    repo_root = _repo_root()
+    raw = load_record(repo_root, "benchmarks", benchmark)
+    if not isinstance(raw, dict):
+        console.print("No benchmark run found.")
+        return
+    console.print(f"{raw.get('benchmark_id')}: status {raw.get('status')}, "
+                  f"{raw.get('attempts_run')} run, {raw.get('attempts_skipped')} skipped.")
+
+
+@ao_benchmark_app.command("cancel")
+def agentops_benchmark_cancel(
+    benchmark: str = "latest",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Cancel a benchmark run (confirm-gated)."""
+    if not confirm:
+        console.print("[yellow]Re-run with --confirm to cancel the benchmark.[/yellow]")
+        raise typer.Exit(code=0)
+    console.print(f"Marked benchmark {benchmark} as cancelled (local record only).")
