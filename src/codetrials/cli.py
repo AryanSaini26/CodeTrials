@@ -22623,3 +22623,53 @@ def agentops_trust_confidence(trust_model: str = "latest") -> None:
     console.print(f"Profiles: {summary['profiles']}; confidence "
                   f"high {conf['high']}, medium {conf['medium']}, low {conf['low']}; "
                   f"insufficient evidence: {summary['insufficient_evidence']}.")
+
+
+# --- AgentOps routing policy (Phase 8) ------------------------------------
+@ao_routing_policy_app.command("compile")
+def agentops_routing_policy_compile(
+    trust_model: Annotated[Path | None, typer.Option("--trust-model")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compile a routing policy YAML from the trust model."""
+    from codetrials.agentops.routing_policy import compile_policy, policy_to_yaml
+    from codetrials.agentops.store import load_latest, save_latest
+    from codetrials.agentops.trust import trust_model_from_dict
+
+    repo_root = _repo_root()
+    if trust_model is not None:
+        raw = json.loads(trust_model.read_text(encoding="utf-8"))
+    else:
+        raw = load_latest(repo_root, "trust-model.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No trust model. Run `trust build` first.[/red]")
+        raise typer.Exit(code=1)
+    policy = compile_policy(trust_model_from_dict(raw))
+    text = policy_to_yaml(policy)
+    save_latest(repo_root, "routing-policy.yaml", text)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+    routing = cast("dict[str, object]", policy["task_routing"])
+    console.print(f"Compiled routing policy with {len(routing)} categories.")
+
+
+@ao_routing_policy_app.command("validate")
+def agentops_routing_policy_validate(policy_path: Path) -> None:
+    """Validate a routing policy YAML."""
+    from codetrials.agentops.routing_policy import load_policy, validate_policy
+
+    policy = load_policy(policy_path.read_text(encoding="utf-8"))
+    errors = validate_policy(policy)
+    if errors:
+        for err in errors:
+            error_console.print(f"[red]- {err}[/red]")
+        raise typer.Exit(code=1)
+    console.print("Routing policy is valid.")
+
+
+@ao_routing_policy_app.command("explain")
+def agentops_routing_policy_explain(policy_path: Path) -> None:
+    """Explain a routing policy YAML."""
+    from codetrials.agentops.routing_policy import explain_policy, load_policy
+
+    console.print(explain_policy(load_policy(policy_path.read_text(encoding="utf-8"))))
