@@ -22269,3 +22269,80 @@ def agentops_tasks_export(
     payload = {"count": len(items), "tasks": items}
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     console.print(f"Exported {len(items)} tasks to {out}.")
+
+
+# --- AgentOps agents (Phase 4) --------------------------------------------
+@ao_agents_app.command("register")
+def agentops_agents_register(name: str) -> None:
+    """Register a known or fixture agent into the AgentOps registry."""
+    from codetrials.agentops.agents import registry_from_dict
+    from codetrials.agentops.store import init_layout, load_latest, save_latest
+
+    repo_root = _repo_root()
+    init_layout(repo_root)
+    raw = load_latest(repo_root, "agents.json")
+    registry = registry_from_dict(raw if isinstance(raw, dict) else None)
+    registry = registry.register(name)
+    save_latest(repo_root, "agents.json", registry.to_dict())
+    agent = registry.get(name) or registry.agents[-1]
+    console.print(f"Registered {agent.display_name} ({agent.agent_id}, provider {agent.provider}).")
+
+
+@ao_agents_app.command("list")
+def agentops_agents_list() -> None:
+    """List registered agents."""
+    from codetrials.agentops.agents import registry_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    registry = registry_from_dict(cast("dict[str, object] | None", load_latest(repo_root,
+                                                                              "agents.json")))
+    if not registry.agents:
+        console.print("No agents registered. Run `agentops agents register <name>`.")
+        return
+    table = Table(title="AgentOps agents")
+    for column in ("Agent", "Provider", "Mode", "Cost model"):
+        table.add_column(column)
+    for agent in registry.agents:
+        table.add_row(agent.agent_id, agent.provider, agent.execution_mode, agent.cost_model)
+    console.print(table)
+
+
+@ao_agents_app.command("show")
+def agentops_agents_show(agent_id: str) -> None:
+    """Show one registered agent's capability model."""
+    from codetrials.agentops.agents import explain_agent, registry_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    registry = registry_from_dict(cast("dict[str, object] | None", load_latest(repo_root,
+                                                                              "agents.json")))
+    agent = registry.get(agent_id)
+    if agent is None:
+        error_console.print(f"[red]Agent {agent_id} not registered.[/red]")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(agent.to_dict()))
+    console.print(explain_agent(agent))
+
+
+@ao_agents_app.command("doctor")
+def agentops_agents_doctor() -> None:
+    """Check whether registered agents' tools and credentials are available."""
+    from codetrials.agentops.agents import doctor, registry_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    registry = registry_from_dict(cast("dict[str, object] | None", load_latest(repo_root,
+                                                                              "agents.json")))
+    if not registry.agents:
+        console.print("No agents registered.")
+        return
+    table = Table(title="AgentOps agent doctor")
+    for column in ("Agent", "Status", "Note"):
+        table.add_column(column)
+    for agent in registry.agents:
+        health = doctor(agent)
+        table.add_row(agent.agent_id, health.status, health.note)
+    console.print(table)
+    console.print("[dim]Fixture agents are always ready; real agents may need tools/credentials."
+                  "[/dim]")
