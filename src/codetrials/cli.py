@@ -23084,3 +23084,60 @@ def agentops_monitor_model_explain(model_path: Path) -> None:
 
     raw = json.loads(model_path.read_text(encoding="utf-8"))
     console.print(explain_model(model_from_dict(_ao_dict(raw))))
+
+
+# --- AgentOps intervention (Phase 14) -------------------------------------
+@agentops_app.command("intervention")
+def agentops_intervention(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Convert the latest monitor result into a safe intervention action."""
+    from codetrials.agentops.intervention import build_intervention, explain_intervention
+    from codetrials.agentops.monitor import monitor_from_dict
+    from codetrials.agentops.store import load_latest, save_latest, save_record
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "monitor-result.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No monitor result. Run `monitor evaluate` first.[/red]")
+        raise typer.Exit(code=1)
+    intervention = build_intervention(monitor_from_dict(cast("dict[str, object]", raw)))
+    save_latest(repo_root, "intervention.json", intervention.to_dict())
+    save_record(repo_root, "interventions", intervention.intervention_id, intervention.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(intervention.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_intervention(intervention))
+
+
+@agentops_app.command("intervention-explain")
+def agentops_intervention_explain(target: str = "latest") -> None:
+    """Explain the latest intervention."""
+    from codetrials.agentops.intervention import explain_intervention, intervention_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "intervention.json")
+    if not isinstance(raw, dict):
+        console.print("No intervention. Run `agentops intervention`.")
+        return
+    console.print(explain_intervention(intervention_from_dict(cast("dict[str, object]", raw))))
+
+
+@agentops_app.command("intervention-apply")
+def agentops_intervention_apply(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Apply the latest intervention (dry-run by default; mutation requires --confirm)."""
+    from codetrials.agentops.intervention import apply_intervention, intervention_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "intervention.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No intervention. Run `agentops intervention` first.[/red]")
+        raise typer.Exit(code=1)
+    intervention = intervention_from_dict(cast("dict[str, object]", raw))
+    result = apply_intervention(intervention, confirm=not dry_run)
+    status = "applied" if result.applied else "not applied"
+    console.print(f"Intervention {result.action}: {status}. {result.note}")
