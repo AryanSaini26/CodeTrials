@@ -23521,3 +23521,72 @@ def agentops_metrics_report(
     repo_root = _repo_root()
     out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
     console.print(f"Wrote AgentOps metrics report to {out}.")
+
+
+# --- AgentOps public benchmark + pilot (Phase 22) -------------------------
+@ao_public_benchmark_app.command("init")
+def agentops_public_benchmark_init(
+    out: Annotated[Path, typer.Option("--out")] = Path("benchmarks/agentops-2026"),
+) -> None:
+    """Scaffold the AgentOps public benchmark package (safe synthetic data only)."""
+    from codetrials.agentops.public_benchmark import init_public_benchmark
+
+    result = init_public_benchmark(out)
+    console.print(f"Scaffolded public benchmark at {result.directory} ({len(result.files)} files).")
+
+
+@ao_public_benchmark_app.command("run")
+def agentops_public_benchmark_run(
+    suite: Annotated[Path, typer.Option("--suite")] = Path("benchmarks/agentops-2026/suite.yaml"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the public benchmark and produce a leaderboard."""
+    from codetrials.agentops.public_benchmark import run_public_benchmark
+
+    result = run_public_benchmark(suite)
+    if out is not None:
+        out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    board = cast("list[dict[str, object]]", result["leaderboard"])
+    console.print(f"Ran {result['benchmark_id']} with {len(board)} agents.")
+    for row in board:
+        console.print(f"- {row['agent']}: avg trust {row['avg_trust_score']}")
+
+
+@ao_public_benchmark_app.command("report")
+def agentops_public_benchmark_report(
+    suite: Annotated[Path, typer.Option("--suite")] = Path("benchmarks/agentops-2026/suite.yaml"),
+    out: Annotated[Path, typer.Option("--out")] = Path("public-agentops-benchmark.html"),
+) -> None:
+    """Render the public benchmark HTML report."""
+    from codetrials.agentops.public_benchmark import (
+        public_benchmark_report_html,
+        run_public_benchmark,
+    )
+
+    result = run_public_benchmark(suite)
+    out.write_text(public_benchmark_report_html(result), encoding="utf-8")
+    console.print(f"Wrote public benchmark report to {out}.")
+
+
+@agentops_app.command("pilot-package")
+def agentops_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("agentops-pilot-package"),
+) -> None:
+    """Generate the AgentOps design-partner pilot package."""
+    from codetrials.agentops.pilot import build_pilot_package
+
+    result = build_pilot_package(out)
+    console.print(f"Generated pilot package at {result.directory} ({len(result.files)} files).")
+
+
+@agentops_app.command("pilot-report")
+def agentops_pilot_report(
+    target: str = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("pilot-report.html"),
+) -> None:
+    """Render a pilot-package report."""
+    from codetrials.agentops.pilot import pilot_report_html
+
+    directory = Path("agentops-pilot-package")
+    out.write_text(pilot_report_html(directory), encoding="utf-8")
+    console.print(f"Wrote pilot report to {out}.")
