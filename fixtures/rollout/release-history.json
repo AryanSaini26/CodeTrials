@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic, public-safe release history. Buckets and outcomes only.",
+  "entries": [
+    {
+      "agent_category": "claude-code", "task_category": "bugfix", "team_bucket": "backend",
+      "repo_bucket": "repo_a", "run_count": 5, "success_count": 5, "release_regression": false,
+      "cost_bucket": "low", "review_burden_bucket": "low", "merged_pr_count": 5,
+      "trust_level": "trust_high", "confidence": "high", "repeat_use": true,
+      "first_use_period": "prior"
+    },
+    {
+      "agent_category": "codex", "task_category": "feature", "team_bucket": "frontend",
+      "repo_bucket": "repo_b", "run_count": 3, "success_count": 1, "release_regression": true,
+      "cost_bucket": "high", "review_burden_bucket": "high", "merged_pr_count": 1,
+      "trust_level": "trust_low", "confidence": "medium", "repeat_use": true,
+      "first_use_period": "recent"
+    },
+    {
+      "agent_category": "openhands", "task_category": "infra_change", "team_bucket": "platform",
+      "repo_bucket": "repo_c", "run_count": 2, "success_count": 0, "release_regression": true,
+      "cost_bucket": "high", "review_burden_bucket": "high", "merged_pr_count": 0,
+      "trust_level": "trust_insufficient_evidence", "confidence": "low", "sensitive": true,
+      "policy_gated": false, "guardrail_profile": "release_assurance_required",
+      "repeat_use": false, "first_use_period": "recent"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic, public-safe PR history. Buckets and categories only; no names, repo names, or PR text.",
+  "entries": [
+    {
+      "agent_category": "claude-code", "task_category": "docs", "team_bucket": "backend",
+      "repo_bucket": "repo_a", "run_count": 12, "success_count": 11, "failure_count": 1,
+      "merged_pr_count": 11, "cost_bucket": "low", "review_burden_bucket": "low",
+      "trust_level": "trust_high", "confidence": "high", "guardrail_profile": "standard",
+      "repeat_use": true, "first_use_period": "prior"
+    },
+    {
+      "agent_category": "claude-code", "task_category": "bugfix", "team_bucket": "backend",
+      "repo_bucket": "repo_a", "run_count": 10, "success_count": 8, "failure_count": 2,
+      "merged_pr_count": 8, "cost_bucket": "medium", "review_burden_bucket": "medium",
+      "trust_level": "trust_high", "confidence": "medium", "guardrail_profile": "pr_firewall",
+      "repeat_use": true, "first_use_period": "prior"
+    },
+    {
+      "agent_category": "codex", "task_category": "feature", "team_bucket": "frontend",
+      "repo_bucket": "repo_b", "run_count": 8, "success_count": 3, "failure_count": 5,
+      "merged_pr_count": 3, "cost_bucket": "high", "review_burden_bucket": "high",
+      "trust_level": "trust_low", "confidence": "medium", "guardrail_profile": "pr_firewall",
+      "repeat_use": true, "first_use_period": "recent"
+    },
+    {
+      "agent_category": "cursor", "task_category": "refactor", "team_bucket": "frontend",
+      "repo_bucket": "repo_b", "run_count": 4, "success_count": 2, "failure_count": 2,
+      "merged_pr_count": 2, "cost_bucket": "medium", "review_burden_bucket": "medium",
+      "trust_level": "trust_medium", "confidence": "low", "guardrail_profile": "standard",
+      "repeat_use": false, "first_use_period": "recent"
+    },
+    {
+      "agent_category": "cursor", "task_category": "auth_change", "team_bucket": "platform",
+      "repo_bucket": "repo_c", "run_count": 3, "success_count": 1, "failure_count": 2,
+      "merged_pr_count": 1, "cost_bucket": "high", "review_burden_bucket": "high",
+      "trust_level": "trust_low", "confidence": "low", "guardrail_profile": "standard",
+      "sensitive": true, "policy_gated": false, "human_review": false,
+      "risk_signal_counts": {"auth_payment_infra_touched": 2, "ci_file_touched": 1},
+      "repeat_use": false, "first_use_period": "recent"
+    },
+    {
+      "agent_category": "copilot", "task_category": "test_generation", "team_bucket": "backend",
+      "repo_bucket": "repo_a", "run_count": 6, "success_count": 5, "failure_count": 1,
+      "merged_pr_count": 5, "cost_bucket": "low", "review_burden_bucket": "low",
+      "trust_level": "trust_medium", "confidence": "medium", "guardrail_profile": "standard",
+      "repeat_use": true, "first_use_period": "prior"
+    },
+    {
+      "agent_category": "openhands", "task_category": "ci_change", "team_bucket": "platform",
+      "repo_bucket": "repo_c", "run_count": 2, "success_count": 0, "failure_count": 2,
+      "merged_pr_count": 0, "cost_bucket": "high", "review_burden_bucket": "high",
+      "trust_level": "trust_insufficient_evidence", "confidence": "low",
+      "guardrail_profile": "release_assurance_required", "sensitive": true, "policy_gated": false,
+      "risk_signal_counts": {"ci_file_touched": 2, "test_skip_added": 1},
+      "repeat_use": false, "first_use_period": "recent"
+    }
+  ]
+}

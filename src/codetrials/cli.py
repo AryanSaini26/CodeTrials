@@ -122,7 +122,8 @@ github_app_app = typer.Typer(help="GitHub App: webhooks, checks, and PR commands
 demo_app = typer.Typer(help="Run self-contained product demos (no API keys).")
 demo_pack_app = typer.Typer(help="Generate polished CodeTrials demo packs.")
 approvals_app = typer.Typer(help="Review and resolve approvals for risky changes.")
-rollout_app = typer.Typer(help="Generate conservative agent-rollout plans.")
+rollout_app = typer.Typer(
+    help="AgentOps Rollout Intelligence + FinOps: org-level adoption, cost, risk, and governance.")
 audit_app = typer.Typer(help="Export audit/compliance records for a suite run.")
 release_app = typer.Typer(help="Release-readiness checks for launch.")
 incident_app = typer.Typer(help="AI Change Incident Forensics and Recovery.")
@@ -501,6 +502,29 @@ ao_monitor_app = typer.Typer(help="AgentOps early-warning monitor.")
 ao_public_benchmark_app = typer.Typer(help="AgentOps public benchmark scaffold.")
 agentops_benchmark_app = typer.Typer(help="AgentOps deterministic benchmark suite.")
 v1_8_app = typer.Typer(help="v1.8 readiness (AgentOps Control Plane).")
+# --- AgentOps Rollout Intelligence + FinOps (v1.9) -------------------------
+# Extends the existing `rollout_app` (conservative rollout plans) with the org-level rollout
+# intelligence surface; the legacy `plan`/`scorecard` commands remain on the same group.
+ro_evidence_app = typer.Typer(help="Rollout collected-evidence inspection.")
+ro_scope_app = typer.Typer(help="Rollout org/team/repo scope model.")
+ro_census_app = typer.Typer(help="Rollout agent activity census.")
+ro_portfolio_app = typer.Typer(help="Rollout agent portfolio optimizer.")
+ro_budget_app = typer.Typer(help="Rollout budget guardrails.")
+ro_finops_app = typer.Typer(help="Rollout Agent FinOps policy.")
+ro_finops_policy_app = typer.Typer(help="Agent FinOps policy management.")
+ro_proof_app = typer.Typer(help="Rollout proof package.")
+ro_demo_fixture_app = typer.Typer(help="Rollout deterministic demo fixtures.")
+rollout_benchmark_app = typer.Typer(help="Rollout deterministic benchmark suite.")
+v1_9_app = typer.Typer(help="v1.9 readiness (AgentOps Rollout Intelligence + FinOps).")
+rollout_app.add_typer(ro_evidence_app, name="evidence")
+rollout_app.add_typer(ro_scope_app, name="scope")
+rollout_app.add_typer(ro_census_app, name="census")
+rollout_app.add_typer(ro_portfolio_app, name="portfolio")
+rollout_app.add_typer(ro_budget_app, name="budget")
+rollout_app.add_typer(ro_finops_app, name="finops")
+rollout_app.add_typer(ro_proof_app, name="proof")
+rollout_app.add_typer(ro_demo_fixture_app, name="demo-fixture")
+ro_finops_app.add_typer(ro_finops_policy_app, name="policy")
 agentops_app.add_typer(ao_tasks_app, name="tasks")
 agentops_app.add_typer(ao_agents_app, name="agents")
 agentops_app.add_typer(ao_benchmark_app, name="benchmark")
@@ -574,6 +598,8 @@ app.add_typer(v1_7_app, name="v1.7")
 app.add_typer(agentops_app, name="agentops")
 app.add_typer(agentops_benchmark_app, name="agentops-benchmark")
 app.add_typer(v1_8_app, name="v1.8")
+app.add_typer(rollout_benchmark_app, name="rollout-benchmark")
+app.add_typer(v1_9_app, name="v1.9")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -23717,6 +23743,1166 @@ def v1_8_readiness_command(
         out.write_text(v1_8_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v1.8 readiness to {out}.")
     table = Table(title="CodeTrials v1.8 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# ==========================================================================
+# v1.9 AgentOps Rollout Intelligence + FinOps
+# ==========================================================================
+
+
+def _rollout_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run rollout command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _rollout_evidence() -> "tuple[Path, object]":
+    from codetrials.rollout.evidence import load_collected_evidence
+
+    repo_root = _rollout_repo()
+    evidence = load_collected_evidence(repo_root)
+    if evidence is None:
+        error_console.print(
+            "[bold red]No collected evidence[/bold red]\nRun `codetrials rollout collect` first.")
+        raise typer.Exit(code=2)
+    return repo_root, evidence
+
+
+def _rollout_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.rollout.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _rollout_out(out: Path | None, text: str, label: str) -> None:
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _rollout_load_json(path: Path) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@rollout_app.command("init")
+def rollout_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create the local rollout intelligence storage layout."""
+    from codetrials.rollout.store import RECORD_KINDS, init_layout
+
+    repo_root = _rollout_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized rollout intelligence at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        console.print(f"[dim]Latest artifacts will be written under {out}.[/dim]")
+
+
+@rollout_app.command("status")
+def rollout_status() -> None:
+    """Summarize the local rollout intelligence state."""
+    from codetrials.rollout.store import is_initialized, status_summary
+
+    repo_root = _rollout_repo()
+    if not is_initialized(repo_root):
+        console.print("Rollout intelligence not initialized. Run `rollout init`.")
+        return
+    table = Table(title="Rollout intelligence status")
+    for column in ("Item", "Value"):
+        table.add_column(column)
+    for key, value in status_summary(repo_root).items():
+        table.add_row(key, str(value))
+    console.print(table)
+
+
+@rollout_app.command("clean")
+def rollout_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Remove the local rollout store (dry-run by default)."""
+    from codetrials.rollout.store import clean
+
+    repo_root = _rollout_repo()
+    targets = clean(repo_root, confirm=not dry_run)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would remove {len(targets)} entries.")
+        console.print("Re-run with --confirm to delete.")
+    else:
+        console.print(f"Removed rollout store ({len(targets)} entries).")
+
+
+@rollout_app.command("reasons")
+def rollout_reasons() -> None:
+    """List the rollout decision states and reason-code registry."""
+    from codetrials.rollout.reasons import ROLLOUT_DECISIONS, ROLLOUT_REASON_CODES
+
+    table = Table(title="Rollout reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for rc in ROLLOUT_REASON_CODES:
+        table.add_row(rc.code, rc.severity, rc.default_decision)
+    console.print(table)
+    console.print(f"[dim]Decision states: {', '.join(ROLLOUT_DECISIONS)}[/dim]")
+
+
+@rollout_app.command("collect")
+def rollout_collect(
+    from_agentops: Annotated[Path | None, typer.Option("--from-agentops")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Collect privacy-safe evidence from AgentOps and prior rollout history."""
+    from codetrials.rollout.evidence import collect_evidence
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    agentops_dir = from_agentops.resolve() if from_agentops is not None else None
+    pr = load_latest(repo_root, "pr-history.json")
+    rel = load_latest(repo_root, "release-history.json")
+    inc = load_latest(repo_root, "incident-history.json")
+    evidence = collect_evidence(
+        repo_root, agentops_dir=agentops_dir, pr_history=pr, release_history=rel,
+        incident_history=inc)
+    _rollout_save(repo_root, "collected-evidence.json", evidence.to_dict())
+    console.print(f"Collected {len(evidence.rows)} evidence rows "
+                  f"(confidence {evidence.confidence}, missing "
+                  f"{', '.join(evidence.missing_sources) or 'none'}).")
+    _rollout_out(out, json.dumps(evidence.to_dict(), indent=2) + "\n", "collected evidence")
+
+
+def _rollout_collect_history(kind: str, from_fixture: Path, out: Path | None) -> None:
+    repo_root = _rollout_repo()
+    raw = _rollout_load_json(from_fixture)
+    _rollout_save(repo_root, f"{kind}.json", raw)
+    entries: object = (
+        cast("dict[str, object]", raw).get("entries") if isinstance(raw, dict) else None)
+    n = len(cast("list[object]", entries)) if isinstance(entries, list) else 0
+    console.print(f"Collected {n} {kind.replace('-', ' ')} entries.")
+    _rollout_out(out, json.dumps(raw, indent=2) + "\n", kind)
+
+
+@rollout_app.command("collect-pr-history")
+def rollout_collect_pr_history(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Collect a public-safe PR history fixture for org-level analysis."""
+    _rollout_collect_history("pr-history", from_fixture, out)
+
+
+@rollout_app.command("collect-release-history")
+def rollout_collect_release_history(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Collect a public-safe release history fixture for org-level analysis."""
+    _rollout_collect_history("release-history", from_fixture, out)
+
+
+@rollout_app.command("collect-incident-history")
+def rollout_collect_incident_history(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Collect a public-safe incident attribution fixture for org-level analysis."""
+    _rollout_collect_history("incident-history", from_fixture, out)
+
+
+@ro_evidence_app.command("list")
+def rollout_evidence_list() -> None:
+    """List collected evidence rows (buckets and categories only)."""
+    from codetrials.rollout.evidence import CollectedEvidence
+
+    _, evidence = _rollout_evidence()
+    ev = cast("CollectedEvidence", evidence)
+    table = Table(title="Collected evidence")
+    for column in ("Agent", "Task", "Team", "Runs", "Trust", "Sensitivity"):
+        table.add_column(column)
+    for row in ev.rows:
+        table.add_row(row.agent_category, row.task_category, row.team_bucket,
+                      str(row.run_count), row.trust_level,
+                      "sensitive" if row.sensitive else "standard")
+    console.print(table)
+
+
+@ro_evidence_app.command("show")
+def rollout_evidence_show(
+    evidence_id: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the collected evidence bundle summary."""
+    from codetrials.rollout.evidence import CollectedEvidence
+
+    _, evidence = _rollout_evidence()
+    ev = cast("CollectedEvidence", evidence)
+    console.print_json(json.dumps({
+        "evidence_id": ev.evidence_id, "confidence": ev.confidence,
+        "time_window": ev.time_window, "rows": len(ev.rows),
+        "missing_sources": list(ev.missing_sources), "sources": ev.sources,
+    }))
+
+
+@ro_scope_app.command("infer")
+def rollout_scope_infer(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Infer a privacy-safe org/team/repo scope from collected evidence."""
+    from codetrials.rollout.evidence import CollectedEvidence
+    from codetrials.rollout.scope import infer_scope, scope_ref_hash
+
+    repo_root, evidence = _rollout_evidence()
+    scope = infer_scope(cast("CollectedEvidence", evidence),
+                        org_ref_hash=scope_ref_hash(repo_root))
+    _rollout_save(repo_root, "scope.json", scope.to_dict())
+    console.print(f"Inferred scope {scope.scope_id}: teams {list(scope.team_buckets)}, "
+                  f"repos {list(scope.repo_buckets)}.")
+    _rollout_out(out, json.dumps(scope.to_dict(), indent=2) + "\n", "scope")
+
+
+@ro_scope_app.command("show")
+def rollout_scope_show() -> None:
+    """Show the current rollout scope."""
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "scope.json")
+    if raw is None:
+        console.print("No scope. Run `rollout scope infer`.")
+        return
+    console.print_json(json.dumps(raw))
+
+
+@ro_scope_app.command("validate")
+def rollout_scope_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a rollout scope file."""
+    from codetrials.rollout.scope import scope_from_dict, validate_scope
+
+    raw = _rollout_load_json(path)
+    errors = validate_scope(scope_from_dict(cast("dict[str, object]", raw)))
+    if errors:
+        error_console.print("[bold red]Invalid scope[/bold red]")
+        for err in errors:
+            error_console.print(f"- {err}")
+        raise typer.Exit(code=1)
+    console.print("Scope is valid.")
+
+
+def _rollout_analysis_command(
+    name: str, out: Path | None, build: "Any", save_name: str,
+) -> Any:
+    repo_root, evidence = _rollout_evidence()
+    result = build(evidence)
+    payload = cast("dict[str, object]", result.to_dict())
+    _rollout_save(repo_root, save_name, payload)
+    _rollout_out(out, json.dumps(payload, indent=2) + "\n", name)
+    return result
+
+
+@ro_census_app.command("build")
+def rollout_census_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the privacy-safe agent activity census."""
+    from codetrials.rollout.census import build_census, explain_census
+
+    result = _rollout_analysis_command("census", out, build_census, "agent-census.json")
+    console.print(explain_census(result))
+
+
+@ro_census_app.command("explain")
+def rollout_census_explain() -> None:
+    """Explain the latest agent census."""
+    from codetrials.rollout.census import census_from_dict, explain_census
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "agent-census.json")
+    if raw is None:
+        console.print("No census. Run `rollout census build`.")
+        return
+    console.print(explain_census(census_from_dict(cast("dict[str, object]", raw))))
+
+
+@ro_census_app.command("report")
+def rollout_census_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the agent census HTML report."""
+    from codetrials.rollout.census import census_from_dict, census_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "agent-census.json")
+    if raw is None:
+        console.print("No census. Run `rollout census build`.")
+        return
+    html = census_report_html(census_from_dict(cast("dict[str, object]", raw)))
+    _rollout_out(out, html, "census report")
+    if out is None:
+        console.print("[dim]Pass --out to write the HTML report.[/dim]")
+
+
+@rollout_app.command("adoption")
+def rollout_adoption(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze AI-agent adoption (aggregate buckets)."""
+    from codetrials.rollout.adoption import analyze_adoption, explain_adoption
+
+    result = _rollout_analysis_command("adoption", out, analyze_adoption, "adoption.json")
+    console.print(explain_adoption(result))
+
+
+@rollout_app.command("adoption-explain")
+def rollout_adoption_explain() -> None:
+    """Explain the latest adoption analysis."""
+    from codetrials.rollout.adoption import adoption_from_dict, explain_adoption
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "adoption.json")
+    if raw is None:
+        console.print("No adoption analysis. Run `rollout adoption`.")
+        return
+    console.print(explain_adoption(adoption_from_dict(cast("dict[str, object]", raw))))
+
+
+@rollout_app.command("adoption-report")
+def rollout_adoption_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the adoption HTML report."""
+    from codetrials.rollout.adoption import adoption_from_dict, adoption_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "adoption.json")
+    if raw is None:
+        console.print("No adoption analysis. Run `rollout adoption`.")
+        return
+    _rollout_out(out, adoption_report_html(adoption_from_dict(cast("dict[str, object]", raw))),
+                 "adoption report")
+
+
+@rollout_app.command("retention")
+def rollout_retention(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze AI-agent retention (aggregate cohorts)."""
+    from codetrials.rollout.retention import analyze_retention, explain_retention
+
+    result = _rollout_analysis_command("retention", out, analyze_retention, "retention.json")
+    console.print(explain_retention(result))
+
+
+@rollout_app.command("retention-report")
+def rollout_retention_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the retention HTML report."""
+    from codetrials.rollout.retention import retention_from_dict, retention_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "retention.json")
+    if raw is None:
+        console.print("No retention analysis. Run `rollout retention`.")
+        return
+    _rollout_out(out, retention_report_html(retention_from_dict(cast("dict[str, object]", raw))),
+                 "retention report")
+
+
+@rollout_app.command("cost")
+def rollout_cost(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze AI-agent cost (bucketed estimates)."""
+    from codetrials.rollout.cost import analyze_cost, explain_cost
+
+    result = _rollout_analysis_command("cost", out, analyze_cost, "cost-analysis.json")
+    console.print(explain_cost(result))
+
+
+@rollout_app.command("cost-report")
+def rollout_cost_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the cost HTML report."""
+    from codetrials.rollout.cost import cost_from_dict, cost_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "cost-analysis.json")
+    if raw is None:
+        console.print("No cost analysis. Run `rollout cost`.")
+        return
+    _rollout_out(out, cost_report_html(cost_from_dict(cast("dict[str, object]", raw))),
+                 "cost report")
+
+
+@ro_budget_app.command("set")
+def rollout_budget_set(
+    monthly_limit: Annotated[int, typer.Option("--monthly-limit")] = 1000,
+    currency: Annotated[str, typer.Option("--currency")] = "USD",
+) -> None:
+    """Set a monthly budget limit (stored as a bucket; the raw amount is not published)."""
+    from codetrials.rollout.store import save_record
+
+    repo_root = _rollout_repo()
+    bucket = "low" if monthly_limit < 500 else "medium" if monthly_limit < 2000 else "high"
+    save_record(repo_root, "recommendations", "budget-config",
+                {"monthly_limit_bucket": bucket, "currency": currency})
+    console.print(f"Budget limit set (bucket: {bucket}).")
+
+
+@ro_budget_app.command("check")
+def rollout_budget_check(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check observed cost against the configured budget limit bucket."""
+    from codetrials.rollout.cost import check_budget, cost_from_dict
+    from codetrials.rollout.store import load_latest, load_record
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "cost-analysis.json")
+    if raw is None:
+        console.print("No cost analysis. Run `rollout cost` first.")
+        raise typer.Exit(code=2)
+    config = load_record(repo_root, "recommendations", "budget-config")
+    limit = str(cast("dict[str, object]", config).get("monthly_limit_bucket", "medium")) \
+        if isinstance(config, dict) else "medium"
+    result = check_budget(cost_from_dict(cast("dict[str, object]", raw)),
+                          monthly_limit_bucket=limit)
+    console.print(f"Budget check: exceeded={result.exceeded}, decision={result.decision}, "
+                  f"reason_codes={list(result.reason_codes)}")
+    _rollout_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "budget check")
+
+
+@rollout_app.command("value")
+def rollout_value(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze value proxies (labeled proxies, never exact ROI)."""
+    from codetrials.rollout.value import analyze_value, explain_value
+
+    result = _rollout_analysis_command("value", out, analyze_value, "value-proxies.json")
+    console.print(explain_value(result))
+
+
+@rollout_app.command("value-report")
+def rollout_value_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the value proxies HTML report."""
+    from codetrials.rollout.store import load_latest
+    from codetrials.rollout.value import value_from_dict, value_report_html
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "value-proxies.json")
+    if raw is None:
+        console.print("No value analysis. Run `rollout value`.")
+        return
+    _rollout_out(out, value_report_html(value_from_dict(cast("dict[str, object]", raw))),
+                 "value report")
+
+
+@rollout_app.command("review-burden")
+def rollout_review_burden(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze downstream review burden caused by AI-agent work."""
+    from codetrials.rollout.review_burden import analyze_review_burden, explain_review_burden
+
+    result = _rollout_analysis_command(
+        "review burden", out, analyze_review_burden, "review-burden.json")
+    console.print(explain_review_burden(result))
+
+
+@rollout_app.command("review-burden-report")
+def rollout_review_burden_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the review burden HTML report."""
+    from codetrials.rollout.review_burden import (
+        review_burden_from_dict,
+        review_burden_report_html,
+    )
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "review-burden.json")
+    if raw is None:
+        console.print("No review burden analysis. Run `rollout review-burden`.")
+        return
+    _rollout_out(out, review_burden_report_html(
+        review_burden_from_dict(cast("dict[str, object]", raw))), "review burden report")
+
+
+@rollout_app.command("risk")
+def rollout_risk(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze rollout risk across agents, categories, and policies."""
+    from codetrials.rollout.risk import analyze_risk, explain_risk
+
+    result = _rollout_analysis_command("risk", out, analyze_risk, "risk-analysis.json")
+    console.print(explain_risk(result))
+
+
+@rollout_app.command("risk-report")
+def rollout_risk_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the rollout risk HTML report."""
+    from codetrials.rollout.risk import risk_from_dict, risk_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "risk-analysis.json")
+    if raw is None:
+        console.print("No risk analysis. Run `rollout risk`.")
+        return
+    _rollout_out(out, risk_report_html(risk_from_dict(cast("dict[str, object]", raw))),
+                 "risk report")
+
+
+@rollout_app.command("policy-compliance")
+def rollout_policy_compliance(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze whether AI-agent usage follows required governance policies."""
+    from codetrials.rollout.policy_compliance import (
+        analyze_policy_compliance,
+        explain_policy_compliance,
+    )
+
+    result = _rollout_analysis_command(
+        "policy compliance", out, analyze_policy_compliance, "policy-compliance.json")
+    console.print(explain_policy_compliance(result))
+
+
+@rollout_app.command("policy-compliance-report")
+def rollout_policy_compliance_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the policy compliance HTML report."""
+    from codetrials.rollout.policy_compliance import (
+        policy_compliance_from_dict,
+        policy_compliance_report_html,
+    )
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "policy-compliance.json")
+    if raw is None:
+        console.print("No policy compliance analysis. Run `rollout policy-compliance`.")
+        return
+    _rollout_out(out, policy_compliance_report_html(
+        policy_compliance_from_dict(cast("dict[str, object]", raw))), "policy compliance report")
+
+
+@rollout_app.command("governance-gaps")
+def rollout_governance_gaps(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Detect gaps in rollout controls."""
+    from codetrials.rollout.evidence import CollectedEvidence
+    from codetrials.rollout.governance import detect_governance_gaps, explain_governance_gaps
+
+    repo_root, evidence = _rollout_evidence()
+    gaps = detect_governance_gaps(cast("CollectedEvidence", evidence), repo_root)
+    _rollout_save(repo_root, "governance-gaps.json", gaps.to_dict())
+    console.print(explain_governance_gaps(gaps))
+    _rollout_out(out, json.dumps(gaps.to_dict(), indent=2) + "\n", "governance gaps")
+
+
+@rollout_app.command("governance-gaps-report")
+def rollout_governance_gaps_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the governance gaps HTML report."""
+    from codetrials.rollout.governance import (
+        governance_gaps_from_dict,
+        governance_gaps_report_html,
+    )
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "governance-gaps.json")
+    if raw is None:
+        console.print("No governance gaps. Run `rollout governance-gaps`.")
+        return
+    _rollout_out(out, governance_gaps_report_html(
+        governance_gaps_from_dict(cast("dict[str, object]", raw))), "governance gaps report")
+
+
+@ro_portfolio_app.command("recommend")
+def rollout_portfolio_recommend(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Recommend which agents to expand, restrict, keep limited, or pause."""
+    from codetrials.rollout.portfolio import explain_portfolio, recommend_portfolio
+
+    result = _rollout_analysis_command(
+        "portfolio", out, recommend_portfolio, "portfolio-recommendation.json")
+    console.print(explain_portfolio(result))
+
+
+@ro_portfolio_app.command("explain")
+def rollout_portfolio_explain() -> None:
+    """Explain the latest portfolio recommendation."""
+    from codetrials.rollout.portfolio import explain_portfolio, portfolio_from_dict
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "portfolio-recommendation.json")
+    if raw is None:
+        console.print("No portfolio. Run `rollout portfolio recommend`.")
+        return
+    console.print(explain_portfolio(portfolio_from_dict(cast("dict[str, object]", raw))))
+
+
+@ro_portfolio_app.command("report")
+def rollout_portfolio_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the portfolio HTML report."""
+    from codetrials.rollout.portfolio import portfolio_from_dict, portfolio_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "portfolio-recommendation.json")
+    if raw is None:
+        console.print("No portfolio. Run `rollout portfolio recommend`.")
+        return
+    _rollout_out(out, portfolio_report_html(portfolio_from_dict(cast("dict[str, object]", raw))),
+                 "portfolio report")
+
+
+@rollout_app.command("simulate")
+def rollout_simulate(
+    expand_agent: Annotated[str | None, typer.Option("--expand-agent")] = None,
+    restrict_agent: Annotated[str | None, typer.Option("--restrict-agent")] = None,
+    apply_policy: Annotated[Path | None, typer.Option("--apply-policy")] = None,
+    team: Annotated[str, typer.Option("--team")] = "",
+    task_category: Annotated[str, typer.Option("--task-category")] = "",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Simulate expanding, restricting, or re-policying agent usage."""
+    from codetrials.rollout.evidence import CollectedEvidence
+    from codetrials.rollout.simulator import explain_simulation, simulate_rollout
+
+    repo_root, evidence = _rollout_evidence()
+    if restrict_agent is not None:
+        action, agent = "restrict_agent", restrict_agent
+    elif apply_policy is not None:
+        action, agent = "apply_policy", ""
+    else:
+        action, agent = "expand_agent", expand_agent or ""
+    sim = simulate_rollout(cast("CollectedEvidence", evidence), action=action, agent=agent,
+                           team=team, task_category=task_category)
+    _rollout_save(repo_root, "rollout-simulation.json", sim.to_dict())
+    console.print(explain_simulation(sim))
+    _rollout_out(out, json.dumps(sim.to_dict(), indent=2) + "\n", "simulation")
+
+
+@rollout_app.command("simulate-report")
+def rollout_simulate_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the rollout simulation HTML report."""
+    from codetrials.rollout.simulator import simulation_from_dict, simulation_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "rollout-simulation.json")
+    if raw is None:
+        console.print("No simulation. Run `rollout simulate`.")
+        return
+    _rollout_out(out, simulation_report_html(simulation_from_dict(cast("dict[str, object]", raw))),
+                 "simulation report")
+
+
+@rollout_app.command("recommend")
+def rollout_recommend(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an actionable rollout recommendation plan."""
+    from codetrials.rollout.recommend import explain_recommendations, recommend_rollout
+
+    result = _rollout_analysis_command(
+        "recommendations", out, recommend_rollout, "rollout-recommendations.json")
+    console.print(explain_recommendations(result))
+
+
+@rollout_app.command("recommend-report")
+def rollout_recommend_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the rollout recommendations HTML report."""
+    from codetrials.rollout.recommend import (
+        recommendations_from_dict,
+        recommendations_report_html,
+    )
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "rollout-recommendations.json")
+    if raw is None:
+        console.print("No recommendations. Run `rollout recommend`.")
+        return
+    _rollout_out(out, recommendations_report_html(
+        recommendations_from_dict(cast("dict[str, object]", raw))), "recommendations report")
+
+
+@ro_finops_policy_app.command("init")
+def rollout_finops_policy_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Write a default Agent FinOps policy."""
+    from codetrials.rollout.finops import default_finops_policy, finops_policy_to_yaml
+
+    text = finops_policy_to_yaml(default_finops_policy())
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote FinOps policy to {out}.")
+    else:
+        console.print(text)
+
+
+@ro_finops_policy_app.command("validate")
+def rollout_finops_policy_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate an Agent FinOps policy file."""
+    from codetrials.rollout.finops import load_finops_policy, validate_finops_policy
+
+    errors = validate_finops_policy(load_finops_policy(path.read_text(encoding="utf-8")))
+    if errors:
+        error_console.print("[bold red]Invalid FinOps policy[/bold red]")
+        for err in errors:
+            error_console.print(f"- {err}")
+        raise typer.Exit(code=1)
+    console.print("FinOps policy is valid.")
+
+
+@ro_finops_app.command("evaluate")
+def rollout_finops_evaluate(
+    policy: Annotated[Path, typer.Option("--policy")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate observed cost against an Agent FinOps policy."""
+    from codetrials.rollout.cost import cost_from_dict
+    from codetrials.rollout.finops import evaluate_finops, load_finops_policy
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "cost-analysis.json")
+    if raw is None:
+        console.print("No cost analysis. Run `rollout cost` first.")
+        raise typer.Exit(code=2)
+    evaluation = evaluate_finops(
+        load_finops_policy(policy.read_text(encoding="utf-8")),
+        cost_from_dict(cast("dict[str, object]", raw)))
+    _rollout_save(repo_root, "finops-evaluation.json", evaluation)
+    console.print(f"FinOps evaluation: exceeded={evaluation.get('exceeded')}, "
+                  f"reason_codes={evaluation.get('reason_codes')}")
+    _rollout_out(out, json.dumps(evaluation, indent=2) + "\n", "finops evaluation")
+
+
+@ro_finops_app.command("report")
+def rollout_finops_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the Agent FinOps HTML report."""
+    from codetrials.rollout.finops import finops_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "finops-evaluation.json")
+    if raw is None:
+        console.print("No FinOps evaluation. Run `rollout finops evaluate`.")
+        return
+    _rollout_out(out, finops_report_html(cast("dict[str, object]", raw)), "finops report")
+
+
+@rollout_app.command("delegation-matrix")
+def rollout_delegation_matrix(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Produce the safe delegation matrix."""
+    from codetrials.rollout.delegation import build_delegation_matrix, explain_delegation
+
+    result = _rollout_analysis_command(
+        "delegation matrix", out, build_delegation_matrix, "delegation-matrix.json")
+    console.print(explain_delegation(result))
+
+
+@rollout_app.command("delegation-matrix-report")
+def rollout_delegation_matrix_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the delegation matrix HTML report."""
+    from codetrials.rollout.delegation import delegation_from_dict, delegation_report_html
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "delegation-matrix.json")
+    if raw is None:
+        console.print("No delegation matrix. Run `rollout delegation-matrix`.")
+        return
+    _rollout_out(out, delegation_report_html(delegation_from_dict(cast("dict[str, object]", raw))),
+                 "delegation matrix report")
+
+
+@rollout_app.command("policy-update")
+def rollout_policy_update(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a concrete rollout policy-update plan."""
+    from codetrials.rollout.evidence import CollectedEvidence
+    from codetrials.rollout.policy_update import build_policy_update_plan
+
+    repo_root, evidence = _rollout_evidence()
+    plan = build_policy_update_plan(cast("CollectedEvidence", evidence))
+    _rollout_save(repo_root, "policy-update-plan.json", plan.to_dict())
+    console.print(f"Policy update plan {plan.plan_id}: {len(plan.updates)} updates.")
+    _rollout_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "policy update plan")
+
+
+@rollout_app.command("policy-update-explain")
+def rollout_policy_update_explain() -> None:
+    """Show the latest policy-update plan as a dry-run patch."""
+    from codetrials.rollout.policy_update import policy_update_from_dict, render_dry_run
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "policy-update-plan.json")
+    if raw is None:
+        console.print("No policy-update plan. Run `rollout policy-update`.")
+        return
+    console.print(render_dry_run(policy_update_from_dict(cast("dict[str, object]", raw))))
+
+
+@rollout_app.command("policy-update-apply")
+def rollout_policy_update_apply(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Apply the latest policy-update plan (confirm-gated)."""
+    from codetrials.rollout.policy_update import apply_policy_update_plan, policy_update_from_dict
+    from codetrials.rollout.store import load_latest
+
+    repo_root = _rollout_repo()
+    raw = load_latest(repo_root, "policy-update-plan.json")
+    if raw is None:
+        console.print("No policy-update plan. Run `rollout policy-update`.")
+        raise typer.Exit(code=2)
+    plan = policy_update_from_dict(cast("dict[str, object]", raw))
+    result = apply_policy_update_plan(repo_root, plan, confirm=not dry_run)
+    if result.get("errors"):
+        error_console.print(f"[bold red]Rejected[/bold red]: {result.get('errors')}")
+        raise typer.Exit(code=1)
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would apply {result.get('updates')} updates. "
+                      "Re-run with --confirm.")
+    else:
+        console.print(f"Applied {result.get('updates')} policy updates ({result.get('plan_id')}).")
+
+
+def _rollout_pipeline_artifacts() -> "tuple[Path, Any, Any]":
+    from codetrials.rollout.evidence import CollectedEvidence
+    from codetrials.rollout.pipeline import build_proof, run_pipeline
+
+    repo_root, evidence = _rollout_evidence()
+    artifacts = run_pipeline(cast("CollectedEvidence", evidence), repo_root=repo_root)
+    proof = build_proof(artifacts)
+    return repo_root, artifacts, proof
+
+
+@ro_proof_app.command("latest")
+def rollout_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build and store the rollout proof from the latest artifacts."""
+    from codetrials.rollout.proof import explain_rollout_proof
+
+    repo_root, _, proof = _rollout_pipeline_artifacts()
+    _rollout_save(repo_root, "rollout-proof.json", proof.to_dict())
+    console.print(explain_rollout_proof(proof))
+    _rollout_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "rollout proof")
+
+
+@ro_proof_app.command("verify")
+def rollout_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a rollout proof file."""
+    from codetrials.rollout.proof import rollout_proof_from_dict, verify_rollout_proof
+
+    raw = _rollout_load_json(path)
+    verified = verify_rollout_proof(rollout_proof_from_dict(cast("dict[str, object]", raw)))
+    if verified:
+        console.print("[green]Rollout proof verified.[/green]")
+    else:
+        error_console.print("[bold red]Rollout proof INVALID.[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@ro_proof_app.command("explain")
+def rollout_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a rollout proof file."""
+    from codetrials.rollout.proof import explain_rollout_proof, rollout_proof_from_dict
+
+    raw = _rollout_load_json(path)
+    console.print(explain_rollout_proof(rollout_proof_from_dict(cast("dict[str, object]", raw))))
+
+
+@ro_proof_app.command("bundle")
+def rollout_proof_bundle(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Bundle the rollout proof and a public-safe manifest into a zip."""
+    from codetrials.rollout.proof import bundle_rollout_proof
+
+    repo_root, artifacts, proof = _rollout_pipeline_artifacts()
+    out_path = out or (repo_root / "rollout-proof-bundle.zip")
+    bundle_rollout_proof(proof, artifacts.as_map(), out_path)
+    console.print(f"Wrote rollout proof bundle to {out_path}.")
+
+
+@rollout_app.command("report")
+def rollout_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    report_format: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate the executive rollout report (HTML or Markdown)."""
+    from codetrials.rollout.report import build_report_html, build_report_markdown
+
+    _, artifacts, proof = _rollout_pipeline_artifacts()
+    if report_format == "markdown":
+        text = build_report_markdown(artifacts, proof)
+    else:
+        text = build_report_html(artifacts, proof)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote rollout report to {out}.")
+    else:
+        console.print("[dim]Pass --out to write the report.[/dim]")
+
+
+@rollout_app.command("executive-summary")
+def rollout_executive_summary(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the executive rollout summary (Markdown)."""
+    from codetrials.rollout.report import build_executive_summary_markdown
+
+    _, artifacts, proof = _rollout_pipeline_artifacts()
+    text = build_executive_summary_markdown(artifacts, proof)
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote executive summary to {out}.")
+    else:
+        console.print(text)
+
+
+@rollout_app.command("pr-comment")
+def rollout_pr_comment(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe GitHub PR comment."""
+    from codetrials.rollout.github_artifacts import render_comment
+
+    _, artifacts, proof = _rollout_pipeline_artifacts()
+    text = render_comment(artifacts, proof)
+    _rollout_out(out, text, "PR comment")
+    if out is None:
+        console.print(text)
+
+
+@rollout_app.command("issue-comment")
+def rollout_issue_comment(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe GitHub issue comment."""
+    from codetrials.rollout.github_artifacts import render_issue_comment
+
+    _, artifacts, proof = _rollout_pipeline_artifacts()
+    text = render_issue_comment(artifacts, proof)
+    _rollout_out(out, text, "issue comment")
+    if out is None:
+        console.print(text)
+
+
+@rollout_app.command("check")
+def rollout_check(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe GitHub check payload."""
+    from codetrials.rollout.github_artifacts import render_check
+
+    _, artifacts, proof = _rollout_pipeline_artifacts()
+    payload = render_check(artifacts, proof)
+    console.print_json(json.dumps(payload))
+    _rollout_out(out, json.dumps(payload, indent=2) + "\n", "check")
+
+
+@ro_demo_fixture_app.command("create")
+def rollout_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "healthy-agent-rollout",
+) -> None:
+    """Create a deterministic rollout demo fixture."""
+    from codetrials.rollout.demo_fixture import create_demo_fixture
+
+    repo_root = _rollout_repo()
+    fixture = create_demo_fixture(repo_root, scenario)
+    _rollout_save(repo_root, "collected-evidence.json", fixture.evidence.to_dict())
+    console.print(f"Created demo fixture '{scenario}' ({len(fixture.evidence.rows)} rows).")
+
+
+@ro_demo_fixture_app.command("list")
+def rollout_demo_fixture_list() -> None:
+    """List available rollout demo fixture scenarios."""
+    from codetrials.rollout.demo_fixture import list_demo_fixtures
+
+    for scenario in list_demo_fixtures():
+        console.print(f"- {scenario}")
+
+
+@rollout_app.command("demo-pack")
+def rollout_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "org-agent-rollout",
+    out: Annotated[Path, typer.Option("--out")] = Path("rollout-demo"),
+) -> None:
+    """Generate a polished rollout demo pack from real local output."""
+    from codetrials.rollout.demo_pack import DemoPackError, generate_demo_pack
+
+    repo_root = _rollout_repo()
+    try:
+        out_dir = generate_demo_pack(scenario, out, repo_root=repo_root)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]Cannot generate demo pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote rollout demo pack to {out_dir}.")
+
+
+@rollout_app.command("pilot-package")
+def rollout_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("rollout-pilot-package"),
+) -> None:
+    """Generate a design-partner-ready rollout pilot package."""
+    from codetrials.rollout.pilot import build_pilot_package
+
+    out_dir = build_pilot_package(out)
+    console.print(f"Wrote rollout pilot package to {out_dir}.")
+
+
+@rollout_app.command("pilot-report")
+def rollout_pilot_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the rollout pilot package report."""
+    from codetrials.rollout.pilot import pilot_report_html
+
+    repo_root = _rollout_repo()
+    _rollout_out(out, pilot_report_html(repo_root / "rollout-pilot-package"), "pilot report")
+    if out is None:
+        console.print("[dim]Pass --out to write the pilot report HTML.[/dim]")
+
+
+@rollout_benchmark_app.command("list")
+def rollout_benchmark_list() -> None:
+    """List rollout benchmark scenarios."""
+    from codetrials.rollout.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@rollout_benchmark_app.command("run")
+def rollout_benchmark_run(
+    scenario: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run rollout benchmark scenarios."""
+    from codetrials.rollout.benchmark_suite import run_rollout_benchmark
+
+    cases = run_rollout_benchmark(scenario)
+    table = Table(title="Rollout benchmark")
+    for column in ("Scenario", "Result", "Detail"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(case.scenario, "match" if case.matched else "MISS", case.detail)
+    console.print(table)
+    passed = sum(1 for c in cases if c.matched)
+    console.print(f"[bold]{passed}/{len(cases)} scenarios matched[/bold]")
+    if out is not None:
+        out.write_text(json.dumps([c.to_dict() for c in cases], indent=2) + "\n",
+                       encoding="utf-8")
+    if passed != len(cases):
+        raise typer.Exit(code=1)
+
+
+@rollout_benchmark_app.command("report")
+def rollout_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the rollout benchmark HTML report."""
+    from codetrials.rollout.benchmark_suite import benchmark_report_html, run_rollout_benchmark
+
+    cases = run_rollout_benchmark("all")
+    _rollout_out(out, benchmark_report_html(cases), "rollout benchmark report")
+    if out is None:
+        console.print("[dim]Pass --out to write the HTML report.[/dim]")
+
+
+@v1_9_app.command("readiness")
+def v1_9_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.9 readiness checklist (AgentOps Rollout Intelligence + FinOps)."""
+    from codetrials.release.v1_9 import (
+        v1_9_readiness,
+        v1_9_readiness_markdown,
+        v1_9_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _rollout_repo()
+    checks = v1_9_readiness(repo_root)
+    summary = v1_9_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v1_9_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.9 readiness to {out}.")
+    table = Table(title="CodeTrials v1.9 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

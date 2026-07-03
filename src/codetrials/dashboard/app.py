@@ -483,6 +483,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_agentops_api(app, root)
     _register_agentops_routes(app, root)
+    from codetrials.rollout.api import register_rollout_api
+
+    register_rollout_api(app, root)
+    _register_rollout_routes(app, root)
     return app
 
 
@@ -1655,3 +1659,184 @@ def _register_agentops_routes(app: FastAPI, root: Path) -> None:
     def agentops_readiness() -> HTMLResponse:
         return _page("AgentOps readiness",
                      "<p>Run <code>codetrials v1.8 readiness</code> for the full checklist.</p>")
+
+
+def _register_rollout_routes(app: FastAPI, root: Path) -> None:
+    """AgentOps Rollout Intelligence dashboard routes (public-safe inline HTML)."""
+
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.rollout.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _page(title: str, body: str) -> HTMLResponse:
+        return HTMLResponse(
+            f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+            f"<body><h1>{title}</h1>{body}"
+            "<p><a href='/app/rollout'>&larr; Rollout Intelligence</a></p></body></html>"
+        )
+
+    def _latest(name: str) -> dict[str, object]:
+        raw = load_latest(root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    def _items(name: str, key: str) -> list[dict[str, object]]:
+        value = _latest(name).get(key, [])
+        if not isinstance(value, list):
+            return []
+        return [cast("dict[str, object]", item) for item in cast("list[object]", value)]
+
+    @_both("/rollout")
+    def rollout_index() -> HTMLResponse:
+        links = "".join(
+            f"<li><a href='/app/rollout/{slug}'>{label}</a></li>"
+            for slug, label in (
+                ("census", "Agent census"), ("adoption", "Adoption"), ("retention", "Retention"),
+                ("cost", "Cost"), ("value", "Value proxies"), ("review-burden", "Review burden"),
+                ("risk", "Risk"), ("policy-compliance", "Policy compliance"),
+                ("governance-gaps", "Governance gaps"), ("portfolio", "Portfolio"),
+                ("simulations", "Simulations"), ("recommendations", "Recommendations"),
+                ("delegation-matrix", "Delegation matrix"), ("proofs", "Proofs"),
+                ("readiness", "Readiness"),
+            )
+        )
+        return _page("AgentOps Rollout Intelligence",
+                     "<p>Org-level rollout intelligence for AI coding agents. Aggregate buckets "
+                     f"only; no individual is ranked.</p><ul>{links}</ul>")
+
+    @_both("/rollout/census")
+    def rollout_census() -> HTMLResponse:
+        c = _latest("agent-census.json")
+        return _page("Agent census", "<ul>"
+                     f"<li>Agents active: {html_escape(c.get('agents_active_count_bucket'))}</li>"
+                     f"<li>Repos: {html_escape(c.get('repos_with_agent_activity_bucket'))}</li>"
+                     f"<li>Unknown activity: {html_escape(c.get('unknown_activity_bucket'))}</li>"
+                     f"<li>Confidence: {html_escape(c.get('confidence'))}</li></ul>")
+
+    @_both("/rollout/adoption")
+    def rollout_adoption() -> HTMLResponse:
+        a = _latest("adoption.json")
+        return _page("Adoption", "<ul>"
+                     f"<li>Stage: {html_escape(a.get('adoption_stage'))}</li>"
+                     f"<li>First use: {html_escape(a.get('first_use_bucket'))}</li>"
+                     f"<li>Active use: {html_escape(a.get('active_use_bucket'))}</li></ul>")
+
+    @_both("/rollout/retention")
+    def rollout_retention() -> HTMLResponse:
+        r = _latest("retention.json")
+        return _page("Retention", "<ul>"
+                     f"<li>Overall cohort: {html_escape(r.get('overall_cohort'))}</li>"
+                     f"<li>Repeat cohort: {html_escape(r.get('repeat_user_cohort_bucket'))}</li>"
+                     "</ul>")
+
+    @_both("/rollout/cost")
+    def rollout_cost() -> HTMLResponse:
+        c = _latest("cost-analysis.json")
+        return _page("Cost", "<ul>"
+                     f"<li>Overall (estimate): {html_escape(c.get('overall_cost_bucket'))}</li>"
+                     f"<li>Unknown: {html_escape(c.get('unknown_cost_bucket'))}</li></ul>")
+
+    @_both("/rollout/value")
+    def rollout_value() -> HTMLResponse:
+        v = _latest("value-proxies.json")
+        return _page("Value proxies", "<ul>"
+                     f"<li>Overall: {html_escape(v.get('overall_value_bucket'))}</li>"
+                     f"<li>Safe delegation: {html_escape(v.get('safe_delegation_rate'))}</li></ul>")
+
+    @_both("/rollout/review-burden")
+    def rollout_review_burden() -> HTMLResponse:
+        r = _latest("review-burden.json")
+        return _page("Review burden", "<ul>"
+                     f"<li>Overall: {html_escape(r.get('overall_burden_bucket'))}</li></ul>")
+
+    @_both("/rollout/risk")
+    def rollout_risk() -> HTMLResponse:
+        r = _latest("risk-analysis.json")
+        incident = html_escape(r.get("incident_linked_risk_bucket"))
+        return _page("Rollout risk", "<ul>"
+                     f"<li>Overall: {html_escape(r.get('overall_risk_bucket'))}</li>"
+                     f"<li>Sensitive: {html_escape(r.get('sensitive_task_risk_bucket'))}</li>"
+                     f"<li>Incident-linked: {incident}</li>"
+                     "</ul>")
+
+    @_both("/rollout/policy-compliance")
+    def rollout_policy_compliance() -> HTMLResponse:
+        c = _latest("policy-compliance.json")
+        return _page("Policy compliance", "<ul>"
+                     f"<li>Status: {html_escape(c.get('status'))}</li>"
+                     f"<li>Rate: {html_escape(c.get('compliance_rate_bucket'))}</li></ul>")
+
+    @_both("/rollout/governance-gaps")
+    def rollout_governance_gaps() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(g.get('category'))}</td>"
+            f"<td>{html_escape(g.get('severity'))}</td>"
+            f"<td>{html_escape(g.get('recommended_action'))}</td></tr>"
+            for g in _items("governance-gaps.json", "gaps")
+        ) or "<tr><td colspan='3'>No gaps</td></tr>"
+        return _page("Governance gaps", "<table border='1' cellpadding='6'><tr><th>Category</th>"
+                     f"<th>Severity</th><th>Action</th></tr>{rows}</table>")
+
+    @_both("/rollout/portfolio")
+    def rollout_portfolio() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(r.get('agent_category'))}</td>"
+            f"<td>{html_escape(r.get('task_category'))}</td>"
+            f"<td>{html_escape(r.get('decision'))}</td>"
+            f"<td>{html_escape(r.get('confidence'))}</td></tr>"
+            for r in _items("portfolio-recommendation.json", "recommendations")
+        ) or "<tr><td colspan='4'>No recommendations</td></tr>"
+        return _page("Portfolio", "<table border='1' cellpadding='6'><tr><th>Agent</th>"
+                     f"<th>Category</th><th>Decision</th><th>Confidence</th></tr>{rows}</table>")
+
+    @_both("/rollout/simulations")
+    def rollout_simulations() -> HTMLResponse:
+        s = _latest("rollout-simulation.json")
+        return _page("Rollout simulation", "<ul>"
+                     f"<li>Action: {html_escape(s.get('action'))}</li>"
+                     f"<li>Expected risk: {html_escape(s.get('expected_risk_bucket'))}</li>"
+                     f"<li>Expected cost: {html_escape(s.get('expected_cost_bucket'))}</li></ul>")
+
+    @_both("/rollout/recommendations")
+    def rollout_recommendations() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(r.get('category'))}</td>"
+            f"<td>{html_escape(r.get('agent_category'))}</td>"
+            f"<td>{html_escape(r.get('task_category'))}</td></tr>"
+            for r in _items("rollout-recommendations.json", "recommendations")
+        ) or "<tr><td colspan='3'>No recommendations</td></tr>"
+        return _page("Recommendations", "<table border='1' cellpadding='6'><tr><th>Category</th>"
+                     f"<th>Agent</th><th>Task</th></tr>{rows}</table>")
+
+    @_both("/rollout/delegation-matrix")
+    def rollout_delegation_matrix() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(r.get('task_category'))}</td>"
+            f"<td>{html_escape(r.get('recommended_agent'))}</td>"
+            f"<td>{html_escape(r.get('allowed_autonomy_level'))}</td></tr>"
+            for r in _items("delegation-matrix.json", "rows")
+        ) or "<tr><td colspan='3'>No matrix</td></tr>"
+        return _page("Delegation matrix", "<table border='1' cellpadding='6'><tr><th>Task</th>"
+                     f"<th>Recommended</th><th>Autonomy</th></tr>{rows}</table>")
+
+    @_both("/rollout/proofs")
+    def rollout_proofs() -> HTMLResponse:
+        p = _latest("rollout-proof.json")
+        return _page("Rollout proofs", "<ul>"
+                     f"<li>Proof id: {html_escape(p.get('proof_id'))}</li>"
+                     f"<li>Decision: {html_escape(p.get('decision'))}</li></ul>")
+
+    @_both("/rollout/readiness")
+    def rollout_readiness() -> HTMLResponse:
+        return _page("Rollout readiness",
+                     "<p>Run <code>codetrials v1.9 readiness</code> for the full checklist.</p>")

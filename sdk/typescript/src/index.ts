@@ -103,3 +103,6 @@ export * from "./incident.js";
 
 // CodeTrials AgentOps Control Plane SDK exports.
 export * from "./agentops.js";
+
+// CodeTrials AgentOps Rollout Intelligence SDK exports.
+export * from "./rollout.js";

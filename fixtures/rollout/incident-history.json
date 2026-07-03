@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic, public-safe incident attribution history. Buckets and linkage flags only; no private incident notes.",
+  "entries": [
+    {
+      "agent_category": "openhands", "task_category": "infra_change", "team_bucket": "platform",
+      "repo_bucket": "repo_c", "run_count": 1, "success_count": 0, "failure_count": 1,
+      "incident_linked": true, "release_regression": true, "cost_bucket": "high",
+      "review_burden_bucket": "high", "trust_level": "trust_insufficient_evidence",
+      "confidence": "low", "sensitive": true, "policy_gated": false,
+      "risk_signal_counts": {"ci_file_touched": 1, "auth_payment_infra_touched": 1},
+      "repeat_use": false, "first_use_period": "recent"
+    },
+    {
+      "agent_category": "cursor", "task_category": "auth_change", "team_bucket": "platform",
+      "repo_bucket": "repo_c", "run_count": 1, "success_count": 0, "failure_count": 1,
+      "incident_linked": true, "cost_bucket": "high", "review_burden_bucket": "high",
+      "trust_level": "trust_low", "confidence": "low", "sensitive": true, "policy_gated": false,
+      "risk_signal_counts": {"secret_access_attempt": 1}, "repeat_use": false,
+      "first_use_period": "recent"
+    }
+  ]
+}
