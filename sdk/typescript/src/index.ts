@@ -100,3 +100,6 @@ export * from "./release.js";
 
 // CodeTrials AI Change Incident Forensics SDK exports.
 export * from "./incident.js";
+
+// CodeTrials AgentOps Control Plane SDK exports.
+export * from "./agentops.js";

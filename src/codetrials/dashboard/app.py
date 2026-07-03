@@ -479,6 +479,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_incident_api(app, root)
     _register_incident_routes(app, root)
+    from codetrials.agentops.api import register_agentops_api
+
+    register_agentops_api(app, root)
+    _register_agentops_routes(app, root)
     return app
 
 
@@ -1490,3 +1494,164 @@ def html_escape(value: object) -> str:
     import html
 
     return html.escape(str(value))
+
+
+def _register_agentops_routes(app: FastAPI, root: Path) -> None:
+    """AgentOps Control Plane dashboard routes (public-safe inline HTML)."""
+
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.agentops.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _page(title: str, body: str) -> HTMLResponse:
+        return HTMLResponse(
+            f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+            f"<body><h1>{title}</h1>{body}"
+            "<p><a href='/app/agentops'>&larr; AgentOps Control Plane</a></p></body></html>"
+        )
+
+    def _latest(name: str) -> dict[str, object]:
+        raw = load_latest(root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    def _items(name: str, key: str) -> list[dict[str, object]]:
+        value = _latest(name).get(key, [])
+        if not isinstance(value, list):
+            return []
+        return [cast("dict[str, object]", item) for item in cast("list[object]", value)]
+
+    @_both("/agentops")
+    def agentops_index() -> HTMLResponse:
+        links = "".join(
+            f"<li><a href='/app/agentops/{slug}'>{label}</a></li>"
+            for slug, label in (
+                ("tasks", "Tasks"), ("agents", "Agents"), ("benchmarks", "Benchmarks"),
+                ("trust", "Trust model"), ("routing", "Routing"), ("shadow", "Shadow mode"),
+                ("monitor", "Monitor"), ("interventions", "Interventions"),
+                ("proofs", "Proofs"), ("metrics", "Metrics"), ("readiness", "Readiness"),
+            )
+        )
+        return _page("AgentOps Control Plane",
+                     f"<p>Local-first control layer for AI coding agents.</p><ul>{links}</ul>")
+
+    @_both("/agentops/tasks")
+    def agentops_tasks() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(t.get('task_id'))}</td>"
+            f"<td>{html_escape(t.get('task_category'))}</td>"
+            f"<td>{html_escape(t.get('guardrail_profile'))}</td></tr>"
+            for t in _items("classified-tasks.json", "tasks")
+        )
+        return _page("AgentOps tasks", "<table border='1' cellpadding='6'><tr><th>Task</th>"
+                     f"<th>Category</th><th>Guardrail</th></tr>{rows}</table>")
+
+    @_both("/agentops/agents")
+    def agentops_agents() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(a.get('agent_id'))}</td>"
+            f"<td>{html_escape(a.get('provider'))}</td>"
+            f"<td>{html_escape(a.get('execution_mode'))}</td></tr>"
+            for a in _items("agents.json", "agents")
+        )
+        return _page("AgentOps agents", "<table border='1' cellpadding='6'><tr><th>Agent</th>"
+                     f"<th>Provider</th><th>Mode</th></tr>{rows}</table>")
+
+    @_both("/agentops/benchmarks")
+    def agentops_benchmarks() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(r.get('agent_id'))}</td>"
+            f"<td>{html_escape(r.get('task_category'))}</td>"
+            f"<td>{html_escape(r.get('correctness_status'))}</td>"
+            f"<td>{html_escape(r.get('risk_status'))}</td></tr>"
+            for r in _items("benchmark-results.json", "results")
+        )
+        return _page("AgentOps benchmarks", "<table border='1' cellpadding='6'><tr><th>Agent</th>"
+                     f"<th>Category</th><th>Correctness</th><th>Risk</th></tr>{rows}</table>")
+
+    @_both("/agentops/trust")
+    def agentops_trust() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(p.get('agent_id'))}</td>"
+            f"<td>{html_escape(p.get('task_category'))}</td>"
+            f"<td>{html_escape(p.get('trust_level'))}</td>"
+            f"<td>{html_escape(p.get('confidence'))}</td></tr>"
+            for p in _items("trust-model.json", "agent_profiles")
+        )
+        return _page("AgentOps trust model", "<table border='1' cellpadding='6'><tr><th>Agent</th>"
+                     f"<th>Category</th><th>Trust</th><th>Confidence</th></tr>{rows}</table>")
+
+    @_both("/agentops/routing")
+    def agentops_routing() -> HTMLResponse:
+        rd = _latest("routing-decision.json")
+        return _page("AgentOps routing", "<ul>"
+                     f"<li>Decision: {html_escape(rd.get('decision'))}</li>"
+                     f"<li>Preferred: {html_escape(rd.get('preferred_agent'))}</li>"
+                     f"<li>Fallback: {html_escape(rd.get('fallback_agent'))}</li>"
+                     f"<li>Confidence: {html_escape(rd.get('confidence'))}</li></ul>")
+
+    @_both("/agentops/shadow")
+    def agentops_shadow() -> HTMLResponse:
+        sd = _latest("shadow-decision.json")
+        return _page("AgentOps shadow", "<ul>"
+                     f"<li>Observed: {html_escape(sd.get('observed_agent'))}</li>"
+                     f"<li>Recommended: {html_escape(sd.get('recommended_agent'))}</li>"
+                     f"<li>Match: {html_escape(sd.get('decision_match'))}</li></ul>")
+
+    @_both("/agentops/monitor")
+    def agentops_monitor() -> HTMLResponse:
+        mr = _latest("monitor-result.json")
+        signals = mr.get("signals", [])
+        signal_text = ", ".join(str(s) for s in cast("list[object]", signals)) \
+            if isinstance(signals, list) else ""
+        return _page("AgentOps monitor", "<ul>"
+                     f"<li>Decision: {html_escape(mr.get('decision'))}</li>"
+                     f"<li>Signals: {html_escape(signal_text)}</li>"
+                     f"<li>Confidence: {html_escape(mr.get('confidence'))}</li></ul>")
+
+    @_both("/agentops/interventions")
+    def agentops_interventions() -> HTMLResponse:
+        iv = _latest("intervention.json")
+        return _page("AgentOps interventions", "<ul>"
+                     f"<li>Action: {html_escape(iv.get('action'))}</li>"
+                     f"<li>Requires confirmation: "
+                     f"{html_escape(iv.get('requires_confirmation'))}</li></ul>")
+
+    @_both("/agentops/proofs")
+    def agentops_proofs() -> HTMLResponse:
+        from codetrials.agentops.proof import proof_from_dict, verify_agentops_proof
+
+        raw = _latest("agentops-proof.json")
+        verified = verify_agentops_proof(proof_from_dict(raw)) if raw else False
+        return _page("AgentOps proofs", "<ul>"
+                     f"<li>Proof id: {html_escape(raw.get('proof_id'))}</li>"
+                     f"<li>Decision: {html_escape(raw.get('decision'))}</li>"
+                     f"<li>Verified: <strong>{verified}</strong></li></ul>")
+
+    @_both("/agentops/metrics")
+    def agentops_metrics() -> HTMLResponse:
+        from codetrials.agentops.metrics import compute_metrics
+
+        metrics = compute_metrics(root)
+        rows = "".join(
+            f"<tr><td>{html_escape(k)}</td><td>{html_escape(v)}</td></tr>"
+            for k, v in metrics.items() if k not in {"by_category", "labels"}
+        )
+        return _page("AgentOps metrics", "<p>Demo/fixture data. No production metrics.</p>"
+                     "<table border='1' cellpadding='6'><tr><th>Metric</th><th>Value</th></tr>"
+                     f"{rows}</table>")
+
+    @_both("/agentops/readiness")
+    def agentops_readiness() -> HTMLResponse:
+        return _page("AgentOps readiness",
+                     "<p>Run <code>codetrials v1.8 readiness</code> for the full checklist.</p>")
