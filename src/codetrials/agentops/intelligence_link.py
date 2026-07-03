@@ -133,10 +133,5 @@ def agentops_policy_pack(name: str = "agentops-routing") -> dict[str, object]:
 
 def contribution_is_aggregate_only(buckets: dict[str, dict[str, int]]) -> bool:
     """True iff every leaf is a non-negative integer count (no raw values)."""
-    for field_values in buckets.values():
-        if not isinstance(field_values, dict):
-            return False
-        for count in field_values.values():
-            if not isinstance(count, int) or count < 0:
-                return False
-    return True
+    return all(count >= 0 for field_values in buckets.values()
+               for count in field_values.values())

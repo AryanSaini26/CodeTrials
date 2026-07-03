@@ -23690,3 +23690,41 @@ def agentops_demo_pack(
     console.print(f"Generated AgentOps demo pack at {directory}.")
     console.print("[dim]Verify with: codetrials agentops proof verify "
                   f"{directory}/14-agentops-proof.json[/dim]")
+
+
+@v1_8_app.command("readiness")
+def v1_8_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v1.8 readiness checklist (AgentOps Control Plane)."""
+    from codetrials.release.v1_8 import (
+        v1_8_readiness,
+        v1_8_readiness_markdown,
+        v1_8_readiness_summary,
+        write_readiness_reports,
+    )
+
+    try:
+        repo_root = _repo_root()
+        checks = v1_8_readiness(repo_root)
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run readiness[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    summary = v1_8_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v1_8_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v1.8 readiness to {out}.")
+    table = Table(title="CodeTrials v1.8 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)

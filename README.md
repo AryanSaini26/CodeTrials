@@ -224,6 +224,54 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## AgentOps Control Plane
+
+CodeTrials v1.8 adds the AgentOps Control Plane — a local-first, vendor-neutral control layer for
+AI coding agents. It decides which agent should run each task, applies the right guardrails,
+monitors the run for early-warning signals, and intervenes before risky work becomes a bad PR,
+release risk, or incident. AgentOps sits above the existing trust/routing/runtime/trace/policy/
+release/incident systems and reuses them; it does not reimplement them. Every public artifact
+carries only categories, buckets, decisions, reason codes, hashes, and signatures.
+
+The north-star demo is fully local and fixture-driven:
+
+```console
+uv run codetrials agentops init
+uv run codetrials agentops tasks mine --from-github-fixture fixtures/agentops/github-history.json
+uv run codetrials agentops tasks classify
+uv run codetrials agentops agents register fixture-good
+uv run codetrials agentops agents register fixture-risky
+uv run codetrials agentops benchmark create --agents fixture-good,fixture-risky --attempts 3
+uv run codetrials agentops benchmark run
+uv run codetrials agentops benchmark normalize
+uv run codetrials agentops trust build
+uv run codetrials agentops routing-policy compile
+uv run codetrials agentops route --issue fixtures/agentops/issues/backend-validation-bug.json
+uv run codetrials agentops shadow --from-pr-fixture fixtures/agentops/prs/claude-backend-bugfix.json
+uv run codetrials agentops traces ingest --from-fixture fixtures/agentops/sessions/risky-ci-touch-session.json
+uv run codetrials agentops monitor features latest
+uv run codetrials agentops monitor evaluate latest --mode enforce
+uv run codetrials agentops intervention latest
+uv run codetrials agentops proof latest --out agentops-proof.json
+uv run codetrials agentops proof verify agentops-proof.json
+uv run codetrials agentops report latest --out agentops-report.html
+uv run codetrials agentops demo-pack --scenario trust-router-early-warning --out agentops-demo/
+uv run codetrials v1.8 readiness
+```
+
+See the v1.8 docs for the architecture, trust router, early-warning monitor, evidence flow, threat
+model, proof format, redaction boundaries, demo script, and readiness checklist:
+
+- [AgentOps Control Plane](docs/architecture/agentops-control-plane.md)
+- [Agent Trust Router](docs/architecture/agent-trust-router.md)
+- [Early-Warning Monitor](docs/architecture/early-warning-monitor.md)
+- [Evidence flow](docs/architecture/agentops-evidence-flow.md)
+- [Proof format](docs/security/agentops-proof-format.md)
+- [Redaction boundaries](docs/security/agentops-redaction-boundaries.md)
+- [Threat model](docs/security/agentops-threat-model.md)
+- [Demo script](docs/demo/agentops-demo-script.md)
+- [Readiness](docs/engineering/v1.8-agentops-control-plane-readiness.md)
+
 ## Scoring, ranking, and trust
 
 The documented score is:

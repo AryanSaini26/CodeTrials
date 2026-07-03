@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### AgentOps Control Plane (v1.8)
+
+CodeTrials adds the AgentOps Control Plane — a local-first, vendor-neutral control layer for AI
+coding agents that decides which agent should run each task, applies the right guardrails, monitors
+the run for early-warning signals, and intervenes before risky work becomes a bad PR, release risk,
+or incident. It sits above the existing systems and reuses them; it does not reimplement them.
+
+- Added the `agentops` command group and `.codetrials/agentops/` storage, the AgentOps decision
+  states, task categories, guardrail profiles, early-warning signals, and reason-code registry.
+- Added the task model + deterministic classifier and thin mining wrappers over the existing Git
+  and GitHub-history miners; the agent registry over existing presets; and a fixture-based
+  benchmark manifest + offline runner with an outcome normalizer.
+- Added the repo-specific trust model with confidence calibration, the routing policy compiler,
+  the task router + guardrail planner, and shadow mode.
+- Added trace ingestion + public-safe prefix features, the deterministic early-warning monitor,
+  an experimental learned risk-scorer scaffold, the intervention engine, and confirm-gated
+  fallback/agent-switching plus a human-handoff packager.
+- Added the HMAC-signed AgentOps proof, the report, GitHub PR/issue artifacts, aggregate-only
+  Intelligence contribution, metrics, the dashboard routes, the API, and Python/TypeScript SDKs.
+- Added the public benchmark scaffold, the design-partner pilot package, the deterministic
+  benchmark suite, demo fixtures, and the demo-pack generator.
+- Added the v1.8 architecture, trust-router, early-warning, evidence-flow, reliability, threat
+  model, redaction, proof-format, GitHub-integration, demo, and readiness docs.
+- Added `codetrials v1.8 readiness`, which writes JSON, Markdown, and offline HTML reports.
+
 ### AI Change Incident Forensics and Recovery (v1.7)
 
 CodeTrials now starts the incident-forensics layer for AI-generated software changes:
