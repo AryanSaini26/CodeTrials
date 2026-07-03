@@ -23667,3 +23667,26 @@ def agentops_demo_fixture_list() -> None:
 
     for scenario in list_demo_fixtures():
         console.print(f"- {scenario}")
+
+
+# --- AgentOps demo pack (Phase 24) ----------------------------------------
+@agentops_app.command("demo-pack")
+def agentops_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "trust-router-early-warning",
+    out: Annotated[Path, typer.Option("--out")] = Path("agentops-demo"),
+) -> None:
+    """Generate a full AgentOps demo pack from local fixtures."""
+    from codetrials.agentops.demo_pack import DemoPackError, generate_demo_pack
+
+    try:
+        repo_root = _repo_root()
+    except GitError:
+        repo_root = None
+    try:
+        directory = generate_demo_pack(scenario, out, repo_root=repo_root)
+    except DemoPackError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Generated AgentOps demo pack at {directory}.")
+    console.print("[dim]Verify with: codetrials agentops proof verify "
+                  f"{directory}/14-agentops-proof.json[/dim]")
