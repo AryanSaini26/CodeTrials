@@ -22451,7 +22451,7 @@ def agentops_benchmark_run(
 
 
 @ao_benchmark_app.command("status")
-def agentops_benchmark_status(benchmark: str = "latest") -> None:
+def agentops_benchmark_status(benchmark: Annotated[str, typer.Argument()] = "latest") -> None:
     """Show the status of a benchmark run."""
     from codetrials.agentops.store import load_record
 
@@ -22467,7 +22467,7 @@ def agentops_benchmark_status(benchmark: str = "latest") -> None:
 
 @ao_benchmark_app.command("cancel")
 def agentops_benchmark_cancel(
-    benchmark: str = "latest",
+    benchmark: Annotated[str, typer.Argument()] = "latest",
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
 ) -> None:
     """Cancel a benchmark run (confirm-gated)."""
@@ -22480,7 +22480,7 @@ def agentops_benchmark_cancel(
 # --- AgentOps benchmark normalize (Phase 6) -------------------------------
 @ao_benchmark_app.command("normalize")
 def agentops_benchmark_normalize(
-    benchmark: str = "latest",
+    benchmark: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Normalize raw benchmark outcomes into public-safe bucketed results."""
@@ -22502,7 +22502,7 @@ def agentops_benchmark_normalize(
 
 
 @ao_benchmark_app.command("results")
-def agentops_benchmark_results(benchmark: str = "latest") -> None:
+def agentops_benchmark_results(benchmark: Annotated[str, typer.Argument()] = "latest") -> None:
     """Show normalized benchmark results."""
     from codetrials.agentops.normalize import results_from_dict
     from codetrials.agentops.store import load_latest
@@ -22755,7 +22755,7 @@ def agentops_route(
 
 
 @agentops_app.command("route-explain")
-def agentops_route_explain(target: str = "latest") -> None:
+def agentops_route_explain(target: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest routing decision."""
     from codetrials.agentops.router import explain_routing, routing_decision_from_dict
     from codetrials.agentops.store import load_latest
@@ -22791,7 +22791,7 @@ def agentops_guardrails_plan(
 
 
 @ao_guardrails_app.command("explain")
-def agentops_guardrails_explain(target: str = "latest") -> None:
+def agentops_guardrails_explain(target: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest guardrail plan."""
     from codetrials.agentops.guardrails import explain_guardrails, plan_from_dict
     from codetrials.agentops.store import load_latest
@@ -22840,7 +22840,7 @@ def agentops_shadow(
 
 @agentops_app.command("shadow-report")
 def agentops_shadow_report(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Render an HTML report for the latest shadow decision."""
@@ -22885,7 +22885,9 @@ def agentops_traces_ingest(
 
 
 @ao_traces_app.command("tail")
-def agentops_traces_tail(target: str = "latest", count: int = 5) -> None:
+def agentops_traces_tail(
+    target: Annotated[str, typer.Argument()] = "latest", count: int = 5
+) -> None:
     """Show the tail of the latest ingested trace."""
     from codetrials.agentops.store import load_latest
 
@@ -22900,7 +22902,7 @@ def agentops_traces_tail(target: str = "latest", count: int = 5) -> None:
 
 
 @ao_traces_app.command("summarize")
-def agentops_traces_summarize(target: str = "latest") -> None:
+def agentops_traces_summarize(target: Annotated[str, typer.Argument()] = "latest") -> None:
     """Summarize the latest ingested trace."""
     from codetrials.agentops.store import load_latest
 
@@ -22950,7 +22952,7 @@ def _agentops_reingest_session(repo_root: Path):
 
 @ao_monitor_app.command("features")
 def agentops_monitor_features(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Extract public-safe prefix features from the latest ingested trace."""
@@ -22971,7 +22973,7 @@ def agentops_monitor_features(
 
 
 @ao_monitor_app.command("features-explain")
-def agentops_monitor_features_explain(target: str = "latest") -> None:
+def agentops_monitor_features_explain(target: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest prefix features."""
     from codetrials.agentops.store import load_latest
     from codetrials.agentops.traces import explain_features, features_from_dict
@@ -22987,7 +22989,7 @@ def agentops_monitor_features_explain(target: str = "latest") -> None:
 # --- AgentOps monitor evaluate (Phase 12) ---------------------------------
 @ao_monitor_app.command("evaluate")
 def agentops_monitor_evaluate(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     mode: Annotated[str, typer.Option("--mode")] = "enforce",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
@@ -23011,7 +23013,7 @@ def agentops_monitor_evaluate(
 
 
 @ao_monitor_app.command("explain")
-def agentops_monitor_explain(target: str = "latest") -> None:
+def agentops_monitor_explain(target: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest monitor result."""
     from codetrials.agentops.monitor import explain_monitor, monitor_from_dict
     from codetrials.agentops.store import load_latest
@@ -23049,7 +23051,7 @@ def agentops_monitor_train(
 
 @ao_monitor_app.command("score")
 def agentops_monitor_score(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     model: Annotated[Path | None, typer.Option("--model")] = None,
 ) -> None:
     """Score the latest prefix features with the experimental learned model."""
@@ -23089,7 +23091,7 @@ def agentops_monitor_model_explain(model_path: Path) -> None:
 # --- AgentOps intervention (Phase 14) -------------------------------------
 @agentops_app.command("intervention")
 def agentops_intervention(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Convert the latest monitor result into a safe intervention action."""
@@ -23111,7 +23113,7 @@ def agentops_intervention(
 
 
 @agentops_app.command("intervention-explain")
-def agentops_intervention_explain(target: str = "latest") -> None:
+def agentops_intervention_explain(target: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest intervention."""
     from codetrials.agentops.intervention import explain_intervention, intervention_from_dict
     from codetrials.agentops.store import load_latest
@@ -23146,7 +23148,7 @@ def agentops_intervention_apply(
 # --- AgentOps fallback + handoff (Phase 15) -------------------------------
 @agentops_app.command("fallback-plan")
 def agentops_fallback_plan(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Build a fallback plan from the latest routing decision and monitor result."""
@@ -23191,7 +23193,7 @@ def agentops_switch_agent(
 
 @agentops_app.command("handoff")
 def agentops_handoff(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path, typer.Option("--out")] = Path("handoff"),
 ) -> None:
     """Package the latest risky run for human review."""
@@ -23217,7 +23219,7 @@ def agentops_handoff(
 
 @agentops_app.command("handoff-report")
 def agentops_handoff_report(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Render a public-safe handoff report."""
@@ -23262,7 +23264,7 @@ def _agentops_proof_inputs(repo_root: Path) -> "dict[str, object | None]":
 
 @agentops_app.command("proof")
 def agentops_proof(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Generate a signed AgentOps proof over the latest artifacts."""
@@ -23307,7 +23309,7 @@ def agentops_proof_explain(proof_path: Path) -> None:
 
 @agentops_app.command("proof-bundle")
 def agentops_proof_bundle(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path, typer.Option("--out")] = Path("agentops-proof-bundle.zip"),
 ) -> None:
     """Bundle the latest proof and a public-safe artifact-hash manifest into a zip."""
@@ -23329,7 +23331,7 @@ def agentops_proof_bundle(
 # --- AgentOps report (Phase 17) -------------------------------------------
 @agentops_app.command("report")
 def agentops_report(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     report_format: Annotated[str, typer.Option("--format")] = "html",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
@@ -23368,7 +23370,7 @@ def agentops_report(
 # --- AgentOps GitHub artifacts (Phase 18) ---------------------------------
 @agentops_app.command("pr-comment")
 def agentops_pr_comment(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Render a public-safe GitHub PR comment for the latest decision."""
@@ -23393,7 +23395,7 @@ def agentops_pr_comment(
 
 @agentops_app.command("pr-check")
 def agentops_pr_check(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Render a public-safe GitHub check-run payload for the latest decision."""
@@ -23417,7 +23419,7 @@ def agentops_pr_check(
 
 @agentops_app.command("issue-comment")
 def agentops_issue_comment(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Render a public-safe GitHub issue comment for the latest routing decision."""
@@ -23581,7 +23583,7 @@ def agentops_pilot_package(
 
 @agentops_app.command("pilot-report")
 def agentops_pilot_report(
-    target: str = "latest",
+    target: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path, typer.Option("--out")] = Path("pilot-report.html"),
 ) -> None:
     """Render a pilot-package report."""
@@ -23590,3 +23592,78 @@ def agentops_pilot_report(
     directory = Path("agentops-pilot-package")
     out.write_text(pilot_report_html(directory), encoding="utf-8")
     console.print(f"Wrote pilot report to {out}.")
+
+
+# --- AgentOps benchmark suite + demo fixtures (Phase 23) -------------------
+@agentops_benchmark_app.command("list")
+def agentops_benchmark_suite_list() -> None:
+    """List AgentOps benchmark-suite scenarios."""
+    from codetrials.agentops.benchmark_suite import SCENARIOS
+
+    for scenario in SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@agentops_benchmark_app.command("run")
+def agentops_benchmark_suite_run(
+    scenario: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run AgentOps benchmark-suite scenarios and report matches."""
+    from codetrials.agentops.benchmark_suite import run_agentops_benchmark
+
+    cases = run_agentops_benchmark(scenario)
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "benchmark-suite.json").write_text(
+            json.dumps([c.to_dict() for c in cases], indent=2) + "\n", encoding="utf-8")
+    passed = sum(1 for c in cases if c.matched)
+    table = Table(title="AgentOps benchmark suite")
+    for column in ("Scenario", "Kind", "Expected", "Actual", "Result"):
+        table.add_column(column)
+    for c in cases:
+        table.add_row(c.scenario, c.kind, c.expected, c.actual, "PASS" if c.matched else "FAIL")
+    console.print(table)
+    console.print(f"[bold]{passed}/{len(cases)} scenarios matched.[/bold]")
+    if passed != len(cases):
+        raise typer.Exit(code=1)
+
+
+@agentops_benchmark_app.command("report")
+def agentops_benchmark_suite_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("agentops-benchmark.html"),
+) -> None:
+    """Render the AgentOps benchmark-suite HTML report."""
+    from codetrials.agentops.benchmark_suite import benchmark_report_html, run_agentops_benchmark
+
+    out.write_text(benchmark_report_html(run_agentops_benchmark("all")), encoding="utf-8")
+    console.print(f"Wrote benchmark report to {out}.")
+
+
+ao_demo_fixture_app = typer.Typer(help="AgentOps demo fixtures.")
+agentops_app.add_typer(ao_demo_fixture_app, name="demo-fixture")
+
+
+@ao_demo_fixture_app.command("create")
+def agentops_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")],
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/agentops/demo-fixtures"),
+) -> None:
+    """Create a deterministic AgentOps demo fixture."""
+    from codetrials.agentops.demo_fixture import DemoFixtureError, create_demo_fixture
+
+    try:
+        path = create_demo_fixture(scenario, out)
+    except DemoFixtureError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote demo fixture to {path}.")
+
+
+@ao_demo_fixture_app.command("list")
+def agentops_demo_fixture_list() -> None:
+    """List available demo-fixture scenarios."""
+    from codetrials.agentops.demo_fixture import list_demo_fixtures
+
+    for scenario in list_demo_fixtures():
+        console.print(f"- {scenario}")
