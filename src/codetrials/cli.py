@@ -23237,3 +23237,90 @@ def agentops_handoff_report(
         console.print(f"Wrote handoff report to {out}.")
     else:
         console.print(report)
+
+
+# --- AgentOps proof (Phase 16) --------------------------------------------
+def _agentops_proof_inputs(repo_root: Path) -> "dict[str, object | None]":
+    from codetrials.agentops.store import latest_text, load_latest
+
+    def _d(name: str) -> "dict[str, object] | None":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else None
+
+    return {
+        "task": _d("tasks.json"),
+        "classified_task": _d("classified-tasks.json"),
+        "benchmark": _d("benchmark-results.json"),
+        "trust_model": _d("trust-model.json"),
+        "routing_policy": latest_text(repo_root, "routing-policy.yaml"),
+        "routing_decision": _d("routing-decision.json"),
+        "trace_features": _d("prefix-features.json"),
+        "monitor_result": _d("monitor-result.json"),
+        "intervention": _d("intervention.json"),
+    }
+
+
+@agentops_app.command("proof")
+def agentops_proof(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed AgentOps proof over the latest artifacts."""
+    from codetrials.agentops.proof import ProofError, build_agentops_proof, explain_proof
+    from codetrials.agentops.store import save_latest, save_record
+
+    repo_root = _repo_root()
+    inputs = _agentops_proof_inputs(repo_root)
+    try:
+        proof = build_agentops_proof(**inputs)  # type: ignore[arg-type]
+    except ProofError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    save_latest(repo_root, "agentops-proof.json", proof.to_dict())
+    save_record(repo_root, "proofs", proof.proof_id, proof.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(proof.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_proof(proof))
+
+
+@agentops_app.command("proof-verify")
+def agentops_proof_verify(proof_path: Path) -> None:
+    """Verify an AgentOps proof signature."""
+    from codetrials.agentops.proof import proof_from_dict, verify_agentops_proof
+
+    proof = proof_from_dict(_ao_dict(json.loads(proof_path.read_text(encoding="utf-8"))))
+    if verify_agentops_proof(proof):
+        console.print(f"[green]VALID[/green] {proof.proof_id} (decision {proof.decision}).")
+    else:
+        error_console.print(f"[red]INVALID[/red] {proof.proof_id}: signature does not verify.")
+        raise typer.Exit(code=1)
+
+
+@agentops_app.command("proof-explain")
+def agentops_proof_explain(proof_path: Path) -> None:
+    """Explain an AgentOps proof."""
+    from codetrials.agentops.proof import explain_proof, proof_from_dict
+
+    proof = proof_from_dict(_ao_dict(json.loads(proof_path.read_text(encoding="utf-8"))))
+    console.print(explain_proof(proof))
+
+
+@agentops_app.command("proof-bundle")
+def agentops_proof_bundle(
+    target: str = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("agentops-proof-bundle.zip"),
+) -> None:
+    """Bundle the latest proof and a public-safe artifact-hash manifest into a zip."""
+    from codetrials.agentops.proof import bundle_proof, proof_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "agentops-proof.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No proof. Run `agentops proof` first.[/red]")
+        raise typer.Exit(code=1)
+    proof = proof_from_dict(cast("dict[str, object]", raw))
+    inputs = _agentops_proof_inputs(repo_root)
+    artifacts = {k: v for k, v in inputs.items() if v is not None}
+    path = bundle_proof(proof, artifacts, out)
+    console.print(f"Wrote proof bundle to {path}.")
