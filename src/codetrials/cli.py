@@ -23365,3 +23365,74 @@ def agentops_report(
         console.print(f"Wrote AgentOps report to {out}.")
     else:
         console.print(report)
+
+
+# --- AgentOps GitHub artifacts (Phase 18) ---------------------------------
+@agentops_app.command("pr-comment")
+def agentops_pr_comment(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe GitHub PR comment for the latest decision."""
+    from codetrials.agentops.github_artifacts import render_comment
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+
+    def _d(name: str) -> "dict[str, object]":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    comment = render_comment(
+        monitor=_d("monitor-result.json"), intervention=_d("intervention.json"),
+        routing=_d("routing-decision.json"), shadow=_d("shadow-decision.json"))
+    if out is not None:
+        out.write_text(comment, encoding="utf-8")
+        console.print(f"Wrote PR comment to {out}.")
+    else:
+        console.print(comment)
+
+
+@agentops_app.command("pr-check")
+def agentops_pr_check(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe GitHub check-run payload for the latest decision."""
+    from codetrials.agentops.github_artifacts import render_check
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+
+    def _d(name: str) -> "dict[str, object]":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    check = render_check(monitor=_d("monitor-result.json"), intervention=_d("intervention.json"))
+    payload = json.dumps(check, indent=2) + "\n"
+    if out is not None:
+        out.write_text(payload, encoding="utf-8")
+        console.print(f"Wrote check run to {out}.")
+    else:
+        console.print_json(json.dumps(check))
+
+
+@agentops_app.command("issue-comment")
+def agentops_issue_comment(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe GitHub issue comment for the latest routing decision."""
+    from codetrials.agentops.github_artifacts import render_issue_comment
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "routing-decision.json")
+    routing = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+    category = str(routing.get("task_category", "unknown"))
+    comment = render_issue_comment(routing=routing, task_category=category)
+    if out is not None:
+        out.write_text(comment, encoding="utf-8")
+        console.print(f"Wrote issue comment to {out}.")
+    else:
+        console.print(comment)
