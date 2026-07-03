@@ -23141,3 +23141,99 @@ def agentops_intervention_apply(
     result = apply_intervention(intervention, confirm=not dry_run)
     status = "applied" if result.applied else "not applied"
     console.print(f"Intervention {result.action}: {status}. {result.note}")
+
+
+# --- AgentOps fallback + handoff (Phase 15) -------------------------------
+@agentops_app.command("fallback-plan")
+def agentops_fallback_plan(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a fallback plan from the latest routing decision and monitor result."""
+    from codetrials.agentops.fallback import build_fallback_plan, explain_fallback
+    from codetrials.agentops.store import load_latest, save_latest
+
+    repo_root = _repo_root()
+    routing = load_latest(repo_root, "routing-decision.json")
+    monitor = load_latest(repo_root, "monitor-result.json")
+    if not isinstance(monitor, dict):
+        error_console.print("[red]No monitor result. Run `monitor evaluate` first.[/red]")
+        raise typer.Exit(code=1)
+    plan = build_fallback_plan(
+        cast("dict[str, object]", routing) if isinstance(routing, dict) else {},
+        cast("dict[str, object]", monitor),
+    )
+    save_latest(repo_root, "fallback-plan.json", plan.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(plan.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_fallback(plan))
+
+
+@agentops_app.command("switch-agent")
+def agentops_switch_agent(
+    from_session: Annotated[str, typer.Option("--from-session")] = "latest",
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Recommend or execute (confirm-gated) a switch to the fallback agent."""
+    from codetrials.agentops.fallback import fallback_from_dict, switch_agent
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "fallback-plan.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No fallback plan. Run `agentops fallback-plan` first.[/red]")
+        raise typer.Exit(code=1)
+    result = switch_agent(fallback_from_dict(cast("dict[str, object]", raw)), confirm=not dry_run)
+    status = "executed" if result.executed else "not executed"
+    console.print(f"Switch {result.from_agent or '(none)'} -> {result.to_agent or '(none)'}: "
+                  f"{status}. {result.note}")
+
+
+@agentops_app.command("handoff")
+def agentops_handoff(
+    target: str = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("handoff"),
+) -> None:
+    """Package the latest risky run for human review."""
+    from codetrials.agentops.handoff import build_handoff
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+
+    def _d(name: str) -> "dict[str, object] | None":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else None
+
+    result = build_handoff(
+        out,
+        task=_d("classified-tasks.json"),
+        routing=_d("routing-decision.json"),
+        trace_summary=_d("trace-session.json"),
+        monitor=_d("monitor-result.json"),
+        intervention=_d("intervention.json"),
+    )
+    console.print(f"Wrote handoff package to {result.directory} ({len(result.files)} files).")
+
+
+@agentops_app.command("handoff-report")
+def agentops_handoff_report(
+    target: str = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe handoff report."""
+    from codetrials.agentops.handoff import handoff_report_md
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+
+    def _d(name: str) -> "dict[str, object] | None":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else None
+
+    report = handoff_report_md(_d("classified-tasks.json"), _d("monitor-result.json"),
+                               _d("intervention.json"))
+    if out is not None:
+        out.write_text(report, encoding="utf-8")
+        console.print(f"Wrote handoff report to {out}.")
+    else:
+        console.print(report)
