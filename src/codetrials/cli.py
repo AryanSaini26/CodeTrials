@@ -23022,3 +23022,65 @@ def agentops_monitor_explain(target: str = "latest") -> None:
         console.print("No monitor result. Run `monitor evaluate`.")
         return
     console.print(explain_monitor(monitor_from_dict(cast("dict[str, object]", raw))))
+
+
+# --- AgentOps learned risk scaffold (Phase 13) ----------------------------
+@ao_monitor_app.command("train")
+def agentops_monitor_train(
+    from_benchmarks: Annotated[str, typer.Option("--from-benchmarks")] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Train the experimental learned risk scaffold from benchmark outcomes."""
+    from codetrials.agentops.benchmark import run_from_dict
+    from codetrials.agentops.monitor_model import explain_model, train_from_benchmark
+    from codetrials.agentops.store import load_record, save_latest
+
+    repo_root = _repo_root()
+    raw = load_record(repo_root, "benchmarks", from_benchmarks)
+    if not isinstance(raw, dict):
+        error_console.print("[red]No benchmark run. Run `benchmark run` first.[/red]")
+        raise typer.Exit(code=1)
+    model = train_from_benchmark(run_from_dict(cast("dict[str, object]", raw)))
+    save_latest(repo_root, "monitor-model.json", model.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(model.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print("[yellow]EXPERIMENTAL[/yellow] " + explain_model(model))
+
+
+@ao_monitor_app.command("score")
+def agentops_monitor_score(
+    target: str = "latest",
+    model: Annotated[Path | None, typer.Option("--model")] = None,
+) -> None:
+    """Score the latest prefix features with the experimental learned model."""
+    from codetrials.agentops.monitor_model import model_from_dict, score_prefix
+    from codetrials.agentops.store import load_latest
+    from codetrials.agentops.traces import features_from_dict
+
+    repo_root = _repo_root()
+    if model is not None:
+        model_raw = json.loads(model.read_text(encoding="utf-8"))
+    else:
+        model_raw = load_latest(repo_root, "monitor-model.json")
+    if not isinstance(model_raw, dict):
+        error_console.print("[red]No monitor model. Run `monitor train` first.[/red]")
+        raise typer.Exit(code=1)
+    features_raw = load_latest(repo_root, "prefix-features.json")
+    if not isinstance(features_raw, dict):
+        error_console.print("[red]No prefix features. Run `monitor features` first.[/red]")
+        raise typer.Exit(code=1)
+    result = score_prefix(
+        features_from_dict(cast("dict[str, object]", features_raw)),
+        model_from_dict(cast("dict[str, object]", model_raw)),
+    )
+    console.print(f"[yellow]EXPERIMENTAL[/yellow] risk bucket: {result.risk_bucket} "
+                  f"(raw score {result.raw_score}).")
+
+
+@ao_monitor_app.command("model-explain")
+def agentops_monitor_model_explain(model_path: Path) -> None:
+    """Explain an experimental learned monitor model."""
+    from codetrials.agentops.monitor_model import explain_model, model_from_dict
+
+    raw = json.loads(model_path.read_text(encoding="utf-8"))
+    console.print(explain_model(model_from_dict(_ao_dict(raw))))
