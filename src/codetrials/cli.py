@@ -23324,3 +23324,44 @@ def agentops_proof_bundle(
     artifacts = {k: v for k, v in inputs.items() if v is not None}
     path = bundle_proof(proof, artifacts, out)
     console.print(f"Wrote proof bundle to {path}.")
+
+
+# --- AgentOps report (Phase 17) -------------------------------------------
+@agentops_app.command("report")
+def agentops_report(
+    target: str = "latest",
+    report_format: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the AgentOps report (HTML or Markdown)."""
+    from codetrials.agentops.report import (
+        ReportContext,
+        build_report_html,
+        build_report_markdown,
+    )
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+
+    def _d(name: str) -> "dict[str, object] | None":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else None
+
+    ctx = ReportContext(
+        trust_model=_d("trust-model.json"),
+        routing_decision=_d("routing-decision.json"),
+        shadow_decision=_d("shadow-decision.json"),
+        monitor_result=_d("monitor-result.json"),
+        intervention=_d("intervention.json"),
+        proof=_d("agentops-proof.json"),
+        benchmark_results=_d("benchmark-results.json"),
+    )
+    if report_format == "markdown":
+        report = build_report_markdown(ctx)
+    else:
+        report = build_report_html(ctx)
+    if out is not None:
+        out.write_text(report, encoding="utf-8")
+        console.print(f"Wrote AgentOps report to {out}.")
+    else:
+        console.print(report)
