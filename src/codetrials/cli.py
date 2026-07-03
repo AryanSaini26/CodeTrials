@@ -23486,3 +23486,38 @@ def intelligence_agentops_pack(
     if out is not None:
         out.write_text(json.dumps(pack, indent=2) + "\n", encoding="utf-8")
     console.print_json(json.dumps(pack))
+
+
+# --- AgentOps metrics (Phase 20) ------------------------------------------
+@agentops_app.command("metrics")
+def agentops_metrics(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show AgentOps metrics computed from local records."""
+    from codetrials.agentops.metrics import compute_metrics
+
+    repo_root = _repo_root()
+    metrics = compute_metrics(repo_root)
+    if out is not None:
+        out.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    table = Table(title="AgentOps metrics (demo/fixture data)")
+    for column in ("Metric", "Value"):
+        table.add_column(column)
+    for key, value in metrics.items():
+        if key in {"by_category", "labels"}:
+            continue
+        table.add_row(key, str(value))
+    console.print(table)
+    console.print("[dim]No production, customer, or revenue metrics; estimates are labeled.[/dim]")
+
+
+@agentops_app.command("metrics-report")
+def agentops_metrics_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("agentops-metrics.html"),
+) -> None:
+    """Render the AgentOps metrics HTML report."""
+    from codetrials.agentops.metrics import compute_metrics, metrics_report_html
+
+    repo_root = _repo_root()
+    out.write_text(metrics_report_html(compute_metrics(repo_root)), encoding="utf-8")
+    console.print(f"Wrote AgentOps metrics report to {out}.")
