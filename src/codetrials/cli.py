@@ -22982,3 +22982,43 @@ def agentops_monitor_features_explain(target: str = "latest") -> None:
         console.print("No prefix features. Run `monitor features`.")
         return
     console.print(explain_features(features_from_dict(cast("dict[str, object]", raw))))
+
+
+# --- AgentOps monitor evaluate (Phase 12) ---------------------------------
+@ao_monitor_app.command("evaluate")
+def agentops_monitor_evaluate(
+    target: str = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "enforce",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate early-warning rules on the latest prefix features."""
+    from codetrials.agentops.monitor import evaluate_monitor, explain_monitor
+    from codetrials.agentops.store import load_latest, save_latest, save_record
+    from codetrials.agentops.traces import features_from_dict
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "prefix-features.json")
+    if not isinstance(raw, dict):
+        error_console.print("[red]No prefix features. Run `monitor features` first.[/red]")
+        raise typer.Exit(code=1)
+    features = features_from_dict(cast("dict[str, object]", raw))
+    result = evaluate_monitor(features, mode=mode)
+    save_latest(repo_root, "monitor-result.json", result.to_dict())
+    save_record(repo_root, "monitors", result.monitor_result_id, result.to_dict())
+    if out is not None:
+        out.write_text(json.dumps(result.to_dict(), indent=2) + "\n", encoding="utf-8")
+    console.print(explain_monitor(result))
+
+
+@ao_monitor_app.command("explain")
+def agentops_monitor_explain(target: str = "latest") -> None:
+    """Explain the latest monitor result."""
+    from codetrials.agentops.monitor import explain_monitor, monitor_from_dict
+    from codetrials.agentops.store import load_latest
+
+    repo_root = _repo_root()
+    raw = load_latest(repo_root, "monitor-result.json")
+    if not isinstance(raw, dict):
+        console.print("No monitor result. Run `monitor evaluate`.")
+        return
+    console.print(explain_monitor(monitor_from_dict(cast("dict[str, object]", raw))))
