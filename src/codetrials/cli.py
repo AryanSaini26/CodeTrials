@@ -23356,10 +23356,8 @@ def agentops_report(
         proof=_d("agentops-proof.json"),
         benchmark_results=_d("benchmark-results.json"),
     )
-    if report_format == "markdown":
-        report = build_report_markdown(ctx)
-    else:
-        report = build_report_html(ctx)
+    report = (build_report_markdown(ctx) if report_format == "markdown"
+              else build_report_html(ctx))
     if out is not None:
         out.write_text(report, encoding="utf-8")
         console.print(f"Wrote AgentOps report to {out}.")
@@ -23436,3 +23434,55 @@ def agentops_issue_comment(
         console.print(f"Wrote issue comment to {out}.")
     else:
         console.print(comment)
+
+
+# --- AgentOps Intelligence integration (Phase 19) -------------------------
+@intelligence_app.command("agentops-preview")
+def intelligence_agentops_preview() -> None:
+    """Preview the aggregate-only AgentOps contribution to the Intelligence Network."""
+    from codetrials.agentops.intelligence_link import (
+        agentops_contribution_buckets,
+        contribution_is_aggregate_only,
+    )
+
+    repo_root = _repo_root()
+    buckets = agentops_contribution_buckets(repo_root)
+    if not contribution_is_aggregate_only(buckets):
+        error_console.print("[red]Contribution failed the aggregate-only check.[/red]")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(buckets))
+    console.print("[dim]Aggregate-only buckets; no raw task text, traces, diffs, or paths.[/dim]")
+
+
+@intelligence_app.command("agentops-advisories")
+def intelligence_agentops_advisories(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build AgentOps advisories from aggregate buckets."""
+    from codetrials.agentops.intelligence_link import (
+        agentops_contribution_buckets,
+        build_agentops_advisories,
+    )
+
+    repo_root = _repo_root()
+    advisories = build_agentops_advisories(agentops_contribution_buckets(repo_root))
+    if out is not None:
+        out.write_text(json.dumps(advisories, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Built {len(advisories)} AgentOps advisories.")
+    for advisory in advisories:
+        console.print(f"- [{advisory['severity']}] {advisory['advisory_id']}: "
+                      f"{advisory['summary']}")
+
+
+@intelligence_app.command("agentops-pack")
+def intelligence_agentops_pack(
+    name: str = "agentops-routing",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an AgentOps policy pack from aggregate buckets."""
+    from codetrials.agentops.intelligence_link import agentops_policy_pack
+
+    pack = agentops_policy_pack(name)
+    if out is not None:
+        out.write_text(json.dumps(pack, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps(pack))
