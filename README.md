@@ -224,6 +224,43 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Agentic WorkGraph Orchestrator + Verified Playbooks
+
+CodeTrials v2.0 adds the **Agentic WorkGraph Orchestrator + Verified Playbooks** — a layer above
+AgentOps and Rollout Intelligence that turns a high-level requirement into a verified,
+policy-governed multi-agent execution graph, from requirement to verified integration PR, release
+gate, signed proof, and reusable playbook. It preserves decomposition, agent routing, guardrails,
+verification, human approvals, cost control, and integration safety. Local-first and confirm-gated:
+no coding agent, no workflow-chat clone, no hosted SaaS, and no auto-run/auto-merge/auto-deploy.
+
+```bash
+uv run codetrials workgraph init
+uv run codetrials workgraph requirement create --from-file fixtures/workgraph/requirements/billing-limits.md
+uv run codetrials workgraph impact analyze
+uv run codetrials workgraph compile
+uv run codetrials workgraph validate .codetrials/workgraph/latest/workgraph.json
+uv run codetrials workgraph simulate latest && uv run codetrials workgraph route latest
+uv run codetrials workgraph run latest --mode fixture
+uv run codetrials workgraph verify latest && uv run codetrials workgraph integrate latest
+uv run codetrials workgraph release-gate latest
+uv run codetrials workgraph proof latest
+uv run codetrials workgraph proof verify .codetrials/workgraph/latest/workgraph-proof.json
+uv run codetrials workgraph report latest --out workgraph-report.html
+uv run codetrials workgraph playbook compile latest --out .codetrials/workgraph/latest/playbook.yaml
+uv run codetrials workgraph demo-pack --scenario billing-limits-workflow --out workgraph-demo/
+uv run codetrials v2.0 readiness
+```
+
+Docs: [architecture](docs/architecture/agentic-workgraph.md) ·
+[compiler](docs/architecture/workgraph-compiler.md) ·
+[execution](docs/reliability/workgraph-execution.md) ·
+[verification](docs/reliability/workgraph-verification.md) ·
+[verified playbooks](docs/governance/verified-playbooks.md) ·
+[threat model](docs/security/workgraph-threat-model.md) ·
+[proof format](docs/security/workgraph-proof-format.md) ·
+[integration map](docs/engineering/v2.0-agentic-workgraph-integration-map.md) ·
+[readiness](docs/engineering/v2.0-agentic-workgraph-readiness.md).
+
 ## AgentOps Rollout Intelligence + FinOps
 
 CodeTrials v1.9 adds **AgentOps Rollout Intelligence + FinOps** — an org-level layer above AgentOps

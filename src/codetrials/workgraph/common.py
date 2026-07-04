@@ -34,7 +34,7 @@ def public_summary(text: str, *, limit: int = 140) -> str:
     words: list[str] = []
     for token in text.replace("\n", " ").split():
         lowered = token.lower()
-        if any(bad in token for bad in ("/", "\\", "@", "://", ".py", ".ts", ".js", ".sql")):
+        if any(bad in token for bad in ("/", "\\", "@", "://", ".py", ".ts", ".js", ".sql", "=")):
             continue
         if lowered.startswith(("http", "www")):
             continue

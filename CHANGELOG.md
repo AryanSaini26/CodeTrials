@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Agentic WorkGraph Orchestrator + Verified Playbooks (v2.0)
+
+CodeTrials adds the **Agentic WorkGraph Orchestrator + Verified Playbooks** — a layer above AgentOps
+and Rollout Intelligence that turns a high-level requirement into a verified, policy-governed
+multi-agent execution graph.
+
+- **Requirement + impact + compiler**: structured requirement model with an ambiguity guard, repo
+  impact analysis, and a deterministic requirement-to-graph compiler over 13 templates.
+- **Graph + simulation + routing**: typed nodes/edges with validation (cycles, missing deps, DOT
+  export); cost/runtime/review/risk simulation; node routing through AgentOps trust.
+- **Guardrails + scheduler + execution**: guardrail/approval planner; dependency-ordered execution
+  plan; confirm-gated offline execution engine (fixture/observe/enforce).
+- **Monitor + verify + retry + conflicts**: node monitor, verification contracts, runtime-structured
+  retry (only failed nodes), and a conflict manager.
+- **Integration + release gate + incident + cost + evidence + proof**: integration package builder,
+  Release Assurance-style release gate, incident-learning feedback, cost/FinOps, an evidence
+  manifest/bundle, and an HMAC-signed WorkGraph proof.
+- **Report + GitHub artifacts + verified playbooks**: executive report, PR/issue/check artifacts,
+  and a verified playbook model with library, matching, and an improvement loop.
+- **Aggregate-only Intelligence integration, metrics, dashboard pages, REST API, Python/TypeScript
+  SDKs, a 14-scenario benchmark suite, demo fixtures, a demo pack, a pilot package**, and
+  `codetrials v2.0 readiness`.
+
+Reuses AgentOps, Rollout Intelligence, Runtime, Kernel, Context Firewall, AppSec, Release Assurance,
+Incident Forensics, and the Intelligence Network. Local-first, confirm-gated, public-safe: no coding
+agent, no workflow-chat clone, no hosted SaaS, no auto-run/auto-merge/auto-deploy, and no
+end-to-end-autonomy claims without evidence.
+
 ### AgentOps Rollout Intelligence + FinOps (v1.9)
 
 CodeTrials adds **AgentOps Rollout Intelligence + FinOps** — an org-level layer above AgentOps that
