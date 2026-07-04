@@ -106,3 +106,6 @@ export * from "./agentops.js";
 
 // CodeTrials AgentOps Rollout Intelligence SDK exports.
 export * from "./rollout.js";
+
+// CodeTrials Agentic WorkGraph SDK exports.
+export * from "./workgraph.js";

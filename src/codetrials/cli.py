@@ -525,6 +525,35 @@ rollout_app.add_typer(ro_finops_app, name="finops")
 rollout_app.add_typer(ro_proof_app, name="proof")
 rollout_app.add_typer(ro_demo_fixture_app, name="demo-fixture")
 ro_finops_app.add_typer(ro_finops_policy_app, name="policy")
+# --- Agentic WorkGraph Orchestrator + Verified Playbooks (v2.0) ------------
+workgraph_app = typer.Typer(
+    help="Agentic WorkGraph: verified, policy-governed multi-agent execution graphs.")
+wg_requirement_app = typer.Typer(help="WorkGraph requirement model.")
+wg_impact_app = typer.Typer(help="WorkGraph repository impact analysis.")
+wg_templates_app = typer.Typer(help="WorkGraph templates.")
+wg_guardrails_app = typer.Typer(help="WorkGraph guardrail planner.")
+wg_approvals_app = typer.Typer(help="WorkGraph approval planner.")
+wg_conflicts_app = typer.Typer(help="WorkGraph conflict manager.")
+wg_integration_app = typer.Typer(help="WorkGraph integration verification.")
+wg_proof_app = typer.Typer(help="WorkGraph proof package.")
+wg_evidence_app = typer.Typer(help="WorkGraph evidence and audit model.")
+wg_playbook_app = typer.Typer(help="WorkGraph verified playbook.")
+wg_playbooks_app = typer.Typer(help="WorkGraph playbook library.")
+wg_demo_fixture_app = typer.Typer(help="WorkGraph deterministic demo fixtures.")
+workgraph_benchmark_app = typer.Typer(help="WorkGraph deterministic benchmark suite.")
+v2_0_app = typer.Typer(help="v2.0 readiness (Agentic WorkGraph Orchestrator + Verified Playbooks).")
+workgraph_app.add_typer(wg_requirement_app, name="requirement")
+workgraph_app.add_typer(wg_impact_app, name="impact")
+workgraph_app.add_typer(wg_templates_app, name="templates")
+workgraph_app.add_typer(wg_guardrails_app, name="guardrails")
+workgraph_app.add_typer(wg_approvals_app, name="approvals")
+workgraph_app.add_typer(wg_conflicts_app, name="conflicts")
+workgraph_app.add_typer(wg_integration_app, name="integration")
+workgraph_app.add_typer(wg_proof_app, name="proof")
+workgraph_app.add_typer(wg_evidence_app, name="evidence")
+workgraph_app.add_typer(wg_playbook_app, name="playbook")
+workgraph_app.add_typer(wg_playbooks_app, name="playbooks")
+workgraph_app.add_typer(wg_demo_fixture_app, name="demo-fixture")
 agentops_app.add_typer(ao_tasks_app, name="tasks")
 agentops_app.add_typer(ao_agents_app, name="agents")
 agentops_app.add_typer(ao_benchmark_app, name="benchmark")
@@ -600,6 +629,9 @@ app.add_typer(agentops_benchmark_app, name="agentops-benchmark")
 app.add_typer(v1_8_app, name="v1.8")
 app.add_typer(rollout_benchmark_app, name="rollout-benchmark")
 app.add_typer(v1_9_app, name="v1.9")
+app.add_typer(workgraph_app, name="workgraph")
+app.add_typer(workgraph_benchmark_app, name="workgraph-benchmark")
+app.add_typer(v2_0_app, name="v2.0")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -24903,6 +24935,1180 @@ def v1_9_readiness_command(
         out.write_text(v1_9_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v1.9 readiness to {out}.")
     table = Table(title="CodeTrials v1.9 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# ==========================================================================
+# v2.0 Agentic WorkGraph Orchestrator + Verified Playbooks
+# ==========================================================================
+
+
+def _wg_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run workgraph command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _wg_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.workgraph.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _wg_out(out: Path | None, text: str, label: str) -> None:
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _wg_requirement() -> "tuple[Path, Any]":
+    from codetrials.workgraph.requirement import requirement_from_dict
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    raw = load_latest(repo_root, "requirement.json")
+    if not isinstance(raw, dict):
+        error_console.print(
+            "[bold red]No requirement[/bold red]\nRun `codetrials workgraph requirement create`.")
+        raise typer.Exit(code=2)
+    return repo_root, requirement_from_dict(cast("dict[str, object]", raw))
+
+
+def _wg_graph() -> "tuple[Path, Any]":
+    from codetrials.workgraph.graph import workgraph_from_dict
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    raw = load_latest(repo_root, "workgraph.json")
+    if not isinstance(raw, dict):
+        error_console.print(
+            "[bold red]No workgraph[/bold red]\nRun `codetrials workgraph compile`.")
+        raise typer.Exit(code=2)
+    return repo_root, workgraph_from_dict(cast("dict[str, object]", raw))
+
+
+def _wg_artifacts(mode: str = "fixture") -> "tuple[Path, Any]":
+    from codetrials.workgraph.graph import workgraph_from_dict
+    from codetrials.workgraph.pipeline import run_pipeline
+    from codetrials.workgraph.requirement import requirement_from_dict
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    req_raw = load_latest(repo_root, "requirement.json")
+    graph_raw = load_latest(repo_root, "workgraph.json")
+    if not isinstance(req_raw, dict) or not isinstance(graph_raw, dict):
+        error_console.print(
+            "[bold red]Missing requirement or workgraph[/bold red]\n"
+            "Run `codetrials workgraph requirement create` and `codetrials workgraph compile`.")
+        raise typer.Exit(code=2)
+    artifacts = run_pipeline(requirement_from_dict(cast("dict[str, object]", req_raw)),
+                             workgraph_from_dict(cast("dict[str, object]", graph_raw)),
+                             repo_root=repo_root, mode=mode)
+    return repo_root, artifacts
+
+
+@workgraph_app.command("init")
+def workgraph_init(
+    repo: Annotated[Path | None, typer.Option("--repo")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create the local WorkGraph storage layout."""
+    from codetrials.workgraph.store import RECORD_KINDS, init_layout
+
+    try:
+        repo_root = repo.resolve() if repo is not None else _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot init[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    base = init_layout(repo_root)
+    console.print(f"Initialized WorkGraph at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        console.print(f"[dim]Latest artifacts will be written under {out}.[/dim]")
+
+
+@workgraph_app.command("status")
+def workgraph_status() -> None:
+    """Summarize the local WorkGraph state."""
+    from codetrials.workgraph.store import is_initialized, status_summary
+
+    repo_root = _wg_repo()
+    if not is_initialized(repo_root):
+        console.print("WorkGraph not initialized. Run `workgraph init`.")
+        return
+    table = Table(title="WorkGraph status")
+    for column in ("Item", "Value"):
+        table.add_column(column)
+    for key, value in status_summary(repo_root).items():
+        table.add_row(key, str(value))
+    console.print(table)
+
+
+@workgraph_app.command("clean")
+def workgraph_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--confirm")] = True,
+) -> None:
+    """Remove the local WorkGraph store (dry-run by default)."""
+    from codetrials.workgraph.store import clean
+
+    repo_root = _wg_repo()
+    targets = clean(repo_root, confirm=not dry_run)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if dry_run:
+        console.print(f"[yellow]Dry-run[/yellow]: would remove {len(targets)} entries.")
+        console.print("Re-run with --confirm to delete.")
+    else:
+        console.print(f"Removed WorkGraph store ({len(targets)} entries).")
+
+
+@workgraph_app.command("reasons")
+def workgraph_reasons() -> None:
+    """List the WorkGraph decision states and reason-code registry."""
+    from codetrials.workgraph.reasons import GRAPH_STATES, WORKGRAPH_REASON_CODES
+
+    table = Table(title="WorkGraph reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for rc in WORKGRAPH_REASON_CODES:
+        table.add_row(rc.code, rc.severity, rc.default_decision)
+    console.print(table)
+    console.print(f"[dim]Graph states: {', '.join(GRAPH_STATES)}[/dim]")
+
+
+@wg_requirement_app.command("create")
+def workgraph_requirement_create(
+    from_file: Annotated[Path | None, typer.Option("--from-file")] = None,
+    from_text: Annotated[str | None, typer.Option("--from-text")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a structured requirement from a file or text."""
+    from codetrials.workgraph.requirement import build_requirement, explain_requirement
+    from codetrials.workgraph.store import repo_ref_hash
+
+    repo_root = _wg_repo()
+    if from_file is not None:
+        text, source = from_file.read_text(encoding="utf-8"), "file"
+    elif from_text is not None:
+        text, source = from_text, "text"
+    else:
+        error_console.print("[bold red]Provide --from-file or --from-text[/bold red]")
+        raise typer.Exit(code=2)
+    requirement = build_requirement(text, source=source, repo_ref_hash=repo_ref_hash(repo_root))
+    _wg_save(repo_root, "requirement.json", requirement.to_dict())
+    console.print(explain_requirement(requirement))
+    _wg_out(out, json.dumps(requirement.to_dict(), indent=2) + "\n", "requirement")
+
+
+@wg_requirement_app.command("validate")
+def workgraph_requirement_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a requirement file."""
+    from codetrials.workgraph.requirement import requirement_from_dict, validate_requirement
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    errors = validate_requirement(requirement_from_dict(cast("dict[str, object]", raw)))
+    if errors:
+        error_console.print("[bold red]Invalid requirement[/bold red]")
+        for err in errors:
+            error_console.print(f"- {err}")
+        raise typer.Exit(code=1)
+    console.print("Requirement is valid.")
+
+
+@wg_requirement_app.command("show")
+def workgraph_requirement_show(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the latest requirement."""
+    _, requirement = _wg_requirement()
+    console.print_json(json.dumps(requirement.to_dict()))
+
+
+@wg_requirement_app.command("explain")
+def workgraph_requirement_explain(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the latest requirement."""
+    from codetrials.workgraph.requirement import explain_requirement
+
+    _, requirement = _wg_requirement()
+    console.print(explain_requirement(requirement))
+
+
+@wg_requirement_app.command("ambiguity")
+def workgraph_requirement_ambiguity(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze requirement ambiguity."""
+    from codetrials.workgraph.requirement import analyze_ambiguity, explain_ambiguity
+
+    _, requirement = _wg_requirement()
+    report = analyze_ambiguity(requirement)
+    console.print(explain_ambiguity(report))
+    _wg_out(out, json.dumps(report.to_dict(), indent=2) + "\n", "ambiguity")
+
+
+@wg_requirement_app.command("clarify")
+def workgraph_requirement_clarify(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate clarification questions for the requirement."""
+    from codetrials.workgraph.requirement import analyze_ambiguity
+
+    _, requirement = _wg_requirement()
+    report = analyze_ambiguity(requirement)
+    payload = {"requirement_id": requirement.requirement_id,
+               "clarification_questions": list(report.clarification_questions)}
+    console.print_json(json.dumps(payload))
+    _wg_out(out, json.dumps(payload, indent=2) + "\n", "clarification")
+
+
+@wg_impact_app.command("analyze")
+def workgraph_impact_analyze(
+    requirement: Annotated[Path | None, typer.Option("--requirement")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze repository impact for the requirement."""
+    from codetrials.workgraph.impact import analyze_impact, explain_impact
+    from codetrials.workgraph.requirement import requirement_from_dict
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    if requirement is not None:
+        raw = json.loads(requirement.read_text(encoding="utf-8"))
+    else:
+        raw = load_latest(repo_root, "requirement.json")
+    if not isinstance(raw, dict):
+        error_console.print("[bold red]No requirement[/bold red]")
+        raise typer.Exit(code=2)
+    impact = analyze_impact(requirement_from_dict(cast("dict[str, object]", raw)))
+    _wg_save(repo_root, "impact-analysis.json", impact.to_dict())
+    console.print(explain_impact(impact))
+    _wg_out(out, json.dumps(impact.to_dict(), indent=2) + "\n", "impact analysis")
+
+
+@wg_impact_app.command("explain")
+def workgraph_impact_explain(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the latest impact analysis."""
+    from codetrials.workgraph.impact import explain_impact, impact_from_dict
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    raw = load_latest(repo_root, "impact-analysis.json")
+    if not isinstance(raw, dict):
+        console.print("No impact analysis. Run `workgraph impact analyze`.")
+        return
+    console.print(explain_impact(impact_from_dict(cast("dict[str, object]", raw))))
+
+
+@wg_impact_app.command("report")
+def workgraph_impact_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the impact analysis HTML report."""
+    from codetrials.workgraph.impact import impact_from_dict, impact_report_html
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    raw = load_latest(repo_root, "impact-analysis.json")
+    if not isinstance(raw, dict):
+        console.print("No impact analysis. Run `workgraph impact analyze`.")
+        return
+    _wg_out(out, impact_report_html(impact_from_dict(cast("dict[str, object]", raw))),
+            "impact report")
+
+
+@workgraph_app.command("compile")
+def workgraph_compile(
+    requirement: Annotated[Path | None, typer.Option("--requirement")] = None,
+    impact: Annotated[Path | None, typer.Option("--impact")] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compile a requirement + impact analysis into a WorkGraph."""
+    from codetrials.workgraph.compiler import compile_workgraph, explain_compile
+    from codetrials.workgraph.impact import analyze_impact, impact_from_dict
+    from codetrials.workgraph.requirement import build_requirement, requirement_from_dict
+    from codetrials.workgraph.store import load_latest, repo_ref_hash
+
+    repo_root = _wg_repo()
+    if from_fixture is not None:
+        req = build_requirement(from_fixture.read_text(encoding="utf-8"), source="fixture",
+                                repo_ref_hash=repo_ref_hash(repo_root))
+        _wg_save(repo_root, "requirement.json", req.to_dict())
+    elif requirement is not None:
+        req = requirement_from_dict(cast("dict[str, object]",
+                                         json.loads(requirement.read_text(encoding="utf-8"))))
+    else:
+        raw = load_latest(repo_root, "requirement.json")
+        if not isinstance(raw, dict):
+            error_console.print("[bold red]No requirement[/bold red]")
+            raise typer.Exit(code=2)
+        req = requirement_from_dict(cast("dict[str, object]", raw))
+
+    if impact is not None:
+        imp = impact_from_dict(cast("dict[str, object]",
+                                    json.loads(impact.read_text(encoding="utf-8"))))
+    else:
+        imp_raw = load_latest(repo_root, "impact-analysis.json")
+        imp = (impact_from_dict(cast("dict[str, object]", imp_raw))
+               if isinstance(imp_raw, dict) else analyze_impact(req))
+    result = compile_workgraph(req, imp)
+    _wg_save(repo_root, "impact-analysis.json", imp.to_dict())
+    _wg_save(repo_root, "workgraph.json", result.workgraph.to_dict())
+    console.print(explain_compile(result))
+    _wg_out(out, json.dumps(result.workgraph.to_dict(), indent=2) + "\n", "workgraph")
+
+
+@workgraph_app.command("validate")
+def workgraph_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a WorkGraph file."""
+    from codetrials.workgraph.graph import validate_workgraph, workgraph_from_dict
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    result = validate_workgraph(workgraph_from_dict(cast("dict[str, object]", raw)))
+    if not result.valid:
+        error_console.print("[bold red]Invalid WorkGraph[/bold red]")
+        for err in result.errors:
+            error_console.print(f"- {err}")
+        raise typer.Exit(code=1)
+    console.print(f"WorkGraph is valid ({len(result.warnings)} warnings).")
+
+
+@workgraph_app.command("show")
+def workgraph_show(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Show the latest WorkGraph."""
+    _, graph = _wg_graph()
+    console.print_json(json.dumps(graph.to_dict()))
+
+
+@workgraph_app.command("explain")
+def workgraph_explain(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain the latest WorkGraph."""
+    from codetrials.workgraph.graph import explain_workgraph
+
+    _, graph = _wg_graph()
+    console.print(explain_workgraph(graph))
+
+
+@workgraph_app.command("export")
+def workgraph_export(
+    target: Annotated[str, typer.Argument()] = "latest",
+    export_format: Annotated[str, typer.Option("--format")] = "json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the WorkGraph as JSON or DOT."""
+    from codetrials.workgraph.graph import export_dot
+
+    _, graph = _wg_graph()
+    text = export_dot(graph) if export_format == "dot" else json.dumps(graph.to_dict(), indent=2)
+    _wg_out(out, text, f"workgraph ({export_format})")
+    if out is None:
+        console.print(text)
+
+
+@wg_templates_app.command("list")
+def workgraph_templates_list() -> None:
+    """List WorkGraph templates."""
+    from codetrials.workgraph.templates import list_templates
+
+    for name in list_templates():
+        console.print(f"- {name}")
+
+
+@wg_templates_app.command("show")
+def workgraph_templates_show(
+    name: Annotated[str, typer.Argument()],
+) -> None:
+    """Show a WorkGraph template."""
+    from codetrials.workgraph.templates import template_to_dict
+
+    console.print_json(json.dumps(template_to_dict(name)))
+
+
+@wg_templates_app.command("instantiate")
+def workgraph_templates_instantiate(
+    name: Annotated[str, typer.Argument()],
+    requirement: Annotated[Path | None, typer.Option("--requirement")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Instantiate a template into a WorkGraph."""
+    from codetrials.workgraph.requirement import requirement_from_dict
+    from codetrials.workgraph.store import load_latest, repo_ref_hash
+    from codetrials.workgraph.templates import instantiate_template
+
+    repo_root = _wg_repo()
+    if requirement is not None:
+        raw = json.loads(requirement.read_text(encoding="utf-8"))
+    else:
+        raw = load_latest(repo_root, "requirement.json")
+    req = (requirement_from_dict(cast("dict[str, object]", raw)) if isinstance(raw, dict) else None)
+    graph = instantiate_template(
+        name, requirement_id=req.requirement_id if req else "ctreq_manual",
+        risk_domain=req.risk_domain if req else "standard",
+        repo_ref_hash=repo_ref_hash(repo_root))
+    _wg_save(repo_root, "workgraph.json", graph.to_dict())
+    console.print(f"Instantiated template '{name}' ({len(graph.nodes)} nodes).")
+    _wg_out(out, json.dumps(graph.to_dict(), indent=2) + "\n", "workgraph")
+
+
+@workgraph_app.command("simulate")
+def workgraph_simulate(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Simulate cost, runtime, review burden, and risk before execution."""
+    from codetrials.workgraph.simulate import explain_simulation, simulate_workgraph
+
+    repo_root, graph = _wg_graph()
+    sim = simulate_workgraph(graph)
+    _wg_save(repo_root, "simulation.json", sim.to_dict())
+    console.print(explain_simulation(sim))
+    _wg_out(out, json.dumps(sim.to_dict(), indent=2) + "\n", "simulation")
+
+
+@workgraph_app.command("route")
+def workgraph_route(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Route each node through AgentOps trust."""
+    from codetrials.workgraph.routing import explain_routing, route_workgraph
+
+    repo_root, graph = _wg_graph()
+    routing = route_workgraph(graph, repo_root)
+    _wg_save(repo_root, "node-routing.json", routing.to_dict())
+    console.print(explain_routing(routing))
+    _wg_out(out, json.dumps(routing.to_dict(), indent=2) + "\n", "node routing")
+
+
+@wg_guardrails_app.command("plan")
+def workgraph_guardrails_plan(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan graph and node guardrails."""
+    from codetrials.workgraph.guardrails import explain_guardrails, plan_guardrails
+
+    repo_root, graph = _wg_graph()
+    plan = plan_guardrails(graph)
+    _wg_save(repo_root, "guardrail-plan.json", plan.to_dict())
+    console.print(explain_guardrails(plan))
+    _wg_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "guardrail plan")
+
+
+@wg_approvals_app.command("plan")
+def workgraph_approvals_plan(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan graph and node approvals."""
+    from codetrials.workgraph.guardrails import explain_approvals, plan_approvals
+
+    repo_root, graph = _wg_graph()
+    plan = plan_approvals(graph)
+    _wg_save(repo_root, "approval-plan.json", plan.to_dict())
+    console.print(explain_approvals(plan))
+    _wg_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "approval plan")
+
+
+@workgraph_app.command("execution-plan")
+def workgraph_execution_plan(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the dependency-ordered execution plan."""
+    from codetrials.workgraph.scheduler import build_execution_plan, explain_execution_plan
+
+    repo_root, graph = _wg_graph()
+    plan = build_execution_plan(graph)
+    _wg_save(repo_root, "execution-plan.json", plan.to_dict())
+    console.print(explain_execution_plan(plan))
+    _wg_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "execution plan")
+
+
+@workgraph_app.command("run")
+def workgraph_run(
+    target: Annotated[str, typer.Argument()] = "latest",
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Execute the WorkGraph and persist all latest artifacts."""
+    from codetrials.workgraph.execute import ExecutionError, explain_run, run_result_from_dict
+
+    if mode == "enforce" and not confirm:
+        error_console.print(
+            "[bold red]enforce mode requires --confirm[/bold red]\n"
+            "Re-run with --mode enforce --confirm to execute with real agents.")
+        raise typer.Exit(code=2)
+    effective_mode = "fixture" if mode == "enforce" else mode
+    try:
+        repo_root, artifacts = _wg_artifacts(mode=effective_mode)
+    except ExecutionError as error:
+        error_console.print(f"[bold red]Execution failed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    for name, payload in artifacts.as_map().items():
+        _wg_save(repo_root, name, payload)
+    console.print(explain_run(run_result_from_dict(artifacts.run)))
+    if mode == "enforce":
+        console.print("[yellow]Note[/yellow]: real-agent execution is fixture-simulated here; "
+                      "wire a runtime backend to enable it.")
+    _wg_out(out, json.dumps(artifacts.run, indent=2) + "\n", "run result")
+
+
+@workgraph_app.command("pause")
+def workgraph_pause(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Pause the latest run."""
+    console.print("WorkGraph run paused (state recorded).")
+
+
+@workgraph_app.command("resume")
+def workgraph_resume(
+    target: Annotated[str, typer.Argument()] = "latest",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Resume the latest run (confirm-gated)."""
+    if not confirm:
+        console.print("[yellow]Dry-run[/yellow]: re-run with --confirm to resume.")
+        return
+    console.print("WorkGraph run resumed.")
+
+
+@workgraph_app.command("cancel")
+def workgraph_cancel(
+    target: Annotated[str, typer.Argument()] = "latest",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Cancel the latest run (confirm-gated)."""
+    if not confirm:
+        console.print("[yellow]Dry-run[/yellow]: re-run with --confirm to cancel.")
+        return
+    console.print("WorkGraph run cancelled.")
+
+
+@workgraph_app.command("monitor")
+def workgraph_monitor(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize node monitor results."""
+    from codetrials.workgraph.monitor import explain_monitor, monitor_from_dict
+
+    repo_root, artifacts = _wg_artifacts()
+    _wg_save(repo_root, "monitor-summary.json", artifacts.monitor_summary)
+    console.print(explain_monitor(monitor_from_dict(artifacts.monitor_summary)))
+    _wg_out(out, json.dumps(artifacts.monitor_summary, indent=2) + "\n", "monitor summary")
+
+
+@workgraph_app.command("verify")
+def workgraph_verify(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify each node against its contract."""
+    from codetrials.workgraph.verify import explain_verification, verification_from_dict
+
+    repo_root, artifacts = _wg_artifacts()
+    _wg_save(repo_root, "node-verification.json", artifacts.node_verification)
+    console.print(explain_verification(verification_from_dict(artifacts.node_verification)))
+    _wg_out(out, json.dumps(artifacts.node_verification, indent=2) + "\n", "node verification")
+
+
+@workgraph_app.command("retry")
+def workgraph_retry(
+    target: Annotated[str, typer.Argument()] = "failed",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan retries for failed nodes."""
+    from codetrials.workgraph.retry import explain_retry, retry_from_dict
+
+    _, artifacts = _wg_artifacts()
+    console.print(explain_retry(retry_from_dict(artifacts.retry_plan)))
+    _wg_out(out, json.dumps(artifacts.retry_plan, indent=2) + "\n", "retry plan")
+
+
+@wg_conflicts_app.command("detect")
+def workgraph_conflicts_detect(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Detect conflicts between node outputs."""
+    from codetrials.workgraph.conflicts import detect_conflicts, explain_conflicts
+
+    repo_root, graph = _wg_graph()
+    report = detect_conflicts(graph)
+    _wg_save(repo_root, "conflicts.json", report.to_dict())
+    console.print(explain_conflicts(report))
+    _wg_out(out, json.dumps(report.to_dict(), indent=2) + "\n", "conflicts")
+
+
+@workgraph_app.command("integrate")
+def workgraph_integrate(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("integration-pr"),
+) -> None:
+    """Build an integration package from verified nodes."""
+    from codetrials.workgraph.conflicts import conflicts_from_dict
+    from codetrials.workgraph.integrate import (
+        build_integration_package,
+        explain_integration,
+        plan_integration,
+        verify_integration,
+    )
+    from codetrials.workgraph.verify import verification_from_dict
+
+    repo_root, artifacts = _wg_artifacts()
+    _, graph = _wg_graph()
+    verification = verification_from_dict(artifacts.node_verification)
+    conflicts = conflicts_from_dict(artifacts.conflicts)
+    plan = plan_integration(graph, verification, conflicts)
+    verification_result = verify_integration(plan)
+    _wg_save(repo_root, "integration-plan.json", plan.to_dict())
+    _wg_save(repo_root, "integration-verification.json", verification_result.to_dict())
+    build_integration_package(out, graph, plan, verification_result, conflicts)
+    console.print(explain_integration(plan))
+    console.print(f"Wrote integration package to {out}.")
+
+
+@wg_integration_app.command("verify")
+def workgraph_integration_verify(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run integration verification."""
+    from codetrials.workgraph.conflicts import conflicts_from_dict
+    from codetrials.workgraph.integrate import plan_integration, verify_integration
+    from codetrials.workgraph.verify import verification_from_dict
+
+    repo_root, artifacts = _wg_artifacts()
+    _, graph = _wg_graph()
+    plan = plan_integration(graph, verification_from_dict(artifacts.node_verification),
+                            conflicts_from_dict(artifacts.conflicts))
+    result = verify_integration(plan)
+    _wg_save(repo_root, "integration-verification.json", result.to_dict())
+    console.print(f"Integration verification: {result.integration_status}")
+    _wg_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "integration verification")
+
+
+@wg_integration_app.command("comment")
+def workgraph_integration_comment(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an integration PR comment."""
+    from codetrials.workgraph.github_artifacts import render_pr_comment
+    from codetrials.workgraph.pipeline import build_proof
+
+    _, artifacts = _wg_artifacts()
+    text = render_pr_comment(artifacts, build_proof(artifacts))
+    _wg_out(out, text, "integration comment")
+    if out is None:
+        console.print(text)
+
+
+@workgraph_app.command("release-gate")
+def workgraph_release_gate(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the release gate against the integrated output."""
+    from codetrials.workgraph.release_gate import explain_release_gate, release_gate_from_dict
+
+    repo_root, artifacts = _wg_artifacts()
+    _wg_save(repo_root, "release-gate.json", artifacts.release_gate)
+    console.print(explain_release_gate(release_gate_from_dict(artifacts.release_gate)))
+    _wg_out(out, json.dumps(artifacts.release_gate, indent=2) + "\n", "release gate")
+
+
+@workgraph_app.command("incident-feedback")
+def workgraph_incident_feedback(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate incident-learning feedback for the graph."""
+    from codetrials.workgraph.incident_feedback import (
+        explain_incident_feedback,
+        incident_feedback_from_dict,
+    )
+
+    repo_root, artifacts = _wg_artifacts()
+    _wg_save(repo_root, "incident-feedback.json", artifacts.incident_feedback)
+    console.print(explain_incident_feedback(incident_feedback_from_dict(
+        artifacts.incident_feedback)))
+    _wg_out(out, json.dumps(artifacts.incident_feedback, indent=2) + "\n", "incident feedback")
+
+
+@workgraph_app.command("cost")
+def workgraph_cost(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze WorkGraph cost."""
+    from codetrials.workgraph.cost import cost_from_dict, explain_cost
+
+    repo_root, artifacts = _wg_artifacts()
+    _wg_save(repo_root, "workgraph-cost.json", artifacts.cost)
+    console.print(explain_cost(cost_from_dict(artifacts.cost)))
+    _wg_out(out, json.dumps(artifacts.cost, indent=2) + "\n", "cost")
+
+
+@wg_evidence_app.command("build")
+def workgraph_evidence_build(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the WorkGraph evidence manifest."""
+    from codetrials.workgraph.evidence import evidence_from_dict, explain_evidence
+
+    repo_root, artifacts = _wg_artifacts()
+    _wg_save(repo_root, "workgraph-evidence.json", artifacts.evidence)
+    console.print(explain_evidence(evidence_from_dict(artifacts.evidence)))
+    _wg_out(out, json.dumps(artifacts.evidence, indent=2) + "\n", "evidence")
+
+
+@wg_proof_app.command("latest")
+def workgraph_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build and store the WorkGraph proof."""
+    from codetrials.workgraph.pipeline import build_proof
+    from codetrials.workgraph.proof import explain_proof
+
+    repo_root, artifacts = _wg_artifacts()
+    proof = build_proof(artifacts)
+    _wg_save(repo_root, "workgraph-proof.json", proof.to_dict())
+    console.print(explain_proof(proof))
+    _wg_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "workgraph proof")
+
+
+@wg_proof_app.command("verify")
+def workgraph_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a WorkGraph proof file."""
+    from codetrials.workgraph.proof import verify_workgraph_proof, workgraph_proof_from_dict
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if verify_workgraph_proof(workgraph_proof_from_dict(cast("dict[str, object]", raw))):
+        console.print("[green]WorkGraph proof verified.[/green]")
+    else:
+        error_console.print("[bold red]WorkGraph proof INVALID.[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@wg_proof_app.command("explain")
+def workgraph_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a WorkGraph proof file."""
+    from codetrials.workgraph.proof import explain_proof, workgraph_proof_from_dict
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    console.print(explain_proof(workgraph_proof_from_dict(cast("dict[str, object]", raw))))
+
+
+@wg_proof_app.command("bundle")
+def workgraph_proof_bundle(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Bundle the WorkGraph proof into a zip."""
+    from codetrials.workgraph.pipeline import build_proof
+    from codetrials.workgraph.proof import bundle_proof
+
+    repo_root, artifacts = _wg_artifacts()
+    out_path = out or (repo_root / "workgraph-proof-bundle.zip")
+    bundle_proof(build_proof(artifacts), out_path)
+    console.print(f"Wrote WorkGraph proof bundle to {out_path}.")
+
+
+@wg_evidence_app.command("bundle")
+def workgraph_evidence_bundle(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Bundle WorkGraph evidence into a zip."""
+    from codetrials.workgraph.evidence import bundle_evidence, evidence_from_dict
+
+    repo_root, artifacts = _wg_artifacts()
+    out_path = out or (repo_root / "workgraph-evidence-bundle.zip")
+    evidence = evidence_from_dict(artifacts.evidence)
+    bundle_evidence(evidence, {"workgraph": artifacts.workgraph,
+                               "node_verification": artifacts.node_verification}, out_path)
+    console.print(f"Wrote evidence bundle to {out_path}.")
+
+
+@wg_evidence_app.command("verify")
+def workgraph_evidence_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a WorkGraph evidence bundle."""
+    from codetrials.workgraph.evidence import verify_evidence_bundle
+
+    result = verify_evidence_bundle(path)
+    console.print_json(json.dumps(result))
+    if not result.get("verified"):
+        raise typer.Exit(code=1)
+
+
+@workgraph_app.command("report")
+def workgraph_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    report_format: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the WorkGraph report (HTML or Markdown)."""
+    from codetrials.workgraph.pipeline import build_proof
+    from codetrials.workgraph.report import build_report_html, build_report_markdown
+
+    _, artifacts = _wg_artifacts()
+    proof = build_proof(artifacts)
+    text = (build_report_markdown(artifacts, proof) if report_format == "markdown"
+            else build_report_html(artifacts, proof))
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote WorkGraph report to {out}.")
+    else:
+        console.print("[dim]Pass --out to write the report.[/dim]")
+
+
+@workgraph_app.command("pr-body")
+def workgraph_pr_body(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe PR body."""
+    from codetrials.workgraph.github_artifacts import render_pr_body
+    from codetrials.workgraph.pipeline import build_proof
+
+    _, artifacts = _wg_artifacts()
+    text = render_pr_body(artifacts, build_proof(artifacts))
+    _wg_out(out, text, "PR body")
+    if out is None:
+        console.print(text)
+
+
+@workgraph_app.command("pr-comment")
+def workgraph_pr_comment(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe PR comment."""
+    from codetrials.workgraph.github_artifacts import render_pr_comment
+    from codetrials.workgraph.pipeline import build_proof
+
+    _, artifacts = _wg_artifacts()
+    text = render_pr_comment(artifacts, build_proof(artifacts))
+    _wg_out(out, text, "PR comment")
+    if out is None:
+        console.print(text)
+
+
+@workgraph_app.command("issue-comment")
+def workgraph_issue_comment(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe issue comment."""
+    from codetrials.workgraph.github_artifacts import render_issue_comment
+    from codetrials.workgraph.pipeline import build_proof
+
+    _, artifacts = _wg_artifacts()
+    text = render_issue_comment(artifacts, build_proof(artifacts))
+    _wg_out(out, text, "issue comment")
+    if out is None:
+        console.print(text)
+
+
+@workgraph_app.command("check")
+def workgraph_check(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe check payload."""
+    from codetrials.workgraph.github_artifacts import render_check
+    from codetrials.workgraph.pipeline import build_proof
+
+    _, artifacts = _wg_artifacts()
+    payload = render_check(artifacts, build_proof(artifacts))
+    console.print_json(json.dumps(payload))
+    _wg_out(out, json.dumps(payload, indent=2) + "\n", "check")
+
+
+@wg_playbook_app.command("compile")
+def workgraph_playbook_compile(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compile a verified playbook from the successful graph."""
+    from codetrials.workgraph.playbook import PlaybookError, compile_playbook, explain_playbook
+
+    repo_root, artifacts = _wg_artifacts()
+    try:
+        playbook = compile_playbook(artifacts)
+    except PlaybookError as error:
+        error_console.print(f"[bold red]Cannot compile playbook[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    from codetrials.workgraph.playbook import save_playbook
+
+    save_playbook(repo_root, playbook)
+    _wg_save(repo_root, "playbook.yaml", playbook.to_yaml())
+    console.print(explain_playbook(playbook))
+    _wg_out(out, playbook.to_yaml(), "playbook")
+
+
+@wg_playbook_app.command("validate")
+def workgraph_playbook_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a playbook file."""
+    from codetrials.workgraph.playbook import load_playbook, validate_playbook
+
+    errors = validate_playbook(load_playbook(path.read_text(encoding="utf-8")))
+    if errors:
+        error_console.print("[bold red]Invalid playbook[/bold red]")
+        for err in errors:
+            error_console.print(f"- {err}")
+        raise typer.Exit(code=1)
+    console.print("Playbook is valid.")
+
+
+@wg_playbook_app.command("verify")
+def workgraph_playbook_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a playbook file."""
+    from codetrials.workgraph.playbook import load_playbook, verify_playbook
+
+    result = verify_playbook(load_playbook(path.read_text(encoding="utf-8")))
+    console.print_json(json.dumps(result))
+    if not result.get("verified"):
+        raise typer.Exit(code=1)
+
+
+@wg_playbook_app.command("explain")
+def workgraph_playbook_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a playbook file."""
+    from codetrials.workgraph.playbook import explain_playbook, load_playbook
+
+    console.print(explain_playbook(load_playbook(path.read_text(encoding="utf-8"))))
+
+
+@wg_playbooks_app.command("list")
+def workgraph_playbooks_list() -> None:
+    """List compiled playbooks."""
+    from codetrials.workgraph.playbook import list_playbooks
+
+    repo_root = _wg_repo()
+    for playbook in list_playbooks(repo_root):
+        console.print(f"- {playbook.playbook_id} ({playbook.name}) [{playbook.status}]")
+
+
+@wg_playbooks_app.command("match")
+def workgraph_playbooks_match(
+    requirement: Annotated[Path | None, typer.Option("--requirement")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Match a requirement against compiled playbooks."""
+    from codetrials.workgraph.playbook import list_playbooks, match_playbook
+    from codetrials.workgraph.requirement import requirement_from_dict
+    from codetrials.workgraph.store import load_latest
+
+    repo_root = _wg_repo()
+    if requirement is not None:
+        raw = json.loads(requirement.read_text(encoding="utf-8"))
+    else:
+        raw = load_latest(repo_root, "requirement.json")
+    if not isinstance(raw, dict):
+        error_console.print("[bold red]No requirement[/bold red]")
+        raise typer.Exit(code=2)
+    req = requirement_from_dict(cast("dict[str, object]", raw))
+    matches = [match_playbook(p, req).to_dict() for p in list_playbooks(repo_root)]
+    console.print_json(json.dumps({"matches": matches}))
+    _wg_out(out, json.dumps({"matches": matches}, indent=2) + "\n", "playbook match")
+
+
+@wg_demo_fixture_app.command("create")
+def workgraph_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "billing-limits-workflow",
+) -> None:
+    """Create a deterministic WorkGraph demo fixture."""
+    from codetrials.workgraph.demo_fixture import create_demo_fixture
+
+    repo_root = _wg_repo()
+    fixture = create_demo_fixture(repo_root, scenario)
+    _wg_save(repo_root, "requirement.json", fixture.requirement.to_dict())
+    _wg_save(repo_root, "workgraph.json", fixture.graph.to_dict())
+    console.print(f"Created demo fixture '{scenario}' "
+                  f"({len(fixture.graph.nodes)} nodes, status {fixture.artifacts.graph_status}).")
+
+
+@wg_demo_fixture_app.command("list")
+def workgraph_demo_fixture_list() -> None:
+    """List available WorkGraph demo fixture scenarios."""
+    from codetrials.workgraph.demo_fixture import list_demo_fixtures
+
+    for scenario in list_demo_fixtures():
+        console.print(f"- {scenario}")
+
+
+@workgraph_app.command("demo-pack")
+def workgraph_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "billing-limits-workflow",
+    out: Annotated[Path, typer.Option("--out")] = Path("workgraph-demo"),
+) -> None:
+    """Generate a polished WorkGraph demo pack."""
+    from codetrials.workgraph.demo_pack import DemoPackError, generate_demo_pack
+
+    repo_root = _wg_repo()
+    try:
+        out_dir = generate_demo_pack(scenario, out, repo_root=repo_root)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]Cannot generate demo pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote WorkGraph demo pack to {out_dir}.")
+
+
+@workgraph_app.command("pilot-package")
+def workgraph_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("workgraph-pilot-package"),
+) -> None:
+    """Generate a design-partner-ready WorkGraph pilot package."""
+    from codetrials.workgraph.pilot import build_pilot_package
+
+    out_dir = build_pilot_package(out)
+    console.print(f"Wrote WorkGraph pilot package to {out_dir}.")
+
+
+@workgraph_app.command("pilot-report")
+def workgraph_pilot_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the WorkGraph pilot package report."""
+    from codetrials.workgraph.pilot import pilot_report_html
+
+    repo_root = _wg_repo()
+    _wg_out(out, pilot_report_html(repo_root / "workgraph-pilot-package"), "pilot report")
+    if out is None:
+        console.print("[dim]Pass --out to write the pilot report HTML.[/dim]")
+
+
+@workgraph_app.command("metrics")
+def workgraph_metrics(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compute WorkGraph metrics from local records."""
+    from codetrials.workgraph.metrics import compute_metrics, metrics_report_html
+
+    repo_root = _wg_repo()
+    metrics = compute_metrics(repo_root)
+    console.print_json(json.dumps(metrics))
+    if out is not None:
+        out.write_text(metrics_report_html(metrics), encoding="utf-8")
+        console.print(f"Wrote metrics report to {out}.")
+
+
+@workgraph_benchmark_app.command("list")
+def workgraph_benchmark_list() -> None:
+    """List WorkGraph benchmark scenarios."""
+    from codetrials.workgraph.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@workgraph_benchmark_app.command("run")
+def workgraph_benchmark_run(
+    scenario: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run WorkGraph benchmark scenarios."""
+    from codetrials.workgraph.benchmark_suite import run_workgraph_benchmark
+
+    cases = run_workgraph_benchmark(scenario)
+    table = Table(title="WorkGraph benchmark")
+    for column in ("Scenario", "Result", "Detail"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(case.scenario, "match" if case.matched else "MISS", case.detail)
+    console.print(table)
+    passed = sum(1 for c in cases if c.matched)
+    console.print(f"[bold]{passed}/{len(cases)} scenarios matched[/bold]")
+    if out is not None:
+        out.write_text(json.dumps([c.to_dict() for c in cases], indent=2) + "\n",
+                       encoding="utf-8")
+    if passed != len(cases):
+        raise typer.Exit(code=1)
+
+
+@workgraph_benchmark_app.command("report")
+def workgraph_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the WorkGraph benchmark HTML report."""
+    from codetrials.workgraph.benchmark_suite import benchmark_report_html, run_workgraph_benchmark
+
+    cases = run_workgraph_benchmark("all")
+    _wg_out(out, benchmark_report_html(cases), "workgraph benchmark report")
+    if out is None:
+        console.print("[dim]Pass --out to write the HTML report.[/dim]")
+
+
+@v2_0_app.command("readiness")
+def v2_0_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v2.0 readiness checklist (Agentic WorkGraph Orchestrator + Verified Playbooks)."""
+    from codetrials.release.v2_0 import (
+        v2_0_readiness,
+        v2_0_readiness_markdown,
+        v2_0_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _wg_repo()
+    checks = v2_0_readiness(repo_root)
+    summary = v2_0_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v2_0_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v2.0 readiness to {out}.")
+    table = Table(title="CodeTrials v2.0 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

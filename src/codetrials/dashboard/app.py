@@ -487,6 +487,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_rollout_api(app, root)
     _register_rollout_routes(app, root)
+    from codetrials.workgraph.api import register_workgraph_api
+
+    register_workgraph_api(app, root)
+    _register_workgraph_routes(app, root)
     return app
 
 
@@ -1840,3 +1844,153 @@ def _register_rollout_routes(app: FastAPI, root: Path) -> None:
     def rollout_readiness() -> HTMLResponse:
         return _page("Rollout readiness",
                      "<p>Run <code>codetrials v1.9 readiness</code> for the full checklist.</p>")
+
+
+def _register_workgraph_routes(app: FastAPI, root: Path) -> None:
+    """Agentic WorkGraph dashboard routes (public-safe inline HTML)."""
+
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.workgraph.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _page(title: str, body: str) -> HTMLResponse:
+        return HTMLResponse(
+            f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+            f"<body><h1>{title}</h1>{body}"
+            "<p><a href='/app/workgraph'>&larr; WorkGraph</a></p></body></html>"
+        )
+
+    def _latest(name: str) -> dict[str, object]:
+        raw = load_latest(root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    def _items(name: str, key: str) -> list[dict[str, object]]:
+        value = _latest(name).get(key, [])
+        if not isinstance(value, list):
+            return []
+        return [cast("dict[str, object]", item) for item in cast("list[object]", value)]
+
+    @_both("/workgraph")
+    def workgraph_index() -> HTMLResponse:
+        links = "".join(
+            f"<li><a href='/app/workgraph/{slug}'>{label}</a></li>"
+            for slug, label in (
+                ("requirements", "Requirements"), ("graphs", "Graphs"),
+                ("simulation", "Simulation"), ("routing", "Routing"),
+                ("execution", "Execution"), ("verification", "Verification"),
+                ("integration", "Integration"), ("release-gate", "Release gate"),
+                ("proofs", "Proofs"), ("playbooks", "Playbooks"), ("metrics", "Metrics"),
+                ("readiness", "Readiness"),
+            )
+        )
+        return _page("Agentic WorkGraph",
+                     "<p>Verified, policy-governed multi-agent execution graphs. Buckets and "
+                     f"decisions only.</p><ul>{links}</ul>")
+
+    @_both("/workgraph/requirements")
+    def workgraph_requirements() -> HTMLResponse:
+        r = _latest("requirement.json")
+        return _page("Requirement", "<ul>"
+                     f"<li>Objective: {html_escape(r.get('objective_category'))}</li>"
+                     f"<li>Risk domain: {html_escape(r.get('risk_domain'))}</li>"
+                     f"<li>Complexity: {html_escape(r.get('complexity_bucket'))}</li></ul>")
+
+    @_both("/workgraph/graphs")
+    def workgraph_graphs() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(n.get('node_id'))}</td>"
+            f"<td>{html_escape(n.get('node_type'))}</td>"
+            f"<td>{html_escape(n.get('guardrail_profile'))}</td>"
+            f"<td>{html_escape(n.get('status'))}</td></tr>"
+            for n in _items("workgraph.json", "nodes")
+        ) or "<tr><td colspan='4'>No graph</td></tr>"
+        return _page("WorkGraph", "<table border='1' cellpadding='6'><tr><th>Node</th>"
+                     f"<th>Type</th><th>Guardrail</th><th>Status</th></tr>{rows}</table>")
+
+    @_both("/workgraph/simulation")
+    def workgraph_simulation() -> HTMLResponse:
+        s = _latest("simulation.json")
+        review = html_escape(s.get("estimated_review_burden_bucket"))
+        return _page("Simulation", "<ul>"
+                     f"<li>Cost: {html_escape(s.get('estimated_cost_bucket'))}</li>"
+                     f"<li>Risk: {html_escape(s.get('estimated_risk_bucket'))}</li>"
+                     f"<li>Review burden: {review}</li>"
+                     "</ul>")
+
+    @_both("/workgraph/routing")
+    def workgraph_routing() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(r.get('node_id'))}</td>"
+            f"<td>{html_escape(r.get('preferred_agent'))}</td>"
+            f"<td>{html_escape(r.get('fallback_agent'))}</td>"
+            f"<td>{html_escape(r.get('human_required'))}</td></tr>"
+            for r in _items("node-routing.json", "routes")
+        ) or "<tr><td colspan='4'>No routing</td></tr>"
+        return _page("Routing", "<table border='1' cellpadding='6'><tr><th>Node</th>"
+                     f"<th>Preferred</th><th>Fallback</th><th>Human</th></tr>{rows}</table>")
+
+    @_both("/workgraph/execution")
+    def workgraph_execution() -> HTMLResponse:
+        e = _latest("execution-plan.json")
+        levels = e.get("levels", [])
+        count = len(cast("list[object]", levels)) if isinstance(levels, list) else 0
+        return _page("Execution plan", "<ul>"
+                     f"<li>Levels: {count}</li>"
+                     f"<li>Max concurrency: {html_escape(e.get('max_concurrency'))}</li></ul>")
+
+    @_both("/workgraph/verification")
+    def workgraph_verification() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(n.get('node_id'))}</td>"
+            f"<td>{html_escape(n.get('status'))}</td></tr>"
+            for n in _items("node-verification.json", "node_verifications")
+        ) or "<tr><td colspan='2'>No verification</td></tr>"
+        return _page("Verification", "<table border='1' cellpadding='6'><tr><th>Node</th>"
+                     f"<th>Status</th></tr>{rows}</table>")
+
+    @_both("/workgraph/integration")
+    def workgraph_integration() -> HTMLResponse:
+        i = _latest("integration-verification.json")
+        return _page("Integration", "<ul>"
+                     f"<li>Status: {html_escape(i.get('integration_status'))}</li></ul>")
+
+    @_both("/workgraph/release-gate")
+    def workgraph_release_gate() -> HTMLResponse:
+        g = _latest("release-gate.json")
+        return _page("Release gate", "<ul>"
+                     f"<li>Decision: {html_escape(g.get('decision'))}</li>"
+                     f"<li>Risk: {html_escape(g.get('release_risk_bucket'))}</li></ul>")
+
+    @_both("/workgraph/proofs")
+    def workgraph_proofs() -> HTMLResponse:
+        p = _latest("workgraph-proof.json")
+        return _page("Proofs", "<ul>"
+                     f"<li>Proof id: {html_escape(p.get('proof_id'))}</li>"
+                     f"<li>Decision: {html_escape(p.get('decision'))}</li></ul>")
+
+    @_both("/workgraph/playbooks")
+    def workgraph_playbooks() -> HTMLResponse:
+        return _page("Playbooks",
+                     "<p>Run <code>codetrials workgraph playbook compile latest</code> to compile "
+                     "a verified playbook.</p>")
+
+    @_both("/workgraph/metrics")
+    def workgraph_metrics() -> HTMLResponse:
+        return _page("Metrics",
+                     "<p>Run <code>codetrials workgraph metrics</code> (demo/estimate data).</p>")
+
+    @_both("/workgraph/readiness")
+    def workgraph_readiness() -> HTMLResponse:
+        return _page("Readiness",
+                     "<p>Run <code>codetrials v2.0 readiness</code> for the full checklist.</p>")
