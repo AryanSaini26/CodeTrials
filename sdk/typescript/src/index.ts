@@ -109,3 +109,6 @@ export * from "./rollout.js";
 
 // CodeTrials Agentic WorkGraph SDK exports.
 export * from "./workgraph.js";
+
+// CodeTrials Verified Agent Skillchain SDK exports.
+export * from "./skillchain.js";
