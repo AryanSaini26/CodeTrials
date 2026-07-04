@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### AgentOps Rollout Intelligence + FinOps (v1.9)
+
+CodeTrials adds **AgentOps Rollout Intelligence + FinOps** — an org-level layer above AgentOps that
+helps engineering leaders roll out AI coding agents safely and cost-effectively across teams,
+repositories, agents, and task categories.
+
+- **Evidence + scope**: privacy-safe, aggregate-only evidence collection from AgentOps records and
+  PR/release/incident history; org/team/repo scope inference (buckets and hashes only).
+- **Census + adoption + retention**: multi-signal agent activity census; adoption stage and
+  retention cohorts — no individual engineer is ranked.
+- **Cost + FinOps + value**: bucketed cost estimates, a configurable Agent FinOps policy with budget
+  guardrails, and labeled value proxies (never exact ROI).
+- **Risk + compliance + governance gaps**: rollout risk, policy-compliance (bypass and
+  missing-guardrail detection), and a governance-gap detector.
+- **Portfolio + simulator + recommendations + delegation**: expand/restrict/keep-limited/pause per
+  agent-task pair, rollout simulation, an actionable recommendation plan, and a safe delegation
+  matrix.
+- **Policy-update planner** (confirm-gated), **signed rollout proof** (HMAC-SHA256), executive
+  report and summary, GitHub artifacts, aggregate-only Intelligence integration, dashboard pages,
+  a REST API, and Python/TypeScript SDKs.
+- **Benchmark suite, demo fixtures, demo pack, pilot package**, and `codetrials v1.9 readiness`.
+
+Reuses AgentOps, Release Assurance, Incident Forensics, and the Intelligence Network. Local-first,
+aggregate-only, evidence-backed; no coding agent, analytics platform, surveillance product, or SaaS
+is built here, and no agent is claimed best globally.
+
 ### AgentOps Control Plane (v1.8)
 
 CodeTrials adds the AgentOps Control Plane — a local-first, vendor-neutral control layer for AI

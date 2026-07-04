@@ -224,6 +224,44 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## AgentOps Rollout Intelligence + FinOps
+
+CodeTrials v1.9 adds **AgentOps Rollout Intelligence + FinOps** — an org-level layer above AgentOps
+that helps engineering leaders safely and cost-effectively roll out AI coding agents across teams,
+repositories, agents, and task categories. It measures adoption, retention, cost, output proxies,
+risk, review burden, and policy compliance using aggregate buckets only — no individual engineer is
+ranked, and no exact productivity or ROI is claimed. It reuses AgentOps, Release Assurance, Incident
+Forensics, and the Intelligence Network; it does not reimplement them.
+
+```bash
+uv run codetrials rollout init
+uv run codetrials rollout collect-pr-history --from-fixture fixtures/rollout/pr-history.json
+uv run codetrials rollout collect-release-history --from-fixture fixtures/rollout/release-history.json
+uv run codetrials rollout collect-incident-history --from-fixture fixtures/rollout/incident-history.json
+uv run codetrials rollout collect --from-agentops .codetrials/agentops/
+uv run codetrials rollout census build
+uv run codetrials rollout adoption && uv run codetrials rollout retention
+uv run codetrials rollout cost && uv run codetrials rollout value && uv run codetrials rollout risk
+uv run codetrials rollout portfolio recommend
+uv run codetrials rollout simulate --expand-agent claude-code --team backend
+uv run codetrials rollout recommend
+uv run codetrials rollout proof latest
+uv run codetrials rollout proof verify .codetrials/rollout/latest/rollout-proof.json
+uv run codetrials rollout report --out rollout-report.html
+uv run codetrials rollout executive-summary --out executive-summary.md
+uv run codetrials rollout demo-pack --scenario org-agent-rollout --out rollout-demo/
+uv run codetrials v1.9 readiness
+```
+
+Docs: [architecture](docs/architecture/agentops-rollout-intelligence.md) ·
+[evidence model](docs/architecture/agent-rollout-evidence-model.md) ·
+[FinOps policy](docs/finops/agent-finops-policy.md) ·
+[safe delegation](docs/governance/safe-delegation-matrix.md) ·
+[threat model](docs/security/rollout-threat-model.md) ·
+[proof format](docs/security/rollout-proof-format.md) ·
+[integration map](docs/engineering/v1.9-agentops-rollout-intelligence-integration-map.md) ·
+[readiness](docs/engineering/v1.9-agentops-rollout-readiness.md).
+
 ## AgentOps Control Plane
 
 CodeTrials v1.8 adds the AgentOps Control Plane — a local-first, vendor-neutral control layer for

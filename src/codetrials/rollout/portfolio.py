@@ -52,16 +52,18 @@ def _decide(
     value = _value_bucket(rows)
     reason_codes: list[str] = []
 
-    if runs < _MIN_EVIDENCE or trust_levels == {"trust_insufficient_evidence"}:
-        reason_codes.append("INSUFFICIENT_ROLLOUT_EVIDENCE")
-        return "needs_more_evidence", "low", tuple(reason_codes)
-
+    # Incident linkage and high-risk sensitive pairs pause regardless of trust evidence: an
+    # incident is strong negative evidence that overrides a thin sample.
     if incident or (sensitive and risk in {"high", "critical"}):
         if incident:
             reason_codes.append("INCIDENT_LINKED_TO_AGENT_ROLLOUT")
         reason_codes.append("HIGH_RISK_AGENT_CATEGORY")
         confidence = "high" if runs >= 8 else "medium"
         return "pause_agent_rollout", confidence, tuple(reason_codes)
+
+    if runs < _MIN_EVIDENCE or trust_levels == {"trust_insufficient_evidence"}:
+        reason_codes.append("INSUFFICIENT_ROLLOUT_EVIDENCE")
+        return "needs_more_evidence", "low", tuple(reason_codes)
 
     if sensitive and risk in {"medium"}:
         reason_codes.append("SENSITIVE_TASKS_WITHOUT_GUARDRAILS")
