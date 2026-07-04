@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Verified Agent Skillchain Registry (v2.1)
+
+CodeTrials adds the **Verified Agent Skillchain Registry** — a trusted supply-chain layer above the
+WorkGraph Orchestrator and AgentOps that makes AI-agent skills and WorkGraph playbooks safe to
+package, install, share, audit, update, revoke, and reuse.
+
+- **Package model**: signed `.ctskill` packages with a public-safe manifest (categories, buckets,
+  hashes) from verified WorkGraph playbooks or imported `SKILL.md` files, plus `.ctskillset` bundles.
+- **Trust checks**: conformance checker, permission inference + policy, Skill-BOM with tamper
+  detection, a risk scanner (secrets, dangerous commands, exfiltration, CI/test weakening, prompt
+  injection, MCP/tool risk), MCP/tool contract analysis, repo compatibility, and offline sandbox
+  validation.
+- **Signing + registry**: provenance + HMAC signing, a local private registry, install planner,
+  confirm-gated install/uninstall, install proof, versioning/updates, and an advisory/revocation
+  lifecycle governed by a policy engine.
+- **Interop + feedback + surfaces**: cross-agent export (Anthropic/Codex skills, `AGENTS.md`), MCP/
+  A2A manifests, aggregate-only Intelligence contribution, metrics, benchmark suite (15 scenarios),
+  demo fixtures/pack, pilot package, a `/app/skillchain/*` dashboard, a `/api/skillchain/v1/*` API,
+  and Python + TypeScript SDKs.
+- **Readiness**: `codetrials v2.1 readiness` runs ruff/pyright/pytest/release-check plus module,
+  doc, test, pipeline-smoke, benchmark, demo, and redaction checks.
+
+Local-first, deterministic, signed, proof-backed, policy-governed, and privacy-safe: no hosted
+marketplace, no auto-install of third-party skills, no auto-run, and no global safety claim.
+
 ### Agentic WorkGraph Orchestrator + Verified Playbooks (v2.0)
 
 CodeTrials adds the **Agentic WorkGraph Orchestrator + Verified Playbooks** — a layer above AgentOps

@@ -224,6 +224,46 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Verified Agent Skillchain Registry
+
+CodeTrials v2.1 adds the **Verified Agent Skillchain Registry** — the supply-chain security layer for
+AI-agent skills and WorkGraph playbooks. It makes skills/playbooks safe to package, install, share,
+audit, update, revoke, and reuse across repositories and organizations, without blindly copying
+untrusted skill files. It sits above the WorkGraph Orchestrator and AgentOps and reuses (never
+rebuilds) the verified playbook compiler, evidence/proof models, redaction, signing, and readiness.
+
+- **Package model**: a signed `.ctskill` package with a public-safe manifest (categories, buckets,
+  hashes) built from a verified WorkGraph playbook or an imported `SKILL.md`, plus skillset bundles.
+- **Trust checks**: conformance, permission inference, Skill-BOM, a risk scanner (secrets, dangerous
+  commands, exfiltration, CI/test weakening, prompt injection, MCP/tool risk), tool-contract
+  analysis, repo compatibility, and offline sandbox validation.
+- **Signing + registry**: provenance + HMAC signing, a local private registry (publish/list/search/
+  show), install planner, confirm-gated install/uninstall, install proof, versioning/updates, and an
+  advisory/revocation lifecycle governed by a policy engine.
+- **Interop + surfaces**: export to Anthropic/Codex skills, `AGENTS.md`, MCP manifests, and A2A
+  cards; aggregate-only Intelligence feedback; metrics; a `/app/skillchain/*` dashboard; a
+  `/api/skillchain/v1/*` API; and Python + TypeScript SDKs.
+
+Everything is local-first, deterministic, signed, proof-backed, policy-governed, and privacy-safe:
+no hosted marketplace, no auto-install of third-party skills, no auto-run, and no global "safe"
+claim. Drive it with `codetrials skillchain …` and prove the milestone with
+`codetrials v2.1 readiness`.
+
+```bash
+codetrials skillchain init
+codetrials skillchain package create --from-playbook .codetrials/workgraph/latest/playbook.yaml \
+  --name billing-limits --out billing-limits.ctskill
+codetrials skillchain conformance check billing-limits.ctskill
+codetrials skillchain scan check billing-limits.ctskill
+codetrials skillchain sign billing-limits.ctskill --out signature.json
+codetrials skillchain verify billing-limits.ctskill --signature signature.json
+codetrials skillchain registry publish billing-limits.ctskill \
+  --registry .codetrials/skillchain/registry --confirm
+codetrials skillchain install billing-limits --registry .codetrials/skillchain/registry \
+  --repo fixtures/skillchain/repos/demo-service --dry-run
+codetrials v2.1 readiness
+```
+
 ## Agentic WorkGraph Orchestrator + Verified Playbooks
 
 CodeTrials v2.0 adds the **Agentic WorkGraph Orchestrator + Verified Playbooks** — a layer above
