@@ -119,18 +119,32 @@ def _build(scenario: str, repo_root: Path | None) -> tuple[LoadedPackage, dict[s
     raise ValueError(f"unknown scenario: {scenario}")
 
 
+def _synthetic_compatible_repo() -> Path:
+    """A deterministic, CWD-independent repo that is judged compatible."""
+    import tempfile
+
+    repo = Path(tempfile.mkdtemp(prefix="ct-skillchain-repo-"))
+    (repo / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
+    (repo / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+    (repo / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    (repo / ".github" / "workflows" / "ci.yml").write_text("name: ci\n", encoding="utf-8")
+    return repo
+
+
 def build_demo_fixture(
     scenario: str, *, repo_root: Path | None = None,
 ) -> SkillchainDemoFixture:
     if scenario not in DEMO_SCENARIOS:
         raise ValueError(f"unknown scenario: {scenario}")
     package, expectations = _build(scenario, repo_root)
-    repo = repo_root
     if scenario == "incompatible-repo-install":
-        # Force an empty target repo so a sensitive package is incompatible.
         import tempfile
 
-        repo = Path(tempfile.mkdtemp(prefix="ct-skillchain-empty-"))
+        # Force an empty target repo so a sensitive package is incompatible.
+        repo: Path = Path(tempfile.mkdtemp(prefix="ct-skillchain-empty-"))
+    else:
+        # Use a controlled compatible repo so decisions are CWD-independent and deterministic.
+        repo = repo_root if repo_root is not None else _synthetic_compatible_repo()
     artifacts = run_pipeline(package, repo_root=repo)
     return SkillchainDemoFixture(
         scenario=scenario, package=package, artifacts=artifacts, expectations=expectations)
