@@ -84,12 +84,16 @@ def publish_package(
         raise RegistryError(
             f"{name}@{version} already published; pass override to replace")
 
-    signature = package.signature or sign_package(package)
-    sbom = generate_sbom(package)
+    from dataclasses import replace
+
     provenance = package.provenance or generate_provenance(package).to_dict()
+    with_provenance = replace(package, provenance=provenance)
+    signature = package.signature or sign_package(with_provenance)
+    signed = replace(with_provenance, signature=signature)
+    sbom = generate_sbom(signed)
 
     key = f"{name}-{version}"
-    write_package(package, registry / "packages" / f"{key}.ctskill")
+    write_package(signed, registry / "packages" / f"{key}.ctskill")
     (registry / "signatures" / f"{key}.json").write_text(
         json.dumps(signature, indent=2) + "\n", encoding="utf-8")
     (registry / "sboms" / f"{key}.json").write_text(

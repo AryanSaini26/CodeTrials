@@ -491,6 +491,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_workgraph_api(app, root)
     _register_workgraph_routes(app, root)
+    from codetrials.skillchain.api import register_skillchain_api
+
+    register_skillchain_api(app, root)
+    _register_skillchain_routes(app, root)
     return app
 
 
@@ -1994,3 +1998,161 @@ def _register_workgraph_routes(app: FastAPI, root: Path) -> None:
     def workgraph_readiness() -> HTMLResponse:
         return _page("Readiness",
                      "<p>Run <code>codetrials v2.0 readiness</code> for the full checklist.</p>")
+
+
+def _register_skillchain_routes(app: FastAPI, root: Path) -> None:
+    """Verified Agent Skillchain dashboard routes (public-safe inline HTML)."""
+
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.skillchain.store import list_records, load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _page(title: str, body: str) -> HTMLResponse:
+        return HTMLResponse(
+            f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+            f"<body><h1>{title}</h1>{body}"
+            "<p><a href='/app/skillchain'>&larr; Skillchain</a></p></body></html>"
+        )
+
+    def _latest(name: str) -> dict[str, object]:
+        raw = load_latest(root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    def _records(kind: str) -> list[dict[str, object]]:
+        return [cast("dict[str, object]", r) for r in list_records(root, kind)
+                if isinstance(r, dict)]
+
+    @_both("/skillchain")
+    def skillchain_index() -> HTMLResponse:
+        links = "".join(
+            f"<li><a href='/app/skillchain/{slug}'>{label}</a></li>"
+            for slug, label in (
+                ("packages", "Packages"), ("registry", "Registry"),
+                ("conformance", "Conformance"), ("permissions", "Permissions"),
+                ("sbom", "Skill-BOM"), ("scans", "Scans"),
+                ("compatibility", "Compatibility"), ("sandbox", "Sandbox"),
+                ("installs", "Installs"), ("advisories", "Advisories"),
+                ("revocations", "Revocations"), ("proofs", "Proofs"),
+                ("metrics", "Metrics"), ("readiness", "Readiness"),
+            )
+        )
+        return _page("Verified Agent Skillchain",
+                     "<p>Safely package, sign, install, and reuse skills/playbooks. Statuses, "
+                     f"buckets, and decisions only.</p><ul>{links}</ul>")
+
+    @_both("/skillchain/packages")
+    def skillchain_packages() -> HTMLResponse:
+        m = _latest("package-manifest.json")
+        packages = _records("packages")
+        rows = "".join(
+            f"<tr><td>{html_escape(p.get('name'))}</td>"
+            f"<td>{html_escape(p.get('version'))}</td>"
+            f"<td>{html_escape(p.get('package_type'))}</td></tr>"
+            for p in packages
+        ) or (f"<tr><td>{html_escape(m.get('name'))}</td>"
+              f"<td>{html_escape(m.get('version'))}</td>"
+              f"<td>{html_escape(m.get('package_type'))}</td></tr>"
+              if m else "<tr><td colspan='3'>No packages</td></tr>")
+        return _page("Packages", "<table border='1' cellpadding='6'><tr><th>Name</th>"
+                     f"<th>Version</th><th>Type</th></tr>{rows}</table>")
+
+    @_both("/skillchain/registry")
+    def skillchain_registry() -> HTMLResponse:
+        return _page("Registry",
+                     "<p>Run <code>codetrials skillchain registry list</code> to view the local "
+                     "private registry.</p>")
+
+    @_both("/skillchain/conformance")
+    def skillchain_conformance() -> HTMLResponse:
+        c = _latest("conformance.json")
+        return _page("Conformance", "<ul>"
+                     f"<li>Status: {html_escape(c.get('status'))}</li></ul>")
+
+    @_both("/skillchain/permissions")
+    def skillchain_permissions() -> HTMLResponse:
+        p = _latest("permissions.json")
+        return _page("Permissions", "<ul>"
+                     f"<li>Highest risk: {html_escape(p.get('highest_risk_bucket'))}</li>"
+                     f"<li>Requires approval: {html_escape(p.get('requires_approval'))}</li></ul>")
+
+    @_both("/skillchain/sbom")
+    def skillchain_sbom() -> HTMLResponse:
+        b = _latest("skill-bom.json")
+        components = b.get("component_hashes", {})
+        count = len(cast("dict[str, object]", components)) if isinstance(components, dict) else 0
+        return _page("Skill-BOM", f"<ul><li>Components: {count}</li></ul>")
+
+    @_both("/skillchain/scans")
+    def skillchain_scans() -> HTMLResponse:
+        s = _latest("scan-result.json")
+        return _page("Scans", "<ul>"
+                     f"<li>Status: {html_escape(s.get('status'))}</li>"
+                     f"<li>Highest severity: {html_escape(s.get('highest_severity'))}</li></ul>")
+
+    @_both("/skillchain/compatibility")
+    def skillchain_compatibility() -> HTMLResponse:
+        c = _latest("compatibility.json")
+        return _page("Compatibility", "<ul>"
+                     f"<li>Bucket: {html_escape(c.get('compatibility_bucket'))}</li></ul>")
+
+    @_both("/skillchain/sandbox")
+    def skillchain_sandbox() -> HTMLResponse:
+        s = _latest("sandbox-validation.json")
+        return _page("Sandbox", "<ul>"
+                     f"<li>Status: {html_escape(s.get('status'))}</li></ul>")
+
+    @_both("/skillchain/installs")
+    def skillchain_installs() -> HTMLResponse:
+        p = _latest("install-plan.json")
+        return _page("Installs", "<ul>"
+                     f"<li>Decision: {html_escape(p.get('decision'))}</li>"
+                     f"<li>Compatibility: {html_escape(p.get('compatibility_bucket'))}</li></ul>")
+
+    @_both("/skillchain/advisories")
+    def skillchain_advisories() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(a.get('package_name'))}</td>"
+            f"<td>{html_escape(a.get('severity'))}</td>"
+            f"<td>{html_escape(a.get('status'))}</td></tr>"
+            for a in _records("advisories")
+        ) or "<tr><td colspan='3'>No advisories</td></tr>"
+        return _page("Advisories", "<table border='1' cellpadding='6'><tr><th>Package</th>"
+                     f"<th>Severity</th><th>Status</th></tr>{rows}</table>")
+
+    @_both("/skillchain/revocations")
+    def skillchain_revocations() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(r.get('package_name'))}</td>"
+            f"<td>{html_escape(r.get('version'))}</td></tr>"
+            for r in _records("revocations")
+        ) or "<tr><td colspan='2'>No revocations</td></tr>"
+        return _page("Revocations", "<table border='1' cellpadding='6'><tr><th>Package</th>"
+                     f"<th>Version</th></tr>{rows}</table>")
+
+    @_both("/skillchain/proofs")
+    def skillchain_proofs() -> HTMLResponse:
+        p = _latest("install-proof.json")
+        return _page("Proofs", "<ul>"
+                     f"<li>Proof id: {html_escape(p.get('proof_id'))}</li>"
+                     f"<li>Decision: {html_escape(p.get('decision'))}</li></ul>")
+
+    @_both("/skillchain/metrics")
+    def skillchain_metrics() -> HTMLResponse:
+        return _page("Metrics",
+                     "<p>Run <code>codetrials skillchain metrics</code> (demo/estimate data).</p>")
+
+    @_both("/skillchain/readiness")
+    def skillchain_readiness() -> HTMLResponse:
+        return _page("Readiness",
+                     "<p>Run <code>codetrials v2.1 readiness</code> for the full checklist.</p>")

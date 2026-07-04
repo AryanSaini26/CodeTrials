@@ -554,6 +554,47 @@ workgraph_app.add_typer(wg_evidence_app, name="evidence")
 workgraph_app.add_typer(wg_playbook_app, name="playbook")
 workgraph_app.add_typer(wg_playbooks_app, name="playbooks")
 workgraph_app.add_typer(wg_demo_fixture_app, name="demo-fixture")
+# --- Verified Agent Skillchain Registry (v2.1) -----------------------------
+skillchain_app = typer.Typer(
+    help="Verified Agent Skillchain: safely package, sign, install, and reuse skills/playbooks.")
+sc_package_app = typer.Typer(help="Skillchain package model and creation.")
+sc_skill_app = typer.Typer(help="Skillchain SKILL.md import.")
+sc_skillset_app = typer.Typer(help="Skillchain skillset bundles.")
+sc_conformance_app = typer.Typer(help="Skillchain conformance checker.")
+sc_permissions_app = typer.Typer(help="Skillchain permission inference and policy.")
+sc_sbom_app = typer.Typer(help="Skillchain Skill-BOM.")
+sc_scan_app = typer.Typer(help="Skillchain risk scanner.")
+sc_tools_app = typer.Typer(help="Skillchain MCP/tool contract analysis.")
+sc_compatibility_app = typer.Typer(help="Skillchain compatibility checker.")
+sc_sandbox_app = typer.Typer(help="Skillchain sandbox validation.")
+sc_provenance_app = typer.Typer(help="Skillchain provenance.")
+sc_registry_app = typer.Typer(help="Skillchain local private registry.")
+sc_advisory_app = typer.Typer(help="Skillchain advisories.")
+sc_policy_app = typer.Typer(help="Skillchain registry policy engine.")
+sc_interop_app = typer.Typer(help="Skillchain MCP/A2A interop validation.")
+sc_install_proof_app = typer.Typer(help="Skillchain install proof.")
+sc_versions_app = typer.Typer(help="Skillchain package versions and updates.")
+sc_demo_fixture_app = typer.Typer(help="Skillchain deterministic demo fixtures.")
+skillchain_benchmark_app = typer.Typer(help="Skillchain deterministic benchmark suite.")
+v2_1_app = typer.Typer(help="v2.1 readiness (Verified Agent Skillchain Registry).")
+skillchain_app.add_typer(sc_package_app, name="package")
+skillchain_app.add_typer(sc_skill_app, name="skill")
+skillchain_app.add_typer(sc_skillset_app, name="skillset")
+skillchain_app.add_typer(sc_conformance_app, name="conformance")
+skillchain_app.add_typer(sc_permissions_app, name="permissions")
+skillchain_app.add_typer(sc_sbom_app, name="sbom")
+skillchain_app.add_typer(sc_scan_app, name="scan")
+skillchain_app.add_typer(sc_tools_app, name="tools")
+skillchain_app.add_typer(sc_compatibility_app, name="compatibility")
+skillchain_app.add_typer(sc_sandbox_app, name="sandbox")
+skillchain_app.add_typer(sc_provenance_app, name="provenance")
+skillchain_app.add_typer(sc_registry_app, name="registry")
+skillchain_app.add_typer(sc_advisory_app, name="advisory")
+skillchain_app.add_typer(sc_policy_app, name="policy")
+skillchain_app.add_typer(sc_interop_app, name="interop")
+skillchain_app.add_typer(sc_install_proof_app, name="install-proof")
+skillchain_app.add_typer(sc_versions_app, name="versions")
+skillchain_app.add_typer(sc_demo_fixture_app, name="demo-fixture")
 agentops_app.add_typer(ao_tasks_app, name="tasks")
 agentops_app.add_typer(ao_agents_app, name="agents")
 agentops_app.add_typer(ao_benchmark_app, name="benchmark")
@@ -632,6 +673,9 @@ app.add_typer(v1_9_app, name="v1.9")
 app.add_typer(workgraph_app, name="workgraph")
 app.add_typer(workgraph_benchmark_app, name="workgraph-benchmark")
 app.add_typer(v2_0_app, name="v2.0")
+app.add_typer(skillchain_app, name="skillchain")
+app.add_typer(skillchain_benchmark_app, name="skillchain-benchmark")
+app.add_typer(v2_1_app, name="v2.1")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -26109,6 +26153,1290 @@ def v2_0_readiness_command(
         out.write_text(v2_0_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v2.0 readiness to {out}.")
     table = Table(title="CodeTrials v2.0 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- Verified Agent Skillchain Registry (v2.1) commands ---------------------
+
+
+def _sc_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run skillchain command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _sc_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.skillchain.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _sc_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _sc_load_pkg(path: Path) -> "Any":
+    from codetrials.skillchain.package import PackageError, load_package
+
+    try:
+        return load_package(path)
+    except PackageError as error:
+        error_console.print(f"[bold red]Cannot load package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@skillchain_app.command("init")
+def skillchain_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize local Skillchain storage."""
+    from codetrials.skillchain.store import RECORD_KINDS, init_layout
+
+    repo_root = _sc_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Skillchain storage at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        _sc_out(out, str(base) + "\n", "skillchain path")
+
+
+@skillchain_app.command("status")
+def skillchain_status() -> None:
+    """Summarize Skillchain package, registry, install, advisory, and proof state."""
+    from codetrials.skillchain.store import is_initialized, status_summary
+
+    repo_root = _sc_repo()
+    if not is_initialized(repo_root):
+        console.print("Skillchain not initialized. Run `skillchain init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Skillchain status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@skillchain_app.command("clean")
+def skillchain_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Skillchain storage (dry-run by default; confirm required to delete)."""
+    from codetrials.skillchain.store import clean
+
+    repo_root = _sc_repo()
+    do_confirm = confirm and not dry_run if confirm else False
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@skillchain_app.command("reasons")
+def skillchain_reasons() -> None:
+    """Show Skillchain states and reason codes."""
+    from codetrials.skillchain.reasons import SKILLCHAIN_REASON_CODES, SKILLCHAIN_STATES
+
+    console.print(f"[bold]States:[/bold] {', '.join(SKILLCHAIN_STATES)}")
+    table = Table(title="Skillchain reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason in SKILLCHAIN_REASON_CODES:
+        table.add_row(reason.code, reason.severity, reason.default_decision)
+    console.print(table)
+
+
+# --- package -----------------------------------------------------------------
+
+
+@sc_package_app.command("create")
+def skillchain_package_create(
+    from_playbook: Annotated[Path | None, typer.Option("--from-playbook")] = None,
+    from_skill: Annotated[Path | None, typer.Option("--from-skill")] = None,
+    name: Annotated[str, typer.Option("--name")] = "",
+    version: Annotated[str, typer.Option("--version")] = "1.0.0",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a .ctskill package from a WorkGraph playbook or a SKILL.md file."""
+    from codetrials.skillchain.package import (
+        PackageError,
+        create_package_from_playbook,
+        write_package,
+    )
+    from codetrials.skillchain.skill_md import SkillParseError, create_package_from_skill
+
+    repo_root = _sc_repo()
+    try:
+        if from_playbook is not None:
+            package = create_package_from_playbook(
+                from_playbook.read_text(encoding="utf-8"), name=name, version=version)
+        elif from_skill is not None:
+            package = create_package_from_skill(
+                from_skill.read_text(encoding="utf-8"), name=name, version=version)
+        else:
+            error_console.print("[bold red]Provide --from-playbook or --from-skill[/bold red]")
+            raise typer.Exit(code=2)
+    except (PackageError, SkillParseError) as error:
+        error_console.print(f"[bold red]Cannot create package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+    _sc_save(repo_root, "package-manifest.json", package.manifest.to_dict())
+    from codetrials.skillchain.store import save_record
+
+    save_record(repo_root, "packages", package.manifest.package_id,
+                package.public_metadata())
+    target = out or (repo_root / ".codetrials" / "skillchain" / "packages"
+                     / f"{package.manifest.name}.ctskill")
+    write_package(package, target)
+    console.print(f"Created package {package.manifest.package_id} at {target}.")
+
+
+@sc_package_app.command("inspect")
+def skillchain_package_inspect(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show public-safe package metadata."""
+    from codetrials.skillchain.package import inspect_package
+
+    data = inspect_package(package)
+    console.print_json(json.dumps(data))
+    _sc_out(out, json.dumps(data, indent=2) + "\n", "inspection")
+
+
+@sc_package_app.command("unpack")
+def skillchain_package_unpack(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path, typer.Option("--out")] = Path("unpacked"),
+) -> None:
+    """Unpack a .ctskill package into a directory."""
+    from codetrials.skillchain.package import unpack_package
+
+    target = unpack_package(package, out)
+    console.print(f"Unpacked package to {target}.")
+
+
+@sc_package_app.command("manifest")
+def skillchain_package_manifest(
+    action: Annotated[str, typer.Argument(help="create | validate | show")],
+    path: Annotated[Path | None, typer.Argument()] = None,
+    name: Annotated[str, typer.Option("--name")] = "example-skill",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create, validate, or show a package manifest."""
+    from codetrials.skillchain.manifest import (
+        build_manifest,
+        manifest_from_dict,
+        validate_manifest,
+    )
+
+    if action == "create":
+        manifest = build_manifest(name=name, package_type="agent_skill", source_kind="skill_md")
+        text = json.dumps(manifest.to_dict(), indent=2) + "\n"
+        console.print_json(json.dumps(manifest.to_dict()))
+        _sc_out(out, text, "manifest")
+        return
+    if path is None:
+        error_console.print("[bold red]Provide a manifest path[/bold red]")
+        raise typer.Exit(code=2)
+    manifest = manifest_from_dict(cast("dict[str, object]", json.loads(path.read_text())))
+    if action == "validate":
+        errors = validate_manifest(manifest)
+        if errors:
+            error_console.print("[bold red]Invalid manifest[/bold red]\n" + "\n".join(errors))
+            raise typer.Exit(code=1)
+        console.print("[green]Manifest is valid.[/green]")
+    else:
+        console.print_json(json.dumps(manifest.to_dict()))
+
+
+# --- skill (SKILL.md) --------------------------------------------------------
+
+
+@sc_skill_app.command("parse")
+def skillchain_skill_parse(
+    path: Annotated[Path, typer.Argument(help="Path to a SKILL.md file")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Parse a SKILL.md into a public-safe summary."""
+    from codetrials.skillchain.skill_md import parse_skill
+
+    parsed = parse_skill(path.read_text(encoding="utf-8"))
+    console.print_json(json.dumps(parsed.to_dict()))
+    _sc_out(out, json.dumps(parsed.to_dict(), indent=2) + "\n", "parsed skill")
+
+
+@sc_skill_app.command("validate")
+def skillchain_skill_validate(
+    path: Annotated[Path, typer.Argument(help="Path to a SKILL.md file")],
+) -> None:
+    """Validate a SKILL.md file."""
+    from codetrials.skillchain.skill_md import parse_skill, validate_skill
+
+    errors = validate_skill(parse_skill(path.read_text(encoding="utf-8")))
+    if errors:
+        error_console.print("[bold red]Invalid SKILL.md[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]SKILL.md is valid.[/green]")
+
+
+# --- skillset ----------------------------------------------------------------
+
+
+@sc_skillset_app.command("create")
+def skillchain_skillset_create(
+    from_dir: Annotated[Path, typer.Option("--from-dir")],
+    out: Annotated[Path, typer.Option("--out")] = Path("skillset.ctskillset"),
+) -> None:
+    """Create a skillset from a directory of .ctskill packages."""
+    from codetrials.skillchain.package import load_package
+    from codetrials.skillchain.skillset import (
+        SkillsetError,
+        build_skillset_from_dir,
+        write_skillset,
+    )
+
+    try:
+        skillset = build_skillset_from_dir(from_dir)
+        packages = [load_package(p) for p in sorted(from_dir.glob("*.ctskill"))]
+        write_skillset(skillset, packages, out)
+    except SkillsetError as error:
+        error_console.print(f"[bold red]Cannot create skillset[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Created skillset {skillset.skillset_id} at {out}.")
+
+
+@sc_skillset_app.command("validate")
+def skillchain_skillset_validate(
+    path: Annotated[Path, typer.Argument(help="Path to a .ctskillset")],
+) -> None:
+    """Validate a skillset."""
+    from codetrials.skillchain.skillset import (
+        inspect_skillset,
+        skillset_from_dict,
+        validate_skillset,
+    )
+
+    skillset = skillset_from_dict(inspect_skillset(path))
+    errors = validate_skillset(skillset)
+    if errors:
+        error_console.print("[bold red]Invalid skillset[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]Skillset is valid.[/green]")
+
+
+@sc_skillset_app.command("inspect")
+def skillchain_skillset_inspect(
+    path: Annotated[Path, typer.Argument(help="Path to a .ctskillset")],
+) -> None:
+    """Inspect a skillset manifest."""
+    from codetrials.skillchain.skillset import inspect_skillset
+
+    console.print_json(json.dumps(inspect_skillset(path)))
+
+
+# --- conformance -------------------------------------------------------------
+
+
+@sc_conformance_app.command("check")
+def skillchain_conformance_check(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run conformance checks on a package."""
+    from codetrials.skillchain.conformance import check_conformance
+
+    repo_root = _sc_repo()
+    result = check_conformance(_sc_load_pkg(package))
+    _sc_save(repo_root, "conformance.json", result.to_dict())
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "conformance")
+
+
+@sc_conformance_app.command("explain")
+def skillchain_conformance_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain conformance results."""
+    from codetrials.skillchain.conformance import check_conformance, explain_conformance
+
+    console.print(explain_conformance(check_conformance(_sc_load_pkg(package))))
+
+
+@sc_conformance_app.command("report")
+def skillchain_conformance_report(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path, typer.Option("--out")] = Path("conformance.html"),
+) -> None:
+    """Write an HTML conformance report."""
+    from codetrials.skillchain.conformance import check_conformance, conformance_report_html
+
+    out.write_text(conformance_report_html(check_conformance(_sc_load_pkg(package))),
+                   encoding="utf-8")
+    console.print(f"Wrote conformance report to {out}.")
+
+
+# --- permissions -------------------------------------------------------------
+
+
+@sc_permissions_app.command("infer")
+def skillchain_permissions_infer(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Infer required permissions and approvals."""
+    from codetrials.skillchain.permissions import infer_permissions
+
+    repo_root = _sc_repo()
+    result = infer_permissions(_sc_load_pkg(package))
+    _sc_save(repo_root, "permissions.json", result.to_dict())
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "permissions")
+
+
+@sc_permissions_app.command("explain")
+def skillchain_permissions_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain inferred permissions."""
+    from codetrials.skillchain.permissions import explain_permissions, infer_permissions
+
+    console.print(explain_permissions(infer_permissions(_sc_load_pkg(package))))
+
+
+@sc_permissions_app.command("policy")
+def skillchain_permissions_policy(
+    action: Annotated[str, typer.Argument(help="init | validate")],
+    path: Annotated[Path | None, typer.Argument()] = None,
+    out: Annotated[Path, typer.Option("--out")] = Path("skill-permissions-policy.yaml"),
+) -> None:
+    """Generate or validate a permission policy."""
+    import yaml
+
+    from codetrials.skillchain.permissions import (
+        default_permission_policy,
+        load_permission_policy,
+        validate_permission_policy,
+    )
+
+    if action == "init":
+        out.write_text(yaml.safe_dump(default_permission_policy(), sort_keys=True),
+                       encoding="utf-8")
+        console.print(f"Wrote permission policy to {out}.")
+        return
+    if path is None:
+        error_console.print("[bold red]Provide a policy path[/bold red]")
+        raise typer.Exit(code=2)
+    errors = validate_permission_policy(load_permission_policy(path.read_text()))
+    if errors:
+        error_console.print("[bold red]Invalid policy[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]Permission policy is valid.[/green]")
+
+
+# --- sbom --------------------------------------------------------------------
+
+
+@sc_sbom_app.command("generate")
+def skillchain_sbom_generate(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a Skill-BOM."""
+    from codetrials.skillchain.sbom import generate_sbom
+
+    repo_root = _sc_repo()
+    bom = generate_sbom(_sc_load_pkg(package))
+    _sc_save(repo_root, "skill-bom.json", bom.to_dict())
+    console.print_json(json.dumps(bom.to_dict()))
+    _sc_out(out, json.dumps(bom.to_dict(), indent=2) + "\n", "skill-bom")
+
+
+@sc_sbom_app.command("verify")
+def skillchain_sbom_verify(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    bom_path: Annotated[Path | None, typer.Option("--bom")] = None,
+) -> None:
+    """Verify a Skill-BOM against a package."""
+    from codetrials.skillchain.sbom import generate_sbom, sbom_from_dict, verify_sbom
+
+    pkg = _sc_load_pkg(package)
+    bom = (sbom_from_dict(cast("dict[str, object]", json.loads(bom_path.read_text())))
+           if bom_path is not None else generate_sbom(pkg))
+    result = verify_sbom(bom, pkg)
+    console.print_json(json.dumps(result))
+    if not result["verified"]:
+        raise typer.Exit(code=1)
+
+
+@sc_sbom_app.command("explain")
+def skillchain_sbom_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain a Skill-BOM."""
+    from codetrials.skillchain.sbom import explain_sbom, generate_sbom
+
+    console.print(explain_sbom(generate_sbom(_sc_load_pkg(package))))
+
+
+# --- scan --------------------------------------------------------------------
+
+
+@sc_scan_app.command("check")
+def skillchain_scan_check(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Scan a package for unsafe content."""
+    from codetrials.skillchain.scanner import scan_package
+
+    repo_root = _sc_repo()
+    result = scan_package(_sc_load_pkg(package))
+    _sc_save(repo_root, "scan-result.json", result.to_dict())
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "scan")
+
+
+@sc_scan_app.command("explain")
+def skillchain_scan_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain scan findings."""
+    from codetrials.skillchain.scanner import explain_scan, scan_package
+
+    console.print(explain_scan(scan_package(_sc_load_pkg(package))))
+
+
+@sc_scan_app.command("report")
+def skillchain_scan_report(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path, typer.Option("--out")] = Path("scan-report.html"),
+) -> None:
+    """Write an HTML scan report."""
+    from codetrials.skillchain.scanner import scan_package, scan_report_html
+
+    out.write_text(scan_report_html(scan_package(_sc_load_pkg(package))), encoding="utf-8")
+    console.print(f"Wrote scan report to {out}.")
+
+
+# --- tools -------------------------------------------------------------------
+
+
+@sc_tools_app.command("analyze")
+def skillchain_tools_analyze(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze referenced MCP/tools."""
+    from codetrials.skillchain.tools import analyze_tools
+
+    repo_root = _sc_repo()
+    result = analyze_tools(_sc_load_pkg(package))
+    _sc_save(repo_root, "tool-analysis.json", result.to_dict())
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "tool analysis")
+
+
+@sc_tools_app.command("explain")
+def skillchain_tools_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain tool analysis."""
+    from codetrials.skillchain.tools import analyze_tools, explain_tools
+
+    console.print(explain_tools(analyze_tools(_sc_load_pkg(package))))
+
+
+@sc_tools_app.command("policy")
+def skillchain_tools_policy(
+    action: Annotated[str, typer.Argument(help="init")] = "init",
+    out: Annotated[Path, typer.Option("--out")] = Path("tool-policy.yaml"),
+) -> None:
+    """Generate a tool policy."""
+    import yaml
+
+    from codetrials.skillchain.tools import default_tool_policy
+
+    out.write_text(yaml.safe_dump(default_tool_policy(), sort_keys=True), encoding="utf-8")
+    console.print(f"Wrote tool policy to {out}.")
+
+
+# --- compatibility -----------------------------------------------------------
+
+
+@sc_compatibility_app.command("check")
+def skillchain_compatibility_check(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check package compatibility with a target repo."""
+    from codetrials.skillchain.compatibility import check_compatibility
+
+    repo_root = _sc_repo()
+    result = check_compatibility(_sc_load_pkg(package), repo)
+    _sc_save(repo_root, "compatibility.json", result.to_dict())
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "compatibility")
+
+
+@sc_compatibility_app.command("explain")
+def skillchain_compatibility_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+) -> None:
+    """Explain compatibility results."""
+    from codetrials.skillchain.compatibility import check_compatibility, explain_compatibility
+
+    console.print(explain_compatibility(check_compatibility(_sc_load_pkg(package), repo)))
+
+
+@sc_compatibility_app.command("report")
+def skillchain_compatibility_report(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path, typer.Option("--out")] = Path("compatibility.html"),
+) -> None:
+    """Write an HTML compatibility report."""
+    from codetrials.skillchain.compatibility import (
+        check_compatibility,
+        compatibility_report_html,
+        detect_repo_signals,
+    )
+
+    pkg = _sc_load_pkg(package)
+    out.write_text(
+        compatibility_report_html(check_compatibility(pkg, repo), detect_repo_signals(repo)),
+        encoding="utf-8")
+    console.print(f"Wrote compatibility report to {out}.")
+
+
+# --- sandbox -----------------------------------------------------------------
+
+
+@sc_sandbox_app.command("validate")
+def skillchain_sandbox_validate(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Validate a package in a sandbox (fixture by default; local needs --confirm)."""
+    from codetrials.skillchain.sandbox import SandboxError, validate_sandbox
+
+    repo_root = _sc_repo()
+    try:
+        result = validate_sandbox(_sc_load_pkg(package), mode=mode, confirm=confirm)
+    except SandboxError as error:
+        error_console.print(f"[bold red]Sandbox error[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    _sc_save(repo_root, "sandbox-validation.json", result.to_dict())
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "sandbox validation")
+
+
+@sc_sandbox_app.command("explain")
+def skillchain_sandbox_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain sandbox validation."""
+    from codetrials.skillchain.sandbox import explain_sandbox, validate_sandbox
+
+    console.print(explain_sandbox(validate_sandbox(_sc_load_pkg(package))))
+
+
+# --- provenance + signing ----------------------------------------------------
+
+
+@sc_provenance_app.command("generate")
+def skillchain_provenance_generate(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate provenance for a package."""
+    from codetrials.skillchain.provenance import generate_provenance
+
+    repo_root = _sc_repo()
+    provenance = generate_provenance(_sc_load_pkg(package))
+    _sc_save(repo_root, "provenance.json", provenance.to_dict())
+    console.print_json(json.dumps(provenance.to_dict()))
+    _sc_out(out, json.dumps(provenance.to_dict(), indent=2) + "\n", "provenance")
+
+
+@skillchain_app.command("sign")
+def skillchain_sign(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Sign a package (HMAC over manifest + content + provenance)."""
+    from codetrials.skillchain.provenance import sign_package
+
+    repo_root = _sc_repo()
+    signature = sign_package(_sc_load_pkg(package))
+    _sc_save(repo_root, "signature.json", signature)
+    console.print_json(json.dumps(signature))
+    _sc_out(out, json.dumps(signature, indent=2) + "\n", "signature")
+
+
+@skillchain_app.command("verify")
+def skillchain_verify(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    signature: Annotated[Path | None, typer.Option("--signature")] = None,
+    require_provenance: Annotated[bool, typer.Option("--require-provenance")] = False,
+) -> None:
+    """Verify a package signature (and optionally require provenance)."""
+    from codetrials.skillchain.provenance import sign_package, verify_package
+
+    pkg = _sc_load_pkg(package)
+    sig = (cast("dict[str, object]", json.loads(signature.read_text()))
+           if signature is not None else sign_package(pkg))
+    result = verify_package(pkg, sig, require_provenance=require_provenance)
+    console.print_json(json.dumps(result))
+    if not result["verified"]:
+        raise typer.Exit(code=1)
+
+
+# --- registry ----------------------------------------------------------------
+
+
+@sc_registry_app.command("init")
+def skillchain_registry_init(
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/skillchain/registry"),
+) -> None:
+    """Initialize a local registry."""
+    from codetrials.skillchain.registry import init_registry
+
+    console.print(f"Initialized registry at {init_registry(out)}.")
+
+
+@sc_registry_app.command("publish")
+def skillchain_registry_publish(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    override: Annotated[bool, typer.Option("--override")] = False,
+) -> None:
+    """Publish a package to a local registry (requires --confirm)."""
+    from codetrials.skillchain.registry import RegistryError, publish_package
+
+    try:
+        entry = publish_package(_sc_load_pkg(package), registry, confirm=confirm,
+                                override=override)
+    except RegistryError as error:
+        error_console.print(f"[bold red]Cannot publish[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Published {entry.name}@{entry.version}.")
+
+
+@sc_registry_app.command("list")
+def skillchain_registry_list(
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+) -> None:
+    """List registry packages."""
+    from codetrials.skillchain.registry import list_registry
+
+    console.print_json(json.dumps(list_registry(registry)))
+
+
+@sc_registry_app.command("search")
+def skillchain_registry_search(
+    query: Annotated[str, typer.Argument(help="Search query")],
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+) -> None:
+    """Search registry packages."""
+    from codetrials.skillchain.registry import search_registry
+
+    console.print_json(json.dumps(search_registry(registry, query)))
+
+
+@sc_registry_app.command("show")
+def skillchain_registry_show(
+    name: Annotated[str, typer.Argument(help="Package name")],
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+) -> None:
+    """Show a registry package's versions."""
+    from codetrials.skillchain.registry import RegistryError, show_registry_package
+
+    try:
+        console.print_json(json.dumps(show_registry_package(registry, name)))
+    except RegistryError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=1) from error
+
+
+# --- install -----------------------------------------------------------------
+
+
+@skillchain_app.command("install-plan")
+def skillchain_install_plan(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan an install into a target repo."""
+    from codetrials.skillchain.install import plan_install
+
+    repo_root = _sc_repo()
+    plan = plan_install(_sc_load_pkg(package), repo)
+    _sc_save(repo_root, "install-plan.json", plan.to_dict())
+    console.print_json(json.dumps(plan.to_dict()))
+    _sc_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "install plan")
+
+
+@skillchain_app.command("install")
+def skillchain_install(
+    package: Annotated[str, typer.Argument(help="Package name (from registry) or .ctskill path")],
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    registry: Annotated[Path | None, typer.Option("--registry")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Install a package into a target repo (dry-run by default; --confirm to write)."""
+    from codetrials.skillchain.install import InstallError, install_package, plan_install
+
+    candidate = Path(package)
+    if candidate.is_file():
+        pkg = _sc_load_pkg(candidate)
+    elif registry is not None:
+        from codetrials.skillchain.registry import RegistryError, load_registry_package
+
+        try:
+            pkg = load_registry_package(registry, package)
+        except RegistryError as error:
+            error_console.print(f"[bold red]{error}[/bold red]")
+            raise typer.Exit(code=2) from error
+    else:
+        error_console.print(
+            "[bold red]Provide a .ctskill path or a package name with --registry[/bold red]")
+        raise typer.Exit(code=2)
+    plan = plan_install(pkg, repo, registry_root=registry)
+    do_confirm = confirm and not dry_run
+    try:
+        result = install_package(pkg, repo, plan, confirm=do_confirm)
+    except InstallError as error:
+        error_console.print(f"[bold red]Install blocked[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print_json(json.dumps(result))
+
+
+@skillchain_app.command("uninstall")
+def skillchain_uninstall(
+    name: Annotated[str, typer.Argument(help="Package name")],
+    repo: Annotated[Path, typer.Option("--repo")] = Path("."),
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Uninstall a package (dry-run by default; --confirm to remove)."""
+    from codetrials.skillchain.install import uninstall_package
+
+    result = uninstall_package(repo, name, confirm=confirm and not dry_run)
+    console.print_json(json.dumps(result))
+
+
+# --- install proof -----------------------------------------------------------
+
+
+@sc_install_proof_app.command("latest")
+def skillchain_install_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an install proof from the latest local artifacts."""
+    from codetrials.skillchain.install_proof import build_install_proof
+    from codetrials.skillchain.store import load_latest
+
+    repo_root = _sc_repo()
+
+    def _latest(name: str) -> "dict[str, object] | None":
+        raw = load_latest(repo_root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else None
+
+    proof = build_install_proof(
+        package=_latest("package-manifest.json"),
+        signature=_latest("signature.json"),
+        provenance=_latest("provenance.json"),
+        sbom=_latest("skill-bom.json"),
+        scan=_latest("scan-result.json"),
+        compatibility=_latest("compatibility.json"),
+        sandbox=_latest("sandbox-validation.json"),
+        install_plan=_latest("install-plan.json"),
+        install_manifest=_latest("install-manifest.json"),
+        decision="package_installed")
+    _sc_save(repo_root, "install-proof.json", proof.to_dict())
+    console.print_json(json.dumps(proof.to_dict()))
+    _sc_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "install proof")
+
+
+@sc_install_proof_app.command("verify")
+def skillchain_install_proof_verify(
+    path: Annotated[Path, typer.Argument(help="Path to an install-proof.json")],
+) -> None:
+    """Verify an install proof."""
+    from codetrials.skillchain.install_proof import install_proof_from_dict, verify_install_proof
+
+    proof = install_proof_from_dict(cast("dict[str, object]", json.loads(path.read_text())))
+    verified = verify_install_proof(proof)
+    console.print_json(json.dumps({"verified": verified}))
+    if not verified:
+        raise typer.Exit(code=1)
+
+
+@sc_install_proof_app.command("explain")
+def skillchain_install_proof_explain(
+    path: Annotated[Path, typer.Argument(help="Path to an install-proof.json")],
+) -> None:
+    """Explain an install proof."""
+    from codetrials.skillchain.install_proof import explain_install_proof, install_proof_from_dict
+
+    proof = install_proof_from_dict(cast("dict[str, object]", json.loads(path.read_text())))
+    console.print(explain_install_proof(proof))
+
+
+# --- versions / updates ------------------------------------------------------
+
+
+@sc_versions_app.command("list")
+def skillchain_versions_list(
+    name: Annotated[str, typer.Argument(help="Package name")],
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+) -> None:
+    """List package versions in a registry."""
+    from codetrials.skillchain.versioning import list_versions
+
+    console.print_json(json.dumps(list_versions(registry, name)))
+
+
+@skillchain_app.command("update-check")
+def skillchain_update_check(
+    name: Annotated[str, typer.Argument(help="Package name")],
+    current: Annotated[str, typer.Option("--current")] = "1.0.0",
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check for an available update."""
+    from codetrials.skillchain.versioning import check_update
+
+    result = check_update(registry, name, current)
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "update check")
+
+
+@skillchain_app.command("update-plan")
+def skillchain_update_plan(
+    name: Annotated[str, typer.Argument(help="Package name")],
+    current: Annotated[str, typer.Option("--current")] = "1.0.0",
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan an update."""
+    from codetrials.skillchain.versioning import plan_update
+
+    plan = plan_update(registry, name, current, registry_root=registry.parent)
+    console.print_json(json.dumps(plan.to_dict()))
+    _sc_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "update plan")
+
+
+@skillchain_app.command("update")
+def skillchain_update(
+    name: Annotated[str, typer.Argument(help="Package name")],
+    current: Annotated[str, typer.Option("--current")] = "1.0.0",
+    registry: Annotated[Path, typer.Option("--registry")] = Path(
+        ".codetrials/skillchain/registry"),
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Update a package (dry-run by default)."""
+    from codetrials.skillchain.versioning import plan_update
+
+    plan = plan_update(registry, name, current, registry_root=registry.parent)
+    if plan.decision == "package_install_blocked":
+        error_console.print(f"[bold red]Update blocked[/bold red]\n{plan.to_dict()}")
+        raise typer.Exit(code=1)
+    if confirm and not dry_run:
+        console.print(f"[green]Updated[/green] {name} to {plan.to_version}.")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would update {name} to {plan.to_version}.")
+
+
+# --- advisory / revocation ---------------------------------------------------
+
+
+@sc_advisory_app.command("create")
+def skillchain_advisory_create(
+    package: Annotated[str, typer.Option("--package")],
+    reason: Annotated[str, typer.Option("--reason")] = "unsafe-permission",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create an advisory for a package."""
+    from codetrials.skillchain.advisory import create_advisory, save_advisory
+
+    repo_root = _sc_repo()
+    advisory = create_advisory(package=package, reason=reason)
+    save_advisory(repo_root, advisory)
+    _sc_save(repo_root, "advisory.json", advisory.to_dict())
+    console.print_json(json.dumps(advisory.to_dict()))
+    _sc_out(out, json.dumps(advisory.to_dict(), indent=2) + "\n", "advisory")
+
+
+@sc_advisory_app.command("list")
+def skillchain_advisory_list() -> None:
+    """List advisories."""
+    from codetrials.skillchain.advisory import list_advisories
+
+    repo_root = _sc_repo()
+    console.print_json(json.dumps([a.to_dict() for a in list_advisories(repo_root)]))
+
+
+@sc_advisory_app.command("show")
+def skillchain_advisory_show(
+    advisory_id: Annotated[str, typer.Argument(help="Advisory id")],
+) -> None:
+    """Show an advisory."""
+    from codetrials.skillchain.advisory import list_advisories
+
+    repo_root = _sc_repo()
+    for advisory in list_advisories(repo_root):
+        if advisory.advisory_id == advisory_id:
+            console.print_json(json.dumps(advisory.to_dict()))
+            return
+    error_console.print(f"[bold red]Advisory not found: {advisory_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+@skillchain_app.command("revoke")
+def skillchain_revoke(
+    target: Annotated[str, typer.Argument(help="package@version")],
+    reason: Annotated[str, typer.Option("--reason")] = "unsafe-permission",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Revoke a package version (requires --confirm)."""
+    from codetrials.skillchain.advisory import AdvisoryError, revoke_version, save_revocation
+
+    name, _, version = target.partition("@")
+    if not version:
+        error_console.print("[bold red]Use package@version[/bold red]")
+        raise typer.Exit(code=2)
+    repo_root = _sc_repo()
+    try:
+        revocation = revoke_version(package=name, version=version, reason=reason, confirm=confirm)
+    except AdvisoryError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    save_revocation(repo_root, revocation)
+    _sc_save(repo_root, "revocation.json", revocation.to_dict())
+    console.print(f"Revoked {name}@{version}.")
+
+
+@skillchain_app.command("revocation-list")
+def skillchain_revocation_list() -> None:
+    """List revocations."""
+    from codetrials.skillchain.advisory import list_revocations
+
+    repo_root = _sc_repo()
+    console.print_json(json.dumps([r.to_dict() for r in list_revocations(repo_root)]))
+
+
+# --- policy ------------------------------------------------------------------
+
+
+@sc_policy_app.command("init")
+def skillchain_policy_init(
+    out: Annotated[Path, typer.Option("--out")] = Path("skillchain-policy.yaml"),
+) -> None:
+    """Generate a registry policy."""
+    import yaml
+
+    from codetrials.skillchain.policy import default_policy
+
+    out.write_text(yaml.safe_dump(default_policy(), sort_keys=True), encoding="utf-8")
+    console.print(f"Wrote policy to {out}.")
+
+
+@sc_policy_app.command("validate")
+def skillchain_policy_validate(
+    path: Annotated[Path, typer.Argument(help="Path to a policy YAML")],
+) -> None:
+    """Validate a registry policy."""
+    from codetrials.skillchain.policy import load_policy, validate_policy
+
+    errors = validate_policy(load_policy(path.read_text()))
+    if errors:
+        error_console.print("[bold red]Invalid policy[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]Policy is valid.[/green]")
+
+
+@sc_policy_app.command("evaluate")
+def skillchain_policy_evaluate(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    policy_path: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a package against policy."""
+    from codetrials.skillchain.policy import evaluate_policy, load_policy
+
+    policy = load_policy(policy_path.read_text()) if policy_path is not None else None
+    result = evaluate_policy(_sc_load_pkg(package), policy)
+    console.print_json(json.dumps(result.to_dict()))
+    _sc_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "policy result")
+
+
+@sc_policy_app.command("explain")
+def skillchain_policy_explain(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+) -> None:
+    """Explain a policy evaluation."""
+    from codetrials.skillchain.policy import evaluate_policy, explain_policy
+
+    console.print(explain_policy(evaluate_policy(_sc_load_pkg(package))))
+
+
+# --- export / interop --------------------------------------------------------
+
+
+@skillchain_app.command("export")
+def skillchain_export(
+    package: Annotated[Path, typer.Argument(help="Path to a .ctskill package")],
+    export_format: Annotated[str, typer.Option("--format")] = "agents-md",
+    out: Annotated[Path, typer.Option("--out")] = Path("exported"),
+    explain: Annotated[bool, typer.Option("--explain")] = False,
+) -> None:
+    """Export a package to an agent-skill or interop format."""
+    from codetrials.skillchain.export import ExportError, explain_export, export_package
+
+    try:
+        result = export_package(_sc_load_pkg(package), export_format)
+    except ExportError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    if explain:
+        console.print(explain_export(result))
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    for name, text in result.files.items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        (out / name).write_text(text, encoding="utf-8")
+    if result.warnings:
+        for warning in result.warnings:
+            console.print(f"[yellow]warning:[/yellow] {warning}")
+    console.print(f"Exported {export_format} to {out} (lossy={result.lossy}).")
+
+
+@sc_interop_app.command("validate")
+def skillchain_interop_validate(
+    path: Annotated[Path, typer.Argument(help="Path to an MCP manifest or A2A card")],
+) -> None:
+    """Validate an interop manifest."""
+    from codetrials.skillchain.export import validate_interop_manifest
+
+    errors = validate_interop_manifest(path.read_text(encoding="utf-8"))
+    if errors:
+        error_console.print("[bold red]Invalid interop manifest[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]Interop manifest is valid.[/green]")
+
+
+# --- metrics / report / demo / pilot -----------------------------------------
+
+
+@skillchain_app.command("metrics")
+def skillchain_metrics(
+    report: Annotated[bool, typer.Option("--report")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show Skillchain metrics from local records."""
+    from codetrials.skillchain.metrics import compute_metrics, metrics_report_html
+
+    repo_root = _sc_repo()
+    metrics = compute_metrics(repo_root)
+    if report and out is not None:
+        out.write_text(metrics_report_html(metrics), encoding="utf-8")
+        console.print(f"Wrote metrics report to {out}.")
+        return
+    console.print_json(json.dumps(metrics))
+
+
+@skillchain_app.command("report")
+def skillchain_report(
+    scenario: Annotated[str, typer.Argument(help="Demo scenario")] = "verified-playbook-registry",
+    out: Annotated[Path, typer.Option("--out")] = Path("skillchain-report.html"),
+) -> None:
+    """Generate a Skillchain HTML report from a demo scenario."""
+    from codetrials.skillchain.demo_fixture import build_demo_fixture
+    from codetrials.skillchain.pipeline import build_proof
+    from codetrials.skillchain.report import build_report_html
+
+    fixture = build_demo_fixture(scenario)
+    proof = build_proof(fixture.package, fixture.artifacts)
+    out.write_text(build_report_html(fixture.artifacts, proof), encoding="utf-8")
+    console.print(f"Wrote report to {out}.")
+
+
+@skillchain_app.command("demo-pack")
+def skillchain_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "verified-playbook-registry",
+    out: Annotated[Path, typer.Option("--out")] = Path("skillchain-demo"),
+) -> None:
+    """Generate a Skillchain demo pack."""
+    from codetrials.skillchain.demo_pack import DemoPackError, generate_demo_pack
+
+    repo_root = _sc_repo()
+    try:
+        target = generate_demo_pack(scenario, out, repo_root=repo_root)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated demo pack at {target}.")
+
+
+@skillchain_app.command("pilot-package")
+def skillchain_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("skillchain-pilot-package"),
+) -> None:
+    """Generate a Skillchain pilot package."""
+    from codetrials.skillchain.pilot import build_pilot_package
+
+    console.print(f"Generated pilot package at {build_pilot_package(out)}.")
+
+
+@skillchain_app.command("pilot-report")
+def skillchain_pilot_report(
+    directory: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("skillchain-pilot-report.html"),
+) -> None:
+    """Generate a Skillchain pilot report."""
+    from codetrials.skillchain.pilot import pilot_report_html
+
+    out.write_text(pilot_report_html(Path(directory)), encoding="utf-8")
+    console.print(f"Wrote pilot report to {out}.")
+
+
+# --- demo fixtures -----------------------------------------------------------
+
+
+@sc_demo_fixture_app.command("create")
+def skillchain_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "verified-playbook-registry",
+) -> None:
+    """Create a deterministic demo fixture."""
+    from codetrials.skillchain.demo_fixture import create_demo_fixture
+
+    repo_root = _sc_repo()
+    fixture = create_demo_fixture(repo_root, scenario)
+    console.print_json(json.dumps(fixture.to_dict()))
+
+
+@sc_demo_fixture_app.command("list")
+def skillchain_demo_fixture_list() -> None:
+    """List demo fixture scenarios."""
+    from codetrials.skillchain.demo_fixture import list_demo_fixtures
+
+    console.print("\n".join(list_demo_fixtures()))
+
+
+# --- benchmark ---------------------------------------------------------------
+
+
+@skillchain_benchmark_app.command("list")
+def skillchain_benchmark_list() -> None:
+    """List benchmark scenarios."""
+    from codetrials.skillchain.benchmark_suite import BENCHMARK_SCENARIOS
+
+    console.print("\n".join(BENCHMARK_SCENARIOS))
+
+
+@skillchain_benchmark_app.command("run")
+def skillchain_benchmark_run(
+    scenario: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run benchmark scenarios."""
+    from codetrials.skillchain.benchmark_suite import run_skillchain_benchmark
+
+    cases = run_skillchain_benchmark(scenario)
+    table = Table(title="Skillchain benchmark")
+    table.add_column("Scenario")
+    table.add_column("Result")
+    table.add_column("Detail")
+    for case in cases:
+        table.add_row(case.scenario, "match" if case.matched else "MISS", case.detail)
+    console.print(table)
+    passed = sum(1 for c in cases if c.matched)
+    console.print(f"[bold]{passed}/{len(cases)} matched[/bold]")
+    if out is not None:
+        out.write_text(json.dumps([c.to_dict() for c in cases], indent=2) + "\n", encoding="utf-8")
+    if passed != len(cases):
+        raise typer.Exit(code=1)
+
+
+@skillchain_benchmark_app.command("report")
+def skillchain_benchmark_report(
+    scenario: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("skillchain-benchmark.html"),
+) -> None:
+    """Write an HTML benchmark report."""
+    from codetrials.skillchain.benchmark_suite import (
+        benchmark_report_html,
+        run_skillchain_benchmark,
+    )
+
+    cases = run_skillchain_benchmark("all")
+    out.write_text(benchmark_report_html(cases), encoding="utf-8")
+    console.print(f"Wrote benchmark report to {out}.")
+
+
+# --- v2.1 readiness ----------------------------------------------------------
+
+
+@v2_1_app.command("readiness")
+def v2_1_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v2.1 readiness checklist (Verified Agent Skillchain Registry)."""
+    from codetrials.release.v2_1 import (
+        v2_1_readiness,
+        v2_1_readiness_markdown,
+        v2_1_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _sc_repo()
+    checks = v2_1_readiness(repo_root)
+    summary = v2_1_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v2_1_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v2.1 readiness to {out}.")
+    table = Table(title="CodeTrials v2.1 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

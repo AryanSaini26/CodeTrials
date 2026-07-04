@@ -1,0 +1,3 @@
+# Synthetic lock marker so the fixture repo reports "uv" as its package manager.
+version = 1
+requires-python = ">=3.12"

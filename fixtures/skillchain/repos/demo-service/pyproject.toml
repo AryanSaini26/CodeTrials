@@ -1,0 +1,11 @@
+# Synthetic fixture repo for CodeTrials Skillchain compatibility/install demos.
+# Not a real project — used only so a package can be checked/installed into a
+# repo that has a Python runtime, a package manager, a test framework, and CI.
+[project]
+name = "demo-service"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

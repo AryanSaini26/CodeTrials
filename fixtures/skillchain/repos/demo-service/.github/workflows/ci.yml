@@ -1,0 +1,8 @@
+# Synthetic CI workflow so the fixture repo reports a CI system. Not executed.
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "fixture ci"
