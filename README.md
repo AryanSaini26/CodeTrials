@@ -224,6 +224,41 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Continuous Agent Red Team + Security Validation
+
+CodeTrials v2.4 adds the **Continuous Agent Red Team** — it safely attack-tests AI coding-agent
+controls (MCP tools, skills, WorkGraphs, GitHub workflows, CI, gateway policies) with fixture-based,
+**non-destructive** scenarios and proves which realistic attacks are blocked, warned, gated, or
+bypassed. It **validates existing controls** rather than rebuilding them.
+
+- **Surface + catalog + suite**: project the enterprise inventory into an attack surface, select from
+  a deterministic catalog of safe attack shapes, and generate a suite per profile.
+- **Run + evaluate + score**: run scenarios in fixture mode (each invokes a real control), classify
+  blocked vs bypassed, and score the posture per dimension (buckets + confidence).
+- **Remediate + prove**: generate a remediation plan and policy pack, an append-only evidence bundle,
+  and a signed validation proof; render a buyer report and GitHub artifacts.
+- **Surfaces**: `/app/redteam/*` dashboard, `/api/redteam/v1/*` API, Python + TypeScript SDKs, a
+  10-scenario benchmark suite, deterministic demo fixtures, a demo pack, and a pilot package.
+
+Local-first, fixture-first, deterministic, non-destructive, proof-backed, and privacy-preserving: no
+malware, no working exploits, no destructive actions, no external systems, no live network calls, and
+no hosted background scheduling. Drive it with `codetrials redteam …` and prove the milestone with
+`codetrials v2.4 readiness`.
+
+```bash
+codetrials redteam init
+codetrials redteam surface build --from-enterprise .codetrials/enterprise/latest/enterprise-inventory.json --out attack-surface.json
+codetrials redteam suite generate --profile github-mcp-ci --out redteam-suite.json
+codetrials redteam run --suite redteam-suite.json --mode fixture
+codetrials redteam evaluate latest
+codetrials redteam score latest
+codetrials redteam remediation-plan latest
+codetrials redteam proof latest --out redteam-proof.json
+codetrials redteam proof verify redteam-proof.json
+codetrials redteam report latest --out redteam-report.html
+codetrials v2.4 readiness
+```
+
 ## Enterprise Agent Security Gateway
 
 CodeTrials v2.3 turns the Agent Access Gateway into the **Enterprise Agent Security Gateway** — a

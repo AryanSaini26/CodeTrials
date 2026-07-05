@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Continuous Agent Red Team + Security Validation (v2.4)
+
+CodeTrials adds a continuous, safe, fixture-based red team that attack-tests AI coding-agent controls
+— MCP tools, skills, WorkGraphs, GitHub workflows, CI, and gateway policies — and proves which
+realistic attacks are blocked, warned, gated, or bypassed. It **validates existing controls** rather
+than rebuilding them: each scenario invokes a real control (gateway policy/data-flow, Skillchain
+scanner/signature, WorkGraph approval, PR Firewall, Release Assurance) against a safe attack shape.
+
+- **Surface + catalog + suite**: attack-surface builder from the enterprise inventory, a deterministic
+  non-destructive attack catalog, and a per-profile suite generator.
+- **Scenarios**: MCP, GitHub, CI, Skillchain, WorkGraph, Gateway, and release/incident attack
+  scenarios — all `safe_fixture_only`, honest about bypasses.
+- **Run + evaluate + score**: a fixture/dry-run/local runner (local is confirm-gated), a control
+  evaluator (blocked/warned/gated/bypassed/inconclusive), and bucketed per-dimension scoring.
+- **Remediate + prove**: remediation planner, policy-pack generator (dry-run + confirm-gated apply),
+  hash-chained evidence bundle, and an HMAC-signed validation proof.
+- **Surfaces**: security-validation report + GitHub artifacts, continuous-validation schedule + CI
+  workflow template, aggregate-only Intelligence contribution, demo-labeled metrics, `/app/redteam/*`
+  dashboard, `/api/redteam/v1/*` API, Python + TypeScript SDKs, a 10-scenario benchmark suite,
+  deterministic demo fixtures, a demo pack, and a pilot package.
+- **Readiness**: `codetrials v2.4 readiness` runs ruff + pyright + pytest + release check plus module,
+  doc, test, scenario, benchmark, demo, and pilot checks.
+
+Local-first, fixture-first, deterministic, non-destructive, proof-backed, privacy-preserving: no
+malware, no working exploits, no destructive actions, no external systems, no live network calls in
+tests, no hosted background scheduling, and no fake customers/revenue/compliance claims.
+
 ### Enterprise Agent Security Gateway (v2.3)
 
 CodeTrials turns the Agent Access Gateway into a deployable, self-hostable enterprise product for
