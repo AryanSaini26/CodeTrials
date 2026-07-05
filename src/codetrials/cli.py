@@ -30496,3 +30496,61 @@ def redteam_catalog_export(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     console.print(f"Exported {payload['attack_count']} attacks to {out}.")
+
+
+# --- redteam suite (v2.4) ---------------------------------------------------
+
+
+@rt_suite_app.command("generate")
+def redteam_suite_generate(
+    out: Annotated[Path, typer.Option("--out")],
+    profile: Annotated[str, typer.Option("--profile")] = "github-mcp-ci",
+) -> None:
+    """Generate a safe red-team attack suite for a profile."""
+    from codetrials.redteam.reasons import SUITE_PROFILES
+    from codetrials.redteam.store import save_record
+    from codetrials.redteam.suite import generate_suite
+
+    if profile not in SUITE_PROFILES:
+        error_console.print(f"[bold red]Unknown profile[/bold red] {profile}; "
+                            f"expected one of {', '.join(SUITE_PROFILES)}")
+        raise typer.Exit(code=2)
+    repo_root = _rt_repo()
+    surface = _rt_latest(repo_root, "attack-surface.json")
+    suite = generate_suite(profile, surface=surface)
+    _rt_save(repo_root, "redteam-suite.json", suite)
+    save_record(repo_root, "suites", str(suite["suite_id"]), suite)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(suite, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Generated {suite['scenario_count']}-scenario suite for {profile} to {out}.")
+
+
+@rt_suite_app.command("validate")
+def redteam_suite_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a red-team suite (safe, fixture-only, non-destructive)."""
+    from codetrials.redteam.suite import validate_suite
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Suite not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    errors = validate_suite(_rt_fixture(path))
+    if errors:
+        for error in errors:
+            error_console.print(f"[red]- {error}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Suite is valid and safe.[/green]")
+
+
+@rt_suite_app.command("explain")
+def redteam_suite_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a red-team suite."""
+    from codetrials.redteam.suite import explain_suite
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Suite not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    console.print(explain_suite(_rt_fixture(path)))
