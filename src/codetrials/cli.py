@@ -30652,3 +30652,114 @@ def redteam_run_cancel(
     cancelled = cancel_run(run, confirm=True)
     _rt_save(repo_root, "run-results.json", cancelled)
     console.print(f"Cancelled run {cancelled['run_id']}.")
+
+
+# --- redteam evaluate + score (v2.4) ----------------------------------------
+
+
+@rt_evaluate_app.callback(invoke_without_command=True)
+def redteam_evaluate(
+    ctx: typer.Context,
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate whether controls blocked the attacks in the latest run."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.redteam.evaluate import evaluate_run
+    from codetrials.redteam.store import save_record
+
+    repo_root = _rt_repo()
+    run = _rt_latest(repo_root, "run-results.json")
+    if run is None:
+        error_console.print("No run to evaluate. Run `redteam run --suite ...`.")
+        raise typer.Exit(code=2)
+    evaluation = evaluate_run(run)
+    _rt_save(repo_root, "evaluation.json", evaluation)
+    save_record(repo_root, "evaluations", str(evaluation["evaluation_id"]), evaluation)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(evaluation, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote evaluation to {out}.")
+    console.print_json(json.dumps({"validation_state": evaluation["validation_state"],
+                                   "bypass_count": evaluation["bypass_count"]}))
+
+
+@rt_evaluate_app.command("scenario")
+def redteam_evaluate_scenario(
+    scenario_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a single scenario in the latest run."""
+    from codetrials.redteam.evaluate import evaluate_scenario
+
+    run = _rt_latest(_rt_repo(), "run-results.json") or {}
+    result = evaluate_scenario(run, scenario_id)
+    console.print_json(json.dumps(result))
+    _rt_out(out, json.dumps(result, indent=2) + "\n", "scenario evaluation")
+
+
+@rt_evaluate_app.command("explain")
+def redteam_evaluate_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Explain the latest evaluation."""
+    from codetrials.redteam.evaluate import explain_evaluation
+
+    evaluation = _rt_latest(_rt_repo(), "evaluation.json")
+    if evaluation is None:
+        console.print("No evaluation. Run `redteam evaluate latest`.")
+        raise typer.Exit(code=0)
+    console.print(explain_evaluation(evaluation))
+
+
+@rt_score_app.callback(invoke_without_command=True)
+def redteam_score(
+    ctx: typer.Context,
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score the environment's agent-security posture from the latest run."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.redteam.score import score_run
+    from codetrials.redteam.store import save_record
+
+    repo_root = _rt_repo()
+    run = _rt_latest(repo_root, "run-results.json")
+    if run is None:
+        error_console.print("No run to score.")
+        raise typer.Exit(code=2)
+    score = score_run(run)
+    _rt_save(repo_root, "security-score.json", score)
+    save_record(repo_root, "scores", str(score["score_id"]), score)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(score, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote security score to {out}.")
+    console.print_json(json.dumps({"overall_bucket": score["overall_bucket"]}))
+
+
+@rt_score_app.command("explain")
+def redteam_score_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Explain the latest security score."""
+    from codetrials.redteam.score import explain_score
+
+    score = _rt_latest(_rt_repo(), "security-score.json")
+    if score is None:
+        console.print("No score. Run `redteam score latest`.")
+        raise typer.Exit(code=0)
+    console.print(explain_score(score))
+
+
+@rt_score_app.command("report")
+def redteam_score_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe security score report."""
+    from codetrials.redteam.score import build_report
+
+    score = _rt_latest(_rt_repo(), "security-score.json") or {}
+    target = out if out is not None else Path("security-score.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(build_report(score), encoding="utf-8")
+    console.print(f"Wrote security score report to {target}.")
