@@ -31286,3 +31286,49 @@ def redteam_demo_fixture_list() -> None:
 
     for scenario in DEMO_SCENARIOS:
         console.print(scenario)
+
+
+# --- redteam demo-pack + pilot (v2.4) ---------------------------------------
+
+
+@redteam_app.command("demo-pack")
+def redteam_demo_pack(
+    out: Annotated[Path, typer.Option("--out")],
+    scenario: Annotated[str, typer.Option("--scenario")] = "github-mcp-agent-security",
+) -> None:
+    """Generate a polished red-team demo pack."""
+    from codetrials.redteam.demo_fixture import DEMO_SCENARIOS
+    from codetrials.redteam.demo_pack import demo_pack_files, generate_demo_pack
+
+    if scenario not in DEMO_SCENARIOS:
+        error_console.print(f"[bold red]Unknown scenario[/bold red] {scenario}; "
+                            f"expected one of {', '.join(DEMO_SCENARIOS)}")
+        raise typer.Exit(code=2)
+    generate_demo_pack(scenario, out)
+    console.print(f"Generated demo pack ({len(demo_pack_files())} files) at {out}.")
+
+
+@redteam_app.command("pilot-package")
+def redteam_pilot_package(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a design-partner-ready red-team pilot package."""
+    from codetrials.redteam.pilot import PILOT_FILES, build_pilot_package
+
+    build_pilot_package(out)
+    console.print(f"Generated pilot package ({len(PILOT_FILES)} files) at {out}.")
+
+
+@redteam_app.command("pilot-report")
+def redteam_pilot_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a red-team pilot report from a demo fixture."""
+    from codetrials.redteam.pilot import build_pilot_report
+
+    text = build_pilot_report()
+    target = out if out is not None else Path("redteam-pilot-report.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    console.print(f"Wrote pilot report to {target}.")
