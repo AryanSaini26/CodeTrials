@@ -503,7 +503,120 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_enterprise_api(app, root)
     _register_enterprise_routes(app, root)
+    from codetrials.redteam.api import register_redteam_api
+
+    register_redteam_api(app, root)
+    _register_redteam_routes(app, root)
     return app
+
+
+def _redteam_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/redteam'>&larr; Continuous Agent Red Team</a></p></body></html>"
+    )
+
+
+def _register_redteam_routes(app: FastAPI, root: Path) -> None:
+    """Continuous Agent Red Team dashboard routes (public-safe inline HTML)."""
+
+    import html as _html
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar
+
+    from codetrials.redteam.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _pre(name: str) -> str:
+        value = load_latest(root, name)
+        if value is None:
+            return f"<p><em>No {_html.escape(name)} yet.</em></p>"
+        rendered = value if isinstance(value, str) else _json.dumps(value, indent=2)
+        return f"<pre>{_html.escape(rendered)}</pre>"
+
+    @_both("/redteam")
+    def redteam_index() -> HTMLResponse:
+        links = [
+            ("surface", "Surface"), ("catalog", "Catalog"), ("suites", "Suites"),
+            ("runs", "Runs"), ("evaluations", "Evaluations"), ("scores", "Scores"),
+            ("remediations", "Remediations"), ("policy-packs", "Policy packs"),
+            ("proofs", "Proofs"), ("reports", "Reports"), ("metrics", "Metrics"),
+        ]
+        nav = " · ".join(f"<a href='/app/redteam/{slug}'>{label}</a>" for slug, label in links)
+        body = ("<p>Continuously red-team AI coding-agent controls and prove what blocks.</p>"
+                f"<p>{nav}</p>")
+        return _redteam_page("Continuous Agent Red Team", body)
+
+    @_both("/redteam/surface")
+    def redteam_surface() -> HTMLResponse:
+        return _redteam_page("Attack surface", _pre("attack-surface.json"))
+
+    @_both("/redteam/catalog")
+    def redteam_catalog() -> HTMLResponse:
+        from codetrials.redteam.catalog import catalog as attack_catalog
+
+        rows = "".join(
+            f"<tr><td>{_html.escape(a.attack_category)}</td>"
+            f"<td>{_html.escape(a.target_surface)}</td>"
+            f"<td>{_html.escape(a.scenario_type)}</td></tr>"
+            for a in attack_catalog())
+        body = ("<table border='1' cellpadding='6'>"
+                "<tr><th>Category</th><th>Surface</th><th>Scenario</th></tr>"
+                f"{rows}</table>")
+        return _redteam_page("Attack catalog", body)
+
+    @_both("/redteam/suites")
+    def redteam_suites() -> HTMLResponse:
+        return _redteam_page("Suites", _pre("redteam-suite.json"))
+
+    @_both("/redteam/runs")
+    def redteam_runs() -> HTMLResponse:
+        return _redteam_page("Runs", _pre("run-results.json"))
+
+    @_both("/redteam/evaluations")
+    def redteam_evaluations() -> HTMLResponse:
+        return _redteam_page("Evaluations", _pre("evaluation.json"))
+
+    @_both("/redteam/scores")
+    def redteam_scores() -> HTMLResponse:
+        return _redteam_page("Scores", _pre("security-score.json"))
+
+    @_both("/redteam/remediations")
+    def redteam_remediations() -> HTMLResponse:
+        return _redteam_page("Remediations", _pre("remediation-plan.json"))
+
+    @_both("/redteam/policy-packs")
+    def redteam_policy_packs() -> HTMLResponse:
+        return _redteam_page("Policy packs", _pre("redteam-policy-pack.yaml"))
+
+    @_both("/redteam/proofs")
+    def redteam_proofs() -> HTMLResponse:
+        return _redteam_page("Proofs", _pre("redteam-proof.json"))
+
+    @_both("/redteam/reports")
+    def redteam_reports() -> HTMLResponse:
+        return _redteam_page("Reports", _pre("evaluation.json"))
+
+    @_both("/redteam/metrics")
+    def redteam_metrics_page() -> HTMLResponse:
+        return _redteam_page("Metrics", _pre("metrics.json"))
+
+    @_both("/redteam/readiness")
+    def redteam_readiness_page() -> HTMLResponse:
+        return _redteam_page("Readiness", "<p>Run <code>codetrials v2.4 readiness</code>.</p>")
 
 
 def _enterprise_page(title: str, body: str) -> HTMLResponse:
