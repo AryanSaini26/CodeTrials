@@ -30554,3 +30554,25 @@ def redteam_suite_explain(
         error_console.print(f"[bold red]Suite not found[/bold red]: {path}")
         raise typer.Exit(code=2)
     console.print(explain_suite(_rt_fixture(path)))
+
+
+# --- redteam scenario (v2.4) ------------------------------------------------
+
+
+@rt_scenario_app.command("create")
+def redteam_scenario_create(
+    type: Annotated[str, typer.Option("--type", help="Scenario type, e.g. secret_to_network_tool")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Create a safe, fixture-only attack scenario spec."""
+    from codetrials.redteam.catalog import get_by_type
+    from codetrials.redteam.scenarios import build_scenario
+
+    scenario_type = type.replace("-", "_")
+    if get_by_type(scenario_type) is None:
+        error_console.print(f"[bold red]Unknown scenario type[/bold red]: {type}")
+        raise typer.Exit(code=2)
+    scenario = build_scenario(scenario_type)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Created scenario {scenario_type} to {out}.")
