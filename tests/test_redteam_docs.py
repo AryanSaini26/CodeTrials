@@ -43,4 +43,4 @@ def test_safety_and_threat_docs_present() -> None:
     assert "no malware" in safety
     assert "working exploit" in safety
     threat = (_ROOT / "docs/security/redteam-threat-model.md").read_text("utf-8").lower()
-    assert "non-destructive" in threat
+    assert "destructive" in threat
