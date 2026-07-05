@@ -209,6 +209,8 @@ enterprise_app.add_typer(ent_demo_fixture_app, name="demo-fixture")
 enterprise_app.add_typer(ent_pilot_app, name="pilot")
 # integrations subgroups (integrations_app already exists).
 int_github_app_app = typer.Typer(help="GitHub App manifest for the enterprise gateway.")
+int_github_app_perms_app = typer.Typer(help="GitHub App permission explanation.")
+int_github_app_app.add_typer(int_github_app_perms_app, name="permissions")
 int_github_app = typer.Typer(help="GitHub event ingestion and agent detection.")
 int_mcp_app = typer.Typer(help="MCP server discovery and call evaluation.")
 int_ci_app = typer.Typer(help="CI integration.")
@@ -29274,3 +29276,56 @@ def enterprise_config_show() -> None:
         console.print("No enterprise config found. Run `enterprise init` or `config init`.")
         raise typer.Exit(code=0)
     console.print_json(json.dumps(parse_config(raw)))
+
+
+# --- integrations github-app (v2.3) -----------------------------------------
+
+
+@int_github_app_app.command("manifest")
+def integrations_github_app_manifest(
+    out: Annotated[Path, typer.Option("--out")],
+    name: Annotated[str, typer.Option("--name")] = "CodeTrials",
+) -> None:
+    """Generate a least-privilege GitHub App manifest (no private key stored)."""
+    from codetrials.enterprise.github_app import build_manifest
+
+    manifest = build_manifest(name)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote GitHub App manifest to {out}.")
+
+
+@int_github_app_app.command("validate")
+def integrations_github_app_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a GitHub App manifest (least-privilege; no secrets)."""
+    from codetrials.enterprise.github_app import validate_manifest
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Manifest not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    manifest = cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
+    errors = validate_manifest(manifest)
+    if errors:
+        for error in errors:
+            error_console.print(f"[red]- {error}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Manifest is a valid least-privilege manifest.[/green]")
+
+
+@int_github_app_perms_app.command("explain")
+def integrations_github_app_permissions_explain(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Explain the least-privilege permissions requested by a GitHub App manifest."""
+    from codetrials.enterprise.github_app import explain_permissions
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Manifest not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    manifest = cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
+    explanation = explain_permissions(manifest)
+    console.print_json(json.dumps(explanation))
+    _ent_out(out, json.dumps(explanation, indent=2) + "\n", "permission explanation")
