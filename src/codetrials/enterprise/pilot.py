@@ -99,8 +99,8 @@ def _architecture() -> str:
     return (
         "# Architecture\n\n"
         "CodeTrials Enterprise wraps the Agent Access Gateway. GitHub/MCP/CI/secrets events are "
-        "normalized into the Gateway call model and evaluated by the Gateway policy engine using an "
-        "enterprise policy profile. Outcomes are recorded in a hash-chained audit log and bound "
+        "normalized into the Gateway call model and evaluated by the Gateway policy engine using "
+        "an enterprise policy profile. Outcomes are recorded in a hash-chained audit log and bound "
         "into a signed enterprise proof. It reuses proof signing, redaction, and evidence from the "
         "Gateway — it is not a new subsystem.\n"
     )
