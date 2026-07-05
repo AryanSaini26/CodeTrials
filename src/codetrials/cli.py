@@ -30070,3 +30070,56 @@ def enterprise_readiness_summary(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(readiness_summary(health), encoding="utf-8")
     console.print(f"Wrote readiness summary to {out}.")
+
+
+# --- enterprise-benchmark (v2.3) --------------------------------------------
+
+
+@enterprise_benchmark_app.command("list")
+def enterprise_benchmark_list() -> None:
+    """List enterprise benchmark scenarios."""
+    from codetrials.enterprise.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+
+
+@enterprise_benchmark_app.command("run")
+def enterprise_benchmark_run(
+    scenario: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run one enterprise benchmark scenario or 'all'."""
+    from codetrials.enterprise.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(scenario)
+    payload = {"cases": [c.to_dict() for c in cases],
+               "matched": sum(1 for c in cases if c.matched), "total": len(cases)}
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    table = Table(title="Enterprise benchmark")
+    for column in ("Scenario", "Expected", "Actual", "Result"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(case.scenario, case.expected, case.actual,
+                      "PASS" if case.matched else "FAIL")
+    console.print(table)
+    if any(not c.matched for c in cases):
+        raise typer.Exit(code=1)
+
+
+@enterprise_benchmark_app.command("report")
+def enterprise_benchmark_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an enterprise benchmark report (runs all scenarios)."""
+    from codetrials.enterprise.benchmark_suite import build_report, run_benchmark
+
+    cases = run_benchmark("all")
+    text = build_report(cases)
+    target = out if out is not None else Path("enterprise-benchmark.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    console.print(f"Wrote enterprise benchmark report to {target}.")
