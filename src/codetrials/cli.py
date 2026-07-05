@@ -29537,3 +29537,18 @@ def integrations_mcp_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build_report(inventory), encoding="utf-8")
     console.print(f"Wrote MCP inventory report to {out}.")
+
+
+@int_mcp_app.command("evaluate-call")
+def integrations_mcp_evaluate_call(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Evaluate an MCP-style tool call through the Gateway policy engine."""
+    from codetrials.enterprise.mcp_calls import evaluate_mcp_call
+
+    decision = evaluate_mcp_call(_ent_fixture(from_fixture))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(decision, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps({"decision": decision["decision"]}))
+    console.print(f"Wrote MCP call decision to {out}.")
