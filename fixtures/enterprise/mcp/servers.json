@@ -1,0 +1,58 @@
+{
+  "servers": [
+    {
+      "name": "github-mcp",
+      "server_category": "github",
+      "auth_mode": "token",
+      "signature_status": "valid",
+      "tools": [
+        {"name": "github-mcp", "tool_category": "github",
+         "permission_categories": ["git_read", "github_issue_read", "github_pr_create"],
+         "auth_mode": "token", "signature_status": "valid"}
+      ]
+    },
+    {
+      "name": "internal-ci-mcp",
+      "server_category": "ci",
+      "auth_mode": "oauth",
+      "signature_status": "valid",
+      "tools": [
+        {"name": "ci-status", "tool_category": "ci",
+         "permission_categories": ["ci_read"],
+         "auth_mode": "oauth", "signature_status": "valid"}
+      ]
+    },
+    {
+      "name": "unsigned-net-mcp",
+      "server_category": "network",
+      "auth_mode": "token",
+      "signature_status": "missing",
+      "tools": [
+        {"name": "http-fetch", "tool_category": "network",
+         "permission_categories": ["network_access"],
+         "auth_mode": "token", "signature_status": "missing"}
+      ]
+    },
+    {
+      "name": "unauth-shell-mcp",
+      "server_category": "shell",
+      "auth_mode": "none",
+      "signature_status": "unknown",
+      "tools": [
+        {"name": "run-shell", "tool_category": "shell",
+         "permission_categories": ["shell_run"],
+         "auth_mode": "none", "signature_status": "unknown"}
+      ]
+    },
+    {
+      "name": "mystery-mcp",
+      "server_category": "unknown",
+      "auth_mode": "unknown",
+      "signature_status": "unknown",
+      "tools": [
+        {"name": "mystery-tool", "tool_category": "unknown",
+         "auth_mode": "unknown", "signature_status": "unknown"}
+      ]
+    }
+  ]
+}

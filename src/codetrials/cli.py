@@ -29475,3 +29475,65 @@ def integrations_github_pr_comment_render(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_pr_comment(_ent_fixture(from_evaluation)), encoding="utf-8")
     console.print(f"Wrote PR comment to {out}.")
+
+
+# --- integrations mcp (v2.3) -------------------------------------------------
+
+
+@int_mcp_app.command("discover")
+def integrations_mcp_discover(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Discover MCP servers/tools into a public-safe inventory with flags and risk buckets."""
+    from codetrials.enterprise.mcp import discover
+
+    inventory = discover(_ent_fixture(from_fixture))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+    _ent_save(_ent_repo(), "mcp-inventory.json", inventory)
+    console.print_json(json.dumps(inventory["flag_summary"]))
+    console.print(f"Discovered {inventory['tool_count']} tools to {out}.")
+
+
+@int_mcp_app.command("proxy-config")
+def integrations_mcp_proxy_config(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a fixture MCP proxy config."""
+    from codetrials.enterprise.mcp import proxy_config
+
+    config = proxy_config()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    _ent_save(_ent_repo(), "mcp-proxy-config.json", config)
+    console.print(f"Wrote MCP proxy config to {out}.")
+
+
+@int_mcp_app.command("policy-template")
+def integrations_mcp_policy_template(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate an MCP policy template."""
+    from codetrials.enterprise.mcp import policy_template
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(policy_template(), encoding="utf-8")
+    console.print(f"Wrote MCP policy template to {out}.")
+
+
+@int_mcp_app.command("report")
+def integrations_mcp_report(
+    out: Annotated[Path, typer.Option("--out")],
+    from_inventory: Annotated[Path | None, typer.Option("--from-inventory")] = None,
+) -> None:
+    """Render a public-safe MCP inventory report."""
+    from codetrials.enterprise.mcp import build_report
+
+    if from_inventory is not None:
+        inventory = _ent_fixture(from_inventory)
+    else:
+        inventory = _ent_latest(_ent_repo(), "mcp-inventory.json") or {}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_report(inventory), encoding="utf-8")
+    console.print(f"Wrote MCP inventory report to {out}.")
