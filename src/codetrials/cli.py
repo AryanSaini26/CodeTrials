@@ -31168,3 +31168,35 @@ def redteam_schedule_next(
     plan = next_run_plan(_rt_fixture(path))
     console.print_json(json.dumps(plan))
     _rt_out(out, json.dumps(plan, indent=2) + "\n", "next run plan")
+
+
+# --- redteam metrics (v2.4) -------------------------------------------------
+
+
+@redteam_app.command("metrics")
+def redteam_metrics(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show local/demo red-team metrics."""
+    from codetrials.redteam.metrics import build_metrics
+
+    metrics = build_metrics(_rt_repo())
+    console.print_json(json.dumps(metrics))
+    _rt_out(out, json.dumps(metrics, indent=2) + "\n", "redteam metrics")
+
+
+rt_metrics_app = typer.Typer(help="Red-team metrics report.")
+redteam_app.add_typer(rt_metrics_app, name="metrics-report")
+
+
+@rt_metrics_app.command("build")
+def redteam_metrics_report(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Render a public-safe red-team metrics report."""
+    from codetrials.redteam.metrics import build_metrics, build_report
+
+    metrics = build_metrics(_rt_repo())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_report(metrics), encoding="utf-8")
+    console.print(f"Wrote red-team metrics report to {out}.")
