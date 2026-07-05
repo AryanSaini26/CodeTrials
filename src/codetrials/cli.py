@@ -29861,3 +29861,64 @@ def enterprise_simulate_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build_report(simulation), encoding="utf-8")
     console.print(f"Wrote simulation report to {out}.")
+
+
+# --- enterprise audit-log (v2.3) --------------------------------------------
+
+
+@ent_audit_app.command("build")
+def enterprise_audit_log_build(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Build an append-only hash-chained audit log from enterprise artifacts."""
+    from codetrials.enterprise.audit_log import build_from_artifacts, render_jsonl
+    from codetrials.enterprise.store import LATEST_FILES, load_latest, save_record
+
+    repo_root = _ent_repo()
+    artifacts: dict[str, object] = {}
+    for name in LATEST_FILES:
+        value = load_latest(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    events = build_from_artifacts(artifacts)
+    text = render_jsonl(events)
+    _ent_save(repo_root, "audit-log.jsonl", text)
+    if events:
+        save_record(repo_root, "audit", str(events[-1]["event_hash"]),
+                    {"head_hash": events[-1]["event_hash"], "event_count": len(events)})
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote {len(events)}-event audit log to {out}.")
+
+
+@ent_audit_app.command("verify")
+def enterprise_audit_log_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify the audit-log hash chain."""
+    from codetrials.enterprise.audit_log import parse_jsonl, verify_chain
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Audit log not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    result = verify_chain(parse_jsonl(path.read_text(encoding="utf-8")))
+    console.print_json(json.dumps(result))
+    if not result["valid"]:
+        raise typer.Exit(code=1)
+    console.print("[green]Audit log chain is valid.[/green]")
+
+
+@ent_audit_app.command("summarize")
+def enterprise_audit_log_summarize(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize an audit log into public-safe tallies."""
+    from codetrials.enterprise.audit_log import parse_jsonl, summarize
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Audit log not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    summary = summarize(parse_jsonl(path.read_text(encoding="utf-8")))
+    console.print_json(json.dumps(summary))
+    _ent_out(out, json.dumps(summary, indent=2) + "\n", "audit summary")
