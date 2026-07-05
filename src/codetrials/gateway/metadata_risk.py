@@ -75,10 +75,11 @@ _SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 def _lookalike(name: str) -> bool:
     lowered = name.lower()
+    tokens = {t for t in re.split(r"[^a-z0-9]+", lowered) if t}
     for known in _KNOWN_TOOLS:
-        # e.g. "github-helper" contains a known brand but is not the canonical tool.
+        # e.g. "github-helper" carries a known brand token but is not that brand's canonical tool.
         canonical = {known, f"{known}-tool", f"{known}-mcp"}
-        if known in lowered and lowered not in canonical:
+        if known in tokens and lowered not in canonical:
             return True
     return False
 

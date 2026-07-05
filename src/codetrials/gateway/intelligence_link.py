@@ -59,7 +59,7 @@ def gateway_contribution_buckets(repo_root: Path) -> dict[str, object]:
     return {
         "agent_category_bucket": str(agent.get("agent_category", "unknown")),
         "tool_category_bucket": str(tool.get("tool_category", "unknown")),
-        "permission_bucket": str(call_decision.get("permission_category", "unknown")),
+        "permission_bucket": str(call_decision.get("risk_bucket", "unknown")),
         "data_label_bucket": str(call_decision.get("input_label", "unknown_sensitive")),
         "gateway_decision_bucket": str(call_decision.get("decision", "unknown")),
         "dataflow_decision_bucket": str(dataflow.get("decision", "unknown")),
