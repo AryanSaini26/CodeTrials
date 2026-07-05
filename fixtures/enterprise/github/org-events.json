@@ -1,0 +1,91 @@
+{
+  "org": "example-org",
+  "events": [
+    {
+      "type": "pull_request",
+      "action": "opened",
+      "repo": {"full_name": "example-org/payments-service", "private": true},
+      "sender": {"login": "claude-code[bot]", "type": "Bot"},
+      "pull_request": {
+        "number": 412,
+        "title": "Add retry logic to charge handler",
+        "body": "This PR adds retries. Co-authored-by an AI agent.",
+        "user": {"login": "claude-code[bot]", "type": "Bot"},
+        "labels": [{"name": "ai-generated"}, {"name": "dependencies"}],
+        "head": {"ref": "agent/claude/retry-logic"},
+        "changed_files": 4
+      }
+    },
+    {
+      "type": "pull_request",
+      "action": "synchronize",
+      "repo": {"full_name": "example-org/payments-service", "private": true},
+      "sender": {"login": "claude-code[bot]", "type": "Bot"},
+      "pull_request": {
+        "number": 412,
+        "title": "Add retry logic to charge handler",
+        "body": "Updated after review.",
+        "user": {"login": "claude-code[bot]", "type": "Bot"},
+        "labels": [{"name": "ai-generated"}],
+        "head": {"ref": "agent/claude/retry-logic"},
+        "changed_files": 5
+      }
+    },
+    {
+      "type": "check_suite",
+      "action": "completed",
+      "repo": {"full_name": "example-org/payments-service", "private": true},
+      "sender": {"login": "github-actions[bot]", "type": "Bot"},
+      "check_suite": {"conclusion": "success", "head_branch": "agent/claude/retry-logic"}
+    },
+    {
+      "type": "check_run",
+      "action": "completed",
+      "repo": {"full_name": "example-org/payments-service", "private": true},
+      "sender": {"login": "github-actions[bot]", "type": "Bot"},
+      "check_run": {"name": "codetrials-gateway", "conclusion": "success"}
+    },
+    {
+      "type": "issue_comment",
+      "action": "created",
+      "repo": {"full_name": "example-org/web-frontend", "private": true},
+      "sender": {"login": "dependabot[bot]", "type": "Bot"},
+      "comment": {"body": "Bumps lodash from 4.17.20 to 4.17.21.", "user": {"login": "dependabot[bot]", "type": "Bot"}},
+      "issue": {"number": 88, "pull_request": {"url": "https://api.github.com/x"}}
+    },
+    {
+      "type": "issue_comment",
+      "action": "created",
+      "repo": {"full_name": "example-org/web-frontend", "private": true},
+      "sender": {"login": "jane-dev", "type": "User"},
+      "comment": {"body": "Looks good to me, thanks!", "user": {"login": "jane-dev", "type": "User"}},
+      "issue": {"number": 88}
+    },
+    {
+      "type": "workflow_run",
+      "action": "completed",
+      "repo": {"full_name": "example-org/infra", "private": true},
+      "sender": {"login": "release-bot", "type": "Bot"},
+      "workflow_run": {"name": "deploy", "conclusion": "failure", "event": "push", "head_branch": "main"}
+    },
+    {
+      "type": "repository",
+      "action": "created",
+      "repo": {"full_name": "example-org/new-agent-tools", "private": false},
+      "sender": {"login": "octo-admin", "type": "User"}
+    },
+    {
+      "type": "installation",
+      "action": "created",
+      "installation": {"account": {"login": "example-org", "type": "Organization"}, "repository_selection": "selected"},
+      "sender": {"login": "octo-admin", "type": "User"}
+    },
+    {
+      "type": "member",
+      "action": "added",
+      "repo": {"full_name": "example-org/payments-service", "private": true},
+      "member": {"login": "new-hire", "type": "User"},
+      "sender": {"login": "octo-admin", "type": "User"}
+    }
+  ]
+}

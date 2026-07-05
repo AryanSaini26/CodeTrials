@@ -29097,6 +29097,15 @@ def _ent_latest(repo_root: Path, name: str) -> "dict[str, Any] | None":
     return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
 
 
+def _ent_fixture(path: Path) -> "dict[str, Any]":
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else {}
+
+
 @enterprise_app.command("init")
 def enterprise_init(
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -29329,3 +29338,53 @@ def integrations_github_app_permissions_explain(
     explanation = explain_permissions(manifest)
     console.print_json(json.dumps(explanation))
     _ent_out(out, json.dumps(explanation, indent=2) + "\n", "permission explanation")
+
+
+# --- integrations github events (v2.3) --------------------------------------
+
+
+@int_github_app.command("ingest-fixture")
+def integrations_github_ingest_fixture(
+    from_path: Annotated[Path, typer.Option("--from", help="GitHub events fixture")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Ingest GitHub-like events from a fixture into a public-safe record."""
+    from codetrials.enterprise.github_events import ingest_events
+
+    fixture = _ent_fixture(from_path)
+    record = ingest_events(fixture)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    repo_root = _ent_repo()
+    _ent_save(repo_root, "github-events.json", record)
+    console.print(f"Ingested {record['event_count']} events to {out}.")
+
+
+@int_github_app.command("normalize")
+def integrations_github_normalize(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Normalize ingested GitHub events into a public-safe projection."""
+    from codetrials.enterprise.github_events import normalize_ingested
+
+    ingested = _ent_fixture(path)
+    normalized = normalize_ingested(ingested)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(normalized, indent=2) + "\n", encoding="utf-8")
+    _ent_save(_ent_repo(), "normalized-github-events.json", normalized)
+    console.print(f"Normalized {normalized['event_count']} events to {out}.")
+
+
+@int_github_app.command("report")
+def integrations_github_report(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Render a public-safe HTML report of GitHub activity."""
+    from codetrials.enterprise.github_events import build_report
+
+    ingested = _ent_fixture(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_report(ingested), encoding="utf-8")
+    console.print(f"Wrote GitHub activity report to {out}.")
