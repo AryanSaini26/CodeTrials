@@ -16,7 +16,7 @@ def _healthy_artifacts() -> dict[str, object]:
     evaluation = {"evaluation_id": "e", "worst_decision": "gateway_allow", "reason_codes": []}
     audit = render_jsonl(build_from_artifacts(
         {"enterprise-inventory.json": inventory, "evaluation.json": evaluation}))
-    artifacts = {
+    artifacts: dict[str, object] = {
         "enterprise-config.yaml": "version: '1.0'\n",
         "enterprise-policy.yaml": render_policy(profile_policy("github-mcp-ci")),
         "github-app-manifest.json": {"name": "CodeTrials"},

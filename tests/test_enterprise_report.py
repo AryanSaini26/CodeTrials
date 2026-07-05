@@ -24,7 +24,7 @@ def _artifacts() -> dict[str, object]:
     mcp = {"risk_summary": {"critical": 1}, "flag_summary": {"unsigned": 1}}
     audit = render_jsonl(build_from_artifacts(
         {"enterprise-inventory.json": inventory, "evaluation.json": evaluation}))
-    artifacts = {
+    artifacts: dict[str, object] = {
         "enterprise-config.yaml": "version: '1.0'\n",
         "enterprise-inventory.json": inventory,
         "enterprise-policy.yaml": "profile: github-mcp-ci\n",
