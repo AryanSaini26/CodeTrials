@@ -224,6 +224,42 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Agent Access Gateway
+
+CodeTrials v2.2 adds the **Agent Access Gateway** — the zero-trust access gateway for AI coding
+agents. It controls what agents can access, which tools they can call, what credentials they receive,
+what data can flow between tools, and when risky actions must be blocked, approved, quarantined, or
+killed. It sits above AgentOps, WorkGraph, and Skillchain and reuses (never rebuilds) proof signing,
+redaction, evidence, and readiness.
+
+- **Identity + registry**: agent identities, an MCP/tool + server registry, discovery/inventory, and
+  capability attestation (reusing Skillchain signatures where available).
+- **Decision**: permission inference, a live policy engine, task context (from WorkGraph/AgentOps),
+  DLP data labels, and data-flow control (e.g. secret-to-network is blocked).
+- **Brokering + enforcement**: just-in-time **fixture** credential leases (no secret values ever
+  stored), an approval workflow, a confirm-gated quarantine + kill switch, a fixture MCP proxy, and a
+  tool-poisoning metadata scanner.
+- **Evidence + surfaces**: session/trace linking, incident feedback, an evidence bundle, a signed
+  gateway proof, a report, GitHub artifacts, aggregate-only Intelligence feedback, metrics, a
+  `/app/gateway/*` dashboard, a `/api/gateway/v1/*` API, and Python + TypeScript SDKs.
+
+Everything is local-first, fixture-first, deterministic, policy-governed, proof-backed, privacy-safe,
+and confirm-gated: not another coding agent, not an identity provider, not a secrets manager, not a
+full API gateway, and no hosted SaaS. Drive it with `codetrials gateway …` and prove the milestone
+with `codetrials v2.2 readiness`.
+
+```bash
+codetrials gateway init
+codetrials gateway agents register claude-code
+codetrials gateway tools register --from-fixture fixtures/gateway/tools/github-mcp.json
+codetrials gateway policy init --out gateway-policy.yaml
+codetrials gateway call evaluate --from-fixture fixtures/gateway/calls/safe-github-pr-create.json
+codetrials gateway call evaluate --from-fixture fixtures/gateway/calls/secret-to-network.json
+codetrials gateway proof latest
+codetrials gateway proof verify .codetrials/gateway/latest/gateway-proof.json
+codetrials v2.2 readiness
+```
+
 ## Verified Agent Skillchain Registry
 
 CodeTrials v2.1 adds the **Verified Agent Skillchain Registry** — the supply-chain security layer for

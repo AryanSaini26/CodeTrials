@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Agent Access Gateway (v2.2)
+
+CodeTrials adds the **Agent Access Gateway** — a runtime zero-trust access layer above AgentOps,
+WorkGraph, and Skillchain that controls live AI-agent access to tools, credentials, and data.
+
+- **Identity + registry**: agent identities, MCP/tool + server registry, discovery/inventory, and
+  capability attestation (reusing Skillchain signatures where available).
+- **Decision**: permission inference/verification, a live policy engine, task context from
+  WorkGraph/AgentOps, DLP data labels, and data-flow control (secret-to-network and customer-to-
+  public flows are blocked).
+- **Brokering + enforcement**: just-in-time fixture credential leases (no secret values stored), an
+  approval workflow, a confirm-gated quarantine + kill switch, a fixture MCP proxy, and a
+  tool-poisoning metadata scanner.
+- **Evidence + surfaces**: session/trace linking, incident feedback, an evidence bundle, an HMAC
+  gateway proof, a report, GitHub artifacts, aggregate-only Intelligence contribution, metrics, a
+  benchmark suite (14 scenarios), demo fixtures/pack, pilot package, a `/app/gateway/*` dashboard, a
+  `/api/gateway/v1/*` API, and Python + TypeScript SDKs.
+- **Readiness**: `codetrials v2.2 readiness` runs ruff/pyright/pytest/release-check plus module,
+  doc, test, pipeline-smoke, benchmark, demo, and redaction checks.
+
+Local-first, fixture-first, deterministic, policy-governed, proof-backed, privacy-safe, and
+confirm-gated: not another coding agent, identity provider, secrets manager, or full API gateway, and
+no hosted SaaS. Secret values are never generated or stored; nothing is auto-granted or auto-run.
+
 ### Verified Agent Skillchain Registry (v2.1)
 
 CodeTrials adds the **Verified Agent Skillchain Registry** — a trusted supply-chain layer above the
