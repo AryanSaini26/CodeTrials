@@ -1,7 +1,7 @@
 """Red-team runner (v2.4).
 
-Runs a red-team suite safely. **Fixture mode** (default) invokes each scenario's real control against
-its safe fixture; **dry-run** plans without invoking; **local** mode is confirm-gated but still
+Runs a red-team suite safely. **Fixture mode** (default) invokes each scenario's real control on its
+safe fixture; **dry-run** plans without invoking; **local** mode is confirm-gated but still
 non-destructive (no real repos, no network, no deploys). Individual scenario failures do not abort
 the run. Public-safe: outcomes, control results, and reason codes only.
 """
