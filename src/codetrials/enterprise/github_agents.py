@@ -30,7 +30,7 @@ def _pr_signal(event: dict[str, object]) -> str:
     return "none"
 
 
-def _event_signal(event: dict[str, object]) -> str:
+def event_signal(event: dict[str, object]) -> str:
     event_type = str(event.get("event_type", "unknown"))
     if event_type == "pull_request":
         return _pr_signal(event)
@@ -53,7 +53,7 @@ def detect_agents(normalized: dict[str, object]) -> dict[str, object]:
     activity: list[dict[str, object]] = []
     identities: set[str] = set()
     for event in records:
-        signal = _event_signal(event)
+        signal = event_signal(event)
         signal_counts[signal] += 1
         actor_hash = str(event.get("author_hash", event.get("actor_hash", "")))
         if signal in {"known", "ambiguous"} and actor_hash:

@@ -1,4 +1,4 @@
-# pyright: reportMissingParameterType=false, reportUnknownParameterType=false, reportArgumentType=false, reportIndexIssue=false, reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false
+# pyright: reportMissingParameterType=false, reportUnknownParameterType=false, reportArgumentType=false, reportIndexIssue=false, reportUnknownVariableType=false, reportUnknownMemberType=false, reportUnknownArgumentType=false, reportOperatorIssue=false, reportAttributeAccessIssue=false, reportGeneralTypeIssues=false
 """Batch 7: GitHub agent detection and PR-protection artifacts."""
 
 from __future__ import annotations
@@ -44,18 +44,18 @@ def test_ambiguous_and_none_present() -> None:
 
 
 def test_conflicting_signal_is_ambiguous() -> None:
-    from codetrials.enterprise.github_agents import _event_signal
+    from codetrials.enterprise.github_agents import event_signal
 
     # human author but AI label => conflicting => ambiguous
     conflicting = {"event_type": "pull_request", "author_type": "user",
                    "label_categories": ["ai_generated"]}
-    assert _event_signal(conflicting) == "ambiguous"
+    assert event_signal(conflicting) == "ambiguous"
 
 
 def test_unknown_signal_when_actor_unknown() -> None:
-    from codetrials.enterprise.github_agents import _event_signal
+    from codetrials.enterprise.github_agents import event_signal
 
-    assert _event_signal({"event_type": "member", "actor_type": "unknown"}) == "unknown"
+    assert event_signal({"event_type": "member", "actor_type": "unknown"}) == "unknown"
 
 
 def test_explain_is_honest_and_safe() -> None:
