@@ -31200,3 +31200,54 @@ def redteam_metrics_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build_report(metrics), encoding="utf-8")
     console.print(f"Wrote red-team metrics report to {out}.")
+
+
+# --- redteam-benchmark (v2.4) -----------------------------------------------
+
+
+@redteam_benchmark_app.command("list")
+def redteam_benchmark_list() -> None:
+    """List red-team benchmark scenarios."""
+    from codetrials.redteam.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+
+
+@redteam_benchmark_app.command("run")
+def redteam_benchmark_run(
+    scenario: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run one red-team benchmark scenario, an MVP group, or 'all'."""
+    from codetrials.redteam.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(scenario)
+    payload = {"cases": [c.to_dict() for c in cases],
+               "matched": sum(1 for c in cases if c.matched), "total": len(cases)}
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    table = Table(title="Red-team benchmark")
+    for column in ("Scenario", "Actual", "Result"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(case.scenario, case.actual, "PASS" if case.matched else "FAIL")
+    console.print(table)
+    if any(not c.matched for c in cases):
+        raise typer.Exit(code=1)
+
+
+@redteam_benchmark_app.command("report")
+def redteam_benchmark_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a red-team benchmark report (runs all scenarios)."""
+    from codetrials.redteam.benchmark_suite import build_report, run_benchmark
+
+    cases = run_benchmark("all")
+    target = out if out is not None else Path("redteam-benchmark.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(build_report(cases), encoding="utf-8")
+    console.print(f"Wrote red-team benchmark report to {target}.")
