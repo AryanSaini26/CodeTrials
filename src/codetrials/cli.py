@@ -31251,3 +31251,38 @@ def redteam_benchmark_report(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(build_report(cases), encoding="utf-8")
     console.print(f"Wrote red-team benchmark report to {target}.")
+
+
+# --- redteam demo-fixture (v2.4) --------------------------------------------
+
+
+@rt_demo_fixture_app.command("create")
+def redteam_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a deterministic red-team demo fixture."""
+    from codetrials.redteam.demo_fixture import DEMO_SCENARIOS, build_demo_fixture
+    from codetrials.redteam.store import save_record
+
+    if scenario not in DEMO_SCENARIOS:
+        error_console.print(f"[bold red]Unknown scenario[/bold red] {scenario}; "
+                            f"expected one of {', '.join(DEMO_SCENARIOS)}")
+        raise typer.Exit(code=2)
+    fixture = build_demo_fixture(scenario)
+    save_record(_rt_repo(), "demo-fixtures", str(fixture["fixture_id"]), fixture)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps({"scenario": scenario,
+                                   "expected_validation": fixture["expected_validation"]}))
+    console.print(f"Created demo fixture for {scenario}.")
+
+
+@rt_demo_fixture_app.command("list")
+def redteam_demo_fixture_list() -> None:
+    """List red-team demo fixture scenarios."""
+    from codetrials.redteam.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
