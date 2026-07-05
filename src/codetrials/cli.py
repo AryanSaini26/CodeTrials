@@ -30873,3 +30873,152 @@ def redteam_policy_pack_apply(
     do_confirm = confirm and not dry_run
     result = apply_policy_pack(build_policy_pack(plan), confirm=do_confirm)
     console.print_json(json.dumps(result))
+
+
+# --- redteam evidence + proof (v2.4) ----------------------------------------
+
+
+def _rt_artifact_map(repo_root: Path) -> "dict[str, Any]":
+    from codetrials.redteam.store import LATEST_FILES, load_latest
+
+    artifacts: dict[str, Any] = {}
+    for name in LATEST_FILES:
+        value = load_latest(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    return artifacts
+
+
+def _rt_evidence_inputs(repo_root: Path) -> "dict[str, Any]":
+    m = _rt_artifact_map(repo_root)
+    return {
+        "attack_surface": m.get("attack-surface.json"),
+        "attack_catalog": m.get("attack-catalog.json"),
+        "redteam_suite": m.get("redteam-suite.json"),
+        "run_results": m.get("run-results.json"),
+        "evaluation": m.get("evaluation.json"),
+        "security_score": m.get("security-score.json"),
+        "remediation_plan": m.get("remediation-plan.json"),
+        "policy_pack": m.get("redteam-policy-pack.yaml"),
+    }
+
+
+@rt_evidence_app.command("latest")
+def redteam_evidence_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a red-team evidence manifest from the latest artifacts."""
+    from codetrials.redteam.evidence import build_evidence
+
+    repo_root = _rt_repo()
+    evidence = build_evidence(_rt_evidence_inputs(repo_root))
+    _rt_save(repo_root, "redteam-evidence.json", evidence)
+    console.print_json(json.dumps({"evidence_id": evidence["evidence_id"],
+                                   "missing_required": evidence["missing_required"]}))
+    _rt_out(out, json.dumps(evidence, indent=2) + "\n", "redteam evidence")
+
+
+@rt_evidence_app.command("verify")
+def redteam_evidence_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a red-team evidence bundle."""
+    from codetrials.redteam.evidence import verify_evidence_bundle
+
+    result = verify_evidence_bundle(path)
+    console.print_json(json.dumps(result))
+    if not result["valid"]:
+        raise typer.Exit(code=1)
+
+
+rt_evidence_bundle_app = typer.Typer(help="Red-team evidence bundle.")
+rt_evidence_app.add_typer(rt_evidence_bundle_app, name="bundle")
+
+
+@rt_evidence_bundle_app.command("latest")
+def redteam_evidence_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Bundle the latest red-team evidence into a zip archive."""
+    from codetrials.redteam.evidence import bundle_evidence
+
+    repo_root = _rt_repo()
+    evidence = _rt_latest(repo_root, "redteam-evidence.json")
+    if evidence is None:
+        error_console.print("No evidence. Run `redteam evidence latest`.")
+        raise typer.Exit(code=2)
+    bundle_evidence(evidence, out)
+    console.print(f"Wrote evidence bundle to {out}.")
+
+
+@rt_proof_app.command("latest")
+def redteam_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed red-team proof from the latest artifacts."""
+    from codetrials.redteam.proof import build_proof, missing_required
+    from codetrials.redteam.store import save_record
+
+    repo_root = _rt_repo()
+    artifacts = _rt_artifact_map(repo_root)
+    proof = build_proof(artifacts)
+    _rt_save(repo_root, "redteam-proof.json", proof.to_dict())
+    save_record(repo_root, "proofs", proof.proof_id, proof.to_dict())
+    missing = missing_required(artifacts)
+    if missing:
+        console.print(f"[yellow]Note:[/yellow] proof generated with missing artifacts: "
+                      f"{', '.join(missing)}")
+    console.print_json(json.dumps({"proof_id": proof.proof_id,
+                                   "validation_state": proof.validation_state}))
+    _rt_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "redteam proof")
+
+
+@rt_proof_app.command("verify")
+def redteam_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify a red-team proof signature."""
+    from codetrials.redteam.proof import proof_from_dict, verify_proof
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Proof not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    proof = proof_from_dict(cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8"))))
+    valid = verify_proof(proof)
+    console.print(f"{'true' if valid else 'false'}")
+    if not valid:
+        raise typer.Exit(code=1)
+
+
+@rt_proof_app.command("explain")
+def redteam_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a red-team proof."""
+    from codetrials.redteam.proof import explain_proof, proof_from_dict
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Proof not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    proof = proof_from_dict(cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8"))))
+    console.print(explain_proof(proof))
+
+
+rt_proof_bundle_app = typer.Typer(help="Red-team proof bundle.")
+rt_proof_app.add_typer(rt_proof_bundle_app, name="bundle")
+
+
+@rt_proof_bundle_app.command("latest")
+def redteam_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Bundle the latest red-team proof into a zip archive."""
+    from codetrials.redteam.proof import bundle_proof, proof_from_dict
+
+    repo_root = _rt_repo()
+    raw = _rt_latest(repo_root, "redteam-proof.json")
+    if raw is None:
+        error_console.print("No proof. Run `redteam proof latest`.")
+        raise typer.Exit(code=2)
+    bundle_proof(proof_from_dict(raw), out)
+    console.print(f"Wrote proof bundle to {out}.")
