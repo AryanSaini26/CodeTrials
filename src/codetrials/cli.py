@@ -216,6 +216,10 @@ int_mcp_app = typer.Typer(help="MCP server discovery and call evaluation.")
 int_ci_app = typer.Typer(help="CI integration.")
 int_ci_gha_app = typer.Typer(help="GitHub Actions CI adapter.")
 int_secrets_app = typer.Typer(help="Fixture secrets provider and broker policy.")
+int_secrets_fixture_app = typer.Typer(help="Fixture secrets provider.")
+int_secrets_broker_app = typer.Typer(help="Secrets broker policy.")
+int_secrets_app.add_typer(int_secrets_fixture_app, name="fixture")
+int_secrets_app.add_typer(int_secrets_broker_app, name="broker-policy")
 integrations_app.add_typer(int_github_app_app, name="github-app")
 integrations_app.add_typer(int_github_app, name="github")
 integrations_app.add_typer(int_mcp_app, name="mcp")
@@ -29599,3 +29603,68 @@ def integrations_ci_gha_evaluate(
     out.write_text(json.dumps(evaluation, indent=2) + "\n", encoding="utf-8")
     console.print_json(json.dumps({"worst_decision": evaluation["worst_decision"]}))
     console.print(f"Wrote CI evaluation to {out}.")
+
+
+# --- integrations secrets (v2.3) --------------------------------------------
+
+
+@int_secrets_fixture_app.command("init")
+def integrations_secrets_fixture_init(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Initialize a fixture secrets provider (no secret values)."""
+    from codetrials.enterprise.secrets_provider import fixture_provider
+
+    provider = fixture_provider()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(provider, indent=2) + "\n", encoding="utf-8")
+    _ent_save(_ent_repo(), "secrets-provider.json", provider)
+    console.print(f"Wrote fixture secrets provider to {out}.")
+
+
+@int_secrets_broker_app.command("init")
+def integrations_secrets_broker_init(
+    out: Annotated[Path, typer.Option("--out")],
+    profile: Annotated[str, typer.Option("--profile")] = "default",
+) -> None:
+    """Generate a secrets broker policy."""
+    from codetrials.enterprise.secrets_provider import broker_policy
+
+    text = broker_policy(profile)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    _ent_save(_ent_repo(), "secrets-broker-policy.yaml", text)
+    console.print(f"Wrote secrets broker policy to {out}.")
+
+
+@int_secrets_broker_app.command("validate")
+def integrations_secrets_broker_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a secrets broker policy."""
+    from codetrials.enterprise.secrets_provider import validate_broker_policy
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Policy not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    errors = validate_broker_policy(path.read_text(encoding="utf-8"))
+    if errors:
+        for error in errors:
+            error_console.print(f"[red]- {error}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Broker policy is valid.[/green]")
+
+
+@int_secrets_app.command("lease-fixture")
+def integrations_secrets_lease_fixture(
+    scope: Annotated[str, typer.Option("--scope")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Issue a fixture credential lease for a scope (no secret values)."""
+    from codetrials.enterprise.secrets_provider import lease_fixture
+
+    lease = lease_fixture(scope)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(lease, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps({"status": lease["status"], "scope": lease["scope"]}))
+    console.print(f"Wrote fixture lease to {out}.")
