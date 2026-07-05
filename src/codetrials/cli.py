@@ -197,7 +197,6 @@ ent_proof_app = typer.Typer(help="Enterprise proof package.")
 ent_proof_bundle_app = typer.Typer(help="Enterprise proof bundle.")
 ent_proof_app.add_typer(ent_proof_bundle_app, name="bundle")
 ent_demo_fixture_app = typer.Typer(help="Enterprise deterministic demo fixtures.")
-ent_pilot_app = typer.Typer(help="Enterprise pilot package.")
 ent_simulate_app = typer.Typer(
     help="Enterprise risk simulation.", invoke_without_command=True)
 enterprise_app.add_typer(ent_simulate_app, name="simulate")
@@ -211,7 +210,6 @@ enterprise_app.add_typer(ent_evaluation_app, name="evaluation")
 enterprise_app.add_typer(ent_audit_app, name="audit-log")
 enterprise_app.add_typer(ent_proof_app, name="proof")
 enterprise_app.add_typer(ent_demo_fixture_app, name="demo-fixture")
-enterprise_app.add_typer(ent_pilot_app, name="pilot")
 # integrations subgroups (integrations_app already exists).
 int_github_app_app = typer.Typer(help="GitHub App manifest for the enterprise gateway.")
 int_github_app_perms_app = typer.Typer(help="GitHub App permission explanation.")
@@ -30159,3 +30157,32 @@ def enterprise_demo_fixture_list() -> None:
 
     for scenario in DEMO_SCENARIOS:
         console.print(scenario)
+
+
+# --- enterprise pilot package (v2.3) ----------------------------------------
+
+
+@enterprise_app.command("pilot-package")
+def enterprise_pilot_package(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a buyer-ready enterprise pilot package."""
+    from codetrials.enterprise.pilot import PILOT_FILES, build_pilot_package
+
+    build_pilot_package(out)
+    console.print(f"Generated pilot package ({len(PILOT_FILES)} files) at {out}.")
+
+
+@enterprise_app.command("pilot-report")
+def enterprise_pilot_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a pilot report from a demo fixture."""
+    from codetrials.enterprise.pilot import build_pilot_report
+
+    text = build_pilot_report()
+    target = out if out is not None else Path("enterprise-pilot-report.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    console.print(f"Wrote pilot report to {target}.")
