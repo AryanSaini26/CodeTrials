@@ -1,9 +1,9 @@
 """GitHub AI-agent activity detector (v2.3).
 
 Classifies normalized GitHub events as agent-driven or human-driven using only public-safe
-signals already present in the normalized records: actor/author type (bot vs user), AI/agent label
-categories, and CodeTrials check-run markers. Honest about ambiguity: emits ``known`` / ``ambiguous``
-/ ``unknown`` / ``none`` per event and never inspects or stores raw PR/issue text.
+signals already present in the normalized records: actor/author type (bot vs user), AI/agent
+label categories, and CodeTrials check-run markers. Honest about ambiguity: emits ``known`` /
+``ambiguous`` / ``unknown`` / ``none`` per event and never inspects or stores raw PR/issue text.
 """
 
 from __future__ import annotations
