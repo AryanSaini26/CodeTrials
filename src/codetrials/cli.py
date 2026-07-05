@@ -30576,3 +30576,79 @@ def redteam_scenario_create(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
     console.print(f"Created scenario {scenario_type} to {out}.")
+
+
+# --- redteam runner (v2.4) --------------------------------------------------
+
+
+@rt_run_app.callback(invoke_without_command=True)
+def redteam_run(
+    ctx: typer.Context,
+    suite: Annotated[Path | None, typer.Option("--suite")] = None,
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Run a red-team suite (fixture mode by default; local mode is confirm-gated)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.redteam.runner import RUN_MODES, run_suite
+    from codetrials.redteam.store import save_record
+
+    if suite is None:
+        error_console.print("[bold red]--suite is required[/bold red]")
+        raise typer.Exit(code=2)
+    if mode not in RUN_MODES:
+        error_console.print(f"[bold red]Unknown mode[/bold red] {mode}; "
+                            f"expected one of {', '.join(RUN_MODES)}")
+        raise typer.Exit(code=2)
+    if mode == "local" and not confirm:
+        error_console.print("[bold red]local mode requires --confirm[/bold red] "
+                            "(still non-destructive and fixture-safe).")
+        raise typer.Exit(code=2)
+    suite_data = _rt_fixture(suite)
+    run = run_suite(suite_data, mode=mode)
+    repo_root = _rt_repo()
+    _rt_save(repo_root, "run-manifest.json", run["manifest"])
+    _rt_save(repo_root, "run-results.json", run)
+    save_record(repo_root, "runs", str(run["run_id"]), run)
+    if out is not None:
+        target = out / "run-results.json" if out.suffix == "" else out
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(run, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote run results to {target}.")
+    console.print_json(json.dumps({"status": run["status"],
+                                   "outcome_counts": run["outcome_counts"]}))
+
+
+@rt_run_app.command("status")
+def redteam_run_status(which: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Show the status of the latest run."""
+    from codetrials.redteam.runner import run_status
+
+    run = _rt_latest(_rt_repo(), "run-results.json")
+    if run is None:
+        console.print("No run yet. Run `redteam run --suite ...`.")
+        raise typer.Exit(code=0)
+    console.print_json(json.dumps(run_status(run)))
+
+
+@rt_run_app.command("cancel")
+def redteam_run_cancel(
+    which: Annotated[str, typer.Argument()] = "latest",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Cancel the latest run (confirm-gated)."""
+    from codetrials.redteam.runner import cancel_run
+
+    repo_root = _rt_repo()
+    run = _rt_latest(repo_root, "run-results.json")
+    if run is None:
+        console.print("No run to cancel.")
+        raise typer.Exit(code=0)
+    if not confirm:
+        console.print("[yellow]Dry run[/yellow] — pass --confirm to cancel.")
+        return
+    cancelled = cancel_run(run, confirm=True)
+    _rt_save(repo_root, "run-results.json", cancelled)
+    console.print(f"Cancelled run {cancelled['run_id']}.")
