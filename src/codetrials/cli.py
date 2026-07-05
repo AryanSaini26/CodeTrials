@@ -30123,3 +30123,39 @@ def enterprise_benchmark_report(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     console.print(f"Wrote enterprise benchmark report to {target}.")
+
+
+# --- enterprise demo-fixture (v2.3) -----------------------------------------
+
+
+@ent_demo_fixture_app.command("create")
+def enterprise_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a deterministic enterprise demo fixture."""
+    from codetrials.enterprise.demo_fixture import DEMO_SCENARIOS, build_demo_fixture
+    from codetrials.enterprise.store import save_record
+
+    if scenario not in DEMO_SCENARIOS:
+        error_console.print(f"[bold red]Unknown scenario[/bold red] {scenario}; "
+                            f"expected one of {', '.join(DEMO_SCENARIOS)}")
+        raise typer.Exit(code=2)
+    fixture = build_demo_fixture(scenario)
+    repo_root = _ent_repo()
+    save_record(repo_root, "inventory", str(fixture["fixture_id"]), fixture)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps({"scenario": scenario,
+                                   "expected_decision": fixture["expected_decision"]}))
+    console.print(f"Created demo fixture for {scenario}.")
+
+
+@ent_demo_fixture_app.command("list")
+def enterprise_demo_fixture_list() -> None:
+    """List enterprise demo fixture scenarios."""
+    from codetrials.enterprise.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
