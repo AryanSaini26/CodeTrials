@@ -29226,3 +29226,51 @@ def enterprise_deploy_validate(
     if not result["valid"]:
         raise typer.Exit(code=1)
     console.print("[green]Bundle is valid.[/green]")
+
+
+# --- enterprise config (v2.3) ------------------------------------------------
+
+
+@ent_config_app.command("init")
+def enterprise_config_init(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a default enterprise configuration file."""
+    from codetrials.enterprise.config import default_config, render_config
+
+    text = render_config(default_config())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote enterprise config to {out}.")
+
+
+@ent_config_app.command("validate")
+def enterprise_config_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate an enterprise configuration file."""
+    from codetrials.enterprise.config import parse_config, validate_config
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Config not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    errors = validate_config(parse_config(path.read_text(encoding="utf-8")))
+    if errors:
+        for error in errors:
+            error_console.print(f"[red]- {error}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Config is valid.[/green]")
+
+
+@ent_config_app.command("show")
+def enterprise_config_show() -> None:
+    """Show the current enterprise configuration."""
+    repo_root = _ent_repo()
+    from codetrials.enterprise.config import parse_config
+    from codetrials.enterprise.store import load_latest
+
+    raw = load_latest(repo_root, "enterprise-config.yaml")
+    if not isinstance(raw, str):
+        console.print("No enterprise config found. Run `enterprise init` or `config init`.")
+        raise typer.Exit(code=0)
+    console.print_json(json.dumps(parse_config(raw)))
