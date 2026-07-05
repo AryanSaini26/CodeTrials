@@ -118,3 +118,6 @@ export * from "./gateway.js";
 
 // CodeTrials Enterprise Agent Security Gateway SDK exports.
 export * from "./enterprise.js";
+
+// CodeTrials Continuous Agent Red Team SDK exports.
+export * from "./redteam.js";
