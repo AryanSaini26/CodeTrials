@@ -29388,3 +29388,90 @@ def integrations_github_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build_report(ingested), encoding="utf-8")
     console.print(f"Wrote GitHub activity report to {out}.")
+
+
+# --- integrations github detection + PR protection (v2.3) --------------------
+
+int_github_detect_app = typer.Typer(
+    help="GitHub agent-activity detection.", invoke_without_command=True)
+int_github_prot_app = typer.Typer(help="GitHub PR protection plan.")
+int_github_check_app = typer.Typer(help="GitHub check-run rendering.")
+int_github_comment_app = typer.Typer(help="GitHub PR comment rendering.")
+int_github_app.add_typer(int_github_detect_app, name="detect-agents")
+int_github_app.add_typer(int_github_prot_app, name="pr-protection")
+int_github_app.add_typer(int_github_check_app, name="check-run")
+int_github_app.add_typer(int_github_comment_app, name="pr-comment")
+
+
+@int_github_detect_app.callback(invoke_without_command=True)
+def integrations_github_detect_agents(
+    ctx: typer.Context,
+    events: Annotated[Path | None, typer.Option("--events", help="Normalized GitHub events")]
+    = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Detect AI-agent activity from normalized GitHub events."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if events is None or out is None:
+        error_console.print("[bold red]--events and --out are required[/bold red]")
+        raise typer.Exit(code=2)
+    from codetrials.enterprise.github_agents import detect_agents
+
+    normalized = _ent_fixture(events)
+    detection = detect_agents(normalized)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(detection, indent=2) + "\n", encoding="utf-8")
+    _ent_save(_ent_repo(), "github-agent-activity.json", detection)
+    console.print_json(json.dumps(detection["signal_counts"]))
+    console.print(f"Wrote agent activity to {out}.")
+
+
+@int_github_detect_app.command("explain")
+def integrations_github_detect_agents_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain a GitHub agent-detection result."""
+    from codetrials.enterprise.github_agents import explain_detection
+
+    console.print(explain_detection(_ent_fixture(path)))
+
+
+@int_github_prot_app.command("plan")
+def integrations_github_pr_protection_plan(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a PR-protection plan."""
+    from codetrials.enterprise.github_artifacts import pr_protection_plan
+
+    plan = pr_protection_plan()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote PR protection plan to {out}.")
+
+
+@int_github_check_app.command("render")
+def integrations_github_check_run_render(
+    from_evaluation: Annotated[Path, typer.Option("--from-evaluation")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Render a CodeTrials check-run from an evaluation."""
+    from codetrials.enterprise.github_artifacts import render_check_run
+
+    check = render_check_run(_ent_fixture(from_evaluation))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote check-run to {out}.")
+
+
+@int_github_comment_app.command("render")
+def integrations_github_pr_comment_render(
+    from_evaluation: Annotated[Path, typer.Option("--from-evaluation")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Render a CodeTrials PR comment from an evaluation."""
+    from codetrials.enterprise.github_artifacts import render_pr_comment
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render_pr_comment(_ent_fixture(from_evaluation)), encoding="utf-8")
+    console.print(f"Wrote PR comment to {out}.")
