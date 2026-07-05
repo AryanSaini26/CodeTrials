@@ -115,3 +115,6 @@ export * from "./skillchain.js";
 
 // CodeTrials Agent Access Gateway SDK exports.
 export * from "./gateway.js";
+
+// CodeTrials Enterprise Agent Security Gateway SDK exports.
+export * from "./enterprise.js";

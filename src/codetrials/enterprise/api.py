@@ -18,6 +18,13 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 
+def create_enterprise_api(repo_root: Path, *, token: str | None = None) -> FastAPI:
+    """Create a standalone FastAPI app exposing only the enterprise API (for tests/self-hosting)."""
+    app = FastAPI(title="CodeTrials Enterprise API")
+    register_enterprise_api(app, repo_root, token=token)
+    return app
+
+
 def register_enterprise_api(app: FastAPI, repo_root: Path, *, token: str | None = None) -> None:
     """Register v1 Enterprise JSON API endpoints on an existing app."""
     root = repo_root.resolve()
