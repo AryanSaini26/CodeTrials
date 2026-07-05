@@ -224,6 +224,45 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Enterprise Agent Security Gateway
+
+CodeTrials v2.3 turns the Agent Access Gateway into the **Enterprise Agent Security Gateway** — a
+deployable, self-hostable product for governing real AI coding agents on **GitHub + MCP + CI**. It is
+a product/deployment layer over the Gateway; it reuses (never rebuilds) the call model, policy
+engine, data-flow control, proof signing, redaction, and evidence.
+
+- **Deploy**: generate Docker Compose and Helm bundles (`enterprise deploy bundle`), self-hosted and
+  local-first, with no hardcoded secrets.
+- **Integrate**: a least-privilege GitHub App manifest (no private key stored), GitHub event
+  ingestion + AI-agent detection, MCP discovery + call evaluation, GitHub Actions CI ingestion, and a
+  fixture secrets broker (lease hashes only, never secret values).
+- **Govern**: a unified enterprise inventory, buyer-ready policy profiles (`observe-only`,
+  `github-mcp-ci`, `strict-security`, `regulated-fintech`, `startup-default`), event evaluation that
+  blocks unsafe tool/data flows, and risk simulation.
+- **Prove + package**: an append-only hash-chained audit log, a signed enterprise proof, deployment
+  health checks, a buyer report, an `/app/enterprise/*` dashboard, a `/api/enterprise/v1/*` API,
+  Python + TypeScript SDKs, a benchmark suite, demo fixtures, and a pilot package.
+
+Local-first, fixture-first, deterministic, policy-governed, proof-backed, privacy-safe, and
+confirm-gated: not a hosted SaaS, not an identity provider, not a full secrets manager, not a full API
+gateway. Drive it with `codetrials enterprise …` and `codetrials integrations …`, and prove the
+milestone with `codetrials v2.3 readiness`.
+
+```bash
+codetrials enterprise init
+codetrials enterprise deploy bundle --target docker-compose --out deploy/docker-compose/
+codetrials integrations github-app manifest --out github-app-manifest.json
+codetrials integrations mcp discover --from-fixture fixtures/enterprise/mcp/servers.json --out mcp.json
+codetrials enterprise policy init --profile github-mcp-ci --out enterprise-policy.yaml
+codetrials enterprise evaluate-events --mcp-inventory mcp.json --policy enterprise-policy.yaml --out eval.json
+codetrials enterprise audit-log build --out audit-log.jsonl
+codetrials enterprise proof latest --out enterprise-proof.json
+codetrials enterprise proof verify enterprise-proof.json
+codetrials enterprise report --out enterprise-gateway-report.html
+codetrials enterprise pilot-package --out enterprise-pilot-package/
+codetrials v2.3 readiness
+```
+
 ## Agent Access Gateway
 
 CodeTrials v2.2 adds the **Agent Access Gateway** — the zero-trust access gateway for AI coding

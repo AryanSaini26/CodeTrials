@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Enterprise Agent Security Gateway (v2.3)
+
+CodeTrials turns the Agent Access Gateway into a deployable, self-hostable enterprise product for
+governing real AI coding agents on **GitHub + MCP + CI**. It is a product/deployment layer over the
+Gateway — not a new subsystem — reusing the call model, policy engine, data-flow control, proof
+signing, redaction, and evidence.
+
+- **Deploy**: Docker Compose and Helm bundle generators (no hardcoded secrets; `.env.example` and
+  `values.yaml` use placeholders), plus bundle validation.
+- **Integrations**: least-privilege GitHub App manifest (no private key stored), GitHub event
+  ingestion + AI-agent detection + PR-protection artifacts, MCP discovery + proxy config + call
+  evaluation, GitHub Actions CI ingestion/evaluation, and a fixture secrets broker (lease hashes
+  only, never secret values).
+- **Govern**: enterprise inventory, buyer-ready policy profiles (observe-only, github-mcp-ci,
+  strict-security, regulated-fintech, startup-default), event evaluation that blocks unsafe tool/data
+  flows, and risk simulation.
+- **Prove + package**: append-only hash-chained audit log, signed enterprise proof, deployment
+  health checks, buyer report (HTML/Markdown), `/app/enterprise/*` dashboard, `/api/enterprise/v1/*`
+  API, Python + TypeScript SDKs, a 10-scenario benchmark suite, deterministic demo fixtures, and a
+  pilot package.
+- **Readiness**: `codetrials v2.3 readiness` runs ruff + pyright + pytest + release check plus module,
+  doc, test, benchmark, demo, pilot, and redaction checks.
+
+Local-first, fixture-first, deterministic, policy-governed, proof-backed, privacy-safe, and
+confirm-gated: not a hosted SaaS, not an identity provider, not a full secrets manager, not a full API
+gateway. No fake customers, revenue, usage, or compliance claims.
+
 ### Agent Access Gateway (v2.2)
 
 CodeTrials adds the **Agent Access Gateway** — a runtime zero-trust access layer above AgentOps,
