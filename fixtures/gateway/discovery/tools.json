@@ -1,0 +1,7 @@
+{
+  "tools": [
+    {"name": "github-mcp", "tool_category": "github", "auth_mode": "token", "signature_status": "valid"},
+    {"name": "shell-tool", "tool_category": "shell", "auth_mode": "local", "signature_status": "missing"},
+    {"name": "mystery-tool", "tool_category": "unknown", "auth_mode": "unknown", "signature_status": "unknown"}
+  ]
+}

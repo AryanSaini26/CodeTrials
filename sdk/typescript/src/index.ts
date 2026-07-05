@@ -112,3 +112,6 @@ export * from "./workgraph.js";
 
 // CodeTrials Verified Agent Skillchain SDK exports.
 export * from "./skillchain.js";
+
+// CodeTrials Agent Access Gateway SDK exports.
+export * from "./gateway.js";

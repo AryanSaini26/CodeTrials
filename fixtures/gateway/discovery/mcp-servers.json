@@ -1,0 +1,6 @@
+{
+  "servers": [
+    {"name": "local-mcp-server", "server_category": "mcp", "auth_mode": "local", "tools": ["github-mcp"]},
+    {"name": "remote-network-server", "server_category": "network", "auth_mode": "none", "tools": ["fetch"]}
+  ]
+}

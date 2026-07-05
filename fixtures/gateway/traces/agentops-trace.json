@@ -1,0 +1,9 @@
+{
+  "session": "session_risky_001",
+  "agent_category": "coding",
+  "trace_id": "fixture-trace-001",
+  "events": [
+    {"kind": "tool_call", "tool_category": "github", "decision_bucket": "allow"},
+    {"kind": "tool_call", "tool_category": "network", "decision_bucket": "block"}
+  ]
+}

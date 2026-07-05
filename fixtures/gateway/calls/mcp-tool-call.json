@@ -1,0 +1,8 @@
+{
+  "agent": "claude-code",
+  "tool_category": "mcp",
+  "permission_category": "mcp_tool_call",
+  "input_label": "repo_internal",
+  "output_label": "repo_internal",
+  "request_summary": "invoke a documentation MCP tool"
+}

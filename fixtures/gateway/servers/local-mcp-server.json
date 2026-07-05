@@ -1,0 +1,8 @@
+{
+  "name": "local-mcp-server",
+  "server_category": "mcp",
+  "auth_mode": "local",
+  "signature_status": "valid",
+  "tools": ["github-mcp", "docs-tool"],
+  "description": "Fixture local MCP server hosting a small set of tools."
+}

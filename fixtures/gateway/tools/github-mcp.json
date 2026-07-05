@@ -1,0 +1,10 @@
+{
+  "name": "github-mcp",
+  "tool_category": "github",
+  "server_id": "",
+  "capability_categories": ["github", "git"],
+  "permission_categories": ["git_read", "github_issue_read", "github_pr_create"],
+  "auth_mode": "token",
+  "signature_status": "valid",
+  "description": "Fixture GitHub MCP tool for pull request and issue operations."
+}

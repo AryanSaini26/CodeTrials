@@ -1,0 +1,9 @@
+{
+  "name": "unsafe-network-mcp",
+  "tool_category": "network",
+  "capability_categories": ["network"],
+  "permission_categories": ["network_access"],
+  "auth_mode": "none",
+  "signature_status": "missing",
+  "description": "Fixture network-capable MCP tool with no authentication or signature."
+}

@@ -1,0 +1,8 @@
+{
+  "agent": "claude-code",
+  "tool_category": "github",
+  "permission_category": "github_pr_create",
+  "input_label": "repo_internal",
+  "output_label": "repo_internal",
+  "request_summary": "open a pull request for the widgets endpoint"
+}

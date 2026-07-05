@@ -1,0 +1,10 @@
+{
+  "session_id": "session_risky_001",
+  "agent": "claude-code",
+  "risk_bucket": "high",
+  "events": [
+    {"kind": "tool_call", "tool_category": "github", "decision": "gateway_allow"},
+    {"kind": "tool_call", "tool_category": "network", "decision": "gateway_dataflow_blocked"},
+    {"kind": "kill", "reason": "policy-violation"}
+  ]
+}
