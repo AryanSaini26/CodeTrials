@@ -29767,3 +29767,51 @@ def enterprise_policy_explain(
         error_console.print(f"[bold red]Policy not found[/bold red]: {path}")
         raise typer.Exit(code=2)
     console.print(explain_policy(parse_policy(path.read_text(encoding="utf-8"))))
+
+
+# --- enterprise evaluate-events (v2.3) --------------------------------------
+
+
+@enterprise_app.command("evaluate-events")
+def enterprise_evaluate_events(
+    out: Annotated[Path, typer.Option("--out")],
+    github_events: Annotated[Path | None, typer.Option("--github-events")] = None,
+    mcp_inventory: Annotated[Path | None, typer.Option("--mcp-inventory")] = None,
+    ci_events: Annotated[Path | None, typer.Option("--ci-events")] = None,
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+) -> None:
+    """Evaluate GitHub/MCP/CI events through an enterprise policy."""
+    from codetrials.enterprise.evaluate import evaluate_events
+    from codetrials.enterprise.github_agents import detect_agents
+    from codetrials.enterprise.github_events import normalize_ingested
+    from codetrials.enterprise.policy import parse_policy
+    from codetrials.enterprise.store import save_record
+
+    repo_root = _ent_repo()
+    gh_agents = None
+    if github_events is not None:
+        gh_agents = detect_agents(normalize_ingested(_ent_fixture(github_events)))
+    mcp = _ent_fixture(mcp_inventory) if mcp_inventory is not None else None
+    ci = _ent_fixture(ci_events) if ci_events is not None else None
+    parsed_policy = None
+    if policy is not None and policy.is_file():
+        parsed_policy = parse_policy(policy.read_text(encoding="utf-8"))
+
+    evaluation = evaluate_events(
+        github_agents=gh_agents, mcp_inventory=mcp, ci_events=ci, policy=parsed_policy)
+    _ent_save(repo_root, "evaluation.json", evaluation)
+    save_record(repo_root, "evaluations", str(evaluation["evaluation_id"]), evaluation)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(evaluation, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps({"worst_decision": evaluation["worst_decision"]}))
+    console.print(f"Wrote evaluation to {out}.")
+
+
+@ent_evaluation_app.command("explain")
+def enterprise_evaluation_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain an enterprise evaluation."""
+    from codetrials.enterprise.evaluate import explain_evaluation
+
+    console.print(explain_evaluation(_ent_fixture(path)))
