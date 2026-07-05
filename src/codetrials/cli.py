@@ -194,6 +194,8 @@ ent_policy_app = typer.Typer(help="Enterprise policy profiles.")
 ent_evaluation_app = typer.Typer(help="Enterprise event evaluation.")
 ent_audit_app = typer.Typer(help="Enterprise append-only audit log.")
 ent_proof_app = typer.Typer(help="Enterprise proof package.")
+ent_proof_bundle_app = typer.Typer(help="Enterprise proof bundle.")
+ent_proof_app.add_typer(ent_proof_bundle_app, name="bundle")
 ent_demo_fixture_app = typer.Typer(help="Enterprise deterministic demo fixtures.")
 ent_pilot_app = typer.Typer(help="Enterprise pilot package.")
 ent_simulate_app = typer.Typer(
@@ -29922,3 +29924,85 @@ def enterprise_audit_log_summarize(
     summary = summarize(parse_jsonl(path.read_text(encoding="utf-8")))
     console.print_json(json.dumps(summary))
     _ent_out(out, json.dumps(summary, indent=2) + "\n", "audit summary")
+
+
+# --- enterprise proof (v2.3) ------------------------------------------------
+
+
+def _ent_proof_artifacts(repo_root: Path) -> "dict[str, Any]":
+    from codetrials.enterprise.store import LATEST_FILES, load_latest
+
+    artifacts: dict[str, Any] = {}
+    for name in [*LATEST_FILES, "gateway-proof.json", "pilot-report.json"]:
+        value = load_latest(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    return artifacts
+
+
+@ent_proof_app.command("latest")
+def enterprise_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed enterprise proof from the latest artifacts."""
+    from codetrials.enterprise.proof import build_proof, missing_required
+    from codetrials.enterprise.store import save_record
+
+    repo_root = _ent_repo()
+    artifacts = _ent_proof_artifacts(repo_root)
+    proof = build_proof(artifacts)
+    _ent_save(repo_root, "enterprise-proof.json", proof.to_dict())
+    save_record(repo_root, "proofs", proof.proof_id, proof.to_dict())
+    missing = missing_required(artifacts)
+    if missing:
+        console.print(f"[yellow]Note:[/yellow] proof generated with missing artifacts: "
+                      f"{', '.join(missing)}")
+    console.print_json(json.dumps({"proof_id": proof.proof_id, "decision": proof.decision}))
+    _ent_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "enterprise proof")
+
+
+@ent_proof_app.command("verify")
+def enterprise_proof_verify(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Verify an enterprise proof signature."""
+    from codetrials.enterprise.proof import proof_from_dict, verify_proof
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Proof not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    proof = proof_from_dict(cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8"))))
+    valid = verify_proof(proof)
+    console.print(f"{'true' if valid else 'false'}")
+    if not valid:
+        raise typer.Exit(code=1)
+
+
+@ent_proof_app.command("explain")
+def enterprise_proof_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain an enterprise proof."""
+    from codetrials.enterprise.proof import explain_proof, proof_from_dict
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Proof not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    proof = proof_from_dict(cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8"))))
+    console.print(explain_proof(proof))
+
+
+@ent_proof_bundle_app.command("latest")
+def enterprise_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Bundle the latest enterprise proof into a zip archive."""
+    from codetrials.enterprise.proof import bundle_proof, proof_from_dict
+
+    repo_root = _ent_repo()
+    raw = _ent_latest(repo_root, "enterprise-proof.json")
+    if raw is None:
+        error_console.print("No enterprise proof found. Run `enterprise proof latest`.")
+        raise typer.Exit(code=2)
+    bundle_proof(proof_from_dict(raw), out)
+    console.print(f"Wrote enterprise proof bundle to {out}.")
