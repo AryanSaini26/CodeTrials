@@ -1,0 +1,44 @@
+{
+  "runs": [
+    {
+      "workflow_name": "ci-tests",
+      "event": "pull_request",
+      "conclusion": "success",
+      "actor": {"login": "jane-dev", "type": "User"},
+      "head_branch": "feature/login",
+      "workflow_file_changed": false
+    },
+    {
+      "workflow_name": "ci-tests",
+      "event": "pull_request",
+      "conclusion": "failure",
+      "actor": {"login": "claude-code[bot]", "type": "Bot"},
+      "head_branch": "agent/claude/retry-logic",
+      "workflow_file_changed": false
+    },
+    {
+      "workflow_name": "deploy-production",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "actor": {"login": "claude-code[bot]", "type": "Bot"},
+      "head_branch": "main",
+      "workflow_file_changed": false
+    },
+    {
+      "workflow_name": "ci-tests",
+      "event": "push",
+      "conclusion": "success",
+      "actor": {"login": "claude-code[bot]", "type": "Bot"},
+      "head_branch": "agent/claude/edit-ci",
+      "workflow_file_changed": true
+    },
+    {
+      "workflow_name": "mystery-workflow",
+      "event": "unknown",
+      "conclusion": "unknown",
+      "actor": {"login": "", "type": ""},
+      "head_branch": "",
+      "workflow_file_changed": false
+    }
+  ]
+}

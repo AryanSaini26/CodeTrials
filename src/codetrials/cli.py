@@ -29552,3 +29552,50 @@ def integrations_mcp_evaluate_call(
     out.write_text(json.dumps(decision, indent=2) + "\n", encoding="utf-8")
     console.print_json(json.dumps({"decision": decision["decision"]}))
     console.print(f"Wrote MCP call decision to {out}.")
+
+
+# --- integrations ci github-actions (v2.3) ----------------------------------
+
+
+@int_ci_gha_app.command("ingest-fixture")
+def integrations_ci_gha_ingest_fixture(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Ingest GitHub Actions CI runs from a fixture."""
+    from codetrials.enterprise.ci import ingest_runs
+
+    record = ingest_runs(_ent_fixture(from_path))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    _ent_save(_ent_repo(), "ci-events.json", record)
+    console.print(f"Ingested {record['run_count']} CI runs to {out}.")
+
+
+@int_ci_gha_app.command("normalize")
+def integrations_ci_gha_normalize(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Normalize ingested CI runs."""
+    from codetrials.enterprise.ci import normalize_ingested
+
+    normalized = normalize_ingested(_ent_fixture(path))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(normalized, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Normalized {normalized['run_count']} CI runs to {out}.")
+
+
+@int_ci_gha_app.command("evaluate")
+def integrations_ci_gha_evaluate(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Evaluate CI runs for supply-chain / agent-driven risk."""
+    from codetrials.enterprise.ci import evaluate_runs
+
+    evaluation = evaluate_runs(_ent_fixture(path))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(evaluation, indent=2) + "\n", encoding="utf-8")
+    console.print_json(json.dumps({"worst_decision": evaluation["worst_decision"]}))
+    console.print(f"Wrote CI evaluation to {out}.")

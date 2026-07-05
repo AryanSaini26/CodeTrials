@@ -28,7 +28,7 @@ SUPPORTED_EVENT_TYPES: tuple[str, ...] = (
 _BOT_MARKERS: tuple[str, ...] = ("[bot]", "-bot", "bot-", "dependabot", "github-actions")
 
 
-def _actor_type(login: str, declared: str) -> str:
+def classify_actor(login: str, declared: str) -> str:
     if declared.lower() == "bot":
         return "bot"
     lowered = login.lower()
@@ -86,7 +86,7 @@ def normalize_event(raw: dict[str, object]) -> dict[str, object]:
         "event_type": event_type if event_type in SUPPORTED_EVENT_TYPES else "unknown",
         "action": action,
         "actor_hash": sha(sender_login) if sender_login else "",
-        "actor_type": _actor_type(sender_login, sender_declared),
+        "actor_type": classify_actor(sender_login, sender_declared),
         "repo_bucket": _repo_bucket(repo.get("private")),
         "repo_hash": sha(repo_full) if repo_full else "",
         "label_categories": [],
@@ -98,8 +98,8 @@ def normalize_event(raw: dict[str, object]) -> dict[str, object]:
         pr = cast("dict[str, object]", raw.get("pull_request", {}) or {})
         author = cast("dict[str, object]", pr.get("user", {}) or {})
         record["author_hash"] = sha(str(author.get("login", "")))
-        record["author_type"] = _actor_type(str(author.get("login", "")),
-                                             str(author.get("type", "")))
+        record["author_type"] = classify_actor(str(author.get("login", "")),
+                                                str(author.get("type", "")))
         record["label_categories"] = _label_categories(pr.get("labels"))
         record["branch_hash"] = sha(str(cast("dict[str, object]",
                                             pr.get("head", {}) or {}).get("ref", "")))
