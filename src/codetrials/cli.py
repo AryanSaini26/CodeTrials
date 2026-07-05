@@ -196,6 +196,9 @@ ent_audit_app = typer.Typer(help="Enterprise append-only audit log.")
 ent_proof_app = typer.Typer(help="Enterprise proof package.")
 ent_demo_fixture_app = typer.Typer(help="Enterprise deterministic demo fixtures.")
 ent_pilot_app = typer.Typer(help="Enterprise pilot package.")
+ent_simulate_app = typer.Typer(
+    help="Enterprise risk simulation.", invoke_without_command=True)
+enterprise_app.add_typer(ent_simulate_app, name="simulate")
 enterprise_benchmark_app = typer.Typer(help="Enterprise deterministic benchmark suite.")
 v2_3_app = typer.Typer(help="v2.3 readiness (Enterprise Agent Security Gateway).")
 enterprise_app.add_typer(ent_deploy_app, name="deploy")
@@ -29815,3 +29818,46 @@ def enterprise_evaluation_explain(
     from codetrials.enterprise.evaluate import explain_evaluation
 
     console.print(explain_evaluation(_ent_fixture(path)))
+
+
+# --- enterprise simulate (v2.3) ---------------------------------------------
+
+
+@ent_simulate_app.callback(invoke_without_command=True)
+def enterprise_simulate(
+    ctx: typer.Context,
+    scenario: Annotated[str | None, typer.Option("--scenario")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Simulate AI-agent access risk before a real deployment."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.enterprise.simulation import SIMULATION_SCENARIOS, run_simulation
+
+    if scenario is None:
+        console.print(f"Scenarios: {', '.join(SIMULATION_SCENARIOS)}")
+        raise typer.Exit(code=0)
+    if scenario not in SIMULATION_SCENARIOS:
+        error_console.print(f"[bold red]Unknown scenario[/bold red] {scenario}")
+        raise typer.Exit(code=2)
+    simulation = run_simulation(scenario)
+    _ent_save(_ent_repo(), "simulation.json", simulation)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(simulation, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote simulation to {out}.")
+    console.print_json(json.dumps({"expected_decision": simulation["expected_decision"],
+                                   "risk_bucket": simulation["risk_bucket"]}))
+
+
+@ent_simulate_app.command("report")
+def enterprise_simulate_report(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Render a public-safe report for the latest simulation."""
+    from codetrials.enterprise.simulation import build_report
+
+    simulation = _ent_latest(_ent_repo(), "simulation.json") or {}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_report(simulation), encoding="utf-8")
+    console.print(f"Wrote simulation report to {out}.")
