@@ -202,6 +202,40 @@ ent_simulate_app = typer.Typer(
 enterprise_app.add_typer(ent_simulate_app, name="simulate")
 enterprise_benchmark_app = typer.Typer(help="Enterprise deterministic benchmark suite.")
 v2_3_app = typer.Typer(help="v2.3 readiness (Enterprise Agent Security Gateway).")
+# --- Continuous Agent Red Team + Security Validation (v2.4) -----------------
+redteam_app = typer.Typer(
+    help="Continuous Agent Red Team: safely attack-test agent controls and prove what blocks.")
+rt_surface_app = typer.Typer(help="Red-team attack surface.")
+rt_catalog_app = typer.Typer(help="Red-team attack catalog.")
+rt_suite_app = typer.Typer(help="Red-team suite generator.")
+rt_scenario_app = typer.Typer(help="Red-team scenario generator.")
+rt_run_app = typer.Typer(help="Red-team runner.", invoke_without_command=True)
+rt_evaluate_app = typer.Typer(help="Red-team control evaluation.", invoke_without_command=True)
+rt_score_app = typer.Typer(help="Red-team security scoring.", invoke_without_command=True)
+rt_remediation_app = typer.Typer(
+    help="Red-team remediation plan.", invoke_without_command=True)
+rt_policy_pack_app = typer.Typer(help="Red-team policy pack.")
+rt_evidence_app = typer.Typer(help="Red-team evidence bundle.")
+rt_proof_app = typer.Typer(help="Red-team proof package.")
+rt_report_app = typer.Typer(help="Red-team report.", invoke_without_command=True)
+rt_schedule_app = typer.Typer(help="Red-team continuous validation schedule.")
+rt_demo_fixture_app = typer.Typer(help="Red-team deterministic demo fixtures.")
+redteam_benchmark_app = typer.Typer(help="Red-team deterministic benchmark suite.")
+v2_4_app = typer.Typer(help="v2.4 readiness (Continuous Agent Red Team).")
+redteam_app.add_typer(rt_surface_app, name="surface")
+redteam_app.add_typer(rt_catalog_app, name="catalog")
+redteam_app.add_typer(rt_suite_app, name="suite")
+redteam_app.add_typer(rt_scenario_app, name="scenario")
+redteam_app.add_typer(rt_run_app, name="run")
+redteam_app.add_typer(rt_evaluate_app, name="evaluate")
+redteam_app.add_typer(rt_score_app, name="score")
+redteam_app.add_typer(rt_remediation_app, name="remediation-plan")
+redteam_app.add_typer(rt_policy_pack_app, name="policy-pack")
+redteam_app.add_typer(rt_evidence_app, name="evidence")
+redteam_app.add_typer(rt_proof_app, name="proof")
+redteam_app.add_typer(rt_report_app, name="report")
+redteam_app.add_typer(rt_schedule_app, name="schedule")
+redteam_app.add_typer(rt_demo_fixture_app, name="demo-fixture")
 enterprise_app.add_typer(ent_deploy_app, name="deploy")
 enterprise_app.add_typer(ent_config_app, name="config")
 enterprise_app.add_typer(ent_inventory_app, name="inventory")
@@ -773,6 +807,9 @@ app.add_typer(gateway_benchmark_app, name="gateway-benchmark")
 app.add_typer(v2_2_app, name="v2.2")
 app.add_typer(enterprise_benchmark_app, name="enterprise-benchmark")
 app.add_typer(v2_3_app, name="v2.3")
+app.add_typer(redteam_app, name="redteam")
+app.add_typer(redteam_benchmark_app, name="redteam-benchmark")
+app.add_typer(v2_4_app, name="v2.4")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -30223,3 +30260,117 @@ def v2_3_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Continuous Agent Red Team (v2.4) commands ------------------------------
+
+
+def _rt_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run redteam command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _rt_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@redteam_app.command("init")
+def redteam_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local red-team workspace."""
+    from codetrials.redteam.store import RECORD_KINDS, init_layout
+
+    repo_root = _rt_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized red-team workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        _rt_out(out, str(base) + "\n", "redteam path")
+
+
+@redteam_app.command("status")
+def redteam_status() -> None:
+    """Summarize red-team surface, suite, runs, evaluation, score, and proof state."""
+    from codetrials.redteam.store import is_initialized, status_summary
+
+    repo_root = _rt_repo()
+    if not is_initialized(repo_root):
+        console.print("Red team not initialized. Run `redteam init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Red-team status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@redteam_app.command("doctor")
+def redteam_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the red-team workspace and report readiness state."""
+    from codetrials.redteam.store import doctor
+
+    repo_root = _rt_repo()
+    result = doctor(repo_root)
+    table = Table(title="Red-team doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _rt_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@redteam_app.command("clean")
+def redteam_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove red-team storage (dry-run by default; confirm required to delete)."""
+    from codetrials.redteam.store import clean
+
+    repo_root = _rt_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@redteam_app.command("reasons")
+def redteam_reasons() -> None:
+    """Show red-team states, attack/control categories, and reason codes."""
+    from codetrials.redteam.reasons import (
+        ATTACK_CATEGORIES,
+        CONTROL_CATEGORIES,
+        REDTEAM_REASON_CODES,
+        REDTEAM_STATES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(REDTEAM_STATES)}")
+    console.print(f"[bold]Attacks:[/bold] {', '.join(ATTACK_CATEGORIES)}")
+    console.print(f"[bold]Controls:[/bold] {', '.join(CONTROL_CATEGORIES)}")
+    table = Table(title="Red-team reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason in REDTEAM_REASON_CODES:
+        table.add_row(reason.code, reason.severity, reason.default_decision)
+    console.print(table)
