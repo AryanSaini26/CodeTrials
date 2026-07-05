@@ -29668,3 +29668,48 @@ def integrations_secrets_lease_fixture(
     out.write_text(json.dumps(lease, indent=2) + "\n", encoding="utf-8")
     console.print_json(json.dumps({"status": lease["status"], "scope": lease["scope"]}))
     console.print(f"Wrote fixture lease to {out}.")
+
+
+# --- enterprise inventory (v2.3) --------------------------------------------
+
+
+@ent_inventory_app.command("build")
+def enterprise_inventory_build(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Build a unified enterprise inventory from configured integrations."""
+    from codetrials.enterprise.inventory import build_inventory, load_inputs
+    from codetrials.enterprise.store import save_record
+
+    repo_root = _ent_repo()
+    inventory = build_inventory(load_inputs(repo_root))
+    _ent_save(repo_root, "enterprise-inventory.json", inventory)
+    save_record(repo_root, "inventory", str(inventory["inventory_id"]), inventory)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Built {inventory['coverage']} inventory to {out}.")
+
+
+@ent_inventory_app.command("explain")
+def enterprise_inventory_explain() -> None:
+    """Explain the current enterprise inventory."""
+    from codetrials.enterprise.inventory import explain_inventory
+
+    inventory = _ent_latest(_ent_repo(), "enterprise-inventory.json")
+    if inventory is None:
+        console.print("No inventory found. Run `enterprise inventory build`.")
+        raise typer.Exit(code=0)
+    console.print(explain_inventory(inventory))
+
+
+@ent_inventory_app.command("report")
+def enterprise_inventory_report(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Render a public-safe enterprise inventory report."""
+    from codetrials.enterprise.inventory import build_report
+
+    inventory = _ent_latest(_ent_repo(), "enterprise-inventory.json") or {}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build_report(inventory), encoding="utf-8")
+    console.print(f"Wrote inventory report to {out}.")
