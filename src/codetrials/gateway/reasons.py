@@ -212,6 +212,11 @@ def decision_for_reason(code: str) -> str:
     return entry.default_decision if entry else "gateway_block"
 
 
+def decision_rank(decision: str) -> int:
+    """Public restrictiveness rank for a gateway decision (0 = least restrictive)."""
+    return _DECISION_RANK.get(decision, 0)
+
+
 def worst_decision(decisions: tuple[str, ...], *, default: str = "gateway_allow") -> str:
     """Return the most restrictive gateway decision across ``decisions``."""
     known = [d for d in decisions if d in _DECISION_RANK]

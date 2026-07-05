@@ -186,6 +186,40 @@ founder_app = typer.Typer(help="Founder operating metrics.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
+# --- Enterprise Agent Security Gateway (v2.3) -------------------------------
+ent_deploy_app = typer.Typer(help="Enterprise deployment bundles (docker-compose, helm).")
+ent_config_app = typer.Typer(help="Enterprise configuration.")
+ent_inventory_app = typer.Typer(help="Enterprise inventory of agents, tools, repos, CI, scopes.")
+ent_policy_app = typer.Typer(help="Enterprise policy profiles.")
+ent_evaluation_app = typer.Typer(help="Enterprise event evaluation.")
+ent_audit_app = typer.Typer(help="Enterprise append-only audit log.")
+ent_proof_app = typer.Typer(help="Enterprise proof package.")
+ent_demo_fixture_app = typer.Typer(help="Enterprise deterministic demo fixtures.")
+ent_pilot_app = typer.Typer(help="Enterprise pilot package.")
+enterprise_benchmark_app = typer.Typer(help="Enterprise deterministic benchmark suite.")
+v2_3_app = typer.Typer(help="v2.3 readiness (Enterprise Agent Security Gateway).")
+enterprise_app.add_typer(ent_deploy_app, name="deploy")
+enterprise_app.add_typer(ent_config_app, name="config")
+enterprise_app.add_typer(ent_inventory_app, name="inventory")
+enterprise_app.add_typer(ent_policy_app, name="policy")
+enterprise_app.add_typer(ent_evaluation_app, name="evaluation")
+enterprise_app.add_typer(ent_audit_app, name="audit-log")
+enterprise_app.add_typer(ent_proof_app, name="proof")
+enterprise_app.add_typer(ent_demo_fixture_app, name="demo-fixture")
+enterprise_app.add_typer(ent_pilot_app, name="pilot")
+# integrations subgroups (integrations_app already exists).
+int_github_app_app = typer.Typer(help="GitHub App manifest for the enterprise gateway.")
+int_github_app = typer.Typer(help="GitHub event ingestion and agent detection.")
+int_mcp_app = typer.Typer(help="MCP server discovery and call evaluation.")
+int_ci_app = typer.Typer(help="CI integration.")
+int_ci_gha_app = typer.Typer(help="GitHub Actions CI adapter.")
+int_secrets_app = typer.Typer(help="Fixture secrets provider and broker policy.")
+integrations_app.add_typer(int_github_app_app, name="github-app")
+integrations_app.add_typer(int_github_app, name="github")
+integrations_app.add_typer(int_mcp_app, name="mcp")
+integrations_app.add_typer(int_ci_app, name="ci")
+int_ci_app.add_typer(int_ci_gha_app, name="github-actions")
+integrations_app.add_typer(int_secrets_app, name="secrets")
 monthly_app = typer.Typer(help="Recurring monthly trust/risk report.")
 alerts_app = typer.Typer(help="Configure drift/security/cost alerts.")
 badge_app = typer.Typer(help="Generate and verify shareable trust badges.")
@@ -728,6 +762,8 @@ app.add_typer(v2_1_app, name="v2.1")
 app.add_typer(gateway_app, name="gateway")
 app.add_typer(gateway_benchmark_app, name="gateway-benchmark")
 app.add_typer(v2_2_app, name="v2.2")
+app.add_typer(enterprise_benchmark_app, name="enterprise-benchmark")
+app.add_typer(v2_3_app, name="v2.3")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -29025,3 +29061,130 @@ def v2_2_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Enterprise Agent Security Gateway (v2.3) commands ----------------------
+
+
+def _ent_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run enterprise command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _ent_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.enterprise.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _ent_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _ent_latest(repo_root: Path, name: str) -> "dict[str, Any] | None":
+    from codetrials.enterprise.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
+
+
+@enterprise_app.command("init")
+def enterprise_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local enterprise deployment (storage + default config)."""
+    from codetrials.enterprise.config import default_config, render_config
+    from codetrials.enterprise.store import RECORD_KINDS, init_layout
+
+    repo_root = _ent_repo()
+    base = init_layout(repo_root)
+    if _ent_latest(repo_root, "enterprise-config.yaml") is None:
+        _ent_save(repo_root, "enterprise-config.yaml", render_config(default_config()))
+    console.print(f"Initialized enterprise deployment at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        _ent_out(out, str(base) + "\n", "enterprise path")
+
+
+@enterprise_app.command("status")
+def enterprise_status() -> None:
+    """Summarize enterprise integrations, inventory, policy, evaluation, audit, and proof."""
+    from codetrials.enterprise.store import is_initialized, status_summary
+
+    repo_root = _ent_repo()
+    if not is_initialized(repo_root):
+        console.print("Enterprise not initialized. Run `enterprise init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Enterprise status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@enterprise_app.command("doctor")
+def enterprise_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the enterprise deployment and report readiness state."""
+    from codetrials.enterprise.store import doctor
+
+    repo_root = _ent_repo()
+    result = doctor(repo_root)
+    table = Table(title="Enterprise doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            "yes" if check["required"] else "no",
+            "yes" if check["present"] else "no",
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _ent_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@enterprise_app.command("clean")
+def enterprise_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove enterprise storage (dry-run by default; confirm required to delete)."""
+    from codetrials.enterprise.store import clean
+
+    repo_root = _ent_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@enterprise_app.command("reasons")
+def enterprise_reasons() -> None:
+    """Show enterprise lifecycle states and integration/audit categories."""
+    from codetrials.enterprise.reasons import (
+        AUDIT_EVENT_CATEGORIES,
+        ENTERPRISE_STATES,
+        INTEGRATION_CATEGORIES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(ENTERPRISE_STATES)}")
+    console.print(f"[bold]Integrations:[/bold] {', '.join(INTEGRATION_CATEGORIES)}")
+    console.print(f"[bold]Audit events:[/bold] {', '.join(AUDIT_EVENT_CATEGORIES)}")
