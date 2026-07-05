@@ -30026,3 +30026,47 @@ def enterprise_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     console.print(f"Wrote enterprise {format} report to {out}.")
+
+
+# --- enterprise health (v2.3) -----------------------------------------------
+
+
+@enterprise_app.command("health")
+def enterprise_health(
+    format: Annotated[str, typer.Option("--format")] = "table",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run enterprise deployment health checks."""
+    from codetrials.enterprise.health import load_health
+
+    repo_root = _ent_repo()
+    health = load_health(repo_root)
+    _ent_save(repo_root, "health.json", health)
+    if format == "json":
+        console.print_json(json.dumps(health))
+    else:
+        table = Table(title="Enterprise health")
+        for column in ("Check", "Required", "OK"):
+            table.add_column(column)
+        for check in cast("list[dict[str, object]]", health["checks"]):
+            table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                          "yes" if check["ok"] else "no")
+        console.print(table)
+        console.print(f"[bold]state: {health['state']}[/bold]")
+    if out is not None:
+        _ent_out(out, json.dumps(health, indent=2) + "\n", "health report")
+    if not health["healthy"]:
+        raise typer.Exit(code=1)
+
+
+@enterprise_app.command("readiness-summary")
+def enterprise_readiness_summary(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a Markdown readiness summary for the enterprise deployment."""
+    from codetrials.enterprise.health import load_health, readiness_summary
+
+    health = load_health(_ent_repo())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(readiness_summary(health), encoding="utf-8")
+    console.print(f"Wrote readiness summary to {out}.")
