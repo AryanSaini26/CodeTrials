@@ -31022,3 +31022,86 @@ def redteam_proof_bundle_latest(
         raise typer.Exit(code=2)
     bundle_proof(proof_from_dict(raw), out)
     console.print(f"Wrote proof bundle to {out}.")
+
+
+# --- redteam report + GitHub artifacts (v2.4) -------------------------------
+
+
+@rt_report_app.callback(invoke_without_command=True)
+def redteam_report(
+    ctx: typer.Context,
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    format: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate a buyer-ready red-team security validation report."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.redteam.report import build_report_data, render_html, render_markdown
+
+    repo_root = _rt_repo()
+    data = build_report_data(_rt_artifact_map(repo_root))
+    text = render_markdown(data) if format == "markdown" else render_html(data)
+    target = out if out is not None else Path("redteam-report.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    console.print(f"Wrote red-team {format} report to {target}.")
+
+
+@rt_report_app.command("markdown")
+def redteam_report_markdown(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate the Markdown red-team report."""
+    from codetrials.redteam.report import build_report_data, render_markdown
+
+    data = build_report_data(_rt_artifact_map(_rt_repo()))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render_markdown(data), encoding="utf-8")
+    console.print(f"Wrote red-team markdown report to {out}.")
+
+
+@redteam_app.command("pr-comment")
+def redteam_pr_comment(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a red-team PR comment from the latest evaluation."""
+    from codetrials.redteam.github_artifacts import render_pr_comment
+
+    evaluation = _rt_latest(_rt_repo(), "evaluation.json") or {}
+    target = out if out is not None else Path("redteam-pr-comment.md")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_pr_comment(evaluation), encoding="utf-8")
+    console.print(f"Wrote red-team PR comment to {target}.")
+
+
+@redteam_app.command("issue-comment")
+def redteam_issue_comment(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a red-team issue comment from the latest evaluation."""
+    from codetrials.redteam.github_artifacts import render_issue_comment
+
+    evaluation = _rt_latest(_rt_repo(), "evaluation.json") or {}
+    target = out if out is not None else Path("redteam-issue-comment.md")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_issue_comment(evaluation), encoding="utf-8")
+    console.print(f"Wrote red-team issue comment to {target}.")
+
+
+@redteam_app.command("check")
+def redteam_check(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a red-team check-run payload from the latest evaluation."""
+    from codetrials.redteam.github_artifacts import render_check_run
+
+    evaluation = _rt_latest(_rt_repo(), "evaluation.json") or {}
+    check = render_check_run(evaluation)
+    target = out if out is not None else Path("redteam-check.json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote red-team check to {target}.")
