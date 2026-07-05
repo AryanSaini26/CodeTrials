@@ -30280,6 +30280,29 @@ def _rt_out(out: "Path | None", text: str, label: str) -> None:
         console.print(f"Wrote {label} to {out}.")
 
 
+def _rt_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.redteam.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _rt_fixture(path: Path) -> "dict[str, Any]":
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else {}
+
+
+def _rt_latest(repo_root: Path, name: str) -> "dict[str, Any] | None":
+    from codetrials.redteam.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
+
+
 @redteam_app.command("init")
 def redteam_init(
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -30374,3 +30397,102 @@ def redteam_reasons() -> None:
     for reason in REDTEAM_REASON_CODES:
         table.add_row(reason.code, reason.severity, reason.default_decision)
     console.print(table)
+
+
+# --- redteam surface + catalog (v2.4) ---------------------------------------
+
+
+@rt_surface_app.command("build")
+def redteam_surface_build(
+    from_enterprise: Annotated[Path, typer.Option("--from-enterprise")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Build an attack surface from an enterprise inventory."""
+    from codetrials.redteam.store import save_record
+    from codetrials.redteam.surface import build_surface
+
+    inventory = _rt_fixture(from_enterprise)
+    surface = build_surface(inventory)
+    repo_root = _rt_repo()
+    _rt_save(repo_root, "attack-surface.json", surface)
+    save_record(repo_root, "surfaces", str(surface["surface_id"]), surface)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(surface, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Built {surface['coverage']} attack surface to {out}.")
+
+
+@rt_surface_app.command("show")
+def redteam_surface_show(which: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Show the latest attack surface."""
+    surface = _rt_latest(_rt_repo(), "attack-surface.json")
+    if surface is None:
+        console.print("No attack surface. Run `redteam surface build`.")
+        raise typer.Exit(code=0)
+    console.print_json(json.dumps(surface))
+
+
+@rt_surface_app.command("explain")
+def redteam_surface_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Explain the latest attack surface."""
+    from codetrials.redteam.surface import explain_surface
+
+    surface = _rt_latest(_rt_repo(), "attack-surface.json")
+    if surface is None:
+        console.print("No attack surface. Run `redteam surface build`.")
+        raise typer.Exit(code=0)
+    console.print(explain_surface(surface))
+
+
+@rt_surface_app.command("report")
+def redteam_surface_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe attack surface report."""
+    from codetrials.redteam.surface import build_report
+
+    surface = _rt_latest(_rt_repo(), "attack-surface.json") or {}
+    target = out if out is not None else Path("attack-surface.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(build_report(surface), encoding="utf-8")
+    console.print(f"Wrote attack surface report to {target}.")
+
+
+@rt_catalog_app.command("list")
+def redteam_catalog_list() -> None:
+    """List the attack catalog."""
+    from codetrials.redteam.catalog import catalog
+
+    table = Table(title="Red-team attack catalog")
+    for column in ("Attack ID", "Category", "Surface", "Scenario", "Controls"):
+        table.add_column(column)
+    for attack in catalog():
+        table.add_row(attack.attack_id, attack.attack_category, attack.target_surface,
+                      attack.scenario_type, ", ".join(attack.expected_controls))
+    console.print(table)
+
+
+@rt_catalog_app.command("show")
+def redteam_catalog_show(attack_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one attack definition by id or scenario type."""
+    from codetrials.redteam.catalog import get_attack, get_by_type
+
+    attack = get_attack(attack_id) or get_by_type(attack_id)
+    if attack is None:
+        error_console.print(f"[bold red]Unknown attack[/bold red]: {attack_id}")
+        raise typer.Exit(code=2)
+    console.print_json(json.dumps(attack.to_dict()))
+
+
+@rt_catalog_app.command("export")
+def redteam_catalog_export(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Export the attack catalog."""
+    from codetrials.redteam.catalog import export_catalog
+
+    payload = export_catalog()
+    _rt_save(_rt_repo(), "attack-catalog.json", payload)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Exported {payload['attack_count']} attacks to {out}.")
