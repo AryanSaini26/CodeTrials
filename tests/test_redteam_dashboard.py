@@ -29,7 +29,8 @@ _PAGES = (
 
 def _client(tmp_path: Path) -> TestClient:
     init_layout(tmp_path)
-    save_latest(tmp_path, "attack-surface.json", {"surface_id": "ctrtsurf_x", "coverage": "complete"})
+    save_latest(tmp_path, "attack-surface.json",
+                {"surface_id": "ctrtsurf_x", "coverage": "complete"})
     return TestClient(create_dashboard(tmp_path))
 
 
@@ -38,7 +39,8 @@ def test_all_redteam_pages_render(tmp_path: Path) -> None:
     for page in _PAGES:
         response = client.get(page)
         assert response.status_code == 200, page
-        assert "Red Team" in response.text or "Red team" in response.text or "redteam" in response.text
+        text = response.text
+        assert "Red Team" in text or "Red team" in text or "redteam" in text
 
 
 def test_surface_page_shows_data(tmp_path: Path) -> None:
