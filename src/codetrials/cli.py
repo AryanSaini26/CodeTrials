@@ -31105,3 +31105,66 @@ def redteam_check(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(check, indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote red-team check to {target}.")
+
+
+# --- redteam schedule (v2.4) ------------------------------------------------
+
+
+@rt_schedule_app.command("create")
+def redteam_schedule_create(
+    out: Annotated[Path, typer.Option("--out")],
+    suite: Annotated[Path | None, typer.Option("--suite")] = None,
+    cadence: Annotated[str, typer.Option("--cadence")] = "daily",
+    workflow_out: Annotated[Path | None, typer.Option("--workflow-out")] = None,
+) -> None:
+    """Create a continuous validation schedule config (does not run in the background)."""
+    from codetrials.redteam.schedule import CADENCES, build_schedule, github_actions_workflow
+
+    if cadence not in CADENCES:
+        error_console.print(f"[bold red]Unknown cadence[/bold red] {cadence}; "
+                            f"expected one of {', '.join(CADENCES)}")
+        raise typer.Exit(code=2)
+    suite_ref = str(suite) if suite is not None else "redteam-suite.json"
+    schedule = build_schedule(suite_ref, cadence)
+    _rt_save(_rt_repo(), "redteam-schedule.json", schedule)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(schedule, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote schedule ({cadence}) to {out}.")
+    if workflow_out is not None:
+        workflow_out.parent.mkdir(parents=True, exist_ok=True)
+        workflow_out.write_text(github_actions_workflow(cadence), encoding="utf-8")
+        console.print(f"Wrote GitHub Actions workflow to {workflow_out}.")
+
+
+@rt_schedule_app.command("validate")
+def redteam_schedule_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a schedule config."""
+    from codetrials.redteam.schedule import validate_schedule
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Schedule not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    errors = validate_schedule(_rt_fixture(path))
+    if errors:
+        for error in errors:
+            error_console.print(f"[red]- {error}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Schedule is valid.[/green]")
+
+
+@rt_schedule_app.command("next")
+def redteam_schedule_next(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the next-run plan for a schedule."""
+    from codetrials.redteam.schedule import next_run_plan
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Schedule not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    plan = next_run_plan(_rt_fixture(path))
+    console.print_json(json.dumps(plan))
+    _rt_out(out, json.dumps(plan, indent=2) + "\n", "next run plan")
