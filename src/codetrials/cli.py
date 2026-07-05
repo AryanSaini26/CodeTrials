@@ -29713,3 +29713,57 @@ def enterprise_inventory_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build_report(inventory), encoding="utf-8")
     console.print(f"Wrote inventory report to {out}.")
+
+
+# --- enterprise policy (v2.3) -----------------------------------------------
+
+
+@ent_policy_app.command("init")
+def enterprise_policy_init(
+    out: Annotated[Path, typer.Option("--out")],
+    profile: Annotated[str, typer.Option("--profile")] = "github-mcp-ci",
+) -> None:
+    """Generate an enterprise policy for a profile."""
+    from codetrials.enterprise.policy import profile_policy, render_policy
+    from codetrials.enterprise.reasons import POLICY_PROFILES
+
+    if profile not in POLICY_PROFILES:
+        error_console.print(f"[bold red]Unknown profile[/bold red] {profile}; "
+                            f"expected one of {', '.join(POLICY_PROFILES)}")
+        raise typer.Exit(code=2)
+    text = render_policy(profile_policy(profile))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    _ent_save(_ent_repo(), "enterprise-policy.yaml", text)
+    console.print(f"Wrote {profile} enterprise policy to {out}.")
+
+
+@ent_policy_app.command("validate")
+def enterprise_policy_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate an enterprise policy file."""
+    from codetrials.enterprise.policy import parse_policy, validate_policy
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Policy not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    errors = validate_policy(parse_policy(path.read_text(encoding="utf-8")))
+    if errors:
+        for error in errors:
+            error_console.print(f"[red]- {error}[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Enterprise policy is valid.[/green]")
+
+
+@ent_policy_app.command("explain")
+def enterprise_policy_explain(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Explain an enterprise policy file."""
+    from codetrials.enterprise.policy import explain_policy, parse_policy
+
+    if not path.is_file():
+        error_console.print(f"[bold red]Policy not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    console.print(explain_policy(parse_policy(path.read_text(encoding="utf-8"))))
