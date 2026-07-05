@@ -210,14 +210,9 @@ rt_catalog_app = typer.Typer(help="Red-team attack catalog.")
 rt_suite_app = typer.Typer(help="Red-team suite generator.")
 rt_scenario_app = typer.Typer(help="Red-team scenario generator.")
 rt_run_app = typer.Typer(help="Red-team runner.", invoke_without_command=True)
-rt_evaluate_app = typer.Typer(help="Red-team control evaluation.", invoke_without_command=True)
-rt_score_app = typer.Typer(help="Red-team security scoring.", invoke_without_command=True)
-rt_remediation_app = typer.Typer(
-    help="Red-team remediation plan.", invoke_without_command=True)
 rt_policy_pack_app = typer.Typer(help="Red-team policy pack.")
 rt_evidence_app = typer.Typer(help="Red-team evidence bundle.")
 rt_proof_app = typer.Typer(help="Red-team proof package.")
-rt_report_app = typer.Typer(help="Red-team report.", invoke_without_command=True)
 rt_schedule_app = typer.Typer(help="Red-team continuous validation schedule.")
 rt_demo_fixture_app = typer.Typer(help="Red-team deterministic demo fixtures.")
 redteam_benchmark_app = typer.Typer(help="Red-team deterministic benchmark suite.")
@@ -227,13 +222,9 @@ redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
 redteam_app.add_typer(rt_scenario_app, name="scenario")
 redteam_app.add_typer(rt_run_app, name="run")
-redteam_app.add_typer(rt_evaluate_app, name="evaluate")
-redteam_app.add_typer(rt_score_app, name="score")
-redteam_app.add_typer(rt_remediation_app, name="remediation-plan")
 redteam_app.add_typer(rt_policy_pack_app, name="policy-pack")
 redteam_app.add_typer(rt_evidence_app, name="evidence")
 redteam_app.add_typer(rt_proof_app, name="proof")
-redteam_app.add_typer(rt_report_app, name="report")
 redteam_app.add_typer(rt_schedule_app, name="schedule")
 redteam_app.add_typer(rt_demo_fixture_app, name="demo-fixture")
 enterprise_app.add_typer(ent_deploy_app, name="deploy")
@@ -30657,15 +30648,12 @@ def redteam_run_cancel(
 # --- redteam evaluate + score (v2.4) ----------------------------------------
 
 
-@rt_evaluate_app.callback(invoke_without_command=True)
+@redteam_app.command("evaluate")
 def redteam_evaluate(
-    ctx: typer.Context,
     which: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Evaluate whether controls blocked the attacks in the latest run."""
-    if ctx.invoked_subcommand is not None:
-        return
     from codetrials.redteam.evaluate import evaluate_run
     from codetrials.redteam.store import save_record
 
@@ -30685,7 +30673,7 @@ def redteam_evaluate(
                                    "bypass_count": evaluation["bypass_count"]}))
 
 
-@rt_evaluate_app.command("scenario")
+@redteam_app.command("evaluate-scenario")
 def redteam_evaluate_scenario(
     scenario_id: Annotated[str, typer.Argument()],
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -30699,7 +30687,7 @@ def redteam_evaluate_scenario(
     _rt_out(out, json.dumps(result, indent=2) + "\n", "scenario evaluation")
 
 
-@rt_evaluate_app.command("explain")
+@redteam_app.command("evaluate-explain")
 def redteam_evaluate_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest evaluation."""
     from codetrials.redteam.evaluate import explain_evaluation
@@ -30711,15 +30699,12 @@ def redteam_evaluate_explain(which: Annotated[str, typer.Argument()] = "latest")
     console.print(explain_evaluation(evaluation))
 
 
-@rt_score_app.callback(invoke_without_command=True)
+@redteam_app.command("score")
 def redteam_score(
-    ctx: typer.Context,
     which: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Score the environment's agent-security posture from the latest run."""
-    if ctx.invoked_subcommand is not None:
-        return
     from codetrials.redteam.score import score_run
     from codetrials.redteam.store import save_record
 
@@ -30738,7 +30723,7 @@ def redteam_score(
     console.print_json(json.dumps({"overall_bucket": score["overall_bucket"]}))
 
 
-@rt_score_app.command("explain")
+@redteam_app.command("score-explain")
 def redteam_score_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest security score."""
     from codetrials.redteam.score import explain_score
@@ -30750,7 +30735,7 @@ def redteam_score_explain(which: Annotated[str, typer.Argument()] = "latest") ->
     console.print(explain_score(score))
 
 
-@rt_score_app.command("report")
+@redteam_app.command("score-report")
 def redteam_score_report(
     which: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -30768,15 +30753,12 @@ def redteam_score_report(
 # --- redteam remediation + policy pack (v2.4) -------------------------------
 
 
-@rt_remediation_app.callback(invoke_without_command=True)
+@redteam_app.command("remediation-plan")
 def redteam_remediation_plan(
-    ctx: typer.Context,
     which: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
 ) -> None:
     """Generate a remediation plan for the latest evaluation."""
-    if ctx.invoked_subcommand is not None:
-        return
     from codetrials.redteam.remediation import build_remediation_plan
     from codetrials.redteam.store import save_record
 
@@ -30795,7 +30777,7 @@ def redteam_remediation_plan(
     console.print_json(json.dumps({"remediation_count": plan["remediation_count"]}))
 
 
-@rt_remediation_app.command("explain")
+@redteam_app.command("remediation-explain")
 def redteam_remediation_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
     """Explain the latest remediation plan."""
     from codetrials.redteam.remediation import explain_plan
@@ -30807,7 +30789,7 @@ def redteam_remediation_explain(which: Annotated[str, typer.Argument()] = "lates
     console.print(explain_plan(plan))
 
 
-@rt_remediation_app.command("report")
+@redteam_app.command("remediation-report")
 def redteam_remediation_report(
     which: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -31027,16 +31009,13 @@ def redteam_proof_bundle_latest(
 # --- redteam report + GitHub artifacts (v2.4) -------------------------------
 
 
-@rt_report_app.callback(invoke_without_command=True)
+@redteam_app.command("report")
 def redteam_report(
-    ctx: typer.Context,
     which: Annotated[str, typer.Argument()] = "latest",
     out: Annotated[Path | None, typer.Option("--out")] = None,
     format: Annotated[str, typer.Option("--format")] = "html",
 ) -> None:
     """Generate a buyer-ready red-team security validation report."""
-    if ctx.invoked_subcommand is not None:
-        return
     from codetrials.redteam.report import build_report_data, render_html, render_markdown
 
     repo_root = _rt_repo()
@@ -31048,7 +31027,7 @@ def redteam_report(
     console.print(f"Wrote red-team {format} report to {target}.")
 
 
-@rt_report_app.command("markdown")
+@redteam_app.command("report-markdown")
 def redteam_report_markdown(
     out: Annotated[Path, typer.Option("--out")],
 ) -> None:
