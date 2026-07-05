@@ -499,7 +499,124 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_gateway_api(app, root)
     _register_gateway_routes(app, root)
+    from codetrials.enterprise.api import register_enterprise_api
+
+    register_enterprise_api(app, root)
+    _register_enterprise_routes(app, root)
     return app
+
+
+def _enterprise_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/enterprise'>&larr; Enterprise Agent Security Gateway</a></p>"
+        "</body></html>"
+    )
+
+
+def _register_enterprise_routes(app: FastAPI, root: Path) -> None:
+    """Enterprise Agent Security Gateway dashboard routes (public-safe inline HTML)."""
+
+    import html as _html
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar
+
+    from codetrials.enterprise.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _pre(name: str) -> str:
+        value = load_latest(root, name)
+        if value is None:
+            return f"<p><em>No {_html.escape(name)} yet.</em></p>"
+        rendered = value if isinstance(value, str) else _json.dumps(value, indent=2)
+        return f"<pre>{_html.escape(rendered)}</pre>"
+
+    @_both("/enterprise")
+    def enterprise_index() -> HTMLResponse:
+        links = [
+            ("integrations", "Integrations"), ("inventory", "Inventory"),
+            ("github", "GitHub"), ("mcp", "MCP"), ("ci", "CI"), ("secrets", "Secrets"),
+            ("policies", "Policies"), ("evaluations", "Evaluations"), ("audit", "Audit"),
+            ("proofs", "Proofs"), ("reports", "Reports"), ("deploy", "Deploy"),
+            ("health", "Health"),
+        ]
+        nav = " · ".join(f"<a href='/app/enterprise/{slug}'>{label}</a>" for slug, label in links)
+        body = (
+            "<p>Deployable, self-hosted security gateway for AI coding agents on GitHub + MCP + CI."
+            "</p>"
+            f"<p>{nav}</p>"
+        )
+        return _enterprise_page("Enterprise Agent Security Gateway", body)
+
+    @_both("/enterprise/integrations")
+    def enterprise_integrations() -> HTMLResponse:
+        return _enterprise_page("Integrations", _pre("integrations.json"))
+
+    @_both("/enterprise/inventory")
+    def enterprise_inventory() -> HTMLResponse:
+        return _enterprise_page("Inventory", _pre("enterprise-inventory.json"))
+
+    @_both("/enterprise/github")
+    def enterprise_github() -> HTMLResponse:
+        return _enterprise_page("GitHub", _pre("github-agent-activity.json"))
+
+    @_both("/enterprise/mcp")
+    def enterprise_mcp() -> HTMLResponse:
+        return _enterprise_page("MCP", _pre("mcp-inventory.json"))
+
+    @_both("/enterprise/ci")
+    def enterprise_ci() -> HTMLResponse:
+        return _enterprise_page("CI", _pre("ci-events.json"))
+
+    @_both("/enterprise/secrets")
+    def enterprise_secrets() -> HTMLResponse:
+        return _enterprise_page("Secrets", _pre("secrets-provider.json"))
+
+    @_both("/enterprise/policies")
+    def enterprise_policies() -> HTMLResponse:
+        return _enterprise_page("Policies", _pre("enterprise-policy.yaml"))
+
+    @_both("/enterprise/evaluations")
+    def enterprise_evaluations() -> HTMLResponse:
+        return _enterprise_page("Evaluations", _pre("evaluation.json"))
+
+    @_both("/enterprise/audit")
+    def enterprise_audit() -> HTMLResponse:
+        return _enterprise_page("Audit", _pre("audit-log.jsonl"))
+
+    @_both("/enterprise/proofs")
+    def enterprise_proofs() -> HTMLResponse:
+        return _enterprise_page("Proofs", _pre("enterprise-proof.json"))
+
+    @_both("/enterprise/reports")
+    def enterprise_reports() -> HTMLResponse:
+        return _enterprise_page("Reports", _pre("simulation.json"))
+
+    @_both("/enterprise/deploy")
+    def enterprise_deploy() -> HTMLResponse:
+        body = (
+            "<p>Generate self-hostable deployment bundles:</p>"
+            "<ul><li>docker-compose</li><li>helm</li></ul>"
+            "<p>Run <code>codetrials enterprise deploy bundle --target docker-compose</code>.</p>"
+        )
+        return _enterprise_page("Deploy", body)
+
+    @_both("/enterprise/health")
+    def enterprise_health_page() -> HTMLResponse:
+        return _enterprise_page("Health", _pre("health.json"))
 
 
 def _kernel_page(title: str, body: str) -> HTMLResponse:
