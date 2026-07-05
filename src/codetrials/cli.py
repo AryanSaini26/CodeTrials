@@ -30006,3 +30006,23 @@ def enterprise_proof_bundle_latest(
         raise typer.Exit(code=2)
     bundle_proof(proof_from_dict(raw), out)
     console.print(f"Wrote enterprise proof bundle to {out}.")
+
+
+# --- enterprise report (v2.3) -----------------------------------------------
+
+
+@enterprise_app.command("report")
+def enterprise_report(
+    out: Annotated[Path, typer.Option("--out")],
+    format: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate a buyer-ready enterprise report (html or markdown)."""
+    from codetrials.enterprise.report import build_report_data, render_html, render_markdown
+
+    repo_root = _ent_repo()
+    artifacts = _ent_proof_artifacts(repo_root)
+    data = build_report_data(artifacts)
+    text = render_markdown(data) if format == "markdown" else render_html(data)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote enterprise {format} report to {out}.")
