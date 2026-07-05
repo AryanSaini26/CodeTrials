@@ -29188,3 +29188,41 @@ def enterprise_reasons() -> None:
     console.print(f"[bold]States:[/bold] {', '.join(ENTERPRISE_STATES)}")
     console.print(f"[bold]Integrations:[/bold] {', '.join(INTEGRATION_CATEGORIES)}")
     console.print(f"[bold]Audit events:[/bold] {', '.join(AUDIT_EVENT_CATEGORIES)}")
+
+
+# --- enterprise deploy (v2.3) ------------------------------------------------
+
+
+@ent_deploy_app.command("bundle")
+def enterprise_deploy_bundle(
+    target: Annotated[str, typer.Option("--target", help="docker-compose or helm")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a self-hostable deployment bundle (docker-compose or helm)."""
+    from codetrials.enterprise.deploy import DEPLOY_TARGETS, generate_bundle, validate_bundle
+
+    if target not in DEPLOY_TARGETS:
+        error_console.print(f"[bold red]Unknown target[/bold red] {target}; "
+                            f"expected one of {', '.join(DEPLOY_TARGETS)}")
+        raise typer.Exit(code=2)
+    out_dir = generate_bundle(target, out)
+    result = validate_bundle(out_dir)
+    console.print(f"Generated {target} bundle at {out_dir}.")
+    if not result["valid"]:
+        error_console.print(f"[bold red]Bundle validation failed[/bold red]: {result}")
+        raise typer.Exit(code=1)
+    console.print("[green]Bundle validated: no hardcoded secrets, required files present.[/green]")
+
+
+@ent_deploy_app.command("validate")
+def enterprise_deploy_validate(
+    bundle_dir: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a deployment bundle (required files present, no hardcoded secrets)."""
+    from codetrials.enterprise.deploy import validate_bundle
+
+    result = validate_bundle(bundle_dir)
+    console.print_json(json.dumps(result))
+    if not result["valid"]:
+        raise typer.Exit(code=1)
+    console.print("[green]Bundle is valid.[/green]")
