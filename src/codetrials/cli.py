@@ -30763,3 +30763,113 @@ def redteam_score_report(
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(build_report(score), encoding="utf-8")
     console.print(f"Wrote security score report to {target}.")
+
+
+# --- redteam remediation + policy pack (v2.4) -------------------------------
+
+
+@rt_remediation_app.callback(invoke_without_command=True)
+def redteam_remediation_plan(
+    ctx: typer.Context,
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a remediation plan for the latest evaluation."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.redteam.remediation import build_remediation_plan
+    from codetrials.redteam.store import save_record
+
+    repo_root = _rt_repo()
+    evaluation = _rt_latest(repo_root, "evaluation.json")
+    if evaluation is None:
+        error_console.print("No evaluation. Run `redteam evaluate latest`.")
+        raise typer.Exit(code=2)
+    plan = build_remediation_plan(evaluation)
+    _rt_save(repo_root, "remediation-plan.json", plan)
+    save_record(repo_root, "remediations", str(plan["plan_id"]), plan)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote remediation plan to {out}.")
+    console.print_json(json.dumps({"remediation_count": plan["remediation_count"]}))
+
+
+@rt_remediation_app.command("explain")
+def redteam_remediation_explain(which: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Explain the latest remediation plan."""
+    from codetrials.redteam.remediation import explain_plan
+
+    plan = _rt_latest(_rt_repo(), "remediation-plan.json")
+    if plan is None:
+        console.print("No remediation plan. Run `redteam remediation-plan latest`.")
+        raise typer.Exit(code=0)
+    console.print(explain_plan(plan))
+
+
+@rt_remediation_app.command("report")
+def redteam_remediation_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a public-safe remediation plan report."""
+    from codetrials.redteam.remediation import build_report
+
+    plan = _rt_latest(_rt_repo(), "remediation-plan.json") or {}
+    target = out if out is not None else Path("remediation-plan.html")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(build_report(plan), encoding="utf-8")
+    console.print(f"Wrote remediation plan report to {target}.")
+
+
+@rt_policy_pack_app.command("latest")
+def redteam_policy_pack_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Generate a policy pack from the latest remediation plan."""
+    from codetrials.redteam.policy_pack import build_policy_pack, render_policy_pack
+
+    repo_root = _rt_repo()
+    plan = _rt_latest(repo_root, "remediation-plan.json")
+    if plan is None:
+        error_console.print("No remediation plan. Run `redteam remediation-plan latest`.")
+        raise typer.Exit(code=2)
+    pack = build_policy_pack(plan)
+    text = render_policy_pack(pack)
+    _rt_save(repo_root, "redteam-policy-pack.yaml", text)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote policy pack ({pack['rule_count']} rules) to {out}.")
+
+
+@rt_policy_pack_app.command("validate")
+def redteam_policy_pack_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a policy pack (YAML text presence check + structural rules if JSON)."""
+    if not path.is_file():
+        error_console.print(f"[bold red]Policy pack not found[/bold red]: {path}")
+        raise typer.Exit(code=2)
+    text = path.read_text(encoding="utf-8")
+    if "schema_version" not in text or "rules:" not in text:
+        error_console.print("[red]- policy pack missing schema_version or rules[/red]")
+        raise typer.Exit(code=1)
+    console.print("[green]Policy pack is valid.[/green]")
+
+
+@rt_policy_pack_app.command("apply")
+def redteam_policy_pack_apply(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Apply the latest policy pack (dry-run by default; confirm required)."""
+    from codetrials.redteam.policy_pack import apply_policy_pack, build_policy_pack
+
+    repo_root = _rt_repo()
+    plan = _rt_latest(repo_root, "remediation-plan.json")
+    if plan is None:
+        error_console.print("No remediation plan.")
+        raise typer.Exit(code=2)
+    do_confirm = confirm and not dry_run
+    result = apply_policy_pack(build_policy_pack(plan), confirm=do_confirm)
+    console.print_json(json.dumps(result))
