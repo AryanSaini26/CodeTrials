@@ -495,6 +495,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_skillchain_api(app, root)
     _register_skillchain_routes(app, root)
+    from codetrials.gateway.api import register_gateway_api
+
+    register_gateway_api(app, root)
+    _register_gateway_routes(app, root)
     return app
 
 
@@ -2156,3 +2160,184 @@ def _register_skillchain_routes(app: FastAPI, root: Path) -> None:
     def skillchain_readiness() -> HTMLResponse:
         return _page("Readiness",
                      "<p>Run <code>codetrials v2.1 readiness</code> for the full checklist.</p>")
+
+
+def _register_gateway_routes(app: FastAPI, root: Path) -> None:
+    """Agent Access Gateway dashboard routes (public-safe inline HTML)."""
+
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.gateway.store import list_records, load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _page(title: str, body: str) -> HTMLResponse:
+        return HTMLResponse(
+            f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title></head>"
+            f"<body><h1>{title}</h1>{body}"
+            "<p><a href='/app/gateway'>&larr; Gateway</a></p></body></html>"
+        )
+
+    def _latest(name: str) -> dict[str, object]:
+        raw = load_latest(root, name)
+        return cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+
+    def _records(kind: str) -> list[dict[str, object]]:
+        return [cast("dict[str, object]", r) for r in list_records(root, kind)
+                if isinstance(r, dict)]
+
+    @_both("/gateway")
+    def gateway_index() -> HTMLResponse:
+        links = "".join(
+            f"<li><a href='/app/gateway/{slug}'>{label}</a></li>"
+            for slug, label in (
+                ("agents", "Agents"), ("tools", "Tools"), ("servers", "Servers"),
+                ("inventory", "Inventory"), ("attestations", "Attestations"),
+                ("permissions", "Permissions"), ("policies", "Policies"),
+                ("credentials", "Credentials"), ("calls", "Calls"),
+                ("dataflows", "Dataflows"), ("approvals", "Approvals"),
+                ("quarantines", "Quarantines"), ("sessions", "Sessions"),
+                ("proofs", "Proofs"), ("metrics", "Metrics"), ("readiness", "Readiness"),
+            )
+        )
+        return _page("Agent Access Gateway",
+                     "<p>Control live AI-agent access to tools, credentials, and data. Categories, "
+                     f"labels, and decisions only.</p><ul>{links}</ul>")
+
+    @_both("/gateway/agents")
+    def gateway_agents() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(a.get('provider'))}</td>"
+            f"<td>{html_escape(a.get('trust_level'))}</td>"
+            f"<td>{html_escape(a.get('status'))}</td></tr>"
+            for a in _records("agents")
+        ) or "<tr><td colspan='3'>No agents</td></tr>"
+        return _page("Agents", "<table border='1' cellpadding='6'><tr><th>Provider</th>"
+                     f"<th>Trust</th><th>Status</th></tr>{rows}</table>")
+
+    @_both("/gateway/tools")
+    def gateway_tools() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(t.get('tool_category'))}</td>"
+            f"<td>{html_escape(t.get('auth_mode'))}</td>"
+            f"<td>{html_escape(t.get('signature_status'))}</td>"
+            f"<td>{html_escape(t.get('risk_bucket'))}</td></tr>"
+            for t in _records("tools")
+        ) or "<tr><td colspan='4'>No tools</td></tr>"
+        return _page("Tools", "<table border='1' cellpadding='6'><tr><th>Category</th>"
+                     f"<th>Auth</th><th>Signature</th><th>Risk</th></tr>{rows}</table>")
+
+    @_both("/gateway/servers")
+    def gateway_servers() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(s.get('server_category'))}</td>"
+            f"<td>{html_escape(s.get('auth_mode'))}</td></tr>"
+            for s in _records("servers")
+        ) or "<tr><td colspan='2'>No servers</td></tr>"
+        return _page("Servers", "<table border='1' cellpadding='6'><tr><th>Category</th>"
+                     f"<th>Auth</th></tr>{rows}</table>")
+
+    @_both("/gateway/inventory")
+    def gateway_inventory() -> HTMLResponse:
+        i = _latest("inventory.json")
+        return _page("Inventory", "<ul>"
+                     f"<li>Tools: {html_escape(i.get('tool_count', 0))}</li>"
+                     f"<li>Servers: {html_escape(i.get('server_count', 0))}</li></ul>")
+
+    @_both("/gateway/attestations")
+    def gateway_attestations() -> HTMLResponse:
+        a = _latest("attestations.json")
+        return _page("Attestations", "<ul>"
+                     f"<li>Subject: {html_escape(a.get('subject_type'))}</li>"
+                     f"<li>Status: {html_escape(a.get('verification_status'))}</li></ul>")
+
+    @_both("/gateway/permissions")
+    def gateway_permissions() -> HTMLResponse:
+        p = _latest("permissions.json")
+        return _page("Permissions", "<ul>"
+                     f"<li>Highest risk: {html_escape(p.get('highest_risk_bucket'))}</li>"
+                     f"<li>Requires approval: {html_escape(p.get('requires_approval'))}</li></ul>")
+
+    @_both("/gateway/policies")
+    def gateway_policies() -> HTMLResponse:
+        return _page("Policies",
+                     "<p>Run <code>codetrials gateway policy init</code> to generate a policy.</p>")
+
+    @_both("/gateway/credentials")
+    def gateway_credentials() -> HTMLResponse:
+        c = _latest("credential-lease.json")
+        return _page("Credentials", "<ul>"
+                     f"<li>Status: {html_escape(c.get('status'))}</li>"
+                     f"<li>TTL: {html_escape(c.get('ttl_bucket'))}</li></ul>")
+
+    @_both("/gateway/calls")
+    def gateway_calls() -> HTMLResponse:
+        d = _latest("call-decision.json")
+        return _page("Calls", "<ul>"
+                     f"<li>Permission: {html_escape(d.get('permission_category'))}</li>"
+                     f"<li>Input label: {html_escape(d.get('input_label'))}</li>"
+                     f"<li>Decision: {html_escape(d.get('decision'))}</li></ul>")
+
+    @_both("/gateway/dataflows")
+    def gateway_dataflows() -> HTMLResponse:
+        d = _latest("dataflow.json")
+        return _page("Dataflows", "<ul>"
+                     f"<li>Decision: {html_escape(d.get('decision'))}</li></ul>")
+
+    @_both("/gateway/approvals")
+    def gateway_approvals() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(a.get('permission_category'))}</td>"
+            f"<td>{html_escape(a.get('risk_bucket'))}</td>"
+            f"<td>{html_escape(a.get('status'))}</td></tr>"
+            for a in _records("approvals")
+        ) or "<tr><td colspan='3'>No approvals</td></tr>"
+        return _page("Approvals", "<table border='1' cellpadding='6'><tr><th>Permission</th>"
+                     f"<th>Risk</th><th>Status</th></tr>{rows}</table>")
+
+    @_both("/gateway/quarantines")
+    def gateway_quarantines() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(q.get('subject_type'))}</td>"
+            f"<td>{html_escape(q.get('reason_code'))}</td>"
+            f"<td>{html_escape(q.get('status'))}</td></tr>"
+            for q in _records("quarantines")
+        ) or "<tr><td colspan='3'>No quarantines</td></tr>"
+        return _page("Quarantines", "<table border='1' cellpadding='6'><tr><th>Subject</th>"
+                     f"<th>Reason</th><th>Status</th></tr>{rows}</table>")
+
+    @_both("/gateway/sessions")
+    def gateway_sessions() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td>{html_escape(s.get('risk_bucket'))}</td>"
+            f"<td>{html_escape(s.get('status', s.get('event_count')))}</td></tr>"
+            for s in _records("sessions")
+        ) or "<tr><td colspan='2'>No sessions</td></tr>"
+        return _page("Sessions", "<table border='1' cellpadding='6'><tr><th>Risk</th>"
+                     f"<th>State</th></tr>{rows}</table>")
+
+    @_both("/gateway/proofs")
+    def gateway_proofs() -> HTMLResponse:
+        p = _latest("gateway-proof.json")
+        return _page("Proofs", "<ul>"
+                     f"<li>Proof id: {html_escape(p.get('proof_id'))}</li>"
+                     f"<li>Decision: {html_escape(p.get('decision'))}</li></ul>")
+
+    @_both("/gateway/metrics")
+    def gateway_metrics() -> HTMLResponse:
+        return _page("Metrics",
+                     "<p>Run <code>codetrials gateway metrics</code> (demo/estimate data).</p>")
+
+    @_both("/gateway/readiness")
+    def gateway_readiness() -> HTMLResponse:
+        return _page("Readiness",
+                     "<p>Run <code>codetrials v2.2 readiness</code> for the full checklist.</p>")

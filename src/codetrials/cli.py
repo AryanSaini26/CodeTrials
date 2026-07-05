@@ -595,6 +595,55 @@ skillchain_app.add_typer(sc_interop_app, name="interop")
 skillchain_app.add_typer(sc_install_proof_app, name="install-proof")
 skillchain_app.add_typer(sc_versions_app, name="versions")
 skillchain_app.add_typer(sc_demo_fixture_app, name="demo-fixture")
+# --- Agent Access Gateway (v2.2) -------------------------------------------
+gateway_app = typer.Typer(
+    help="Agent Access Gateway: control live AI-agent access to tools, credentials, and data.")
+gw_agents_app = typer.Typer(help="Gateway agent identities.")
+gw_tools_app = typer.Typer(help="Gateway tool registry.")
+gw_servers_app = typer.Typer(help="Gateway MCP server registry.")
+gw_discover_app = typer.Typer(help="Gateway tool/MCP discovery.")
+gw_inventory_app = typer.Typer(help="Gateway inventory.")
+gw_attest_app = typer.Typer(help="Gateway capability attestation.")
+gw_permissions_app = typer.Typer(help="Gateway permission inference/verification.")
+gw_policy_app = typer.Typer(help="Gateway policy engine.")
+gw_context_app = typer.Typer(help="Gateway task context.")
+gw_credentials_app = typer.Typer(help="Gateway just-in-time credential broker.")
+gw_call_app = typer.Typer(help="Gateway tool-call model.")
+gw_dlp_app = typer.Typer(help="Gateway DLP labels and redaction.")
+gw_dataflow_app = typer.Typer(help="Gateway data-flow control.")
+gw_proxy_app = typer.Typer(help="Gateway fixture MCP proxy.")
+gw_approvals_app = typer.Typer(help="Gateway approval workflow.")
+gw_quarantine_app = typer.Typer(help="Gateway quarantine.")
+gw_kill_app = typer.Typer(help="Gateway kill switch.")
+gw_sessions_app = typer.Typer(help="Gateway sessions.")
+gw_trace_app = typer.Typer(help="Gateway trace linking.")
+gw_evidence_app = typer.Typer(help="Gateway evidence bundle.")
+gw_proof_app = typer.Typer(help="Gateway proof package.")
+gw_demo_fixture_app = typer.Typer(help="Gateway deterministic demo fixtures.")
+gateway_benchmark_app = typer.Typer(help="Gateway deterministic benchmark suite.")
+v2_2_app = typer.Typer(help="v2.2 readiness (Agent Access Gateway).")
+gateway_app.add_typer(gw_agents_app, name="agents")
+gateway_app.add_typer(gw_tools_app, name="tools")
+gateway_app.add_typer(gw_servers_app, name="servers")
+gateway_app.add_typer(gw_discover_app, name="discover")
+gateway_app.add_typer(gw_inventory_app, name="inventory")
+gateway_app.add_typer(gw_attest_app, name="attest")
+gateway_app.add_typer(gw_permissions_app, name="permissions")
+gateway_app.add_typer(gw_policy_app, name="policy")
+gateway_app.add_typer(gw_context_app, name="context")
+gateway_app.add_typer(gw_credentials_app, name="credentials")
+gateway_app.add_typer(gw_call_app, name="call")
+gateway_app.add_typer(gw_dlp_app, name="dlp")
+gateway_app.add_typer(gw_dataflow_app, name="dataflow")
+gateway_app.add_typer(gw_proxy_app, name="proxy")
+gateway_app.add_typer(gw_approvals_app, name="approvals")
+gateway_app.add_typer(gw_quarantine_app, name="quarantine")
+gateway_app.add_typer(gw_kill_app, name="kill")
+gateway_app.add_typer(gw_sessions_app, name="sessions")
+gateway_app.add_typer(gw_trace_app, name="trace")
+gateway_app.add_typer(gw_evidence_app, name="evidence")
+gateway_app.add_typer(gw_proof_app, name="proof")
+gateway_app.add_typer(gw_demo_fixture_app, name="demo-fixture")
 agentops_app.add_typer(ao_tasks_app, name="tasks")
 agentops_app.add_typer(ao_agents_app, name="agents")
 agentops_app.add_typer(ao_benchmark_app, name="benchmark")
@@ -676,6 +725,9 @@ app.add_typer(v2_0_app, name="v2.0")
 app.add_typer(skillchain_app, name="skillchain")
 app.add_typer(skillchain_benchmark_app, name="skillchain-benchmark")
 app.add_typer(v2_1_app, name="v2.1")
+app.add_typer(gateway_app, name="gateway")
+app.add_typer(gateway_benchmark_app, name="gateway-benchmark")
+app.add_typer(v2_2_app, name="v2.2")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -27437,6 +27489,1531 @@ def v2_1_readiness_command(
         out.write_text(v2_1_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v2.1 readiness to {out}.")
     table = Table(title="CodeTrials v2.1 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- Agent Access Gateway (v2.2) commands ----------------------------------
+
+
+def _gw_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run gateway command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _gw_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.gateway.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _gw_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _gw_fixture(path: Path) -> "dict[str, Any]":
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else {}
+
+
+def _gw_latest(repo_root: Path, name: str) -> "dict[str, Any] | None":
+    from codetrials.gateway.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
+
+
+@gateway_app.command("init")
+def gateway_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize local Gateway storage."""
+    from codetrials.gateway.store import RECORD_KINDS, init_layout
+
+    repo_root = _gw_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Gateway storage at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        _gw_out(out, str(base) + "\n", "gateway path")
+
+
+@gateway_app.command("status")
+def gateway_status() -> None:
+    """Summarize Gateway agents, tools, policy, credentials, calls, and proof state."""
+    from codetrials.gateway.store import is_initialized, status_summary
+
+    repo_root = _gw_repo()
+    if not is_initialized(repo_root):
+        console.print("Gateway not initialized. Run `gateway init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Gateway status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@gateway_app.command("clean")
+def gateway_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Gateway storage (dry-run by default; confirm required to delete)."""
+    from codetrials.gateway.store import clean
+
+    repo_root = _gw_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@gateway_app.command("reasons")
+def gateway_reasons() -> None:
+    """Show Gateway decision states and reason codes."""
+    from codetrials.gateway.reasons import GATEWAY_DECISIONS, GATEWAY_REASON_CODES
+
+    console.print(f"[bold]Decisions:[/bold] {', '.join(GATEWAY_DECISIONS)}")
+    table = Table(title="Gateway reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason in GATEWAY_REASON_CODES:
+        table.add_row(reason.code, reason.severity, reason.default_decision)
+    console.print(table)
+
+
+# --- agents ------------------------------------------------------------------
+
+
+@gw_agents_app.command("register")
+def gateway_agents_register(
+    name: Annotated[str, typer.Argument(help="Agent name, e.g. claude-code")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Register and verify an agent identity."""
+    from codetrials.gateway.agents import register_agent, verify_agent
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    agent = verify_agent(register_agent(name))
+    _gw_save(repo_root, "agents.json", agent.to_dict())
+    save_record(repo_root, "agents", agent.agent_id, agent.to_dict())
+    console.print_json(json.dumps(agent.to_dict()))
+    _gw_out(out, json.dumps(agent.to_dict(), indent=2) + "\n", "agent")
+
+
+@gw_agents_app.command("list")
+def gateway_agents_list() -> None:
+    """List registered agents."""
+    from codetrials.gateway.store import list_records
+
+    console.print_json(json.dumps(list_records(_gw_repo(), "agents")))
+
+
+@gw_agents_app.command("show")
+def gateway_agents_show(
+    agent_id: Annotated[str, typer.Argument(help="Agent id")],
+) -> None:
+    """Show an agent identity."""
+    from codetrials.gateway.store import list_records
+
+    for record in list_records(_gw_repo(), "agents"):
+        if isinstance(record, dict) and str(cast("dict[str, Any]", record).get(
+                "agent_id")) == agent_id:
+            console.print_json(json.dumps(record))
+            return
+    error_console.print(f"[bold red]Agent not found: {agent_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+@gw_agents_app.command("verify")
+def gateway_agents_verify(
+    agent_id: Annotated[str, typer.Argument(help="Agent id")],
+) -> None:
+    """Verify a registered agent."""
+    from codetrials.gateway.agents import agent_from_dict, verify_agent
+    from codetrials.gateway.store import list_records, save_record
+
+    repo_root = _gw_repo()
+    for record in list_records(repo_root, "agents"):
+        if isinstance(record, dict) and str(cast("dict[str, Any]", record).get(
+                "agent_id")) == agent_id:
+            agent = verify_agent(agent_from_dict(cast("dict[str, object]", record)))
+            save_record(repo_root, "agents", agent.agent_id, agent.to_dict())
+            console.print(f"[green]{agent.status}[/green]")
+            return
+    error_console.print(f"[bold red]Agent not found: {agent_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+@gw_agents_app.command("suspend")
+def gateway_agents_suspend(
+    agent_id: Annotated[str, typer.Argument(help="Agent id")],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Suspend an agent (requires --confirm)."""
+    _gateway_set_agent_status(agent_id, "agent_suspended", confirm)
+
+
+@gw_agents_app.command("resume")
+def gateway_agents_resume(
+    agent_id: Annotated[str, typer.Argument(help="Agent id")],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Resume a suspended agent (requires --confirm)."""
+    _gateway_set_agent_status(agent_id, "agent_verified", confirm)
+
+
+def _gateway_set_agent_status(agent_id: str, status: str, confirm: bool) -> None:
+    from codetrials.gateway.agents import agent_from_dict, set_status
+    from codetrials.gateway.store import list_records, save_record
+
+    if not confirm:
+        error_console.print("[bold red]This action requires --confirm[/bold red]")
+        raise typer.Exit(code=2)
+    repo_root = _gw_repo()
+    for record in list_records(repo_root, "agents"):
+        if isinstance(record, dict) and str(cast("dict[str, Any]", record).get(
+                "agent_id")) == agent_id:
+            agent = set_status(agent_from_dict(cast("dict[str, object]", record)), status)
+            save_record(repo_root, "agents", agent.agent_id, agent.to_dict())
+            console.print(f"[green]{agent.status}[/green]")
+            return
+    error_console.print(f"[bold red]Agent not found: {agent_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+# --- tools / servers ---------------------------------------------------------
+
+
+@gw_tools_app.command("register")
+def gateway_tools_register(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Register a tool from a fixture manifest."""
+    from codetrials.gateway.store import save_record
+    from codetrials.gateway.tools import register_tool
+
+    repo_root = _gw_repo()
+    tool = register_tool(_gw_fixture(from_fixture))
+    _gw_save(repo_root, "tools.json", tool.to_dict())
+    save_record(repo_root, "tools", tool.tool_id, tool.to_dict())
+    console.print_json(json.dumps(tool.to_dict()))
+    _gw_out(out, json.dumps(tool.to_dict(), indent=2) + "\n", "tool")
+
+
+@gw_tools_app.command("list")
+def gateway_tools_list() -> None:
+    """List registered tools."""
+    from codetrials.gateway.store import list_records
+
+    console.print_json(json.dumps(list_records(_gw_repo(), "tools")))
+
+
+@gw_tools_app.command("show")
+def gateway_tools_show(
+    tool_id: Annotated[str, typer.Argument(help="Tool id")],
+) -> None:
+    """Show a tool."""
+    from codetrials.gateway.store import list_records
+
+    for record in list_records(_gw_repo(), "tools"):
+        if isinstance(record, dict) and str(cast("dict[str, Any]", record).get(
+                "tool_id")) == tool_id:
+            console.print_json(json.dumps(record))
+            return
+    error_console.print(f"[bold red]Tool not found: {tool_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+@gw_tools_app.command("scan-metadata")
+def gateway_tools_scan_metadata(
+    tool_id: Annotated[str | None, typer.Argument()] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Scan tool metadata for poisoning/risk."""
+    from codetrials.gateway.metadata_risk import scan_metadata
+
+    fixture: dict[str, object] = (
+        _gw_fixture(from_fixture) if from_fixture is not None else {"name": tool_id or ""})
+    risk = scan_metadata(fixture)
+    console.print_json(json.dumps(risk.to_dict()))
+    _gw_out(out, json.dumps(risk.to_dict(), indent=2) + "\n", "metadata risk")
+
+
+@gw_servers_app.command("register")
+def gateway_servers_register(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Register an MCP server from a fixture manifest."""
+    from codetrials.gateway.store import save_record
+    from codetrials.gateway.tools import register_server
+
+    repo_root = _gw_repo()
+    server = register_server(_gw_fixture(from_fixture))
+    _gw_save(repo_root, "servers.json", server.to_dict())
+    save_record(repo_root, "servers", server.server_id, server.to_dict())
+    console.print_json(json.dumps(server.to_dict()))
+    _gw_out(out, json.dumps(server.to_dict(), indent=2) + "\n", "server")
+
+
+@gw_servers_app.command("list")
+def gateway_servers_list() -> None:
+    """List registered servers."""
+    from codetrials.gateway.store import list_records
+
+    console.print_json(json.dumps(list_records(_gw_repo(), "servers")))
+
+
+@gw_servers_app.command("show")
+def gateway_servers_show(
+    server_id: Annotated[str, typer.Argument(help="Server id")],
+) -> None:
+    """Show a server."""
+    from codetrials.gateway.store import list_records
+
+    for record in list_records(_gw_repo(), "servers"):
+        if isinstance(record, dict) and str(cast("dict[str, Any]", record).get(
+                "server_id")) == server_id:
+            console.print_json(json.dumps(record))
+            return
+    error_console.print(f"[bold red]Server not found: {server_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+# --- discovery / inventory ---------------------------------------------------
+
+
+@gw_discover_app.command("tools")
+def gateway_discover_tools(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Discover tools from a fixture."""
+    from codetrials.gateway.discovery import discover_tools
+
+    tools = [t.to_dict() for t in discover_tools(_gw_fixture(from_fixture))]
+    console.print_json(json.dumps(tools))
+    _gw_out(out, json.dumps(tools, indent=2) + "\n", "discovered tools")
+
+
+@gw_discover_app.command("mcp")
+def gateway_discover_mcp(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Discover MCP servers from a fixture."""
+    from codetrials.gateway.discovery import discover_servers
+
+    servers = [s.to_dict() for s in discover_servers(_gw_fixture(from_fixture))]
+    console.print_json(json.dumps(servers))
+    _gw_out(out, json.dumps(servers, indent=2) + "\n", "discovered mcp")
+
+
+@gw_inventory_app.command("build")
+def gateway_inventory_build(
+    tools_fixture: Annotated[Path | None, typer.Option("--tools")] = None,
+    mcp_fixture: Annotated[Path | None, typer.Option("--mcp")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a tool inventory from discovery fixtures."""
+    from codetrials.gateway.discovery import build_inventory, discover_servers, discover_tools
+
+    tools = discover_tools(_gw_fixture(tools_fixture)) if tools_fixture else []
+    servers = discover_servers(_gw_fixture(mcp_fixture)) if mcp_fixture else []
+    inventory = build_inventory(tools, servers)
+    _gw_save(_gw_repo(), "inventory.json", inventory.to_dict())
+    console.print_json(json.dumps(inventory.to_dict()))
+    _gw_out(out, json.dumps(inventory.to_dict(), indent=2) + "\n", "inventory")
+
+
+@gw_inventory_app.command("report")
+def gateway_inventory_report(
+    tools_fixture: Annotated[Path | None, typer.Option("--tools")] = None,
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-inventory.html"),
+) -> None:
+    """Write an HTML inventory report."""
+    from codetrials.gateway.discovery import build_inventory, discover_tools, inventory_report_html
+
+    tools = discover_tools(_gw_fixture(tools_fixture)) if tools_fixture else []
+    out.write_text(inventory_report_html(build_inventory(tools, [])), encoding="utf-8")
+    console.print(f"Wrote inventory report to {out}.")
+
+
+# --- attestation -------------------------------------------------------------
+
+
+@gw_attest_app.command("tool")
+def gateway_attest_tool(
+    tool_id: Annotated[str | None, typer.Argument()] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Attest a tool's capabilities."""
+    from codetrials.gateway.attestation import attest_tool
+    from codetrials.gateway.tools import register_tool, tool_from_dict
+
+    repo_root = _gw_repo()
+    if from_fixture is not None:
+        tool = register_tool(_gw_fixture(from_fixture))
+    else:
+        latest = _gw_latest(repo_root, "tools.json")
+        if latest is None:
+            error_console.print("[bold red]No tool. Register one first.[/bold red]")
+            raise typer.Exit(code=2)
+        tool = tool_from_dict(cast("dict[str, object]", latest))
+    attestation = attest_tool(tool)
+    _gw_save(repo_root, "attestations.json", attestation.to_dict())
+    console.print_json(json.dumps(attestation.to_dict()))
+    _gw_out(out, json.dumps(attestation.to_dict(), indent=2) + "\n", "attestation")
+
+
+@gw_attest_app.command("server")
+def gateway_attest_server(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Attest a server's capabilities."""
+    from codetrials.gateway.attestation import attest_server
+    from codetrials.gateway.tools import register_server
+
+    attestation = attest_server(register_server(_gw_fixture(from_fixture)))
+    console.print_json(json.dumps(attestation.to_dict()))
+    _gw_out(out, json.dumps(attestation.to_dict(), indent=2) + "\n", "server attestation")
+
+
+@gw_attest_app.command("verify")
+def gateway_attest_verify(
+    path: Annotated[Path, typer.Argument(help="Path to an attestation json")],
+) -> None:
+    """Verify an attestation."""
+    from codetrials.gateway.attestation import attestation_from_dict, verify_attestation
+
+    result = verify_attestation(attestation_from_dict(_gw_fixture(path)))
+    console.print_json(json.dumps(result))
+    if not result["verified"]:
+        raise typer.Exit(code=1)
+
+
+@gw_attest_app.command("explain")
+def gateway_attest_explain(
+    path: Annotated[Path, typer.Argument(help="Path to an attestation json")],
+) -> None:
+    """Explain an attestation."""
+    from codetrials.gateway.attestation import attestation_from_dict, explain_attestation
+
+    console.print(explain_attestation(attestation_from_dict(_gw_fixture(path))))
+
+
+# --- permissions -------------------------------------------------------------
+
+
+def _gw_tool_or_latest(tool_id: str | None, from_fixture: Path | None) -> "Any":
+    from codetrials.gateway.tools import register_tool, tool_from_dict
+
+    repo_root = _gw_repo()
+    if from_fixture is not None:
+        return register_tool(_gw_fixture(from_fixture))
+    latest = _gw_latest(repo_root, "tools.json")
+    if latest is None:
+        error_console.print("[bold red]No tool. Register one first.[/bold red]")
+        raise typer.Exit(code=2)
+    return tool_from_dict(cast("dict[str, object]", latest))
+
+
+@gw_permissions_app.command("infer")
+def gateway_permissions_infer(
+    tool_id: Annotated[str | None, typer.Argument()] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Infer a tool's permissions."""
+    from codetrials.gateway.permissions import infer_permissions
+
+    manifest = infer_permissions(_gw_tool_or_latest(tool_id, from_fixture))
+    _gw_save(_gw_repo(), "permissions.json", manifest.to_dict())
+    console.print_json(json.dumps(manifest.to_dict()))
+    _gw_out(out, json.dumps(manifest.to_dict(), indent=2) + "\n", "permissions")
+
+
+@gw_permissions_app.command("verify")
+def gateway_permissions_verify(
+    tool_id: Annotated[str | None, typer.Argument()] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify a tool's inferred permissions."""
+    from codetrials.gateway.permissions import infer_permissions, verify_permissions
+
+    tool = _gw_tool_or_latest(tool_id, from_fixture)
+    result = verify_permissions(tool, infer_permissions(tool))
+    console.print_json(json.dumps(result))
+    _gw_out(out, json.dumps(result, indent=2) + "\n", "permission verification")
+
+
+@gw_permissions_app.command("explain")
+def gateway_permissions_explain(
+    tool_id: Annotated[str | None, typer.Argument()] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+) -> None:
+    """Explain a tool's permissions."""
+    from codetrials.gateway.permissions import explain_permissions, infer_permissions
+
+    console.print(explain_permissions(infer_permissions(_gw_tool_or_latest(tool_id, from_fixture))))
+
+
+# --- policy ------------------------------------------------------------------
+
+
+@gw_policy_app.command("init")
+def gateway_policy_init(
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-policy.yaml"),
+) -> None:
+    """Generate a gateway policy."""
+    import yaml
+
+    from codetrials.gateway.policy import default_policy
+
+    repo_root = _gw_repo()
+    text = yaml.safe_dump(default_policy(), sort_keys=True)
+    out.write_text(text, encoding="utf-8")
+    _gw_save(repo_root, "gateway-policy.yaml", text)
+    console.print(f"Wrote policy to {out}.")
+
+
+@gw_policy_app.command("validate")
+def gateway_policy_validate(
+    path: Annotated[Path, typer.Argument(help="Path to a policy YAML")],
+) -> None:
+    """Validate a gateway policy."""
+    from codetrials.gateway.policy import load_policy, validate_policy
+
+    errors = validate_policy(load_policy(path.read_text(encoding="utf-8")))
+    if errors:
+        error_console.print("[bold red]Invalid policy[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]Policy is valid.[/green]")
+
+
+@gw_policy_app.command("evaluate")
+def gateway_policy_evaluate(
+    call_fixture: Annotated[Path, typer.Option("--call")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a call against policy."""
+    from codetrials.gateway.call import normalize_call
+    from codetrials.gateway.policy import default_policy, evaluate_call
+
+    decision = evaluate_call(normalize_call(_gw_fixture(call_fixture)), policy=default_policy())
+    console.print_json(json.dumps(decision.to_dict()))
+    _gw_out(out, json.dumps(decision.to_dict(), indent=2) + "\n", "policy result")
+
+
+@gw_policy_app.command("explain")
+def gateway_policy_explain(
+    call_fixture: Annotated[Path, typer.Option("--call")],
+) -> None:
+    """Explain a policy decision for a call."""
+    from codetrials.gateway.call import normalize_call
+    from codetrials.gateway.policy import default_policy, evaluate_call, explain_policy
+
+    console.print(explain_policy(evaluate_call(
+        normalize_call(_gw_fixture(call_fixture)), policy=default_policy())))
+
+
+# --- context -----------------------------------------------------------------
+
+
+@gw_context_app.command("create")
+def gateway_context_create(
+    from_workgraph: Annotated[Path | None, typer.Option("--from-workgraph")] = None,
+    from_agentops: Annotated[Path | None, typer.Option("--from-agentops")] = None,
+    node: Annotated[str, typer.Option("--node")] = "",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a gateway context from a WorkGraph node or an AgentOps routing decision."""
+    from codetrials.gateway.context import (
+        context_from_agentops,
+        context_from_workgraph,
+        manual_context,
+    )
+
+    repo_root = _gw_repo()
+    if from_workgraph is not None:
+        context = context_from_workgraph(_gw_fixture(from_workgraph), node)
+    elif from_agentops is not None:
+        context = context_from_agentops(_gw_fixture(from_agentops))
+    else:
+        context = manual_context()
+    _gw_save(repo_root, "gateway-context.json", context.to_dict())
+    console.print_json(json.dumps(context.to_dict()))
+    _gw_out(out, json.dumps(context.to_dict(), indent=2) + "\n", "context")
+
+
+@gw_context_app.command("validate")
+def gateway_context_validate(
+    path: Annotated[Path, typer.Argument(help="Path to a context json")],
+) -> None:
+    """Validate a gateway context."""
+    from codetrials.gateway.context import context_from_dict, validate_context
+
+    errors = validate_context(context_from_dict(_gw_fixture(path)))
+    if errors:
+        error_console.print("[bold red]Invalid context[/bold red]\n" + "\n".join(errors))
+        raise typer.Exit(code=1)
+    console.print("[green]Context is valid.[/green]")
+
+
+@gw_context_app.command("explain")
+def gateway_context_explain(
+    path: Annotated[Path, typer.Argument(help="Path to a context json")],
+) -> None:
+    """Explain a gateway context."""
+    from codetrials.gateway.context import context_from_dict, explain_context
+
+    console.print(explain_context(context_from_dict(_gw_fixture(path))))
+
+
+# --- credentials -------------------------------------------------------------
+
+
+@gw_credentials_app.command("plan")
+def gateway_credentials_plan(
+    agent: Annotated[str, typer.Option("--agent")],
+    tool: Annotated[str, typer.Option("--tool")],
+    context: Annotated[Path | None, typer.Option("--context")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan a scoped credential for an agent+tool+context."""
+    from codetrials.gateway.agents import register_agent, verify_agent
+    from codetrials.gateway.context import context_from_dict, manual_context
+    from codetrials.gateway.credentials import plan_credentials
+    from codetrials.gateway.tools import tool_from_dict
+
+    repo_root = _gw_repo()
+    agent_obj = verify_agent(register_agent(agent))
+    tool_latest = _gw_latest(repo_root, "tools.json")
+    if tool_latest is None:
+        error_console.print("[bold red]No tool. Register one first.[/bold red]")
+        raise typer.Exit(code=2)
+    tool_obj = tool_from_dict(cast("dict[str, object]", tool_latest))
+    ctx = context_from_dict(_gw_fixture(context)) if context is not None else manual_context()
+    plan = plan_credentials(agent_obj, tool_obj, ctx)
+    _gw_save(repo_root, "credential-plan.json", plan.to_dict())
+    console.print_json(json.dumps(plan.to_dict()))
+    _gw_out(out, json.dumps(plan.to_dict(), indent=2) + "\n", "credential plan")
+
+
+@gw_credentials_app.command("issue")
+def gateway_credentials_issue(
+    plan: Annotated[Path, typer.Option("--plan")],
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Issue a fixture credential lease from a plan."""
+    from codetrials.gateway.credentials import (
+        CredentialError,
+        credential_plan_from_dict,
+        issue_credentials,
+    )
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    try:
+        lease = issue_credentials(credential_plan_from_dict(_gw_fixture(plan)), mode=mode)
+    except CredentialError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(repo_root, "credential-lease.json", lease.to_dict())
+    save_record(repo_root, "credentials", lease.lease_id, lease.to_dict())
+    console.print_json(json.dumps(lease.to_dict()))
+    _gw_out(out, json.dumps(lease.to_dict(), indent=2) + "\n", "credential lease")
+
+
+@gw_credentials_app.command("revoke")
+def gateway_credentials_revoke(
+    lease_id: Annotated[str, typer.Argument(help="Lease id")],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Revoke a credential lease (requires --confirm)."""
+    from codetrials.gateway.credentials import (
+        CredentialError,
+        credential_lease_from_dict,
+        revoke_lease,
+    )
+
+    repo_root = _gw_repo()
+    latest = _gw_latest(repo_root, "credential-lease.json")
+    if latest is None or str(latest.get("lease_id")) != lease_id:
+        error_console.print(f"[bold red]Lease not found: {lease_id}[/bold red]")
+        raise typer.Exit(code=1)
+    try:
+        lease = revoke_lease(credential_lease_from_dict(cast("dict[str, object]", latest)),
+                             confirm=confirm)
+    except CredentialError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(repo_root, "credential-lease.json", lease.to_dict())
+    console.print(f"Revoked {lease_id}.")
+    _gw_out(out, json.dumps(lease.to_dict(), indent=2) + "\n", "revocation")
+
+
+@gw_credentials_app.command("list")
+def gateway_credentials_list() -> None:
+    """List credential leases."""
+    from codetrials.gateway.store import list_records
+
+    console.print_json(json.dumps(list_records(_gw_repo(), "credentials")))
+
+
+@gw_credentials_app.command("explain")
+def gateway_credentials_explain(
+    lease_id: Annotated[str, typer.Argument(help="Lease id")],
+) -> None:
+    """Explain a credential lease."""
+    from codetrials.gateway.credentials import credential_lease_from_dict, explain_lease
+
+    latest = _gw_latest(_gw_repo(), "credential-lease.json")
+    if latest is None or str(latest.get("lease_id")) != lease_id:
+        error_console.print(f"[bold red]Lease not found: {lease_id}[/bold red]")
+        raise typer.Exit(code=1)
+    console.print(explain_lease(credential_lease_from_dict(cast("dict[str, object]", latest))))
+
+
+# --- call --------------------------------------------------------------------
+
+
+@gw_call_app.command("normalize")
+def gateway_call_normalize(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize a tool call from a fixture."""
+    from codetrials.gateway.call import normalize_call
+
+    call = normalize_call(_gw_fixture(from_fixture))
+    console.print_json(json.dumps(call.to_dict()))
+    _gw_out(out, json.dumps(call.to_dict(), indent=2) + "\n", "normalized call")
+
+
+@gw_call_app.command("evaluate")
+def gateway_call_evaluate(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    policy_path: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a tool call into a gateway decision using the latest registered state."""
+    from codetrials.gateway.agents import agent_from_dict
+    from codetrials.gateway.attestation import attest_tool, verify_attestation
+    from codetrials.gateway.call import normalize_call
+    from codetrials.gateway.context import context_from_dict
+    from codetrials.gateway.policy import default_policy, evaluate_call, load_policy
+    from codetrials.gateway.store import save_record
+    from codetrials.gateway.tools import tool_from_dict
+
+    repo_root = _gw_repo()
+    policy = load_policy(policy_path.read_text(encoding="utf-8")) if policy_path is not None \
+        else default_policy()
+    agent_raw = _gw_latest(repo_root, "agents.json")
+    tool_raw = _gw_latest(repo_root, "tools.json")
+    context_raw = _gw_latest(repo_root, "gateway-context.json")
+    agent = agent_from_dict(cast("dict[str, object]", agent_raw)) if agent_raw else None
+    tool = tool_from_dict(cast("dict[str, object]", tool_raw)) if tool_raw else None
+    context = context_from_dict(cast("dict[str, object]", context_raw)) if context_raw else None
+    attestation_valid = None
+    if tool is not None:
+        attestation_valid = bool(verify_attestation(attest_tool(tool)).get("verified"))
+    decision = evaluate_call(
+        normalize_call(_gw_fixture(from_fixture)), agent=agent, tool=tool, context=context,
+        attestation_valid=attestation_valid, policy=policy)
+    _gw_save(repo_root, "call-decision.json", decision.to_dict())
+    save_record(repo_root, "calls", decision.call_id, decision.to_dict())
+    console.print_json(json.dumps(decision.to_dict()))
+    _gw_out(out, json.dumps(decision.to_dict(), indent=2) + "\n", "call decision")
+
+
+@gw_call_app.command("explain")
+def gateway_call_explain(
+    path: Annotated[Path, typer.Argument(help="Path to a call decision json")],
+) -> None:
+    """Explain a call decision."""
+    from codetrials.gateway.call import call_decision_from_dict, explain_call_decision
+
+    console.print(explain_call_decision(call_decision_from_dict(_gw_fixture(path))))
+
+
+# --- dlp ---------------------------------------------------------------------
+
+
+@gw_dlp_app.command("label")
+def gateway_dlp_label(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Label a payload's fields with data labels."""
+    from codetrials.gateway.dlp import label_payload
+
+    result = label_payload(_gw_fixture(from_fixture))
+    console.print_json(json.dumps(result.to_dict()))
+    _gw_out(out, json.dumps(result.to_dict(), indent=2) + "\n", "dlp labels")
+
+
+@gw_dlp_app.command("redact")
+def gateway_dlp_redact(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Produce a redacted projection of a payload (no secret values)."""
+    from codetrials.gateway.dlp import redact_payload
+
+    result = redact_payload(_gw_fixture(from_fixture))
+    console.print_json(json.dumps(result))
+    _gw_out(out, json.dumps(result, indent=2) + "\n", "redacted payload")
+
+
+@gw_dlp_app.command("explain")
+def gateway_dlp_explain(
+    path: Annotated[Path, typer.Argument(help="Path to a dlp labels json")],
+) -> None:
+    """Explain DLP labels."""
+    from codetrials.gateway.dlp import dlp_from_dict, explain_dlp
+
+    console.print(explain_dlp(dlp_from_dict(_gw_fixture(path))))
+
+
+# --- dataflow ----------------------------------------------------------------
+
+
+@gw_dataflow_app.command("analyze")
+def gateway_dataflow_analyze(
+    from_trace: Annotated[Path, typer.Option("--from-trace")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze data-flow from a trace."""
+    from codetrials.gateway.dataflow import analyze_dataflow
+
+    analysis = analyze_dataflow(_gw_fixture(from_trace))
+    repo_root = _gw_repo()
+    _gw_save(repo_root, "dataflow.json", analysis.to_dict())
+    from codetrials.gateway.store import save_record
+
+    save_record(repo_root, "dataflows", analysis.dataflow_id, analysis.to_dict())
+    console.print_json(json.dumps(analysis.to_dict()))
+    _gw_out(out, json.dumps(analysis.to_dict(), indent=2) + "\n", "dataflow")
+
+
+@gw_dataflow_app.command("evaluate")
+def gateway_dataflow_evaluate(
+    path: Annotated[Path, typer.Argument(help="Path to a dataflow json")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a data-flow analysis."""
+    from codetrials.gateway.dataflow import dataflow_from_dict, evaluate_dataflow
+
+    result = evaluate_dataflow(dataflow_from_dict(_gw_fixture(path)))
+    console.print_json(json.dumps(result))
+    _gw_out(out, json.dumps(result, indent=2) + "\n", "dataflow decision")
+
+
+@gw_dataflow_app.command("explain")
+def gateway_dataflow_explain(
+    path: Annotated[Path, typer.Argument(help="Path to a dataflow json")],
+) -> None:
+    """Explain a data-flow analysis."""
+    from codetrials.gateway.dataflow import dataflow_from_dict, explain_dataflow
+
+    console.print(explain_dataflow(dataflow_from_dict(_gw_fixture(path))))
+
+
+# --- proxy -------------------------------------------------------------------
+
+
+@gw_proxy_app.command("start")
+def gateway_proxy_start(
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Start the fixture MCP proxy."""
+    from codetrials.gateway.proxy import ProxyError, start_proxy
+
+    try:
+        state = start_proxy(mode=mode)
+    except ProxyError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(_gw_repo(), "proxy-state.json", state.to_dict())
+    console.print_json(json.dumps(state.to_dict()))
+    _gw_out(out, json.dumps(state.to_dict(), indent=2) + "\n", "proxy state")
+
+
+@gw_proxy_app.command("evaluate")
+def gateway_proxy_evaluate(
+    call_fixture: Annotated[Path, typer.Option("--call")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a call through the fixture proxy."""
+    from codetrials.gateway.proxy import proxy_evaluate
+
+    result = proxy_evaluate(_gw_fixture(call_fixture))
+    console.print_json(json.dumps(result))
+    _gw_out(out, json.dumps(result, indent=2) + "\n", "proxy decision")
+
+
+@gw_proxy_app.command("status")
+def gateway_proxy_status() -> None:
+    """Show the fixture proxy status."""
+    latest = _gw_latest(_gw_repo(), "proxy-state.json")
+    console.print_json(json.dumps(latest or {"status": "stopped"}))
+
+
+@gw_proxy_app.command("stop")
+def gateway_proxy_stop(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Stop the fixture proxy (requires --confirm)."""
+    from codetrials.gateway.proxy import ProxyError, proxy_state_from_dict, stop_proxy
+
+    repo_root = _gw_repo()
+    latest = _gw_latest(repo_root, "proxy-state.json")
+    if latest is None:
+        console.print("Proxy not running.")
+        return
+    try:
+        state = stop_proxy(proxy_state_from_dict(cast("dict[str, object]", latest)),
+                           confirm=confirm)
+    except ProxyError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(repo_root, "proxy-state.json", state.to_dict())
+    console.print("Proxy stopped.")
+
+
+# --- approvals ---------------------------------------------------------------
+
+
+@gw_approvals_app.command("create")
+def gateway_approvals_create(
+    from_decision: Annotated[Path, typer.Option("--from-decision")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create an approval request from a call decision."""
+    from codetrials.gateway.approvals import create_approval
+    from codetrials.gateway.call import call_decision_from_dict
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    approval = create_approval(call_decision_from_dict(_gw_fixture(from_decision)))
+    _gw_save(repo_root, "approval-request.json", approval.to_dict())
+    save_record(repo_root, "approvals", approval.approval_id, approval.to_dict())
+    console.print_json(json.dumps(approval.to_dict()))
+    _gw_out(out, json.dumps(approval.to_dict(), indent=2) + "\n", "approval request")
+
+
+@gw_approvals_app.command("list")
+def gateway_approvals_list() -> None:
+    """List approval requests."""
+    from codetrials.gateway.store import list_records
+
+    console.print_json(json.dumps(list_records(_gw_repo(), "approvals")))
+
+
+@gw_approvals_app.command("approve")
+def gateway_approvals_approve(
+    approval_id: Annotated[str, typer.Argument(help="Approval id")],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Approve an approval request (requires --confirm)."""
+    _gateway_resolve_approval(approval_id, approve=True, confirm=confirm, out=out)
+
+
+@gw_approvals_app.command("deny")
+def gateway_approvals_deny(
+    approval_id: Annotated[str, typer.Argument(help="Approval id")],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Deny an approval request (requires --confirm)."""
+    _gateway_resolve_approval(approval_id, approve=False, confirm=confirm, out=out)
+
+
+def _gateway_resolve_approval(
+    approval_id: str, *, approve: bool, confirm: bool, out: "Path | None"
+) -> None:
+    from codetrials.gateway.approvals import (
+        ApprovalError,
+        approval_from_dict,
+    )
+    from codetrials.gateway.approvals import (
+        approve as approve_fn,
+    )
+    from codetrials.gateway.approvals import (
+        deny as deny_fn,
+    )
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    latest = _gw_latest(repo_root, "approval-request.json")
+    if latest is None or str(latest.get("approval_id")) != approval_id:
+        error_console.print(f"[bold red]Approval not found: {approval_id}[/bold red]")
+        raise typer.Exit(code=1)
+    request = approval_from_dict(cast("dict[str, object]", latest))
+    try:
+        resolved = approve_fn(request, confirm=confirm) if approve \
+            else deny_fn(request, confirm=confirm)
+    except ApprovalError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(repo_root, "approval-request.json", resolved.to_dict())
+    save_record(repo_root, "approvals", resolved.approval_id, resolved.to_dict())
+    console.print(f"[green]{resolved.status}[/green]")
+    _gw_out(out, json.dumps(resolved.to_dict(), indent=2) + "\n", "approval result")
+
+
+# --- quarantine / kill -------------------------------------------------------
+
+
+@gw_quarantine_app.command("tool")
+def gateway_quarantine_tool(
+    tool_id: Annotated[str, typer.Argument(help="Tool id")],
+    reason: Annotated[str, typer.Option("--reason")] = "suspicious-tool",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Quarantine a tool (requires --confirm)."""
+    _gateway_quarantine(tool_id, "tool", reason, confirm, out)
+
+
+@gw_quarantine_app.command("server")
+def gateway_quarantine_server(
+    server_id: Annotated[str, typer.Argument(help="Server id")],
+    reason: Annotated[str, typer.Option("--reason")] = "unauthenticated-mcp",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Quarantine a server (requires --confirm)."""
+    _gateway_quarantine(server_id, "server", reason, confirm, out)
+
+
+def _gateway_quarantine(
+    subject_id: str, subject_type: str, reason: str, confirm: bool, out: "Path | None"
+) -> None:
+    from codetrials.gateway.enforcement import EnforcementError, quarantine_tool
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    try:
+        event = quarantine_tool(subject_id, subject_type=subject_type, reason=reason,
+                                confirm=confirm)
+    except EnforcementError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(repo_root, "quarantine.json", event.to_dict())
+    save_record(repo_root, "quarantines", event.quarantine_id, event.to_dict())
+    console.print(f"Quarantined {subject_type} {subject_id}.")
+    _gw_out(out, json.dumps(event.to_dict(), indent=2) + "\n", "quarantine")
+
+
+@gw_kill_app.command("session")
+def gateway_kill_session(
+    session_id: Annotated[str, typer.Argument(help="Session id")],
+    reason: Annotated[str, typer.Option("--reason")] = "policy-violation",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Kill an agent session (requires --confirm)."""
+    _gateway_kill(session_id, "session", reason, confirm, out)
+
+
+@gw_kill_app.command("agent")
+def gateway_kill_agent(
+    agent_id: Annotated[str, typer.Argument(help="Agent id")],
+    reason: Annotated[str, typer.Option("--reason")] = "compromised-agent",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Kill an agent (requires --confirm)."""
+    _gateway_kill(agent_id, "agent", reason, confirm, out)
+
+
+def _gateway_kill(
+    subject_id: str, subject_type: str, reason: str, confirm: bool, out: "Path | None"
+) -> None:
+    from codetrials.gateway.enforcement import EnforcementError, kill_session
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    try:
+        event = kill_session(subject_id, subject_type=subject_type, reason=reason, confirm=confirm)
+    except EnforcementError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _gw_save(repo_root, "kill-event.json", event.to_dict())
+    save_record(repo_root, "sessions", event.kill_id, event.to_dict())
+    console.print(f"Killed {subject_type} {subject_id}.")
+    _gw_out(out, json.dumps(event.to_dict(), indent=2) + "\n", "kill event")
+
+
+# --- sessions / trace --------------------------------------------------------
+
+
+@gw_sessions_app.command("ingest")
+def gateway_sessions_ingest(
+    from_fixture: Annotated[Path, typer.Option("--from-fixture")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest a gateway session from a fixture."""
+    from codetrials.gateway.sessions import ingest_session
+    from codetrials.gateway.store import save_record
+
+    repo_root = _gw_repo()
+    session = ingest_session(_gw_fixture(from_fixture))
+    save_record(repo_root, "sessions", session.session_id, session.to_dict())
+    console.print_json(json.dumps(session.to_dict()))
+    _gw_out(out, json.dumps(session.to_dict(), indent=2) + "\n", "session")
+
+
+@gw_sessions_app.command("list")
+def gateway_sessions_list() -> None:
+    """List gateway sessions."""
+    from codetrials.gateway.store import list_records
+
+    console.print_json(json.dumps(list_records(_gw_repo(), "sessions")))
+
+
+@gw_sessions_app.command("show")
+def gateway_sessions_show(
+    session_id: Annotated[str, typer.Argument(help="Session id")],
+) -> None:
+    """Show a gateway session."""
+    from codetrials.gateway.store import list_records
+
+    for record in list_records(_gw_repo(), "sessions"):
+        if isinstance(record, dict) and str(cast("dict[str, Any]", record).get(
+                "session_id")) == session_id:
+            console.print_json(json.dumps(record))
+            return
+    error_console.print(f"[bold red]Session not found: {session_id}[/bold red]")
+    raise typer.Exit(code=1)
+
+
+@gw_trace_app.command("link")
+def gateway_trace_link(
+    session_fixture: Annotated[Path, typer.Option("--session")],
+    agentops_trace: Annotated[Path | None, typer.Option("--agentops-trace")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Link a gateway session to an AgentOps trace."""
+    from codetrials.gateway.sessions import ingest_session, link_trace
+
+    session = ingest_session(_gw_fixture(session_fixture))
+    trace = _gw_fixture(agentops_trace) if agentops_trace is not None else None
+    link = link_trace(session, agentops_trace=trace)
+    console.print_json(json.dumps(link.to_dict()))
+    _gw_out(out, json.dumps(link.to_dict(), indent=2) + "\n", "linked trace")
+
+
+# --- evidence / proof --------------------------------------------------------
+
+
+def _gw_artifact_map(repo_root: Path) -> "dict[str, object | None]":
+    names = {
+        "agent": "agents.json", "tool": "tools.json", "attestation": "attestations.json",
+        "permission_verification": "permissions.json", "policy": "gateway-policy.yaml",
+        "context": "gateway-context.json", "credential_plan": "credential-plan.json",
+        "credential_lease": "credential-lease.json", "call_decision": "call-decision.json",
+        "dataflow": "dataflow.json", "approval": "approval-request.json",
+        "quarantine": "quarantine.json", "kill_event": "kill-event.json",
+    }
+    from codetrials.gateway.store import load_latest
+
+    result: dict[str, object | None] = {}
+    for slot, name in names.items():
+        raw = load_latest(repo_root, name)
+        result[slot] = cast("dict[str, object]", raw) if isinstance(raw, dict) else None
+    return result
+
+
+@gw_evidence_app.command("latest")
+def gateway_evidence_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a gateway evidence manifest from the latest artifacts."""
+    from codetrials.gateway.evidence import build_evidence
+
+    repo_root = _gw_repo()
+    evidence = build_evidence(_gw_artifact_map(repo_root))
+    _gw_save(repo_root, "gateway-evidence.json", evidence.to_dict())
+    console.print_json(json.dumps(evidence.to_dict()))
+    _gw_out(out, json.dumps(evidence.to_dict(), indent=2) + "\n", "evidence")
+
+
+@gw_evidence_app.command("bundle")
+def gateway_evidence_bundle(
+    identifier: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-evidence-bundle.zip"),
+) -> None:
+    """Bundle gateway evidence into a zip."""
+    from codetrials.gateway.evidence import build_evidence, bundle_evidence
+
+    repo_root = _gw_repo()
+    artifacts = _gw_artifact_map(repo_root)
+    evidence = build_evidence(artifacts)
+    bundle_evidence(evidence, artifacts, out)
+    console.print(f"Wrote evidence bundle to {out}.")
+
+
+@gw_evidence_app.command("verify")
+def gateway_evidence_verify(
+    path: Annotated[Path, typer.Argument(help="Path to an evidence bundle zip")],
+) -> None:
+    """Verify a gateway evidence bundle."""
+    from codetrials.gateway.evidence import verify_evidence_bundle
+
+    result = verify_evidence_bundle(path)
+    console.print_json(json.dumps(result))
+    if not result.get("verified"):
+        raise typer.Exit(code=1)
+
+
+@gw_proof_app.command("latest")
+def gateway_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed gateway proof from the latest artifacts."""
+    from codetrials.gateway.evidence import build_evidence
+    from codetrials.gateway.proof import build_gateway_proof
+
+    repo_root = _gw_repo()
+    artifacts = _gw_artifact_map(repo_root)
+    evidence = build_evidence(artifacts)
+
+    def _d(slot: str) -> "dict[str, object] | None":
+        value = artifacts.get(slot)
+        return cast("dict[str, object]", value) if isinstance(value, dict) else None
+
+    call_decision = _d("call_decision")
+    decision = str(call_decision.get("decision")) if call_decision else "gateway_block"
+    reason_codes = tuple(str(c) for c in cast(
+        "list[object]", call_decision.get("reason_codes", []))) if call_decision else ()
+    proof = build_gateway_proof(
+        agent=_d("agent"), tool=_d("tool"), attestation=_d("attestation"),
+        permission=_d("permission_verification"), policy=_d("policy"), context=_d("context"),
+        credential_plan=_d("credential_plan"), credential_lease=_d("credential_lease"),
+        call_decision=call_decision, dataflow=_d("dataflow"), approval=_d("approval"),
+        quarantine=_d("quarantine"), kill_event=_d("kill_event"),
+        evidence_bundle=evidence.to_dict(), decision=decision, reason_codes=reason_codes)
+    _gw_save(repo_root, "gateway-proof.json", proof.to_dict())
+    from codetrials.gateway.store import save_record
+
+    save_record(repo_root, "proofs", proof.proof_id, proof.to_dict())
+    console.print_json(json.dumps(proof.to_dict()))
+    _gw_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "proof")
+
+
+@gw_proof_app.command("verify")
+def gateway_proof_verify(
+    path: Annotated[Path, typer.Argument(help="Path to a gateway proof json")],
+) -> None:
+    """Verify a gateway proof."""
+    from codetrials.gateway.proof import gateway_proof_from_dict, verify_gateway_proof
+
+    verified = verify_gateway_proof(gateway_proof_from_dict(_gw_fixture(path)))
+    console.print_json(json.dumps({"verified": verified}))
+    if not verified:
+        raise typer.Exit(code=1)
+
+
+@gw_proof_app.command("explain")
+def gateway_proof_explain(
+    path: Annotated[Path, typer.Argument(help="Path to a gateway proof json")],
+) -> None:
+    """Explain a gateway proof."""
+    from codetrials.gateway.proof import explain_proof, gateway_proof_from_dict
+
+    console.print(explain_proof(gateway_proof_from_dict(_gw_fixture(path))))
+
+
+@gw_proof_app.command("bundle")
+def gateway_proof_bundle(
+    identifier: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-proof-bundle.zip"),
+) -> None:
+    """Bundle a gateway proof into a zip."""
+    from codetrials.gateway.proof import bundle_proof, gateway_proof_from_dict
+
+    latest = _gw_latest(_gw_repo(), "gateway-proof.json")
+    if latest is None:
+        error_console.print("[bold red]No proof. Run `gateway proof latest`.[/bold red]")
+        raise typer.Exit(code=2)
+    bundle_proof(gateway_proof_from_dict(cast("dict[str, object]", latest)), out)
+    console.print(f"Wrote proof bundle to {out}.")
+
+
+# --- report / github / metrics / incident -----------------------------------
+
+
+def _gw_artifacts_from_scenario(scenario: str) -> "Any":
+    from codetrials.gateway.demo_fixture import build_demo_fixture
+
+    return build_demo_fixture(scenario).artifacts
+
+
+@gateway_app.command("report")
+def gateway_report(
+    scenario: Annotated[str, typer.Argument()] = "blocked-secret-exfiltration",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-report.html"),
+    report_format: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate a gateway report from a demo scenario."""
+    from codetrials.gateway.pipeline import build_proof
+    from codetrials.gateway.report import build_report_html, build_report_markdown
+
+    artifacts = _gw_artifacts_from_scenario(scenario)
+    proof = build_proof(artifacts)
+    if report_format == "markdown":
+        out.write_text(build_report_markdown(artifacts, proof), encoding="utf-8")
+    else:
+        out.write_text(build_report_html(artifacts, proof), encoding="utf-8")
+    console.print(f"Wrote report to {out}.")
+
+
+@gateway_app.command("pr-comment")
+def gateway_pr_comment(
+    scenario: Annotated[str, typer.Argument()] = "blocked-secret-exfiltration",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-pr-comment.md"),
+) -> None:
+    """Generate a gateway PR comment."""
+    from codetrials.gateway.github_artifacts import render_pr_comment
+
+    out.write_text(render_pr_comment(_gw_artifacts_from_scenario(scenario)), encoding="utf-8")
+    console.print(f"Wrote PR comment to {out}.")
+
+
+@gateway_app.command("issue-comment")
+def gateway_issue_comment(
+    scenario: Annotated[str, typer.Argument()] = "blocked-secret-exfiltration",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-issue-comment.md"),
+) -> None:
+    """Generate a gateway issue comment."""
+    from codetrials.gateway.github_artifacts import render_issue_comment
+
+    out.write_text(render_issue_comment(_gw_artifacts_from_scenario(scenario)), encoding="utf-8")
+    console.print(f"Wrote issue comment to {out}.")
+
+
+@gateway_app.command("check")
+def gateway_check(
+    scenario: Annotated[str, typer.Argument()] = "blocked-secret-exfiltration",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-check.json"),
+) -> None:
+    """Generate a gateway check-run payload."""
+    from codetrials.gateway.github_artifacts import render_check
+
+    payload = render_check(_gw_artifacts_from_scenario(scenario))
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote check to {out}.")
+
+
+@gateway_app.command("metrics")
+def gateway_metrics(
+    report: Annotated[bool, typer.Option("--report")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show gateway metrics from local records."""
+    from codetrials.gateway.metrics import compute_metrics, metrics_report_html
+
+    repo_root = _gw_repo()
+    metrics = compute_metrics(repo_root)
+    if report and out is not None:
+        out.write_text(metrics_report_html(metrics), encoding="utf-8")
+        console.print(f"Wrote metrics report to {out}.")
+        return
+    console.print_json(json.dumps(metrics))
+
+
+@gateway_app.command("incident-feedback")
+def gateway_incident_feedback(
+    identifier: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build gateway incident feedback from the latest artifacts."""
+    from codetrials.gateway.incident_link import build_incident_feedback
+
+    repo_root = _gw_repo()
+    feedback = build_incident_feedback(
+        call_decision=_gw_latest(repo_root, "call-decision.json"),
+        dataflow=_gw_latest(repo_root, "dataflow.json"),
+        quarantine=_gw_latest(repo_root, "quarantine.json"),
+        kill_event=_gw_latest(repo_root, "kill-event.json"))
+    console.print_json(json.dumps(feedback.to_dict()))
+    _gw_out(out, json.dumps(feedback.to_dict(), indent=2) + "\n", "incident feedback")
+
+
+# --- demo / pilot ------------------------------------------------------------
+
+
+@gw_demo_fixture_app.command("create")
+def gateway_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "blocked-secret-exfiltration",
+) -> None:
+    """Create a deterministic gateway demo fixture."""
+    from codetrials.gateway.demo_fixture import create_demo_fixture
+
+    fixture = create_demo_fixture(_gw_repo(), scenario)
+    console.print_json(json.dumps(fixture.to_dict()))
+
+
+@gw_demo_fixture_app.command("list")
+def gateway_demo_fixture_list() -> None:
+    """List gateway demo fixture scenarios."""
+    from codetrials.gateway.demo_fixture import list_demo_fixtures
+
+    console.print("\n".join(list_demo_fixtures()))
+
+
+@gateway_app.command("demo-pack")
+def gateway_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "blocked-secret-exfiltration",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-demo"),
+) -> None:
+    """Generate a gateway demo pack."""
+    from codetrials.gateway.demo_pack import DemoPackError, generate_demo_pack
+
+    repo_root = _gw_repo()
+    try:
+        target = generate_demo_pack(scenario, out, repo_root=repo_root)
+    except DemoPackError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated demo pack at {target}.")
+
+
+@gateway_app.command("pilot-package")
+def gateway_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-pilot-package"),
+) -> None:
+    """Generate a gateway pilot package."""
+    from codetrials.gateway.pilot import build_pilot_package
+
+    console.print(f"Generated pilot package at {build_pilot_package(out)}.")
+
+
+@gateway_app.command("pilot-report")
+def gateway_pilot_report(
+    directory: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-pilot-report.html"),
+) -> None:
+    """Generate a gateway pilot report."""
+    from codetrials.gateway.pilot import pilot_report_html
+
+    out.write_text(pilot_report_html(Path(directory)), encoding="utf-8")
+    console.print(f"Wrote pilot report to {out}.")
+
+
+# --- benchmark ---------------------------------------------------------------
+
+
+@gateway_benchmark_app.command("list")
+def gateway_benchmark_list() -> None:
+    """List gateway benchmark scenarios."""
+    from codetrials.gateway.benchmark_suite import BENCHMARK_SCENARIOS
+
+    console.print("\n".join(BENCHMARK_SCENARIOS))
+
+
+@gateway_benchmark_app.command("run")
+def gateway_benchmark_run(
+    scenario: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run gateway benchmark scenarios."""
+    from codetrials.gateway.benchmark_suite import run_gateway_benchmark
+
+    cases = run_gateway_benchmark(scenario)
+    table = Table(title="Gateway benchmark")
+    table.add_column("Scenario")
+    table.add_column("Result")
+    table.add_column("Detail")
+    for case in cases:
+        table.add_row(case.scenario, "match" if case.matched else "MISS", case.detail)
+    console.print(table)
+    passed = sum(1 for c in cases if c.matched)
+    console.print(f"[bold]{passed}/{len(cases)} matched[/bold]")
+    if out is not None:
+        out.write_text(json.dumps([c.to_dict() for c in cases], indent=2) + "\n", encoding="utf-8")
+    if passed != len(cases):
+        raise typer.Exit(code=1)
+
+
+@gateway_benchmark_app.command("report")
+def gateway_benchmark_report(
+    identifier: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-benchmark.html"),
+) -> None:
+    """Write an HTML gateway benchmark report."""
+    from codetrials.gateway.benchmark_suite import benchmark_report_html, run_gateway_benchmark
+
+    out.write_text(benchmark_report_html(run_gateway_benchmark("all")), encoding="utf-8")
+    console.print(f"Wrote benchmark report to {out}.")
+
+
+# --- v2.2 readiness ----------------------------------------------------------
+
+
+@v2_2_app.command("readiness")
+def v2_2_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v2.2 readiness checklist (Agent Access Gateway)."""
+    from codetrials.release.v2_2 import (
+        v2_2_readiness,
+        v2_2_readiness_markdown,
+        v2_2_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _gw_repo()
+    checks = v2_2_readiness(repo_root)
+    summary = v2_2_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v2_2_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v2.2 readiness to {out}.")
+    table = Table(title="CodeTrials v2.2 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

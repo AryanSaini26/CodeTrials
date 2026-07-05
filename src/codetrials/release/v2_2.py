@@ -95,7 +95,7 @@ def v2_2_readiness(repo_root: Path) -> list[ReadinessCheck]:
                         ("[tool.pytest.ini_options]",)),
         _contains_check(
             repo_root, "gateway command group smoke test", "src/codetrials/cli.py",
-            ("@gateway_app.command(\"init\")", "@sc_gw_call_app.command(\"evaluate\")",
+            ("@gateway_app.command(\"init\")", "@gw_call_app.command(\"evaluate\")",
              "@gw_proof_app.command(\"verify\")", "@v2_2_app.command(\"readiness\")")),
     ))
 
