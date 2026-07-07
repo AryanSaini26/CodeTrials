@@ -33010,3 +33010,86 @@ def trust_reasons() -> None:
     for reason in TRUST_REASON_CODES:
         table.add_row(reason.code, reason.severity, reason.default_decision)
     console.print(table)
+
+
+# --- Trust evidence index + freshness (v2.6) --------------------------------
+
+
+@trust_evidence_app.command("index")
+def trust_evidence_index(
+    from_base: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Index all CodeTrials governance evidence."""
+    from codetrials.trust.evidence import index_evidence
+
+    repo_root = _trust_repo()
+    base = from_base or (repo_root / ".codetrials")
+    index = index_evidence(repo_root, base)
+    _trust_save(repo_root, "evidence-index.json", index)
+    console.print(
+        f"Indexed {index['evidence_count']} evidence item(s); "
+        f"{index['valid_proofs']} valid proof(s), {index['invalid_proofs']} invalid.")
+    if out is not None:
+        _trust_out(out, json.dumps(index, indent=2) + "\n", "evidence index")
+
+
+@trust_evidence_app.command("verify-index")
+def trust_evidence_verify_index(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an evidence index."""
+    from codetrials.trust.evidence import verify_index
+
+    result = verify_index(_trust_fixture(path))
+    if result["valid"]:
+        console.print(f"[green]Evidence index verified[/green] ({result['evidence_count']} items).")
+    else:
+        console.print(f"[red]Evidence index invalid:[/red] {result['reason']}")
+        raise typer.Exit(code=1)
+
+
+@trust_evidence_app.command("show")
+def trust_evidence_show(evidence_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one evidence entry."""
+    from codetrials.trust.evidence import find_evidence
+
+    repo_root = _trust_repo()
+    index = _trust_latest(repo_root, "evidence-index.json") or {}
+    entry = find_evidence(index, evidence_id)
+    if entry is None:
+        console.print(f"No evidence matching {evidence_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(entry))
+
+
+@trust_evidence_app.command("explain")
+def trust_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an evidence index."""
+    from codetrials.trust.evidence import explain_index
+
+    console.print_json(json.dumps(explain_index(_trust_fixture(path))))
+
+
+@trust_evidence_app.command("freshness")
+def trust_evidence_freshness(
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compute evidence freshness buckets."""
+    from codetrials.trust.freshness import compute_freshness, parse_policy
+
+    repo_root = _trust_repo()
+    index = _trust_latest(repo_root, "evidence-index.json") or {}
+    windows = parse_policy(policy.read_text(encoding="utf-8")) if policy else None
+    report = compute_freshness(index, windows)
+    _trust_save(repo_root, "evidence-freshness.json", report)
+    console.print(f"Evidence freshness: overall {report['overall_bucket']}.")
+    if out is not None:
+        _trust_out(out, json.dumps(report, indent=2) + "\n", "evidence freshness")
+
+
+@trust_evidence_app.command("freshness-explain")
+def trust_evidence_freshness_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an evidence freshness report."""
+    from codetrials.trust.freshness import explain_freshness
+
+    console.print_json(json.dumps(explain_freshness(_trust_fixture(path))))
