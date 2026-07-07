@@ -122,3 +122,4 @@ export * from "./enterprise.js";
 // CodeTrials Continuous Agent Red Team SDK exports.
 export * from "./redteam.js";
 export * from "./adr.js";
+export * from "./trust.js";

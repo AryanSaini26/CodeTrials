@@ -511,6 +511,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_adr_api(app, root)
     _register_adr_routes(app, root)
+    from codetrials.trust.api import register_trust_api
+
+    register_trust_api(app, root)
+    _register_trust_routes(app, root)
     return app
 
 
@@ -2744,3 +2748,150 @@ def _register_adr_routes(app: FastAPI, root: Path) -> None:
         return _adr_page(
             "Readiness",
             "<p>Run <code>codetrials v2.5 readiness</code> for the full checklist.</p>")
+
+
+def _trust_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/trust'>&larr; Agent Trust Center</a></p></body></html>"
+    )
+
+
+def _register_trust_routes(app: FastAPI, root: Path) -> None:
+    """Agent Trust Center dashboard routes (public-safe inline HTML)."""
+
+    import html as _html
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.trust.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _pre(name: str) -> str:
+        value = load_latest(root, name)
+        if value is None:
+            return f"<p><em>No {_html.escape(name)} yet.</em></p>"
+        rendered = value if isinstance(value, str) else _json.dumps(value, indent=2)
+        return f"<pre>{_html.escape(rendered)}</pre>"
+
+    def _dict(name: str) -> dict[str, object]:
+        value = load_latest(root, name)
+        return cast("dict[str, object]", value) if isinstance(value, dict) else {}
+
+    @_both("/trust")
+    def trust_index() -> HTMLResponse:
+        links = [
+            ("evidence", "Evidence"), ("inventory", "Inventory"), ("controls", "Controls"),
+            ("frameworks", "Frameworks"), ("score", "Score"), ("gaps", "Gaps"),
+            ("roadmap", "Roadmap"), ("questionnaires", "Questionnaires"),
+            ("trust-center", "Trust Center"), ("audit-package", "Audit package"),
+            ("exceptions", "Exceptions"), ("proofs", "Proofs"), ("reports", "Reports"),
+            ("metrics", "Metrics"), ("readiness", "Readiness"),
+        ]
+        nav = " · ".join(f"<a href='/app/trust/{slug}'>{label}</a>" for slug, label in links)
+        body = ("<p>Index evidence, map frameworks, score trust posture, and package governance "
+                "proof. Not a certification or compliance claim.</p>"
+                f"<p>{nav}</p>")
+        return _trust_page("Agent Trust Center", body)
+
+    @_both("/trust/evidence")
+    def trust_evidence() -> HTMLResponse:
+        return _trust_page("Evidence index", _pre("evidence-index.json"))
+
+    @_both("/trust/inventory")
+    def trust_inventory() -> HTMLResponse:
+        inv = _dict("governance-inventory.json")
+        items = cast("list[dict[str, object]]", inv.get("items", []) or [])
+        rows = "".join(
+            f"<tr><td>{_html.escape(str(i.get('category')))}</td>"
+            f"<td>{'yes' if i.get('present') else 'no'}</td>"
+            f"<td>{_html.escape(str(i.get('coverage_bucket')))}</td></tr>"
+            for i in items)
+        table = (
+            "<table border='1' cellpadding='6'><tr><th>Category</th><th>Present</th>"
+            f"<th>Coverage</th></tr>{rows}</table>"
+            if rows else "<p><em>No inventory yet.</em></p>")
+        return _trust_page("Governance inventory", table)
+
+    @_both("/trust/controls")
+    def trust_controls() -> HTMLResponse:
+        return _trust_page("Control evaluation", _pre("control-evaluation.json"))
+
+    @_both("/trust/frameworks")
+    def trust_frameworks() -> HTMLResponse:
+        return _trust_page("Framework mapping", _pre("framework-map.json"))
+
+    @_both("/trust/score")
+    def trust_score_page() -> HTMLResponse:
+        return _trust_page("Trust score", _pre("trust-score.json"))
+
+    @_both("/trust/gaps")
+    def trust_gaps() -> HTMLResponse:
+        return _trust_page("Governance gaps", _pre("gap-analysis.json"))
+
+    @_both("/trust/roadmap")
+    def trust_roadmap() -> HTMLResponse:
+        return _trust_page("Remediation roadmap", _pre("governance-roadmap.json"))
+
+    @_both("/trust/questionnaires")
+    def trust_questionnaires() -> HTMLResponse:
+        return _trust_page("Questionnaires", _pre("questionnaire.json"))
+
+    @_both("/trust/trust-center")
+    def trust_center() -> HTMLResponse:
+        value = load_latest(root, "trust-center.html")
+        if isinstance(value, str):
+            return HTMLResponse(value)
+        return _trust_page("Trust Center", "<p><em>No Trust Center yet.</em></p>")
+
+    @_both("/trust/audit-package")
+    def trust_audit() -> HTMLResponse:
+        return _trust_page(
+            "Audit package",
+            "<p>Run <code>codetrials trust audit-package --out audit-package/</code>.</p>")
+
+    @_both("/trust/exceptions")
+    def trust_exceptions() -> HTMLResponse:
+        return _trust_page(
+            "Exceptions",
+            "<p>Run <code>codetrials trust exceptions list</code>.</p>")
+
+    @_both("/trust/proofs")
+    def trust_proofs() -> HTMLResponse:
+        proof = _dict("trust-proof.json")
+        body = ("<ul>"
+                f"<li>Proof id: {_html.escape(str(proof.get('proof_id')))}</li>"
+                f"<li>State: {_html.escape(str(proof.get('trust_state')))}</li>"
+                "</ul>") if proof else "<p><em>No proof yet.</em></p>"
+        return _trust_page("Proofs", body)
+
+    @_both("/trust/reports")
+    def trust_reports() -> HTMLResponse:
+        return _trust_page(
+            "Reports",
+            "<p>Run <code>codetrials trust report --out agent-trust-report.html</code>.</p>")
+
+    @_both("/trust/metrics")
+    def trust_metrics() -> HTMLResponse:
+        return _trust_page(
+            "Metrics",
+            "<p>Run <code>codetrials trust metrics</code> (local demo data only).</p>")
+
+    @_both("/trust/readiness")
+    def trust_readiness() -> HTMLResponse:
+        return _trust_page(
+            "Readiness",
+            "<p>Run <code>codetrials v2.6 readiness</code> for the full checklist.</p>")
