@@ -33404,3 +33404,125 @@ def trust_policy_template_validate(path: Annotated[Path, typer.Argument()]) -> N
         for error in errors:
             console.print(f"  - {error}")
         raise typer.Exit(code=1)
+
+
+# --- Trust score + gaps + roadmap (v2.6) ------------------------------------
+
+
+@trust_app.command("score")
+def trust_score(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score AI-agent trust posture."""
+    from codetrials.trust.score import score_trust
+
+    repo_root = _trust_repo()
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    coverage = _trust_latest(repo_root, "inventory-coverage.json")
+    freshness = _trust_latest(repo_root, "evidence-freshness.json")
+    framework = _trust_latest(repo_root, "framework-map.json")
+    score = score_trust(evaluation, inventory_coverage=coverage, freshness=freshness,
+                        framework_map=framework)
+    _trust_save(repo_root, "trust-score.json", score)
+    console.print(
+        f"Trust score: {score['overall_bucket']} (confidence {score['confidence']}).")
+    if out is not None:
+        _trust_out(out, json.dumps(score, indent=2) + "\n", "trust score")
+
+
+@trust_app.command("score-explain")
+def trust_score_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a trust score."""
+    from codetrials.trust.score import explain_score
+
+    console.print_json(json.dumps(explain_score(_trust_fixture(path))))
+
+
+@trust_app.command("score-report")
+def trust_score_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a trust score HTML report."""
+    from codetrials.trust.score import render_score_html
+
+    repo_root = _trust_repo()
+    score = _trust_latest(repo_root, "trust-score.json") or {}
+    text = render_score_html(score)
+    if out is not None:
+        _trust_out(out, text, "trust score report")
+    else:
+        console.print(text)
+
+
+@trust_gaps_app.command("analyze")
+def trust_gaps_analyze(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze governance gaps."""
+    from codetrials.trust.gaps import analyze_gaps
+
+    repo_root = _trust_repo()
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    inventory = _trust_latest(repo_root, "governance-inventory.json")
+    freshness = _trust_latest(repo_root, "evidence-freshness.json")
+    analysis = analyze_gaps(evaluation, inventory=inventory, freshness=freshness)
+    _trust_save(repo_root, "gap-analysis.json", analysis)
+    console.print(f"Gaps: {analysis['gap_count']} found.")
+    if out is not None:
+        _trust_out(out, json.dumps(analysis, indent=2) + "\n", "gap analysis")
+
+
+@trust_gaps_app.command("explain")
+def trust_gaps_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a gap analysis."""
+    from codetrials.trust.gaps import explain_gaps
+
+    console.print_json(json.dumps(explain_gaps(_trust_fixture(path))))
+
+
+@trust_gaps_app.command("report")
+def trust_gaps_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a gap analysis HTML report."""
+    from codetrials.trust.gaps import render_gaps_html
+
+    repo_root = _trust_repo()
+    analysis = _trust_latest(repo_root, "gap-analysis.json") or {}
+    text = render_gaps_html(analysis)
+    if out is not None:
+        _trust_out(out, text, "gap analysis report")
+    else:
+        console.print(text)
+
+
+@trust_roadmap_app.command("generate")
+def trust_roadmap_generate(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a remediation roadmap from the gap analysis."""
+    from codetrials.trust.roadmap import generate_roadmap
+
+    repo_root = _trust_repo()
+    analysis = _trust_latest(repo_root, "gap-analysis.json") or {}
+    roadmap = generate_roadmap(analysis)
+    _trust_save(repo_root, "governance-roadmap.json", roadmap)
+    console.print(f"Roadmap generated for {roadmap['gap_count']} gap(s).")
+    if out is not None:
+        _trust_out(out, json.dumps(roadmap, indent=2) + "\n", "governance roadmap")
+
+
+@trust_roadmap_app.command("report")
+def trust_roadmap_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a remediation roadmap HTML report."""
+    from codetrials.trust.roadmap import generate_roadmap, render_roadmap_html
+
+    repo_root = _trust_repo()
+    analysis = _trust_latest(repo_root, "gap-analysis.json") or {}
+    text = render_roadmap_html(generate_roadmap(analysis))
+    if out is not None:
+        _trust_out(out, text, "governance roadmap report")
+    else:
+        console.print(text)
