@@ -191,11 +191,13 @@ pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor."
 pilot_github_app = typer.Typer(help="Production Pilot Runtime GitHub App setup.")
 pilot_github_permissions_app = typer.Typer(help="Pilot GitHub App permission explanation.")
 pilot_github_app.add_typer(pilot_github_permissions_app, name="permissions")
+pilot_github_events_app = typer.Typer(help="Production Pilot Runtime GitHub webhook ingestion.")
 pilot_webhook_app = typer.Typer(help="Production Pilot Runtime webhook receiver.")
 pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_github_app, name="github-app")
+pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
@@ -5355,6 +5357,78 @@ def pilot_github_app_permissions_explain(
     console.print(table)
     write_permissions = cast("list[str]", explanation["write_permissions"])
     console.print(f"Write permissions: {', '.join(write_permissions) or 'none'}")
+
+
+def _pilot_local_or_latest(name: str) -> Path:
+    from codetrials.pilot.runtime_store import pilot_latest
+
+    local = Path(name)
+    if local.is_file():
+        return local
+    return pilot_latest(_repo_root()) / name
+
+
+@pilot_github_events_app.command("ingest-webhook-fixture")
+def pilot_github_ingest_webhook_fixture(
+    from_fixture: Annotated[
+        Path,
+        typer.Option("--from", help="GitHub webhook fixture JSON path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="GitHub webhook event store output path."),
+    ] = Path("github-webhook-events.json"),
+) -> None:
+    """Ingest a GitHub webhook fixture into source-free pilot telemetry."""
+    from codetrials.pilot.github_ingest import ingest_webhook_fixture
+
+    try:
+        store = ingest_webhook_fixture(from_fixture, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot ingest GitHub webhook fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Ingested GitHub webhook fixture: {from_fixture}")
+    console.print(f"Events: {store['event_count']} · {out}")
+
+
+@pilot_github_events_app.command("normalize")
+def pilot_github_normalize(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Normalized GitHub telemetry output path."),
+    ] = Path("github-normalized.json"),
+) -> None:
+    """Normalize source-free GitHub webhook telemetry."""
+    from codetrials.pilot.github_ingest import normalize_events
+
+    try:
+        source = _pilot_local_or_latest("github-webhook-events.json")
+        normalized = normalize_events(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(
+            f"[bold red]Cannot normalize GitHub webhook telemetry[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(f"Normalized {normalized['event_count']} GitHub webhook events to {out}.")
+
+
+@pilot_github_events_app.command("report")
+def pilot_github_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="GitHub webhook HTML report output path."),
+    ] = Path("pilot-github-events.html"),
+) -> None:
+    """Render a source-free GitHub webhook event report."""
+    from codetrials.pilot.github_ingest import render_report
+
+    try:
+        source = _pilot_local_or_latest("github-normalized.json")
+        render_report(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot render GitHub webhook report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote GitHub webhook report to {out}.")
 
 
 def _pilot_webhook_state_path() -> Path:

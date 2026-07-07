@@ -1,0 +1,19 @@
+{
+  "action": "completed",
+  "delivery_id": "fixture-check-run-completed",
+  "event": "check_run",
+  "payload": {
+    "check_run": {
+      "conclusion": "success",
+      "name": "CodeTrials"
+    },
+    "repository": {
+      "id": 1001,
+      "private": true
+    },
+    "sender": {
+      "login": "github-actions[bot]",
+      "type": "Bot"
+    }
+  }
+}

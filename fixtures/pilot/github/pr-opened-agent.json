@@ -1,0 +1,19 @@
+{
+  "action": "opened",
+  "delivery_id": "fixture-pr-opened-agent",
+  "event": "pull_request",
+  "payload": {
+    "pull_request": {
+      "number": 42,
+      "title": "Agent opened a change"
+    },
+    "repository": {
+      "id": 1001,
+      "private": true
+    },
+    "sender": {
+      "login": "codex-agent[bot]",
+      "type": "Bot"
+    }
+  }
+}

@@ -25,6 +25,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot webhook start|status|stop|verify-signature` commands provide a local
   fixture-mode webhook receiver state file, confirm-gated stop behavior, and signed-fixture
   verification without external calls or persisted secrets.
+- New `codetrials pilot github ingest-webhook-fixture|normalize|report` commands ingest supported
+  GitHub webhook fixtures into source-free telemetry, flag agent-like activity, and render a local
+  HTML summary without raw PR/issue/comment text, paths, names, or emails.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
