@@ -5435,6 +5435,70 @@ def pilot_github_report(
     console.print(f"Wrote GitHub webhook report to {out}.")
 
 
+@pilot_mcp_app.command("ingest-fixture")
+def pilot_mcp_ingest_fixture(
+    from_fixture: Annotated[
+        Path,
+        typer.Option("--from", help="MCP tool-call stream fixture JSON path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="MCP event store output path."),
+    ] = Path("mcp-events.json"),
+) -> None:
+    """Ingest an MCP fixture into source-free pilot telemetry."""
+    from codetrials.pilot.mcp_events import ingest_fixture
+
+    try:
+        store = ingest_fixture(from_fixture, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot ingest MCP fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Ingested MCP fixture: {from_fixture}")
+    console.print(f"Events: {store['event_count']} · {out}")
+
+
+@pilot_mcp_app.command("normalize")
+def pilot_mcp_normalize(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Normalized MCP telemetry output path."),
+    ] = Path("mcp-normalized.json"),
+) -> None:
+    """Normalize source-free MCP telemetry."""
+    from codetrials.pilot.mcp_events import normalize_events
+
+    try:
+        source = _pilot_local_or_latest("mcp-events.json")
+        normalized = normalize_events(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot normalize MCP telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Normalized {normalized['event_count']} MCP events to {out}.")
+
+
+@pilot_mcp_app.command("privacy-check")
+def pilot_mcp_privacy_check(
+    path: Annotated[Path, typer.Argument(help="MCP event or normalized telemetry JSON path.")],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="MCP privacy-check output path."),
+    ] = Path("mcp-privacy-check.json"),
+) -> None:
+    """Check an MCP telemetry artifact for raw payloads or secrets."""
+    from codetrials.pilot.mcp_events import privacy_check
+
+    try:
+        result = privacy_check(path, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot privacy-check MCP telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not result["valid"]:
+        error_console.print(f"MCP telemetry privacy check failed: {out}")
+        raise typer.Exit(code=2)
+    console.print(f"MCP telemetry privacy check passed: {out}")
+
+
 @pilot_mcp_sensor_app.callback(invoke_without_command=True)
 def pilot_mcp_sensor_config(
     ctx: typer.Context,

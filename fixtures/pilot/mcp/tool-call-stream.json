@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "event_type": "mcp_tool_call",
+      "input_label": "repo_internal",
+      "output_label": "public",
+      "permission_category": "github_pr_create",
+      "request_hash": "fixture-request-hash",
+      "response_hash": "fixture-response-hash",
+      "server_category": "remote",
+      "tool_category": "github"
+    }
+  ]
+}

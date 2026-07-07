@@ -31,6 +31,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot mcp sensor-config` generator/validator/explainer emits observe-by-default
   MCP sensor configs, supports explicit proxy/disabled/fixture modes, and forbids raw tool
   inputs/outputs and secrets.
+- New `codetrials pilot mcp ingest-fixture|normalize|privacy-check` commands ingest MCP tool-call
+  fixtures into source-free telemetry, normalize tool/permission buckets, and reject raw
+  inputs/outputs or secret-like content before persistence.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
