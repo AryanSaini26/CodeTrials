@@ -33526,3 +33526,69 @@ def trust_roadmap_report(
         _trust_out(out, text, "governance roadmap report")
     else:
         console.print(text)
+
+
+# --- Trust questionnaire library + answers (v2.6) ---------------------------
+
+
+@trust_questionnaire_profiles_app.command("list")
+def trust_questionnaire_profiles_list() -> None:
+    """List questionnaire profiles."""
+    from codetrials.trust.questionnaire import profiles
+
+    for profile in profiles():
+        console.print(f"- {profile}")
+
+
+@trust_questionnaire_app.command("generate")
+def trust_questionnaire_generate(
+    profile: Annotated[str, typer.Option("--profile")] = "customer-security-review",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a questionnaire for a profile."""
+    from codetrials.trust.questionnaire import generate_questionnaire
+
+    try:
+        questionnaire = generate_questionnaire(profile)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    repo_root = _trust_repo()
+    _trust_save(repo_root, "questionnaire.json", questionnaire)
+    console.print(f"Questionnaire '{profile}': {questionnaire['question_count']} question(s).")
+    if out is not None:
+        _trust_out(out, json.dumps(questionnaire, indent=2) + "\n", "questionnaire")
+
+
+@trust_questionnaire_app.command("answer")
+def trust_questionnaire_answer(
+    questionnaire: Annotated[Path | None, typer.Option("--questionnaire")] = None,
+    fmt: Annotated[str, typer.Option("--format")] = "markdown",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate evidence-backed questionnaire answers."""
+    from codetrials.trust.answer import answer_questionnaire, render_markdown
+
+    repo_root = _trust_repo()
+    q = _trust_fixture(questionnaire) if questionnaire else (
+        _trust_latest(repo_root, "questionnaire.json") or {})
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    result = answer_questionnaire(q, evaluation)
+    if fmt == "json":
+        _trust_save(repo_root, "questionnaire-answers-json.json", result)
+        text = json.dumps(result, indent=2) + "\n"
+    else:
+        text = render_markdown(result, q)
+        _trust_save(repo_root, "questionnaire-answers.md", text)
+    console.print(
+        f"Answers: {result['supported']} supported, {result['unsupported']} unsupported.")
+    if out is not None:
+        _trust_out(out, text, "questionnaire answers")
+
+
+@trust_questionnaire_app.command("explain")
+def trust_questionnaire_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain questionnaire answers."""
+    from codetrials.trust.answer import explain_answers
+
+    console.print_json(json.dumps(explain_answers(_trust_fixture(path))))
