@@ -49,6 +49,16 @@ from codetrials.pilot.runtime_store import (
     pilot_latest,
     status_summary,
 )
+from codetrials.pilot.webhook import (
+    load_state as load_webhook_state,
+)
+from codetrials.pilot.webhook import (
+    start_receiver as start_webhook_receiver,
+)
+from codetrials.pilot.webhook import (
+    stop_receiver as stop_webhook_receiver,
+)
+from codetrials.pilot.webhook import verify_signature_fixture
 from codetrials.pilot.workspace import (
     PILOT_STATES,
     PilotState,
@@ -81,6 +91,7 @@ __all__ = [
     "invoice_draft_markdown",
     "is_initialized",
     "load_pilot_config",
+    "load_webhook_state",
     "parse_pilot_config",
     "pilot_base",
     "pilot_latest",
@@ -90,9 +101,12 @@ __all__ = [
     "render_pilot_html",
     "renewal_plan_markdown",
     "security_check_deploy_bundle",
+    "start_webhook_receiver",
     "status_summary",
+    "stop_webhook_receiver",
     "success_criteria_template",
     "validate_deploy_bundle",
     "validate_github_app_manifest",
+    "verify_signature_fixture",
     "write_default_pilot_config",
 ]

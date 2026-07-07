@@ -22,6 +22,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot github-app manifest|validate|permissions explain` commands generate
   least-privilege, source-free GitHub App manifests for `observe-only`, `pr-protection`,
   `adr-monitoring`, and `trust-evidence` profiles without generating or storing private keys.
+- New `codetrials pilot webhook start|status|stop|verify-signature` commands provide a local
+  fixture-mode webhook receiver state file, confirm-gated stop behavior, and signed-fixture
+  verification without external calls or persisted secrets.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

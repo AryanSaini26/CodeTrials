@@ -1,0 +1,6 @@
+{
+  "body": "{\"action\":\"opened\",\"number\":42}",
+  "event": "pull_request",
+  "secret": "codetrials-fixture-secret",
+  "signature": "sha256=63260a94e49402dbd90d5e096362322f2ea4b69d09cfd561ed479ed10a360fcf"
+}

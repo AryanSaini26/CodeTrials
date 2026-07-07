@@ -191,10 +191,12 @@ pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor."
 pilot_github_app = typer.Typer(help="Production Pilot Runtime GitHub App setup.")
 pilot_github_permissions_app = typer.Typer(help="Pilot GitHub App permission explanation.")
 pilot_github_app.add_typer(pilot_github_permissions_app, name="permissions")
+pilot_webhook_app = typer.Typer(help="Production Pilot Runtime webhook receiver.")
 pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_github_app, name="github-app")
+pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
 ent_deploy_app = typer.Typer(help="Enterprise deployment bundles (docker-compose, helm).")
@@ -5353,6 +5355,101 @@ def pilot_github_app_permissions_explain(
     console.print(table)
     write_permissions = cast("list[str]", explanation["write_permissions"])
     console.print(f"Write permissions: {', '.join(write_permissions) or 'none'}")
+
+
+def _pilot_webhook_state_path() -> Path:
+    from codetrials.pilot.runtime_store import pilot_latest
+
+    local = Path("webhook-state.json")
+    if local.is_file():
+        return local
+    return pilot_latest(_repo_root()) / "webhook-state.json"
+
+
+@pilot_webhook_app.command("start")
+def pilot_webhook_start(
+    mode: Annotated[str, typer.Option("--mode", help="Webhook mode; v2.7 supports fixture.")] =
+    "fixture",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Webhook state output path."),
+    ] = Path("webhook-state.json"),
+) -> None:
+    """Start the fixture-mode pilot webhook receiver."""
+    from codetrials.pilot.webhook import start_receiver
+
+    if mode != "fixture":
+        error_console.print("[bold red]Only fixture webhook mode is supported[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        state = start_receiver(out, mode=mode)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot start pilot webhook receiver[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Pilot webhook receiver {state.status}: {state.endpoint}")
+    console.print(f"State: {out}")
+
+
+@pilot_webhook_app.command("status")
+def pilot_webhook_status() -> None:
+    """Show fixture-mode pilot webhook receiver status."""
+    from codetrials.pilot.webhook import load_state
+
+    try:
+        path = _pilot_webhook_state_path()
+        if not path.is_file():
+            console.print("Pilot webhook receiver is not started.")
+            return
+        state = load_state(path)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot read pilot webhook status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Production Pilot Runtime webhook")
+    table.add_column("Field")
+    table.add_column("Value")
+    for key, value in state.to_dict().items():
+        table.add_row(str(key), str(value))
+    table.add_row("state_file", str(path))
+    console.print(table)
+
+
+@pilot_webhook_app.command("stop")
+def pilot_webhook_stop(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Stop the fixture-mode pilot webhook receiver; confirm-gated."""
+    from codetrials.pilot.webhook import stop_receiver
+
+    try:
+        state = stop_receiver(_pilot_webhook_state_path(), confirm=confirm)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot stop pilot webhook receiver[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Pilot webhook receiver {state.status}.")
+
+
+@pilot_webhook_app.command("verify-signature")
+def pilot_webhook_verify_signature(
+    from_fixture: Annotated[
+        Path,
+        typer.Option("--from-fixture", help="Signed webhook fixture JSON path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Signature-check JSON output path."),
+    ] = Path("signature-check.json"),
+) -> None:
+    """Verify a signed webhook fixture without external calls."""
+    from codetrials.pilot.webhook import verify_signature_fixture, write_signature_check
+
+    try:
+        result = verify_signature_fixture(from_fixture)
+        write_signature_check(out, result)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot verify webhook signature[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Webhook signature valid: {result['valid']}.")
+    console.print(f"Wrote signature check to {out}.")
 
 
 @pilot_app.command("init")
