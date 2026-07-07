@@ -33093,3 +33093,92 @@ def trust_evidence_freshness_explain(path: Annotated[Path, typer.Argument()]) ->
     from codetrials.trust.freshness import explain_freshness
 
     console.print_json(json.dumps(explain_freshness(_trust_fixture(path))))
+
+
+# --- Trust governance inventory + coverage (v2.6) ---------------------------
+
+
+@trust_inventory_app.command("build")
+def trust_inventory_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the governance inventory from indexed evidence."""
+    from codetrials.trust.inventory import build_inventory
+
+    repo_root = _trust_repo()
+    index = _trust_latest(repo_root, "evidence-index.json") or {}
+    inventory = build_inventory(index)
+    _trust_save(repo_root, "governance-inventory.json", inventory)
+    console.print(
+        f"Inventory: {inventory['present_count']}/{inventory['category_count']} categories "
+        f"present ({inventory['state']}).")
+    if out is not None:
+        _trust_out(out, json.dumps(inventory, indent=2) + "\n", "governance inventory")
+
+
+@trust_inventory_app.command("show")
+def trust_inventory_show() -> None:
+    """Show the governance inventory."""
+    repo_root = _trust_repo()
+    inventory = _trust_latest(repo_root, "governance-inventory.json")
+    if inventory is None:
+        console.print("No inventory. Run `trust inventory build`.")
+        raise typer.Exit(code=1)
+    table = Table(title="Governance inventory")
+    for column in ("Category", "Present", "Coverage"):
+        table.add_column(column)
+    for item in cast("list[dict[str, Any]]", inventory.get("items", [])):
+        table.add_row(str(item.get("category")), "yes" if item.get("present") else "no",
+                      str(item.get("coverage_bucket")))
+    console.print(table)
+
+
+@trust_inventory_app.command("explain")
+def trust_inventory_explain() -> None:
+    """Explain the governance inventory."""
+    from codetrials.trust.inventory import explain_inventory
+
+    repo_root = _trust_repo()
+    inventory = _trust_latest(repo_root, "governance-inventory.json") or {}
+    console.print_json(json.dumps(explain_inventory(inventory)))
+
+
+@trust_inventory_app.command("report")
+def trust_inventory_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a governance inventory HTML report."""
+    from codetrials.trust.inventory import render_inventory_html
+
+    repo_root = _trust_repo()
+    inventory = _trust_latest(repo_root, "governance-inventory.json") or {}
+    text = render_inventory_html(inventory)
+    if out is not None:
+        _trust_out(out, text, "inventory report")
+    else:
+        console.print(text)
+
+
+@trust_inventory_app.command("coverage")
+def trust_inventory_coverage(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze inventory coverage."""
+    from codetrials.trust.coverage import analyze_coverage
+
+    repo_root = _trust_repo()
+    inventory = _trust_latest(repo_root, "governance-inventory.json") or {}
+    report = analyze_coverage(inventory)
+    _trust_save(repo_root, "inventory-coverage.json", report)
+    console.print(
+        f"Coverage: overall {report['overall_bucket']} (confidence {report['confidence']}).")
+    if out is not None:
+        _trust_out(out, json.dumps(report, indent=2) + "\n", "inventory coverage")
+
+
+@trust_inventory_app.command("coverage-explain")
+def trust_inventory_coverage_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an inventory coverage report."""
+    from codetrials.trust.coverage import explain_coverage
+
+    console.print_json(json.dumps(explain_coverage(_trust_fixture(path))))
