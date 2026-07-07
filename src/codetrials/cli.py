@@ -31568,9 +31568,9 @@ def _adr_ingest_one(source: str, from_dir: "Path | None", out: "Path | None") ->
         location = repo_root / ".codetrials" / SOURCE_LOCATIONS[source]
     projection = ingest_source(source, location)
     _adr_save(repo_root, SOURCE_OUTPUT[source], projection)
+    categories = cast("list[object]", projection.get("categories", []) or [])
     console.print(
-        f"Ingested {source} telemetry: {projection['status']}, "
-        f"{len(projection.get('categories', []))} categories.")
+        f"Ingested {source} telemetry: {projection['status']}, {len(categories)} categories.")
     if out is not None:
         _adr_out(out, json.dumps(projection, indent=2) + "\n", f"{source} telemetry")
 
@@ -31688,3 +31688,86 @@ def adr_ingest_secrets(
 ) -> None:
     """Ingest fixture secrets provider telemetry (scope categories only)."""
     _adr_ingest_one("secrets", from_dir, out)
+
+
+# --- ADR sessions (v2.5) ----------------------------------------------------
+
+
+def _adr_load_telemetry(repo_root: Path) -> "dict[str, Any]":
+    from codetrials.adr.ingest import SOURCE_OUTPUT
+
+    telemetry: dict[str, Any] = {}
+    for source, name in SOURCE_OUTPUT.items():
+        projection = _adr_latest(repo_root, name)
+        if projection is not None:
+            telemetry[source] = projection
+    return telemetry
+
+
+@adr_sessions_app.command("build")
+def adr_sessions_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize ingested telemetry into agent sessions."""
+    from codetrials.adr.sessions import build_sessions, sessions_bundle
+
+    repo_root = _adr_repo()
+    telemetry = _adr_load_telemetry(repo_root)
+    sessions = build_sessions(telemetry)
+    bundle = sessions_bundle(sessions)
+    _adr_save(repo_root, "agent-sessions.json", bundle)
+    console.print(f"Built {bundle['session_count']} agent session(s).")
+    if out is not None:
+        _adr_out(out, json.dumps(bundle, indent=2) + "\n", "agent sessions")
+
+
+@adr_sessions_app.command("list")
+def adr_sessions_list() -> None:
+    """List normalized agent sessions."""
+    repo_root = _adr_repo()
+    bundle = _adr_latest(repo_root, "agent-sessions.json")
+    sessions = cast("list[dict[str, Any]]", bundle.get("sessions", [])) if bundle else []
+    if not sessions:
+        console.print("No sessions. Run `adr sessions build`.")
+        return
+    table = Table(title="ADR agent sessions")
+    for column in ("Session", "Agent", "Risk domain", "Signals"):
+        table.add_column(column)
+    for session in sessions:
+        summary = str(session.get("public_safe_summary", "")).split(":", 1)[0]
+        table.add_row(
+            summary, str(session.get("agent_category")), str(session.get("risk_domain")),
+            str(len(session.get("signals", []))))
+    console.print(table)
+
+
+def _adr_find_session(repo_root: Path, session_id: str) -> "dict[str, Any] | None":
+    from codetrials.adr.sessions import find_session
+
+    bundle = _adr_latest(repo_root, "agent-sessions.json")
+    sessions = cast("list[dict[str, Any]]", bundle.get("sessions", [])) if bundle else []
+    return find_session(sessions, session_id)
+
+
+@adr_sessions_app.command("show")
+def adr_sessions_show(session_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one agent session."""
+    repo_root = _adr_repo()
+    session = _adr_find_session(repo_root, session_id)
+    if session is None:
+        console.print(f"No session matching {session_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(session))
+
+
+@adr_sessions_app.command("explain")
+def adr_sessions_explain(session_id: Annotated[str, typer.Argument()]) -> None:
+    """Explain the signals behind one agent session."""
+    from codetrials.adr.sessions import explain_session
+
+    repo_root = _adr_repo()
+    session = _adr_find_session(repo_root, session_id)
+    if session is None:
+        console.print(f"No session matching {session_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(explain_session(session)))
