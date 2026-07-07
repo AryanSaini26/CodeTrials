@@ -40,9 +40,11 @@ def test_governance_docs_disclaim_certification() -> None:
         "docs/governance/eu-ai-act-readiness-mapping.md",
         "docs/governance/soc2-ai-agent-controls.md",
     ):
-        text = (_REPO / rel).read_text(encoding="utf-8").lower()
-        assert "not a certification" in text or "not a compliance" in text or (
-            "not legal advice" in text)
+        text = " ".join((_REPO / rel).read_text(encoding="utf-8").lower().split())
+        # Each governance doc must clearly disclaim certification/compliance.
+        assert any(phrase in text for phrase in (
+            "not a certification", "certification, or compliance claim",
+            "not a compliance claim"))
 
 
 def test_eu_ai_act_doc_no_legal_advice() -> None:
