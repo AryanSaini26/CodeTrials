@@ -16,7 +16,7 @@ These combine, by weight, into an overall **trust score**. The verdict is then
 derived from the underlying signals.
 
 ```bash
-codetrials trust latest                 # profiles with trust score + verdict
+codetrials trust-profiles latest                 # profiles with trust score + verdict
 codetrials trust-explain latest         # per-dimension breakdown and reasons
 codetrials trust-explain latest --agent claude
 ```
@@ -29,7 +29,7 @@ risk level, or a low safety score blocks the agent, and "trusted" requires a
 strong safety score with a low risk level.
 
 ```bash
-codetrials trust latest --security-sensitive
+codetrials trust-profiles latest --security-sensitive
 codetrials trust-explain latest --security-sensitive
 ```
 

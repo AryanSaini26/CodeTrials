@@ -15,7 +15,7 @@ uv sync --all-groups
 ```bash
 uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
 uv run codetrials compare latest
-uv run codetrials trust latest
+uv run codetrials trust-profiles latest
 uv run codetrials policy check latest
 uv run codetrials timeline latest
 ```

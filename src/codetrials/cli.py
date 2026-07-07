@@ -1560,7 +1560,7 @@ def _load_trust(
     )
 
 
-@app.command("trust")
+@app.command("trust-profiles")
 def trust_profiles(
     identifier: Annotated[str, typer.Argument(help="Suite run ID or latest")] = "latest",
     agent: Annotated[
@@ -6448,7 +6448,7 @@ def init_repository(ctx: typer.Context) -> None:
         "  2. codetrials generate-suite --from-git --since 180d --out suites/generated.yaml"
     )
     console.print("  3. codetrials run suites/generated.yaml --attempts 3 --trace")
-    console.print("  4. codetrials compare latest && codetrials trust latest")
+    console.print("  4. codetrials compare latest && codetrials trust-profiles latest")
     console.print("  5. codetrials init github-actions   # optional CI workflow")
 
 
@@ -33250,9 +33250,10 @@ def trust_controls_evaluate(
         return
     artifact = evaluate_controls(index, freshness)
     _trust_save(repo_root, "control-evaluation.json", artifact)
+    counts = cast("dict[str, Any]", artifact.get("status_counts", {}))
     console.print(
         f"Controls: {artifact['state']}; "
-        f"{artifact['status_counts'].get('satisfied', 0)}/{artifact['control_count']} satisfied.")
+        f"{counts.get('satisfied', 0)}/{artifact['control_count']} satisfied.")
     if out is not None:
         _trust_out(out, json.dumps(artifact, indent=2) + "\n", "control evaluation")
 
@@ -33348,9 +33349,10 @@ def trust_frameworks_map(
             error_console.print(f"[bold red]{error}[/bold red]")
             raise typer.Exit(code=2) from error
     _trust_save(repo_root, "framework-map.json", mapping)
+    map_counts = cast("dict[str, Any]", mapping.get("status_counts", {}))
     console.print(
         f"{mapping['framework_id']}: {mapping['state']}; "
-        f"{mapping['status_counts'].get('mapped', 0)}/{mapping['objective_count']} objectives "
+        f"{map_counts.get('mapped', 0)}/{mapping['objective_count']} objectives "
         "mapped.")
     if out is not None:
         _trust_out(out, json.dumps(mapping, indent=2) + "\n", "framework map")
@@ -33652,9 +33654,12 @@ def trust_diff(
     current = _trust_center_artifacts(repo_root) if to is None else _trust_fixture(to)
     diff = diff_trust(previous, current)
     _trust_save(repo_root, "trust-diff.json", diff)
+    new_gaps = cast("list[object]", diff.get("new_gaps", []))
+    resolved = cast("list[object]", diff.get("resolved_gaps", []))
+    score_changes = cast("dict[str, Any]", diff.get("score_changes", {}))
     console.print(
-        f"Diff: {len(diff['new_gaps'])} new gap(s), {len(diff['resolved_gaps'])} resolved; "
-        f"score {diff['score_changes']['change']}.")
+        f"Diff: {len(new_gaps)} new gap(s), {len(resolved)} resolved; "
+        f"score {score_changes.get('change')}.")
     if out is not None:
         _trust_out(out, json.dumps(diff, indent=2) + "\n", "trust diff")
 
@@ -34211,3 +34216,37 @@ def trust_pilot_report(
 
     path = build_pilot_report(out)
     console.print(f"Wrote pilot report to {path}.")
+
+
+@v2_6_app.command("readiness")
+def v2_6_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v2.6 readiness checklist (Agent Trust Center)."""
+    from codetrials.release.v2_6 import (
+        v2_6_readiness,
+        v2_6_readiness_markdown,
+        v2_6_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _trust_repo()
+    checks = v2_6_readiness(repo_root)
+    summary = v2_6_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v2_6_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v2.6 readiness to {out}.")
+    table = Table(title="CodeTrials v2.6 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)

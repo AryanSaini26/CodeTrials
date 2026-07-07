@@ -60,7 +60,7 @@ Would you be open to a 15-minute call?
 ```bash
 codetrials run partner-suite.yaml --attempts 3 --trace --sandbox docker
 codetrials compare latest
-codetrials trust latest
+codetrials trust-profiles latest
 codetrials github-comment latest --out reliability-report.md
 codetrials export latest --static-site ./partner-report-site
 ```

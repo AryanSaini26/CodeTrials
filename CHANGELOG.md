@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Agent Trust Center (v2.6)
+
+CodeTrials adds the Agent Trust Center — AI-governance evidence automation. It indexes the evidence
+existing layers already produce (Gateway, Enterprise Gateway, Red Team, ADR, Skillchain, WorkGraph,
+AgentOps, audit logs, and signed proofs), verifying every area's proof generically; measures
+evidence freshness; builds a category-level governance inventory; evaluates a library of AI-agent
+governance controls; maps controls to AI-governance frameworks (ISO 42001, NIST AI RMF, EU AI Act
+readiness, SOC 2-style AI-agent controls, OWASP LLM/agentic risks, CSA MAESTRO, internal policy,
+customer/vendor/privacy reviews) as **readiness signals, not certifications**; scores trust posture
+in buckets; finds governance gaps and builds a remediation roadmap; generates evidence-backed
+security-questionnaire answers; produces a redacted customer-facing Trust Center, an audit package,
+an OSCAL-style export, and a signed, independently verifiable trust proof; and renders a buyer-ready
+governance report.
+
+- New `codetrials trust` command group: `init`/`status`/`doctor`/`clean`, `evidence`
+  (`index`/`verify-index`/`freshness`), `inventory`, `controls`, `frameworks` (`map`), `score`,
+  `gaps`, `roadmap`, `questionnaire` (`generate`/`answer`), `center`, `diff`, `exceptions`,
+  `export` (`oscal`/`control-results`), `proof` (`latest`/`verify`), `audit-package`, `report`,
+  `pr-comment`/`issue-comment`/`check`, `schedule`, `metrics`, `policy-template`, `demo-fixture`,
+  `demo-pack`, `pilot-package`; plus `codetrials trust-benchmark` and `codetrials v2.6 readiness`.
+- New `src/codetrials/trust/` package, `/app/trust/*` dashboard, `/api/trust/v1/*` API, and
+  Python/TypeScript SDK clients (`TrustClient`).
+- Reuses (never rebuilds) proof signing/verification, redaction, evidence, and the existing control
+  engines. Evidence-backed, local-first, privacy-preserving, and honest about limitations: **no
+  legal advice; no ISO/SOC 2/EU AI Act/auditor claims; no fabricated customers, revenue, usage,
+  compliance status, or certifications; no fake audit evidence.** Every public artifact carries only
+  categories, buckets, hashes, reason codes, and signatures.
+
 ### Agent Detection & Response (v2.5)
 
 CodeTrials adds Agent Detection & Response (ADR), the detection-and-response layer for AI coding

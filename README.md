@@ -45,7 +45,7 @@ Inspect the result:
 ```console
 uv run codetrials timeline latest
 uv run codetrials compare latest
-uv run codetrials trust latest
+uv run codetrials trust-profiles latest
 uv run codetrials github-comment latest --out github-comment.md
 uv run codetrials export latest --static-site ./site
 uv run codetrials dashboard
@@ -77,7 +77,7 @@ codetrials generate-suite --from-git --since 180d --limit 20 --out SUITE.yaml
 codetrials generate-suite --from-commits main~50..main --out SUITE.yaml
 codetrials generate-suite --from-github owner/name --merged-prs --limit 30 --out SUITE.yaml
 codetrials compare latest|SUITE_RUN_ID [--task ID] [--agents a,b]
-codetrials trust latest|SUITE_RUN_ID [--agent NAME]
+codetrials trust-profiles latest|SUITE_RUN_ID [--agent NAME]
 codetrials drift latest|SUITE_RUN_ID                # regression vs the previous run
 codetrials policy check|explain latest              # risk gate (warn/block)
 codetrials oracle check SUITE|latest [--task ID]    # mutation-test the checks
@@ -223,6 +223,30 @@ script, and readiness checklist:
 - [Threat model](docs/security/incident-forensics-threat-model.md)
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
+
+## Agent Trust Center
+
+CodeTrials v2.6 adds the **Agent Trust Center** — AI-governance evidence automation. It indexes the
+evidence existing layers already produce (Gateway, Enterprise Gateway, Red Team, ADR, Skillchain,
+WorkGraph, AgentOps, audit logs, and signed proofs), builds a governance inventory, evaluates
+controls, maps them to AI-governance frameworks, scores trust posture, finds gaps, answers security
+questionnaires, and generates a customer-facing Trust Center with a verifiable proof. It **indexes,
+maps, scores, and packages** existing evidence rather than rebuilding systems.
+
+- **Evidence + freshness**: `codetrials trust evidence index` verifies every area's proof
+  generically; `codetrials trust evidence freshness` buckets evidence age.
+- **Inventory + controls**: `codetrials trust inventory build`, `codetrials trust controls evaluate`
+  (satisfied/partial/missing/stale/unknown).
+- **Frameworks + score + gaps**: `codetrials trust frameworks map --framework iso-42001`
+  (also nist-ai-rmf, eu-ai-act-readiness, soc2-ai-agent-controls — **readiness mapping, not
+  certification**); `codetrials trust score`; `codetrials trust gaps analyze`.
+- **Questionnaires + Trust Center**: `codetrials trust questionnaire answer` (evidence-backed);
+  `codetrials trust center generate`; `codetrials trust audit-package`.
+- **Prove + report**: `codetrials trust proof latest` + `verify`; `codetrials trust report`.
+- **Demo + pilot**: `codetrials trust demo-pack`, `codetrials trust pilot-package`;
+  `codetrials trust-benchmark run all`.
+- **Readiness**: `codetrials v2.6 readiness`. Evidence-backed, local-first, privacy-preserving,
+  proof-backed, and honest about limitations. No legal advice; no certification/compliance claims.
 
 ## Agent Detection & Response
 

@@ -23,7 +23,7 @@ uv run codetrials show latest
 uv run codetrials report latest
 uv run codetrials timeline latest
 uv run codetrials compare latest
-uv run codetrials trust latest
+uv run codetrials trust-profiles latest
 uv run codetrials github-comment latest --out github-comment.md
 uv run codetrials export latest --static-site ./site
 uv run codetrials dashboard

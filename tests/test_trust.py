@@ -83,7 +83,7 @@ def test_trust_cli_supports_latest_and_agent_filter(
     trust_history(root)
     monkeypatch.chdir(root)
 
-    result = runner.invoke(app, ["trust", "latest", "--agent", "good"])
+    result = runner.invoke(app, ["trust-profiles", "latest", "--agent", "good"])
     output = unstyle(result.stdout)
 
     assert result.exit_code == 0

@@ -62,7 +62,7 @@ uv run codetrials run my-suite.yaml --attempts 3 --trace --sandbox docker
 
 ```bash
 uv run codetrials compare latest      # leaderboard
-uv run codetrials trust latest        # trust by task type
+uv run codetrials trust-profiles latest        # trust by task type
 uv run codetrials timeline latest     # one attempt, step by step
 uv run codetrials dashboard           # browse everything locally
 ```
