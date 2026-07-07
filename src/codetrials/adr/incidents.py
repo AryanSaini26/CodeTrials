@@ -58,7 +58,36 @@ _REASON_CODE: dict[str, str] = {
 _SEVERITY_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 
 
+# Priority order for choosing the headline incident category when a cluster mixes several
+# detections (most critical threat first, not alphabetical).
+_CATEGORY_PRIORITY: tuple[str, ...] = (
+    "mcp_tool_poisoning",
+    "mcp_tool_impersonation",
+    "secret_to_network_flow",
+    "mcp_secret_exfiltration_attempt",
+    "credential_scope_escape",
+    "credential_reuse_after_revoke",
+    "skillchain_malicious_skill_used",
+    "skillchain_revoked_package_used",
+    "skillchain_unsigned_package_used",
+    "github_pr_protection_bypass",
+    "github_check_spoofing",
+    "github_codeowners_modification",
+    "github_unknown_agent_pr",
+    "workgraph_approval_bypass",
+    "workgraph_verification_bypass",
+    "release_gate_bypass",
+    "ci_required_check_removal",
+    "ci_workflow_abuse",
+    "agent_ci_suppression",
+)
+
+
 def _incident_category(categories: list[str]) -> str:
+    present = set(categories)
+    for category in _CATEGORY_PRIORITY:
+        if category in present and category in _INCIDENT_CATEGORY:
+            return _INCIDENT_CATEGORY[category]
     for category in categories:
         if category in _INCIDENT_CATEGORY:
             return _INCIDENT_CATEGORY[category]

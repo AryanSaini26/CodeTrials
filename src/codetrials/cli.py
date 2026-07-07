@@ -32673,3 +32673,123 @@ def adr_metrics_report(
         _adr_out(out, text, "metrics report")
     else:
         console.print(text)
+
+
+# --- ADR benchmark + demo + pilot (v2.5) ------------------------------------
+
+
+@adr_benchmark_app.command("list")
+def adr_benchmark_list() -> None:
+    """List ADR benchmark scenarios."""
+    from codetrials.adr.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@adr_benchmark_app.command("run")
+def adr_benchmark_run(
+    group: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run an ADR benchmark group."""
+    from codetrials.adr.benchmark_suite import benchmark_report, run_benchmark
+
+    try:
+        cases = run_benchmark(group)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    report = benchmark_report(cases)
+    console.print(f"Benchmark {group}: {report['matched']}/{report['total']} matched (local demo).")
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "adr-benchmark.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark report to {out}.")
+    if report["matched"] != report["total"]:
+        raise typer.Exit(code=1)
+
+
+@adr_benchmark_app.command("report")
+def adr_benchmark_report_cmd(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an ADR benchmark HTML report (runs the full suite)."""
+    from codetrials.adr.benchmark_suite import benchmark_report, render_benchmark_html, run_benchmark
+
+    report = benchmark_report(run_benchmark("all"))
+    text = render_benchmark_html(report)
+    if out is not None:
+        _adr_out(out, text, "benchmark report")
+    else:
+        console.print(text)
+
+
+@adr_demo_fixture_app.command("create")
+def adr_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "risky-agent-session",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a deterministic ADR demo fixture."""
+    from codetrials.adr.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Fixture '{scenario}': incident {fixture['expected_incident_category']}, "
+        f"proof {'valid' if fixture['proof_valid'] else 'INVALID'}.")
+    if out is not None:
+        _adr_out(out, json.dumps(fixture, indent=2) + "\n", "demo fixture")
+
+
+@adr_demo_fixture_app.command("list")
+def adr_demo_fixture_list() -> None:
+    """List ADR demo scenarios."""
+    from codetrials.adr.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@adr_app.command("demo-pack")
+def adr_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "risky-agent-session",
+    out: Annotated[Path, typer.Option("--out")] = Path("adr-demo"),
+) -> None:
+    """Generate a polished ADR demo pack."""
+    from codetrials.adr.demo_pack import demo_pack_files, generate_demo_pack
+
+    try:
+        directory = generate_demo_pack(scenario, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {len(demo_pack_files())} demo files to {directory}.")
+
+
+@adr_app.command("pilot-package")
+def adr_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("adr-pilot-package"),
+) -> None:
+    """Generate a design-partner-ready ADR pilot package."""
+    from codetrials.adr.pilot import PILOT_FILES, build_pilot_package
+
+    directory = build_pilot_package(out)
+    console.print(f"Wrote {len(PILOT_FILES)} pilot files to {directory}.")
+
+
+@adr_app.command("pilot-report")
+def adr_pilot_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("adr-pilot-report.html"),
+) -> None:
+    """Generate an ADR pilot report."""
+    from codetrials.adr.pilot import build_pilot_report
+
+    path = build_pilot_report(out)
+    console.print(f"Wrote pilot report to {path}.")
