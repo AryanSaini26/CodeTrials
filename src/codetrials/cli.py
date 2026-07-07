@@ -227,6 +227,8 @@ adr_sessions_app = typer.Typer(help="ADR agent sessions.")
 adr_detections_app = typer.Typer(help="ADR detection registry.")
 adr_detections_pack_app = typer.Typer(help="ADR detection packs.")
 adr_detections_app.add_typer(adr_detections_pack_app, name="pack")
+adr_detect_app = typer.Typer(
+    help="Run ADR detections against sessions.", invoke_without_command=True)
 adr_baseline_app = typer.Typer(help="ADR behavioral baselines.")
 adr_incidents_app = typer.Typer(help="ADR incidents.")
 adr_export_app = typer.Typer(help="ADR SOC/SIEM exports.")
@@ -237,6 +239,7 @@ adr_demo_fixture_app = typer.Typer(help="ADR deterministic demo fixtures.")
 adr_app.add_typer(adr_ingest_app, name="ingest")
 adr_app.add_typer(adr_sessions_app, name="sessions")
 adr_app.add_typer(adr_detections_app, name="detections")
+adr_app.add_typer(adr_detect_app, name="detect")
 adr_app.add_typer(adr_baseline_app, name="baseline")
 adr_app.add_typer(adr_incidents_app, name="incidents")
 adr_app.add_typer(adr_export_app, name="export")
@@ -31771,3 +31774,173 @@ def adr_sessions_explain(session_id: Annotated[str, typer.Argument()]) -> None:
         console.print(f"No session matching {session_id}.")
         raise typer.Exit(code=1)
     console.print_json(json.dumps(explain_session(session)))
+
+
+# --- ADR detections + packs + engine (v2.5) ---------------------------------
+
+
+@adr_detections_app.command("list")
+def adr_detections_list() -> None:
+    """List ADR detection rules."""
+    from codetrials.adr.detections import catalog
+
+    table = Table(title="ADR detections")
+    for column in ("Name", "Category", "Severity", "Confidence"):
+        table.add_column(column)
+    for spec in catalog():
+        table.add_row(spec.name, spec.detection_category, spec.severity, spec.confidence)
+    console.print(table)
+
+
+@adr_detections_app.command("show")
+def adr_detections_show(detection_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one detection rule."""
+    from codetrials.adr.detections import get_detection
+
+    spec = get_detection(detection_id)
+    if spec is None:
+        console.print(f"No detection matching {detection_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(spec.to_dict()))
+
+
+@adr_detections_app.command("export")
+def adr_detections_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the full detection catalog."""
+    from codetrials.adr.detections import export_catalog
+
+    payload = export_catalog()
+    if out is not None:
+        _adr_out(out, json.dumps(payload, indent=2) + "\n", "detection catalog")
+    else:
+        console.print(f"{payload['count']} detections in catalog.")
+
+
+@adr_detections_pack_app.command("init")
+def adr_detections_pack_init(
+    profile: Annotated[str, typer.Option("--profile")] = "github-mcp-ci",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a detection pack from a profile."""
+    from codetrials.adr.packs import build_pack, render_pack
+
+    try:
+        pack = build_pack(profile)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    text = render_pack(pack)
+    repo_root = _adr_repo()
+    _adr_save(repo_root, "detection-pack.yaml", text)
+    console.print(f"Built '{profile}' pack: {pack['detection_count']} detections.")
+    if out is not None:
+        _adr_out(out, text, "detection pack")
+
+
+@adr_detections_pack_app.command("validate")
+def adr_detections_pack_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a detection pack."""
+    from codetrials.adr.packs import parse_pack, validate_pack
+
+    pack = parse_pack(path.read_text(encoding="utf-8"))
+    ok, errors = validate_pack(pack)
+    if ok:
+        console.print("[green]Detection pack is valid.[/green]")
+    else:
+        console.print("[red]Invalid pack:[/red]")
+        for error in errors:
+            console.print(f"  - {error}")
+        raise typer.Exit(code=1)
+
+
+@adr_detections_pack_app.command("explain")
+def adr_detections_pack_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a detection pack."""
+    from codetrials.adr.packs import explain_pack, parse_pack
+
+    pack = parse_pack(path.read_text(encoding="utf-8"))
+    console.print_json(json.dumps(explain_pack(pack)))
+
+
+def _adr_load_pack(repo_root: Path, pack_path: "Path | None") -> "dict[str, Any]":
+    from codetrials.adr.packs import build_pack, parse_pack
+
+    if pack_path is not None:
+        return parse_pack(pack_path.read_text(encoding="utf-8"))
+    raw = load_latest_text(repo_root, "detection-pack.yaml")
+    if raw is not None:
+        return parse_pack(raw)
+    return build_pack("github-mcp-ci")
+
+
+def load_latest_text(repo_root: Path, name: str) -> "str | None":
+    from codetrials.adr.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return raw if isinstance(raw, str) else None
+
+
+def _adr_load_sessions(repo_root: Path, sessions_path: "Path | None") -> "list[dict[str, Any]]":
+    if sessions_path is not None:
+        bundle = _adr_fixture(sessions_path)
+    else:
+        bundle = _adr_latest(repo_root, "agent-sessions.json") or {}
+    return cast("list[dict[str, Any]]", bundle.get("sessions", []))
+
+
+@adr_detect_app.callback()
+def adr_detect_main(
+    ctx: typer.Context,
+    sessions: Annotated[Path | None, typer.Option("--sessions")] = None,
+    pack: Annotated[Path | None, typer.Option("--pack")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run detections against all sessions (default action)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.adr.engine import run_detections
+
+    repo_root = _adr_repo()
+    session_list = _adr_load_sessions(repo_root, sessions)
+    pack_data = _adr_load_pack(repo_root, pack)
+    artifact = run_detections(session_list, pack_data)
+    _adr_save(repo_root, "detection-results.json", artifact)
+    console.print(
+        f"Detections: {artifact['detection_total']} across "
+        f"{artifact['session_count']} session(s); overall {artifact['overall_session_state']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(artifact, indent=2) + "\n", "detection results")
+
+
+@adr_detect_app.command("session")
+def adr_detect_session(
+    session_id: Annotated[str, typer.Argument()],
+    pack: Annotated[Path | None, typer.Option("--pack")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run detections against a single session."""
+    from codetrials.adr.engine import detect_session
+    from codetrials.adr.sessions import find_session
+
+    repo_root = _adr_repo()
+    session = find_session(_adr_load_sessions(repo_root, None), session_id)
+    if session is None:
+        console.print(f"No session matching {session_id}.")
+        raise typer.Exit(code=1)
+    pack_data = _adr_load_pack(repo_root, pack)
+    result = detect_session(session, pack_data)
+    console.print(
+        f"{result['detection_count']} detection(s); state {result['session_state']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(result, indent=2) + "\n", "session detection")
+
+
+@adr_detect_app.command("explain")
+def adr_detect_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a detection-results artifact."""
+    from codetrials.adr.engine import explain_results
+
+    artifact = _adr_fixture(path)
+    console.print_json(json.dumps(explain_results(artifact)))
