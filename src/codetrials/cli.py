@@ -32274,3 +32274,62 @@ def adr_response_result_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.adr.respond import explain_result
 
     console.print_json(json.dumps(explain_result(_adr_fixture(path))))
+
+
+# --- ADR SOC/SIEM export + incident feedback (v2.5) -------------------------
+
+
+@adr_export_app.command("alert")
+def adr_export_alert(
+    which: Annotated[str, typer.Argument()] = "latest",
+    fmt: Annotated[str, typer.Option("--format")] = "generic-json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the latest ADR alert in a SOC/SIEM format."""
+    from codetrials.adr.export import EXPORT_FORMATS, build_alert, render_alert
+
+    if fmt not in EXPORT_FORMATS:
+        error_console.print(
+            f"[bold red]Unknown format {fmt}[/bold red]; choose from {', '.join(EXPORT_FORMATS)}")
+        raise typer.Exit(code=2)
+    repo_root = _adr_repo()
+    incidents = _adr_latest(repo_root, "adr-incidents.json")
+    score = _adr_latest(repo_root, "risk-score.json")
+    response = _adr_latest(repo_root, "response-result.json")
+    alert = build_alert(incidents, score, response)
+    text = render_alert(alert, fmt)
+    console.print(f"Alert ({fmt}): {alert['incident_count']} incident(s).")
+    if out is not None:
+        _adr_out(out, text, f"{fmt} alert")
+    else:
+        console.print(text)
+
+
+@adr_app.command("incident-feedback")
+def adr_incident_feedback(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build aggregate incident feedback for Forensics/Intelligence."""
+    from codetrials.adr.feedback import build_incident_feedback
+
+    repo_root = _adr_repo()
+    incidents = _adr_latest(repo_root, "adr-incidents.json")
+    feedback = build_incident_feedback(incidents)
+    _adr_save(repo_root, "adr-incident-feedback.json", feedback)
+    console.print(
+        f"Incident feedback: {feedback['incident_count']} incident(s); state {feedback['state']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(feedback, indent=2) + "\n", "incident feedback")
+
+
+@adr_app.command("incident-feedback-explain")
+def adr_incident_feedback_explain(
+    which: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Explain incident feedback."""
+    from codetrials.adr.feedback import explain_feedback
+
+    repo_root = _adr_repo()
+    feedback = _adr_latest(repo_root, "adr-incident-feedback.json") or {}
+    console.print_json(json.dumps(explain_feedback(feedback)))
