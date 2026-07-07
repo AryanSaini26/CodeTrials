@@ -32173,3 +32173,104 @@ def adr_score_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.adr.score import explain_score
 
     console.print_json(json.dumps(explain_score(_adr_fixture(path))))
+
+
+# --- ADR investigation + response (v2.5) ------------------------------------
+
+
+@adr_app.command("investigate")
+def adr_investigate(
+    incident_id: Annotated[str, typer.Argument()],
+    fmt: Annotated[str, typer.Option("--format")] = "json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an investigation timeline for an incident."""
+    from codetrials.adr.investigate import build_timeline, render_markdown
+
+    repo_root = _adr_repo()
+    incident = _adr_find_incident(repo_root, incident_id)
+    if incident is None:
+        console.print(f"No incident matching {incident_id}.")
+        raise typer.Exit(code=1)
+    results = _adr_latest(repo_root, "detection-results.json")
+    timeline = build_timeline(incident, results)
+    _adr_save(repo_root, "investigation-timeline.json", timeline)
+    console.print(f"Timeline: {timeline['event_count']} event(s).")
+    if out is not None:
+        text = render_markdown(timeline) if fmt == "markdown" else (
+            json.dumps(timeline, indent=2) + "\n")
+        _adr_out(out, text, "investigation timeline")
+
+
+@adr_app.command("response-plan")
+def adr_response_plan(
+    incident_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a response plan for an incident."""
+    from codetrials.adr.response import build_response_plan
+
+    repo_root = _adr_repo()
+    incident = _adr_find_incident(repo_root, incident_id)
+    if incident is None:
+        console.print(f"No incident matching {incident_id}.")
+        raise typer.Exit(code=1)
+    plan = build_response_plan(incident)
+    _adr_save(repo_root, "response-plan.json", plan)
+    plan_actions = cast("list[object]", plan.get("recommended_actions", []))
+    console.print(
+        f"Response plan: {len(plan_actions)} action(s); "
+        f"risk reduction {plan['risk_reduction_bucket']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(plan, indent=2) + "\n", "response plan")
+
+
+@adr_app.command("response-plan-explain")
+def adr_response_plan_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a response plan."""
+    from codetrials.adr.response import explain_plan
+
+    console.print_json(json.dumps(explain_plan(_adr_fixture(path))))
+
+
+@adr_app.command("respond")
+def adr_respond(
+    incident_id: Annotated[str, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Execute an incident response plan (dry-run by default; --confirm to apply)."""
+    from codetrials.adr.respond import execute_response
+    from codetrials.adr.response import build_response_plan
+
+    repo_root = _adr_repo()
+    incident = _adr_find_incident(repo_root, incident_id)
+    if incident is None:
+        console.print(f"No incident matching {incident_id}.")
+        raise typer.Exit(code=1)
+    plan = _adr_latest(repo_root, "response-plan.json")
+    if plan is None or plan.get("incident_id") != incident.get("incident_id"):
+        plan = build_response_plan(incident)
+    do_confirm = confirm and not dry_run
+    result = execute_response(plan, confirm=do_confirm)
+    name = "response-result.json" if do_confirm else "response-dry-run.json"
+    _adr_save(repo_root, name, result)
+    if do_confirm:
+        console.print(
+            f"Applied {result['applied_count']}/{result['action_count']} action(s); "
+            f"state {result['state']}.")
+    else:
+        console.print(
+            f"[yellow]Dry run[/yellow] — {result['action_count']} planned action(s). "
+            "Pass --confirm --no-dry-run to apply.")
+    if out is not None:
+        _adr_out(out, json.dumps(result, indent=2) + "\n", "response result")
+
+
+@adr_app.command("response-result-explain")
+def adr_response_result_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a response result."""
+    from codetrials.adr.respond import explain_result
+
+    console.print_json(json.dumps(explain_result(_adr_fixture(path))))
