@@ -33878,3 +33878,90 @@ def trust_proof_bundle_latest(
         raise typer.Exit(code=1)
     path = bundle_proof(proof_from_dict(raw), out)
     console.print(f"Wrote trust proof bundle to {path}.")
+
+
+# --- Trust report + GitHub artifacts (v2.6) ---------------------------------
+
+
+def _trust_report_artifacts(repo_root: Path) -> "dict[str, Any]":
+    names = ("evidence-index.json", "governance-inventory.json", "control-evaluation.json",
+             "framework-map.json", "evidence-freshness.json", "trust-score.json",
+             "gap-analysis.json", "trust-proof.json")
+    out: dict[str, Any] = {}
+    for name in names:
+        value = _trust_latest(repo_root, name)
+        if value is not None:
+            out[name] = value
+    return out
+
+
+@trust_app.command("report")
+def trust_report(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a buyer-ready AI Agent Governance report."""
+    from codetrials.trust.report import build_report_data, render_html, render_markdown
+
+    repo_root = _trust_repo()
+    data = build_report_data(_trust_report_artifacts(repo_root))
+    text = render_markdown(data) if fmt == "markdown" else render_html(data)
+    _trust_save(repo_root, "trust-report.html", render_html(data))
+    console.print(
+        f"Report: trust {data['trust_score_bucket']}, {data['gap_count']} gap(s), "
+        f"proof {'valid' if data['proof_valid'] else 'not verified'}.")
+    if out is not None:
+        _trust_out(out, text, "trust report")
+
+
+@trust_app.command("pr-comment")
+def trust_pr_comment(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a GitHub PR comment from the latest trust score."""
+    from codetrials.trust.github_artifacts import render_pr_comment
+
+    repo_root = _trust_repo()
+    score = _trust_latest(repo_root, "trust-score.json") or {}
+    gaps = _trust_latest(repo_root, "gap-analysis.json") or {}
+    text = render_pr_comment(score, gaps)
+    if out is not None:
+        _trust_out(out, text, "PR comment")
+    else:
+        console.print(text)
+
+
+@trust_app.command("issue-comment")
+def trust_issue_comment(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a GitHub issue comment from the latest trust score."""
+    from codetrials.trust.github_artifacts import render_issue_comment
+
+    repo_root = _trust_repo()
+    score = _trust_latest(repo_root, "trust-score.json") or {}
+    gaps = _trust_latest(repo_root, "gap-analysis.json") or {}
+    text = render_issue_comment(score, gaps)
+    if out is not None:
+        _trust_out(out, text, "issue comment")
+    else:
+        console.print(text)
+
+
+@trust_app.command("check")
+def trust_check(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a GitHub check-run JSON from the latest trust score."""
+    from codetrials.trust.github_artifacts import render_check_run
+
+    repo_root = _trust_repo()
+    score = _trust_latest(repo_root, "trust-score.json") or {}
+    gaps = _trust_latest(repo_root, "gap-analysis.json") or {}
+    check = render_check_run(score, gaps)
+    console.print(f"Check run: {check['conclusion']} ({check['state']}).")
+    if out is not None:
+        _trust_out(out, json.dumps(check, indent=2) + "\n", "check run")
