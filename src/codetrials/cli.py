@@ -260,6 +260,45 @@ adr_app.add_typer(adr_metrics_app, name="metrics")
 adr_app.add_typer(adr_demo_fixture_app, name="demo-fixture")
 adr_benchmark_app = typer.Typer(help="ADR deterministic benchmark suite.")
 v2_5_app = typer.Typer(help="v2.5 readiness (Agent Detection & Response).")
+# --- Agent Trust Center (v2.6) ----------------------------------------------
+trust_app = typer.Typer(
+    help="Agent Trust Center: index evidence, map frameworks, and package governance proof.")
+trust_evidence_app = typer.Typer(help="Trust evidence index and freshness.")
+trust_inventory_app = typer.Typer(help="Trust governance inventory.")
+trust_controls_app = typer.Typer(help="Trust control library and evaluation.")
+trust_frameworks_app = typer.Typer(help="Trust framework library and mapping.")
+trust_gaps_app = typer.Typer(help="Trust governance gap analysis.")
+trust_roadmap_app = typer.Typer(help="Trust remediation roadmap.")
+trust_questionnaire_app = typer.Typer(help="Trust questionnaire generation and answers.")
+trust_questionnaire_profiles_app = typer.Typer(help="Trust questionnaire profiles.")
+trust_questionnaire_app.add_typer(trust_questionnaire_profiles_app, name="profiles")
+trust_center_app = typer.Typer(help="Customer-facing Trust Center.")
+trust_exceptions_app = typer.Typer(help="Trust evidence exception register.")
+trust_export_app = typer.Typer(help="Trust OSCAL-style exports.")
+trust_proof_app = typer.Typer(help="Trust proof package.")
+trust_proof_bundle_app = typer.Typer(help="Trust proof bundle.")
+trust_proof_app.add_typer(trust_proof_bundle_app, name="bundle")
+trust_schedule_app = typer.Typer(help="Trust continuous evidence schedule.")
+trust_metrics_app = typer.Typer(help="Trust metrics.", invoke_without_command=True)
+trust_demo_fixture_app = typer.Typer(help="Trust deterministic demo fixtures.")
+trust_policy_template_app = typer.Typer(help="Trust internal AI policy template.")
+trust_app.add_typer(trust_evidence_app, name="evidence")
+trust_app.add_typer(trust_inventory_app, name="inventory")
+trust_app.add_typer(trust_controls_app, name="controls")
+trust_app.add_typer(trust_frameworks_app, name="frameworks")
+trust_app.add_typer(trust_gaps_app, name="gaps")
+trust_app.add_typer(trust_roadmap_app, name="roadmap")
+trust_app.add_typer(trust_questionnaire_app, name="questionnaire")
+trust_app.add_typer(trust_center_app, name="center")
+trust_app.add_typer(trust_exceptions_app, name="exceptions")
+trust_app.add_typer(trust_export_app, name="export")
+trust_app.add_typer(trust_proof_app, name="proof")
+trust_app.add_typer(trust_schedule_app, name="schedule")
+trust_app.add_typer(trust_metrics_app, name="metrics")
+trust_app.add_typer(trust_demo_fixture_app, name="demo-fixture")
+trust_app.add_typer(trust_policy_template_app, name="policy-template")
+trust_benchmark_app = typer.Typer(help="Trust deterministic benchmark suite.")
+v2_6_app = typer.Typer(help="v2.6 readiness (Agent Trust Center).")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -847,6 +886,9 @@ app.add_typer(v2_4_app, name="v2.4")
 app.add_typer(adr_app, name="adr")
 app.add_typer(adr_benchmark_app, name="adr-benchmark")
 app.add_typer(v2_5_app, name="v2.5")
+app.add_typer(trust_app, name="trust")
+app.add_typer(trust_benchmark_app, name="trust-benchmark")
+app.add_typer(v2_6_app, name="v2.6")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -32831,3 +32873,140 @@ def v2_5_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Agent Trust Center (v2.6) commands -------------------------------------
+
+
+def _trust_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run trust command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _trust_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _trust_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.trust.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _trust_fixture(path: Path) -> "dict[str, Any]":
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else {}
+
+
+def _trust_latest(repo_root: Path, name: str) -> "dict[str, Any] | None":
+    from codetrials.trust.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
+
+
+@trust_app.command("init")
+def trust_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Trust Center workspace."""
+    from codetrials.trust.store import RECORD_KINDS, init_layout
+
+    repo_root = _trust_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Trust Center workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        _trust_out(out, str(base) + "\n", "trust path")
+
+
+@trust_app.command("status")
+def trust_status() -> None:
+    """Summarize evidence, inventory, controls, frameworks, score, and proof state."""
+    from codetrials.trust.store import is_initialized, status_summary
+
+    repo_root = _trust_repo()
+    if not is_initialized(repo_root):
+        console.print("Trust Center not initialized. Run `trust init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Trust Center status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@trust_app.command("doctor")
+def trust_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the Trust Center workspace and report readiness state."""
+    from codetrials.trust.store import doctor
+
+    repo_root = _trust_repo()
+    result = doctor(repo_root)
+    table = Table(title="Trust Center doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _trust_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@trust_app.command("clean")
+def trust_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Trust Center storage (dry-run by default; confirm required to delete)."""
+    from codetrials.trust.store import clean
+
+    repo_root = _trust_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@trust_app.command("reasons")
+def trust_reasons() -> None:
+    """Show trust states, control/framework categories, and reason codes."""
+    from codetrials.trust.reasons import (
+        CONTROL_CATEGORIES,
+        FRAMEWORK_CATEGORIES,
+        TRUST_REASON_CODES,
+        TRUST_STATES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(TRUST_STATES)}")
+    console.print(f"[bold]Controls:[/bold] {', '.join(CONTROL_CATEGORIES)}")
+    console.print(f"[bold]Frameworks:[/bold] {', '.join(FRAMEWORK_CATEGORIES)}")
+    table = Table(title="Trust reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason in TRUST_REASON_CODES:
+        table.add_row(reason.code, reason.severity, reason.default_decision)
+    console.print(table)
