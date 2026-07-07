@@ -231,6 +231,7 @@ adr_detect_app = typer.Typer(
     help="Run ADR detections against sessions.", invoke_without_command=True)
 adr_correlate_app = typer.Typer(
     help="Correlate detections into a graph.", invoke_without_command=True)
+adr_score_app = typer.Typer(help="Score session and incident risk.", invoke_without_command=True)
 adr_baseline_app = typer.Typer(help="ADR behavioral baselines.")
 adr_incidents_app = typer.Typer(help="ADR incidents.")
 adr_export_app = typer.Typer(help="ADR SOC/SIEM exports.")
@@ -245,6 +246,7 @@ adr_app.add_typer(adr_detect_app, name="detect")
 adr_app.add_typer(adr_correlate_app, name="correlate")
 adr_app.add_typer(adr_baseline_app, name="baseline")
 adr_app.add_typer(adr_incidents_app, name="incidents")
+adr_app.add_typer(adr_score_app, name="score")
 adr_app.add_typer(adr_export_app, name="export")
 adr_app.add_typer(adr_proof_app, name="proof")
 adr_app.add_typer(adr_evidence_app, name="evidence")
@@ -32026,3 +32028,148 @@ def adr_correlate_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.adr.correlate import explain_graph
 
     console.print_json(json.dumps(explain_graph(_adr_fixture(path))))
+
+
+# --- ADR incidents + risk scoring (v2.5) ------------------------------------
+
+
+@adr_incidents_app.command("build")
+def adr_incidents_build(
+    graph: Annotated[Path | None, typer.Option("--graph")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build ADR incidents from the correlation graph."""
+    from codetrials.adr.incidents import build_incidents
+
+    repo_root = _adr_repo()
+    correlation = _adr_fixture(graph) if graph else (
+        _adr_latest(repo_root, "correlation-graph.json") or {})
+    results = _adr_latest(repo_root, "detection-results.json")
+    artifact = build_incidents(correlation, results)
+    _adr_save(repo_root, "adr-incidents.json", artifact)
+    console.print(f"Built {artifact['incident_count']} incident(s).")
+    if out is not None:
+        _adr_out(out, json.dumps(artifact, indent=2) + "\n", "adr incidents")
+
+
+def _adr_incidents(repo_root: Path) -> "list[dict[str, Any]]":
+    artifact = _adr_latest(repo_root, "adr-incidents.json") or {}
+    return cast("list[dict[str, Any]]", artifact.get("incidents", []))
+
+
+@adr_incidents_app.command("list")
+def adr_incidents_list() -> None:
+    """List ADR incidents."""
+    repo_root = _adr_repo()
+    incidents = _adr_incidents(repo_root)
+    if not incidents:
+        console.print("No incidents. Run `adr incidents build`.")
+        return
+    table = Table(title="ADR incidents")
+    for column in ("Incident", "Category", "Severity", "Confidence"):
+        table.add_column(column)
+    for incident in incidents:
+        table.add_row(
+            str(incident.get("friendly_id")), str(incident.get("incident_category")),
+            str(incident.get("severity")), str(incident.get("confidence")))
+    console.print(table)
+
+
+def _adr_find_incident(repo_root: Path, incident_id: str) -> "dict[str, Any] | None":
+    from codetrials.adr.incidents import find_incident
+
+    return find_incident(_adr_incidents(repo_root), incident_id)
+
+
+@adr_incidents_app.command("show")
+def adr_incidents_show(incident_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one ADR incident."""
+    repo_root = _adr_repo()
+    incident = _adr_find_incident(repo_root, incident_id)
+    if incident is None:
+        console.print(f"No incident matching {incident_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(incident))
+
+
+@adr_incidents_app.command("explain")
+def adr_incidents_explain(incident_id: Annotated[str, typer.Argument()]) -> None:
+    """Explain one ADR incident."""
+    from codetrials.adr.incidents import explain_incident
+
+    repo_root = _adr_repo()
+    incident = _adr_find_incident(repo_root, incident_id)
+    if incident is None:
+        console.print(f"No incident matching {incident_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(explain_incident(incident)))
+
+
+@adr_score_app.callback()
+def adr_score_main(
+    ctx: typer.Context,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score the whole run across risk dimensions (default action)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.adr.score import score_run
+
+    repo_root = _adr_repo()
+    results = _adr_latest(repo_root, "detection-results.json") or {}
+    incidents = _adr_latest(repo_root, "adr-incidents.json")
+    score = score_run(results, incidents)
+    _adr_save(repo_root, "risk-score.json", score)
+    console.print(f"Overall risk bucket: {score['overall_risk_bucket']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(score, indent=2) + "\n", "risk score")
+
+
+@adr_score_app.command("session")
+def adr_score_session(
+    session_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score one session's risk."""
+    from codetrials.adr.engine import detect_session
+    from codetrials.adr.score import score_session_result
+    from codetrials.adr.sessions import find_session
+
+    repo_root = _adr_repo()
+    session = find_session(_adr_load_sessions(repo_root, None), session_id)
+    if session is None:
+        console.print(f"No session matching {session_id}.")
+        raise typer.Exit(code=1)
+    pack = _adr_load_pack(repo_root, None)
+    score = score_session_result(detect_session(session, pack))
+    console.print(f"Session risk bucket: {score['overall_risk_bucket']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(score, indent=2) + "\n", "session risk")
+
+
+@adr_score_app.command("incident")
+def adr_score_incident(
+    incident_id: Annotated[str, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score one incident's risk."""
+    from codetrials.adr.incidents import find_incident
+    from codetrials.adr.score import score_incident
+
+    repo_root = _adr_repo()
+    incident = find_incident(_adr_incidents(repo_root), incident_id)
+    if incident is None:
+        console.print(f"No incident matching {incident_id}.")
+        raise typer.Exit(code=1)
+    score = score_incident(incident)
+    console.print(f"Incident risk bucket: {score['overall_risk_bucket']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(score, indent=2) + "\n", "incident risk")
+
+
+@adr_score_app.command("explain")
+def adr_score_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a risk score."""
+    from codetrials.adr.score import explain_score
+
+    console.print_json(json.dumps(explain_score(_adr_fixture(path))))
