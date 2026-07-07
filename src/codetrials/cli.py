@@ -5151,6 +5151,25 @@ def _pilot_metrics() -> OrgMetrics | None:
         return None
 
 
+@pilot_app.command("init")
+def pilot_runtime_init(
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Runtime output dir; defaults to .codetrials/pilot/latest."),
+    ] = None,
+) -> None:
+    """Initialize Production Pilot Runtime storage under .codetrials/pilot/latest."""
+    from codetrials.pilot.runtime_store import PILOT_LAYOUT_DIRS, init_runtime_layout
+
+    try:
+        latest = init_runtime_layout(_repo_root(), out)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot initialize pilot runtime[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Initialized Production Pilot Runtime at {latest}.")
+    console.print(f"[dim]Managed dirs: {', '.join(PILOT_LAYOUT_DIRS)}[/dim]")
+
+
 @pilot_app.command("create")
 def pilot_create(
     pilot_id: Annotated[str, typer.Argument(help="Pilot id/slug, e.g. acme.")],
@@ -5271,7 +5290,25 @@ def pilot_report(
 def pilot_status(
     pilot_id: Annotated[str | None, typer.Argument(help="Pilot id, or omit for all.")] = None,
 ) -> None:
-    """Show one pilot's lifecycle state, or list all pilots."""
+    """Show Production Pilot Runtime status, or one legacy pilot workspace by id."""
+    if pilot_id is None:
+        from codetrials.pilot.runtime_store import is_initialized, status_summary
+
+        try:
+            repo_root = _repo_root()
+        except GitError as error:
+            error_console.print(f"[bold red]Cannot read pilot runtime[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        if is_initialized(repo_root):
+            summary = status_summary(repo_root)
+            table = Table(title="Production Pilot Runtime status")
+            table.add_column("Artifact")
+            table.add_column("Present/Value")
+            for key, value in summary.items():
+                table.add_row(str(key), str(value))
+            console.print(table)
+            return
+
     from codetrials.pilot.workspace import list_pilots
 
     try:
@@ -5294,6 +5331,59 @@ def pilot_status(
             record.pilot_id, record.company, record.state, record.pricing_preset or "-"
         )
     console.print(table)
+
+
+@pilot_app.command("doctor")
+def pilot_runtime_doctor(
+    out: Annotated[Path | None, typer.Option("--out", help="Optional JSON output.")] = None,
+) -> None:
+    """Diagnose Production Pilot Runtime readiness."""
+    from codetrials.pilot.runtime_store import doctor
+
+    try:
+        result = doctor(_repo_root())
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot run pilot doctor[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Production Pilot Runtime doctor")
+    for column in ("Check", "Required", "Present", "Detail"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            "yes" if check["required"] else "no",
+            "yes" if check["present"] else "no",
+            str(check["detail"]),
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote pilot doctor report to {out}.")
+
+
+@pilot_app.command("clean")
+def pilot_runtime_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Production Pilot Runtime storage (dry-run by default; confirm required)."""
+    from codetrials.pilot.runtime_store import clean
+
+    try:
+        do_confirm = confirm and not dry_run
+        targets = clean(_repo_root(), confirm=do_confirm)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot clean pilot runtime[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
 
 
 @pilot_app.command("close")
