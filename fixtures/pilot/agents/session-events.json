@@ -1,0 +1,45 @@
+{
+  "sessions": [
+    {
+      "agent": {
+        "name": "codex"
+      },
+      "completion": "Implemented the validation fix in src/private/customer_file.py",
+      "duration_seconds": 240,
+      "files": [
+        "src/private/customer_file.py",
+        "tests/test_customer_flow.py"
+      ],
+      "mode": "autonomous",
+      "outcome": "success",
+      "prompt": "Fix the customer checkout validation bug",
+      "terminal_output": [
+        "pytest tests/test_customer_flow.py",
+        "2 passed"
+      ]
+    },
+    {
+      "agent": {
+        "name": "claude-code"
+      },
+      "command_count": 3,
+      "completion": "Tests still fail after attempted patch",
+      "duration_seconds": 780,
+      "file_count": 4,
+      "mode": "assistant",
+      "outcome": "failure",
+      "prompt": "Investigate the flaky billing test"
+    },
+    {
+      "agent": {
+        "name": "mystery-agent"
+      },
+      "completion": "No matching provider category",
+      "duration_seconds": 30,
+      "file_count": 0,
+      "mode": "review",
+      "outcome": "blocked",
+      "prompt": "Review the pull request for regressions"
+    }
+  ]
+}

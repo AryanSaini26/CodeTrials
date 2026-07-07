@@ -185,6 +185,7 @@ company_app = typer.Typer(help="Company/data-room exports.")
 founder_app = typer.Typer(help="Founder operating metrics.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
+pilot_agents_app = typer.Typer(help="Production Pilot Runtime agent session telemetry.")
 pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
 pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
 pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor.")
@@ -199,6 +200,7 @@ pilot_mcp_app = typer.Typer(help="Production Pilot Runtime MCP sensor.")
 pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
 pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
 pilot_webhook_app = typer.Typer(help="Production Pilot Runtime webhook receiver.")
+pilot_app.add_typer(pilot_agents_app, name="agents")
 pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_ci_app, name="ci")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
@@ -5374,6 +5376,67 @@ def _pilot_local_or_latest(name: str) -> Path:
     if local.is_file():
         return local
     return pilot_latest(_repo_root()) / name
+
+
+@pilot_agents_app.command("ingest-fixture")
+def pilot_agents_ingest_fixture(
+    from_fixture: Annotated[
+        Path,
+        typer.Option("--from", help="Agent session fixture JSON path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Agent event store output path."),
+    ] = Path("agent-events.json"),
+) -> None:
+    """Ingest agent session fixture telemetry without raw session content."""
+    from codetrials.pilot.agent_events import ingest_fixture
+
+    try:
+        store = ingest_fixture(from_fixture, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot ingest agent session fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Ingested agent session fixture: {from_fixture}")
+    console.print(f"Events: {store['event_count']} · {out}")
+
+
+@pilot_agents_app.command("normalize")
+def pilot_agents_normalize(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Normalized agent telemetry output path."),
+    ] = Path("agent-normalized.json"),
+) -> None:
+    """Normalize source-free agent session telemetry."""
+    from codetrials.pilot.agent_events import normalize_events
+
+    try:
+        source = _pilot_local_or_latest("agent-events.json")
+        normalized = normalize_events(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot normalize agent telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Normalized {normalized['event_count']} agent session events to {out}.")
+
+
+@pilot_agents_app.command("report")
+def pilot_agents_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Agent session HTML report output path."),
+    ] = Path("pilot-agent-events.html"),
+) -> None:
+    """Render a source-free agent session report."""
+    from codetrials.pilot.agent_events import render_report
+
+    try:
+        source = _pilot_local_or_latest("agent-normalized.json")
+        render_report(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot render agent telemetry report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote agent session report to {out}.")
 
 
 @pilot_ci_github_actions_app.command("connect-fixture")
