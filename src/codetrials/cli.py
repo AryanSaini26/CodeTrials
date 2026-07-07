@@ -242,6 +242,7 @@ adr_evidence_app = typer.Typer(help="ADR evidence bundle.")
 adr_evidence_bundle_app = typer.Typer(help="ADR evidence bundle archive.")
 adr_evidence_app.add_typer(adr_evidence_bundle_app, name="bundle")
 adr_schedule_app = typer.Typer(help="ADR continuous monitoring schedule.")
+adr_metrics_app = typer.Typer(help="ADR metrics.", invoke_without_command=True)
 adr_demo_fixture_app = typer.Typer(help="ADR deterministic demo fixtures.")
 adr_app.add_typer(adr_ingest_app, name="ingest")
 adr_app.add_typer(adr_sessions_app, name="sessions")
@@ -255,6 +256,7 @@ adr_app.add_typer(adr_export_app, name="export")
 adr_app.add_typer(adr_proof_app, name="proof")
 adr_app.add_typer(adr_evidence_app, name="evidence")
 adr_app.add_typer(adr_schedule_app, name="schedule")
+adr_app.add_typer(adr_metrics_app, name="metrics")
 adr_app.add_typer(adr_demo_fixture_app, name="demo-fixture")
 adr_benchmark_app = typer.Typer(help="ADR deterministic benchmark suite.")
 v2_5_app = typer.Typer(help="v2.5 readiness (Agent Detection & Response).")
@@ -32493,3 +32495,181 @@ def adr_report(
         f"proof {'valid' if data['proof_valid'] else 'not verified'}.")
     if out is not None:
         _adr_out(out, text, "adr report")
+
+
+# --- ADR GitHub artifacts + schedule + intelligence + metrics (v2.5) --------
+
+
+def _adr_alert(repo_root: Path) -> "dict[str, Any]":
+    from codetrials.adr.export import build_alert
+
+    incidents = _adr_latest(repo_root, "adr-incidents.json")
+    score = _adr_latest(repo_root, "risk-score.json")
+    response = _adr_latest(repo_root, "response-result.json")
+    return build_alert(incidents, score, response)
+
+
+@adr_app.command("pr-comment")
+def adr_pr_comment(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a GitHub PR comment from the latest ADR alert."""
+    from codetrials.adr.github_artifacts import render_pr_comment
+
+    repo_root = _adr_repo()
+    text = render_pr_comment(_adr_alert(repo_root))
+    if out is not None:
+        _adr_out(out, text, "PR comment")
+    else:
+        console.print(text)
+
+
+@adr_app.command("issue-comment")
+def adr_issue_comment(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a GitHub issue comment from the latest ADR alert."""
+    from codetrials.adr.github_artifacts import render_issue_comment
+
+    repo_root = _adr_repo()
+    text = render_issue_comment(_adr_alert(repo_root))
+    if out is not None:
+        _adr_out(out, text, "issue comment")
+    else:
+        console.print(text)
+
+
+@adr_app.command("check")
+def adr_check(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a GitHub check-run JSON from the latest ADR alert."""
+    from codetrials.adr.github_artifacts import render_check_run
+
+    repo_root = _adr_repo()
+    check = render_check_run(_adr_alert(repo_root))
+    console.print(f"Check run: {check['conclusion']} ({check['state']}).")
+    if out is not None:
+        _adr_out(out, json.dumps(check, indent=2) + "\n", "check run")
+
+
+@adr_schedule_app.command("create")
+def adr_schedule_create(
+    pack: Annotated[Path | None, typer.Option("--pack")] = None,
+    cadence: Annotated[str, typer.Option("--cadence")] = "daily",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create an ADR schedule config."""
+    from codetrials.adr.schedule import build_schedule
+
+    try:
+        schedule = build_schedule(str(pack) if pack else "detection-pack.yaml", cadence)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Schedule ({cadence}): cron '{schedule['cron']}' (external CI only).")
+    if out is not None:
+        _adr_out(out, json.dumps(schedule, indent=2) + "\n", "schedule")
+
+
+@adr_schedule_app.command("validate")
+def adr_schedule_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an ADR schedule config."""
+    from codetrials.adr.schedule import validate_schedule
+
+    ok, errors = validate_schedule(_adr_fixture(path))
+    if ok:
+        console.print("[green]Schedule is valid.[/green]")
+    else:
+        for error in errors:
+            console.print(f"  - {error}")
+        raise typer.Exit(code=1)
+
+
+@adr_schedule_app.command("next")
+def adr_schedule_next(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the next-run plan for a schedule."""
+    from codetrials.adr.schedule import next_run_plan
+
+    plan = next_run_plan(_adr_fixture(path))
+    if out is not None:
+        _adr_out(out, json.dumps(plan, indent=2) + "\n", "next run plan")
+    else:
+        console.print_json(json.dumps(plan))
+
+
+@adr_schedule_app.command("github-actions-template")
+def adr_schedule_gha(
+    cadence: Annotated[str, typer.Option("--cadence")] = "daily",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a GitHub Actions workflow template for ADR."""
+    from codetrials.adr.schedule import build_schedule, github_actions_workflow
+
+    schedule = build_schedule("detection-pack.yaml", cadence)
+    text = github_actions_workflow(schedule)
+    if out is not None:
+        _adr_out(out, text, "GitHub Actions workflow")
+    else:
+        console.print(text)
+
+
+@adr_app.command("intel-contribution")
+def adr_intel_contribution(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the aggregate-only Intelligence Network contribution from ADR outcomes."""
+    from codetrials.adr.intelligence_link import adr_contribution_buckets
+
+    repo_root = _adr_repo()
+    contribution = adr_contribution_buckets(
+        _adr_latest(repo_root, "detection-results.json"),
+        _adr_latest(repo_root, "adr-incidents.json"),
+        _adr_latest(repo_root, "risk-score.json"))
+    console.print("Aggregate-only ADR intelligence contribution built.")
+    if out is not None:
+        _adr_out(out, json.dumps(contribution, indent=2) + "\n", "intelligence contribution")
+
+
+@adr_metrics_app.callback()
+def adr_metrics_main(
+    ctx: typer.Context,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show ADR metrics (default action)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.adr.metrics import build_metrics
+
+    repo_root = _adr_repo()
+    metrics = build_metrics(repo_root)
+    table = Table(title="ADR metrics (local demo)")
+    table.add_column("Metric")
+    table.add_column("Value")
+    for key, value in metrics.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+    if out is not None:
+        _adr_out(out, json.dumps(metrics, indent=2) + "\n", "metrics")
+
+
+@adr_metrics_app.command("report")
+def adr_metrics_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an ADR metrics HTML report."""
+    from codetrials.adr.metrics import build_metrics, render_metrics_html
+
+    repo_root = _adr_repo()
+    text = render_metrics_html(build_metrics(repo_root))
+    if out is not None:
+        _adr_out(out, text, "metrics report")
+    else:
+        console.print(text)
