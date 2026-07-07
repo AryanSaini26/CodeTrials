@@ -33279,3 +33279,128 @@ def trust_controls_report(
         _trust_out(out, text, "control evaluation report")
     else:
         console.print(text)
+
+
+# --- Trust framework library + mapping + internal policy (v2.6) -------------
+
+
+@trust_frameworks_app.command("list")
+def trust_frameworks_list() -> None:
+    """List governance frameworks (readiness/mapping, not certification)."""
+    from codetrials.trust.frameworks import catalog
+
+    table = Table(title="Trust frameworks (readiness/mapping)")
+    for column in ("Framework", "Objectives"):
+        table.add_column(column)
+    for spec in catalog():
+        table.add_row(spec.framework_id, str(len(spec.objectives)))
+    console.print(table)
+
+
+@trust_frameworks_app.command("show")
+def trust_frameworks_show(framework_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one framework."""
+    from codetrials.trust.frameworks import get_framework
+
+    spec = get_framework(framework_id)
+    if spec is None:
+        console.print(f"No framework matching {framework_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(spec.to_dict()))
+
+
+@trust_frameworks_app.command("export")
+def trust_frameworks_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the framework library."""
+    from codetrials.trust.frameworks import export_library
+
+    payload = export_library()
+    repo_root = _trust_repo()
+    _trust_save(repo_root, "framework-library.json", payload)
+    if out is not None:
+        _trust_out(out, json.dumps(payload, indent=2) + "\n", "framework library")
+    else:
+        console.print(f"{payload['count']} frameworks in library.")
+
+
+@trust_frameworks_app.command("map")
+def trust_frameworks_map(
+    framework: Annotated[str, typer.Option("--framework")] = "iso-42001",
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Map controls/evidence to a framework's objectives."""
+    from codetrials.trust.framework_map import map_custom_policy, map_framework
+
+    repo_root = _trust_repo()
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    if framework in ("internal-ai-policy", "internal_ai_policy") and policy is not None:
+        from codetrials.trust.policy_template import parse_objectives
+
+        objectives = parse_objectives(policy.read_text(encoding="utf-8"))
+        mapping = map_custom_policy(objectives, evaluation)
+    else:
+        try:
+            mapping = map_framework(framework, evaluation)
+        except ValueError as error:
+            error_console.print(f"[bold red]{error}[/bold red]")
+            raise typer.Exit(code=2) from error
+    _trust_save(repo_root, "framework-map.json", mapping)
+    console.print(
+        f"{mapping['framework_id']}: {mapping['state']}; "
+        f"{mapping['status_counts'].get('mapped', 0)}/{mapping['objective_count']} objectives "
+        "mapped.")
+    if out is not None:
+        _trust_out(out, json.dumps(mapping, indent=2) + "\n", "framework map")
+
+
+@trust_frameworks_app.command("report")
+def trust_frameworks_report(
+    framework: Annotated[str, typer.Option("--framework")] = "iso-42001",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a framework mapping HTML report."""
+    from codetrials.trust.framework_map import map_framework, render_mapping_html
+
+    repo_root = _trust_repo()
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    try:
+        mapping = map_framework(framework, evaluation)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    text = render_mapping_html(mapping)
+    if out is not None:
+        _trust_out(out, text, "framework map report")
+    else:
+        console.print(text)
+
+
+@trust_policy_template_app.command("init")
+def trust_policy_template_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an internal AI policy template."""
+    from codetrials.trust.policy_template import default_template
+
+    text = default_template()
+    if out is not None:
+        _trust_out(out, text, "internal AI policy template")
+    else:
+        console.print(text)
+
+
+@trust_policy_template_app.command("validate")
+def trust_policy_template_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an internal AI policy template."""
+    from codetrials.trust.policy_template import validate_template
+
+    ok, errors = validate_template(path.read_text(encoding="utf-8"))
+    if ok:
+        console.print("[green]Internal AI policy is valid.[/green]")
+    else:
+        for error in errors:
+            console.print(f"  - {error}")
+        raise typer.Exit(code=1)
