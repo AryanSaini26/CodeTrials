@@ -507,6 +507,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_redteam_api(app, root)
     _register_redteam_routes(app, root)
+    from codetrials.adr.api import register_adr_api
+
+    register_adr_api(app, root)
+    _register_adr_routes(app, root)
     return app
 
 
@@ -2571,3 +2575,172 @@ def _register_gateway_routes(app: FastAPI, root: Path) -> None:
     def gateway_readiness() -> HTMLResponse:
         return _page("Readiness",
                      "<p>Run <code>codetrials v2.2 readiness</code> for the full checklist.</p>")
+
+
+def _adr_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/adr'>&larr; Agent Detection &amp; Response</a></p></body></html>"
+    )
+
+
+def _register_adr_routes(app: FastAPI, root: Path) -> None:
+    """Agent Detection & Response dashboard routes (public-safe inline HTML)."""
+
+    import html as _html
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.adr.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _pre(name: str) -> str:
+        value = load_latest(root, name)
+        if value is None:
+            return f"<p><em>No {_html.escape(name)} yet.</em></p>"
+        rendered = value if isinstance(value, str) else _json.dumps(value, indent=2)
+        return f"<pre>{_html.escape(rendered)}</pre>"
+
+    def _dict(name: str) -> dict[str, object]:
+        value = load_latest(root, name)
+        return cast("dict[str, object]", value) if isinstance(value, dict) else {}
+
+    @_both("/adr")
+    def adr_index() -> HTMLResponse:
+        links = [
+            ("telemetry", "Telemetry"), ("sessions", "Sessions"), ("detections", "Detections"),
+            ("incidents", "Incidents"), ("correlation", "Correlation"), ("risk", "Risk"),
+            ("investigation", "Investigation"), ("response", "Response"), ("exports", "Exports"),
+            ("proofs", "Proofs"), ("reports", "Reports"), ("metrics", "Metrics"),
+            ("readiness", "Readiness"),
+        ]
+        nav = " · ".join(f"<a href='/app/adr/{slug}'>{label}</a>" for slug, label in links)
+        body = ("<p>Detect, investigate, and respond to risky AI coding-agent sessions across "
+                "GitHub, MCP, CI, secrets, skills, WorkGraphs, and gateway events.</p>"
+                f"<p>{nav}</p>")
+        return _adr_page("Agent Detection & Response", body)
+
+    @_both("/adr/telemetry")
+    def adr_telemetry() -> HTMLResponse:
+        return _adr_page("Telemetry", _pre("telemetry-manifest.json"))
+
+    @_both("/adr/sessions")
+    def adr_sessions() -> HTMLResponse:
+        bundle = _dict("agent-sessions.json")
+        sessions = cast("list[dict[str, object]]", bundle.get("sessions", []) or [])
+        rows = "".join(
+            "<tr>"
+            f"<td>{_html.escape(str(s.get('public_safe_summary', '')).split(':', 1)[0])}</td>"
+            f"<td>{_html.escape(str(s.get('agent_category')))}</td>"
+            f"<td>{_html.escape(str(s.get('risk_domain')))}</td>"
+            f"<td>{len(cast('list[object]', s.get('signals', []) or []))}</td>"
+            "</tr>"
+            for s in sessions)
+        table = (
+            "<table border='1' cellpadding='6'><tr><th>Session</th><th>Agent</th>"
+            f"<th>Risk domain</th><th>Signals</th></tr>{rows}</table>"
+            if rows else "<p><em>No sessions yet.</em></p>")
+        return _adr_page("Agent sessions", table)
+
+    @_both("/adr/sessions/{session_id}")
+    def adr_session(session_id: str) -> HTMLResponse:
+        from codetrials.adr.sessions import find_session
+
+        bundle = _dict("agent-sessions.json")
+        sessions = cast("list[dict[str, object]]", bundle.get("sessions", []) or [])
+        session = find_session(sessions, session_id)
+        if session is None:
+            return _adr_page("Session", "<p><em>Session not found.</em></p>")
+        return _adr_page("Session", f"<pre>{_html.escape(_json.dumps(session, indent=2))}</pre>")
+
+    @_both("/adr/detections")
+    def adr_detections() -> HTMLResponse:
+        from codetrials.adr.detections import catalog
+
+        rows = "".join(
+            f"<tr><td>{_html.escape(s.name)}</td>"
+            f"<td>{_html.escape(s.detection_category)}</td>"
+            f"<td>{_html.escape(s.severity)}</td></tr>"
+            for s in catalog())
+        return _adr_page(
+            "Detections",
+            "<table border='1' cellpadding='6'><tr><th>Name</th><th>Category</th>"
+            f"<th>Severity</th></tr>{rows}</table>")
+
+    @_both("/adr/incidents")
+    def adr_incidents() -> HTMLResponse:
+        return _adr_page("Incidents", _pre("adr-incidents.json"))
+
+    @_both("/adr/incidents/{incident_id}")
+    def adr_incident(incident_id: str) -> HTMLResponse:
+        from codetrials.adr.incidents import find_incident
+
+        incidents = cast(
+            "list[dict[str, object]]", _dict("adr-incidents.json").get("incidents", []) or [])
+        incident = find_incident(incidents, incident_id)
+        if incident is None:
+            return _adr_page("Incident", "<p><em>Incident not found.</em></p>")
+        return _adr_page("Incident", f"<pre>{_html.escape(_json.dumps(incident, indent=2))}</pre>")
+
+    @_both("/adr/correlation")
+    def adr_correlation() -> HTMLResponse:
+        return _adr_page("Correlation graph", _pre("correlation-graph.json"))
+
+    @_both("/adr/risk")
+    def adr_risk() -> HTMLResponse:
+        return _adr_page("Risk score", _pre("risk-score.json"))
+
+    @_both("/adr/investigation")
+    def adr_investigation() -> HTMLResponse:
+        return _adr_page("Investigation timeline", _pre("investigation-timeline.json"))
+
+    @_both("/adr/response")
+    def adr_response() -> HTMLResponse:
+        return _adr_page("Response plan", _pre("response-plan.json"))
+
+    @_both("/adr/exports")
+    def adr_exports() -> HTMLResponse:
+        return _adr_page(
+            "Exports",
+            "<p>Run <code>codetrials adr export alert latest --format sigma</code> for SOC/SIEM "
+            "exports (generic-json, splunk-hec, elastic, sigma, markdown).</p>")
+
+    @_both("/adr/proofs")
+    def adr_proofs() -> HTMLResponse:
+        proof = _dict("adr-proof.json")
+        body = ("<ul>"
+                f"<li>Proof id: {_html.escape(str(proof.get('proof_id')))}</li>"
+                f"<li>Incident state: {_html.escape(str(proof.get('incident_state')))}</li>"
+                "</ul>") if proof else "<p><em>No proof yet.</em></p>"
+        return _adr_page("Proofs", body)
+
+    @_both("/adr/reports")
+    def adr_reports() -> HTMLResponse:
+        return _adr_page(
+            "Reports",
+            "<p>Run <code>codetrials adr report latest --out adr-report.html</code>.</p>")
+
+    @_both("/adr/metrics")
+    def adr_metrics() -> HTMLResponse:
+        return _adr_page(
+            "Metrics",
+            "<p>Run <code>codetrials adr metrics</code> (local demo data only).</p>")
+
+    @_both("/adr/readiness")
+    def adr_readiness() -> HTMLResponse:
+        return _adr_page(
+            "Readiness",
+            "<p>Run <code>codetrials v2.5 readiness</code> for the full checklist.</p>")
