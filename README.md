@@ -224,6 +224,29 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Agent Detection & Response
+
+CodeTrials v2.5 adds **Agent Detection & Response (ADR)** — the detection-and-response layer for AI
+coding agents. It ingests telemetry from the Gateway, Enterprise Gateway, Red Team, AgentOps,
+Skillchain, WorkGraph, GitHub, MCP, CI, and secrets layers, normalizes agent sessions, detects risky
+behavior, correlates it into incidents, recommends confirm-gated responses, and produces signed
+incident evidence and SOC/SIEM-ready alerts. It **reuses and correlates** existing controls rather
+than rebuilding them.
+
+- **Ingest + sessions**: `codetrials adr ingest all` projects every source into public-safe
+  telemetry; `codetrials adr sessions build` normalizes agent sessions with a signal vocabulary.
+- **Detect + correlate**: `codetrials adr detect` runs a detection pack (`github-mcp-ci`,
+  `strict-security`, `observe-only`, `regulated-fintech`, `startup-default`, `redteam-informed`);
+  `codetrials adr correlate` and `codetrials adr incidents build` group detections into incidents.
+- **Score + investigate + respond**: `codetrials adr score`, `codetrials adr investigate <id>`,
+  `codetrials adr response-plan <id>`, and `codetrials adr respond <id> --dry-run` (confirm-gated).
+- **Export + prove**: `codetrials adr export alert latest --format sigma` (generic-json, splunk-hec,
+  elastic, sigma, markdown); `codetrials adr proof latest` produces a signed, verifiable proof.
+- **Demo + pilot**: `codetrials adr demo-pack` and `codetrials adr pilot-package`;
+  `codetrials adr-benchmark run all` runs the deterministic benchmark suite.
+- **Readiness**: `codetrials v2.5 readiness`. All ADR workflows are local-first, fixture-first,
+  deterministic, non-destructive, privacy-preserving, and proof-backed.
+
 ## Continuous Agent Red Team + Security Validation
 
 CodeTrials v2.4 adds the **Continuous Agent Red Team** — it safely attack-tests AI coding-agent

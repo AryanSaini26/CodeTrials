@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Agent Detection & Response (v2.5)
+
+CodeTrials adds Agent Detection & Response (ADR), the detection-and-response layer for AI coding
+agents. ADR ingests telemetry from the Gateway, Enterprise Gateway, Red Team, AgentOps, Skillchain,
+WorkGraph, GitHub, MCP, CI, and secrets layers, normalizes agent sessions, detects risky behavior
+with an explicit signal-based detection registry, correlates detections into incidents, scores risk
+in buckets, builds investigation timelines, recommends confirm-gated responses that route to the
+existing Gateway/Skillchain/WorkGraph/Release actuators, and produces signed incident evidence and
+SOC/SIEM-ready alerts (generic-json, Splunk-HEC, Elastic, Sigma, markdown).
+
+- New `codetrials adr` command group: `init`/`status`/`doctor`/`clean`, `ingest`, `sessions`,
+  `detections`/`detections pack`, `detect`, `baseline`, `correlate`, `incidents`, `score`,
+  `investigate`, `response-plan`, `respond`, `export`, `incident-feedback`, `evidence`, `proof`,
+  `report`, `pr-comment`/`issue-comment`/`check`, `schedule`, `metrics`, `demo-fixture`,
+  `demo-pack`, `pilot-package`; plus `codetrials adr-benchmark` and `codetrials v2.5 readiness`.
+- New `src/codetrials/adr/` package, `/app/adr/*` dashboard, `/api/adr/v1/*` API, and
+  Python/TypeScript SDK clients (`AdrClient`).
+- Reuses (never rebuilds) proof signing, redaction, evidence, and the existing control engines.
+  Local-first, fixture-first, deterministic, non-destructive, confirm-gated for mutation, and
+  privacy-preserving: every public artifact carries only categories, buckets, decisions, reason
+  codes, hashes, and signatures.
+
 ### Continuous Agent Red Team + Security Validation (v2.4)
 
 CodeTrials adds a continuous, safe, fixture-based red team that attack-tests AI coding-agent controls
