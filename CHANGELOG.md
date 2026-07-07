@@ -40,6 +40,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot agents ingest-fixture|normalize|report` commands ingest agent session
   fixture telemetry, bucket known/unknown agent categories, and produce source-free reports without
   raw prompts, completions, file paths, or terminal output.
+- New `codetrials pilot telemetry schema export|validate|explain` commands publish and verify the
+  versioned source-free telemetry contract for GitHub, MCP, CI, agent, Gateway, ADR, Trust, privacy,
+  and unknown event categories.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

@@ -199,6 +199,9 @@ pilot_github_events_app = typer.Typer(help="Production Pilot Runtime GitHub webh
 pilot_mcp_app = typer.Typer(help="Production Pilot Runtime MCP sensor.")
 pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
 pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
+pilot_telemetry_app = typer.Typer(help="Production Pilot Runtime telemetry contracts.")
+pilot_telemetry_schema_app = typer.Typer(help="Versioned pilot telemetry schema.")
+pilot_telemetry_app.add_typer(pilot_telemetry_schema_app, name="schema")
 pilot_webhook_app = typer.Typer(help="Production Pilot Runtime webhook receiver.")
 pilot_app.add_typer(pilot_agents_app, name="agents")
 pilot_app.add_typer(pilot_config_app, name="config")
@@ -208,6 +211,7 @@ pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
+pilot_app.add_typer(pilot_telemetry_app, name="telemetry")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
@@ -5376,6 +5380,63 @@ def _pilot_local_or_latest(name: str) -> Path:
     if local.is_file():
         return local
     return pilot_latest(_repo_root()) / name
+
+
+@pilot_telemetry_schema_app.command("export")
+def pilot_telemetry_schema_export(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Telemetry schema JSON output path."),
+    ] = Path("telemetry-schema.json"),
+) -> None:
+    """Export the versioned source-free telemetry schema."""
+    from codetrials.pilot.telemetry_schema import write_schema
+
+    try:
+        schema = write_schema(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot export telemetry schema[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Exported telemetry schema {schema['schema_version']} to {out}.")
+
+
+@pilot_telemetry_schema_app.command("validate")
+def pilot_telemetry_schema_validate(
+    path: Annotated[Path, typer.Argument(help="Telemetry schema JSON path.")],
+) -> None:
+    """Validate the pilot telemetry schema."""
+    from codetrials.pilot.telemetry_schema import load_schema, validate_schema
+
+    try:
+        errors = validate_schema(load_schema(path))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot validate telemetry schema[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(f"Telemetry schema valid: {path}.")
+
+
+@pilot_telemetry_schema_app.command("explain")
+def pilot_telemetry_schema_explain(
+    path: Annotated[Path, typer.Argument(help="Telemetry schema JSON path.")],
+) -> None:
+    """Explain the pilot telemetry schema."""
+    from codetrials.pilot.telemetry_schema import explain_schema, load_schema, validate_schema
+
+    try:
+        schema = load_schema(path)
+        errors = validate_schema(schema)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain telemetry schema[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(explain_schema(schema))
 
 
 @pilot_agents_app.command("ingest-fixture")
