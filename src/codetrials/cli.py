@@ -33741,3 +33741,140 @@ def trust_exceptions_expire(
         console.print(f"Expired exception {exception_id}.")
     else:
         console.print("[yellow]Dry run[/yellow] — pass --confirm to expire.")
+
+
+# --- Trust audit package + OSCAL export + trust proof (v2.6) ----------------
+
+
+def _trust_artifact_map(repo_root: Path) -> "dict[str, Any]":
+    names = (
+        "evidence-index.json", "evidence-freshness.json", "governance-inventory.json",
+        "control-evaluation.json", "framework-map.json", "trust-score.json", "gap-analysis.json",
+        "trust-oscal.json", "trust-proof.json",
+    )
+    out: dict[str, Any] = {}
+    for name in names:
+        value = _trust_latest(repo_root, name)
+        if value is not None:
+            out[name] = value
+    from codetrials.trust.store import load_latest
+
+    for text_name in ("questionnaire-answers.md", "trust-center.html"):
+        value = load_latest(repo_root, text_name)
+        if isinstance(value, str):
+            out[text_name] = value
+    return out
+
+
+@trust_app.command("audit-package")
+def trust_audit_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("audit-package"),
+) -> None:
+    """Generate an auditor/internal-review package."""
+    from codetrials.trust.audit_package import audit_package_files, generate_audit_package
+
+    repo_root = _trust_repo()
+    directory = generate_audit_package(_trust_artifact_map(repo_root), out)
+    console.print(f"Wrote {len(audit_package_files())} audit files to {directory}.")
+
+
+@trust_export_app.command("oscal")
+def trust_export_oscal(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export a simplified OSCAL-style control-results file."""
+    from codetrials.trust.oscal import export_oscal
+
+    repo_root = _trust_repo()
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    framework = _trust_latest(repo_root, "framework-map.json")
+    export = export_oscal(evaluation, framework)
+    _trust_save(repo_root, "trust-oscal.json", export)
+    console.print(f"OSCAL-style export: {export['control_count']} control(s). {export['note']}")
+    if out is not None:
+        _trust_out(out, json.dumps(export, indent=2) + "\n", "OSCAL-style export")
+
+
+@trust_export_app.command("oscal-validate")
+def trust_export_oscal_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an OSCAL-style export against the local schema."""
+    from codetrials.trust.oscal import validate_oscal
+
+    ok, errors = validate_oscal(_trust_fixture(path))
+    if ok:
+        console.print("[green]OSCAL-style export is valid (local schema).[/green]")
+    else:
+        for error in errors:
+            console.print(f"  - {error}")
+        raise typer.Exit(code=1)
+
+
+@trust_export_app.command("control-results")
+def trust_export_control_results(
+    fmt: Annotated[str, typer.Option("--format")] = "json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export machine-readable control results."""
+    from codetrials.trust.oscal import control_results
+
+    repo_root = _trust_repo()
+    evaluation = _trust_latest(repo_root, "control-evaluation.json") or {}
+    results = control_results(evaluation)
+    if out is not None:
+        _trust_out(out, json.dumps(results, indent=2) + "\n", "control results")
+    else:
+        console.print_json(json.dumps(results))
+
+
+@trust_proof_app.command("latest")
+def trust_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed trust proof from the latest artifacts."""
+    from codetrials.trust.proof import build_proof, verify_proof
+
+    repo_root = _trust_repo()
+    proof = build_proof(_trust_artifact_map(repo_root))
+    _trust_save(repo_root, "trust-proof.json", proof.to_dict())
+    console.print(
+        f"Trust proof {proof.proof_id}: state {proof.trust_state}, "
+        f"signature {'valid' if verify_proof(proof) else 'INVALID'}.")
+    if out is not None:
+        _trust_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "trust proof")
+
+
+@trust_proof_app.command("verify")
+def trust_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a trust proof file."""
+    from codetrials.trust.proof import proof_from_dict, verify_proof
+
+    proof = proof_from_dict(_trust_fixture(path))
+    if verify_proof(proof):
+        console.print("[green]Trust proof signature is valid.[/green]")
+    else:
+        console.print("[red]Trust proof signature is INVALID.[/red]")
+        raise typer.Exit(code=1)
+
+
+@trust_proof_app.command("explain")
+def trust_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a trust proof."""
+    from codetrials.trust.proof import explain_proof, proof_from_dict
+
+    console.print(explain_proof(proof_from_dict(_trust_fixture(path))))
+
+
+@trust_proof_bundle_app.command("latest")
+def trust_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Bundle the latest trust proof into a zip archive."""
+    from codetrials.trust.proof import bundle_proof, proof_from_dict
+
+    repo_root = _trust_repo()
+    raw = _trust_latest(repo_root, "trust-proof.json")
+    if raw is None:
+        console.print("No proof. Run `trust proof latest` first.")
+        raise typer.Exit(code=1)
+    path = bundle_proof(proof_from_dict(raw), out)
+    console.print(f"Wrote trust proof bundle to {path}.")
