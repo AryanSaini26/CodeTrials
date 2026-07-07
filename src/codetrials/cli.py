@@ -33182,3 +33182,100 @@ def trust_inventory_coverage_explain(path: Annotated[Path, typer.Argument()]) ->
     from codetrials.trust.coverage import explain_coverage
 
     console.print_json(json.dumps(explain_coverage(_trust_fixture(path))))
+
+
+# --- Trust control library + evaluation (v2.6) ------------------------------
+
+
+@trust_controls_app.command("list")
+def trust_controls_list() -> None:
+    """List governance controls."""
+    from codetrials.trust.controls import catalog
+
+    table = Table(title="Trust controls")
+    for column in ("Control", "Frameworks"):
+        table.add_column(column)
+    for spec in catalog():
+        table.add_row(spec.control_id, ", ".join(spec.framework_tags))
+    console.print(table)
+
+
+@trust_controls_app.command("show")
+def trust_controls_show(control_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one control."""
+    from codetrials.trust.controls import get_control
+
+    spec = get_control(control_id)
+    if spec is None:
+        console.print(f"No control matching {control_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(spec.to_dict()))
+
+
+@trust_controls_app.command("export")
+def trust_controls_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the control library."""
+    from codetrials.trust.controls import export_library
+
+    payload = export_library()
+    repo_root = _trust_repo()
+    _trust_save(repo_root, "control-library.json", payload)
+    if out is not None:
+        _trust_out(out, json.dumps(payload, indent=2) + "\n", "control library")
+    else:
+        console.print(f"{payload['count']} controls in library.")
+
+
+@trust_controls_app.command("evaluate")
+def trust_controls_evaluate(
+    control_id: Annotated[str | None, typer.Argument()] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate controls against indexed evidence."""
+    from codetrials.trust.control_eval import evaluate_controls, evaluate_single
+
+    repo_root = _trust_repo()
+    index = _trust_latest(repo_root, "evidence-index.json") or {}
+    freshness = _trust_latest(repo_root, "evidence-freshness.json")
+    if control_id is not None:
+        result = evaluate_single(control_id, index, freshness)
+        if result is None:
+            console.print(f"No control matching {control_id}.")
+            raise typer.Exit(code=1)
+        console.print(f"{control_id}: {result['status']} ({result['coverage_bucket']}).")
+        if out is not None:
+            _trust_out(out, json.dumps(result, indent=2) + "\n", "control result")
+        return
+    artifact = evaluate_controls(index, freshness)
+    _trust_save(repo_root, "control-evaluation.json", artifact)
+    console.print(
+        f"Controls: {artifact['state']}; "
+        f"{artifact['status_counts'].get('satisfied', 0)}/{artifact['control_count']} satisfied.")
+    if out is not None:
+        _trust_out(out, json.dumps(artifact, indent=2) + "\n", "control evaluation")
+
+
+@trust_controls_app.command("explain")
+def trust_controls_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a control evaluation."""
+    from codetrials.trust.control_eval import explain_evaluation
+
+    console.print_json(json.dumps(explain_evaluation(_trust_fixture(path))))
+
+
+@trust_controls_app.command("report")
+def trust_controls_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a control evaluation HTML report."""
+    from codetrials.trust.control_eval import render_evaluation_html
+
+    repo_root = _trust_repo()
+    artifact = _trust_latest(repo_root, "control-evaluation.json") or {}
+    text = render_evaluation_html(artifact)
+    if out is not None:
+        _trust_out(out, text, "control evaluation report")
+    else:
+        console.print(text)
