@@ -33965,3 +33965,125 @@ def trust_check(
     console.print(f"Check run: {check['conclusion']} ({check['state']}).")
     if out is not None:
         _trust_out(out, json.dumps(check, indent=2) + "\n", "check run")
+
+
+# --- Trust schedule + intelligence + metrics (v2.6) -------------------------
+
+
+@trust_schedule_app.command("create")
+def trust_schedule_create(
+    cadence: Annotated[str, typer.Option("--cadence")] = "weekly",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a continuous evidence schedule config."""
+    from codetrials.trust.schedule import build_schedule
+
+    try:
+        schedule = build_schedule(cadence)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Schedule ({cadence}): cron '{schedule['cron']}' (external CI only).")
+    if out is not None:
+        _trust_out(out, json.dumps(schedule, indent=2) + "\n", "schedule")
+
+
+@trust_schedule_app.command("validate")
+def trust_schedule_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a trust schedule config."""
+    from codetrials.trust.schedule import validate_schedule
+
+    ok, errors = validate_schedule(_trust_fixture(path))
+    if ok:
+        console.print("[green]Schedule is valid.[/green]")
+    else:
+        for error in errors:
+            console.print(f"  - {error}")
+        raise typer.Exit(code=1)
+
+
+@trust_schedule_app.command("next")
+def trust_schedule_next(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the next-run plan for a schedule."""
+    from codetrials.trust.schedule import next_run_plan
+
+    plan = next_run_plan(_trust_fixture(path))
+    if out is not None:
+        _trust_out(out, json.dumps(plan, indent=2) + "\n", "next run plan")
+    else:
+        console.print_json(json.dumps(plan))
+
+
+@trust_schedule_app.command("github-actions-template")
+def trust_schedule_gha(
+    cadence: Annotated[str, typer.Option("--cadence")] = "weekly",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a GitHub Actions workflow template for trust evidence."""
+    from codetrials.trust.schedule import build_schedule, github_actions_workflow
+
+    schedule = build_schedule(cadence)
+    text = github_actions_workflow(schedule)
+    if out is not None:
+        _trust_out(out, text, "GitHub Actions workflow")
+    else:
+        console.print(text)
+
+
+@trust_app.command("intel-contribution")
+def trust_intel_contribution(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the aggregate-only Intelligence Network contribution from trust outcomes."""
+    from codetrials.trust.intelligence_link import trust_contribution_buckets
+
+    repo_root = _trust_repo()
+    contribution = trust_contribution_buckets(
+        _trust_latest(repo_root, "control-evaluation.json"),
+        _trust_latest(repo_root, "trust-score.json"),
+        _trust_latest(repo_root, "gap-analysis.json"),
+        _trust_latest(repo_root, "framework-map.json"))
+    console.print("Aggregate-only trust intelligence contribution built.")
+    if out is not None:
+        _trust_out(out, json.dumps(contribution, indent=2) + "\n", "intelligence contribution")
+
+
+@trust_metrics_app.callback()
+def trust_metrics_main(
+    ctx: typer.Context,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show Trust Center metrics (default action)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.trust.metrics import build_metrics
+
+    repo_root = _trust_repo()
+    metrics = build_metrics(repo_root)
+    table = Table(title="Trust Center metrics (local demo)")
+    table.add_column("Metric")
+    table.add_column("Value")
+    for key, value in metrics.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+    if out is not None:
+        _trust_out(out, json.dumps(metrics, indent=2) + "\n", "metrics")
+
+
+@trust_metrics_app.command("report")
+def trust_metrics_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a Trust Center metrics HTML report."""
+    from codetrials.trust.metrics import build_metrics, render_metrics_html
+
+    repo_root = _trust_repo()
+    text = render_metrics_html(build_metrics(repo_root))
+    if out is not None:
+        _trust_out(out, text, "metrics report")
+    else:
+        console.print(text)
