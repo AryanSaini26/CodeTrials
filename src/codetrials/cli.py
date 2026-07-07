@@ -187,8 +187,10 @@ leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
 pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
 pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
+pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor.")
 pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
+pilot_app.add_typer(pilot_doctor_app, name="doctor")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
 ent_deploy_app = typer.Typer(help="Enterprise deployment bundles (docker-compose, helm).")
@@ -5453,18 +5455,33 @@ def pilot_status(
     console.print(table)
 
 
-@pilot_app.command("doctor")
+@pilot_doctor_app.callback(invoke_without_command=True)
 def pilot_runtime_doctor(
+    ctx: typer.Context,
+    fmt: Annotated[str, typer.Option("--format", help="Output format: table or json.")] = "table",
     out: Annotated[Path | None, typer.Option("--out", help="Optional JSON output.")] = None,
 ) -> None:
     """Diagnose Production Pilot Runtime readiness."""
     from codetrials.pilot.runtime_store import doctor
 
+    if ctx.invoked_subcommand is not None:
+        return
     try:
         result = doctor(_repo_root())
     except (OSError, ValueError, GitError) as error:
         error_console.print(f"[bold red]Cannot run pilot doctor[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
+    if fmt not in ("table", "json"):
+        error_console.print("[bold red]Unknown doctor format[/bold red]")
+        raise typer.Exit(code=2)
+    payload = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    if fmt == "json":
+        if out is not None:
+            out.write_text(payload, encoding="utf-8")
+            console.print(f"Wrote pilot doctor report to {out}.")
+        else:
+            console.print(payload)
+        return
     table = Table(title="Production Pilot Runtime doctor")
     for column in ("Check", "Required", "Present", "Detail"):
         table.add_column(column)
@@ -5478,8 +5495,26 @@ def pilot_runtime_doctor(
     console.print(table)
     console.print(f"[bold]state: {result['state']}[/bold]")
     if out is not None:
-        out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        out.write_text(payload, encoding="utf-8")
         console.print(f"Wrote pilot doctor report to {out}.")
+
+
+@pilot_doctor_app.command("explain")
+def pilot_doctor_explain(
+    path: Annotated[Path, typer.Argument(help="Pilot doctor JSON report.")],
+) -> None:
+    """Explain a saved pilot doctor JSON report."""
+    from codetrials.pilot.runtime_store import explain_doctor
+
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("doctor report must be a JSON object")
+        explanation = explain_doctor(cast("dict[str, Any]", result))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain pilot doctor report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explanation)
 
 
 @pilot_app.command("clean")

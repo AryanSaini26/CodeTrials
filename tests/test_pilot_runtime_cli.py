@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 from typer.testing import CliRunner
@@ -14,6 +15,7 @@ from codetrials.pilot.runtime_store import (
     PILOT_LATEST_FILES,
     clean,
     doctor,
+    explain_doctor,
     init_runtime_layout,
     is_initialized,
     pilot_latest,
@@ -56,6 +58,11 @@ def test_runtime_store_init_status_doctor_clean(tmp_path: Path) -> None:
     result = doctor(tmp_path)
     assert result["state"] == "ready"
     assert json.dumps(result)
+    checks = cast("list[dict[str, object]]", result["checks"])
+    check_names = {str(check["name"]) for check in checks}
+    assert "GitHub App manifest present" in check_names
+    assert "downstream Trust available" in check_names
+    assert "All required preflight checks are ready." in explain_doctor(result)
     dry = clean(tmp_path)
     assert dry == [str(tmp_path / ".codetrials" / "pilot")]
     assert is_initialized(tmp_path)
@@ -83,6 +90,19 @@ def test_pilot_runtime_cli_init_status_doctor_clean(
     assert doctor_result.exit_code == 0, doctor_result.output
     assert "state: ready" in doctor_result.output
 
+    doctor_json_path = tmp_path / "pilot-doctor.json"
+    doctor_json = runner.invoke(
+        app,
+        ["pilot", "doctor", "--format", "json", "--out", str(doctor_json_path)],
+    )
+    assert doctor_json.exit_code == 0, doctor_json.output
+    payload = json.loads(doctor_json_path.read_text(encoding="utf-8"))
+    assert payload["state"] == "ready"
+
+    explain = runner.invoke(app, ["pilot", "doctor", "explain", str(doctor_json_path)])
+    assert explain.exit_code == 0, explain.output
+    assert "All required preflight checks are ready." in explain.output
+
     dry_run = runner.invoke(app, ["pilot", "clean"])
     assert dry_run.exit_code == 0, dry_run.output
     assert "Dry run" in dry_run.output
@@ -91,3 +111,12 @@ def test_pilot_runtime_cli_init_status_doctor_clean(
     clean_result = runner.invoke(app, ["pilot", "clean", "--confirm", "--no-dry-run"])
     assert clean_result.exit_code == 0, clean_result.output
     assert not (tmp_path / ".codetrials" / "pilot").exists()
+
+
+def test_pilot_runtime_doctor_reports_missing_components(tmp_path: Path) -> None:
+    result = doctor(tmp_path)
+
+    assert result["state"] == "not_initialized"
+    explanation = explain_doctor(result)
+    assert "Required checks to fix:" in explanation
+    assert "config present" in explanation

@@ -10,8 +10,9 @@ import json
 import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from importlib.util import find_spec
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 PILOT_LAYOUT_DIRS: tuple[str, ...] = (
     "latest",
@@ -184,27 +185,85 @@ class DoctorCheck:
         }
 
 
+def _module_available(name: str) -> bool:
+    return find_spec(name) is not None
+
+
+def _storage_writable(repo_root: Path) -> bool:
+    latest = pilot_latest(repo_root)
+    target = latest if latest.exists() else (repo_root / ".codetrials")
+    return bool(target.exists() and target.is_dir() and target.stat().st_mode & 0o200 != 0)
+
+
 def doctor(repo_root: Path) -> dict[str, object]:
     latest = pilot_latest(repo_root)
     checks = [
         DoctorCheck("pilot layout", True, latest.is_dir(), str(latest)),
         DoctorCheck(
-            "pilot config",
+            "config present",
             True,
             (latest / "pilot-config.yaml").is_file(),
             "observe-first runtime config",
         ),
         DoctorCheck(
-            "privacy policy",
+            "privacy policy present",
             True,
             (latest / "privacy-policy.yaml").is_file(),
             "source-free privacy policy",
         ),
         DoctorCheck(
-            "integration state",
-            False,
-            (latest / "integration-state.json").is_file(),
-            "live-shaped integrations can still be pending",
+            "GitHub App manifest present",
+            True,
+            (latest / "github-app-manifest.json").is_file(),
+            "least-privilege manifest fixture",
+        ),
+        DoctorCheck(
+            "webhook receiver configured",
+            True,
+            (latest / "webhook-state.json").is_file(),
+            "local webhook receiver state fixture",
+        ),
+        DoctorCheck(
+            "MCP sensor configured",
+            True,
+            (latest / "mcp-sensor-config.json").is_file(),
+            "MCP observe sensor config",
+        ),
+        DoctorCheck(
+            "CI connector configured",
+            True,
+            (latest / "ci-events.json").is_file(),
+            "GitHub Actions connector fixture",
+        ),
+        DoctorCheck(
+            "storage writable",
+            True,
+            _storage_writable(repo_root),
+            "managed .codetrials/pilot storage is writable",
+        ),
+        DoctorCheck(
+            "proof signing available",
+            True,
+            _module_available("codetrials.evidence"),
+            "local evidence/proof utilities import",
+        ),
+        DoctorCheck(
+            "redaction utilities available",
+            True,
+            _module_available("codetrials.risk.secrets"),
+            "secret redaction utilities import",
+        ),
+        DoctorCheck(
+            "downstream ADR available",
+            True,
+            _module_available("codetrials.adr"),
+            "ADR feed target import",
+        ),
+        DoctorCheck(
+            "downstream Trust available",
+            True,
+            _module_available("codetrials.trust"),
+            "Trust Center feed target import",
         ),
         DoctorCheck(
             "normalized telemetry",
@@ -219,6 +278,47 @@ def doctor(repo_root: Path) -> dict[str, object]:
         "checks": [check.to_dict() for check in checks],
         "summary": status_summary(repo_root),
     }
+
+
+def explain_doctor(result: dict[str, Any]) -> str:
+    checks = result.get("checks", [])
+    if not isinstance(checks, list):
+        raise ValueError("doctor result must contain a checks list")
+    missing: list[str] = []
+    optional_missing: list[str] = []
+    for raw in cast("list[object]", checks):
+        if not isinstance(raw, dict):
+            continue
+        check = cast("dict[str, object]", raw)
+        name = str(check.get("name", "unknown"))
+        present = bool(check.get("present", False))
+        required = bool(check.get("required", False))
+        if present:
+            continue
+        if required:
+            missing.append(name)
+        else:
+            optional_missing.append(name)
+    lines = [
+        "# Production Pilot Runtime doctor",
+        "",
+        f"State: {result.get('state', 'unknown')}",
+        "",
+    ]
+    if missing:
+        lines.append("Required checks to fix:")
+        lines.extend(f"- {name}" for name in missing)
+    else:
+        lines.append("All required preflight checks are ready.")
+    if optional_missing:
+        lines.append("")
+        lines.append("Optional checks not populated yet:")
+        lines.extend(f"- {name}" for name in optional_missing)
+    lines.append("")
+    lines.append(
+        "Recommended next step: run `codetrials pilot init` before connecting live pilots."
+    )
+    return "\n".join(lines) + "\n"
 
 
 def clean(repo_root: Path, *, confirm: bool = False) -> list[str]:

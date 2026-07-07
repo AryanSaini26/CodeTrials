@@ -15,6 +15,10 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot deploy bundle|validate|security-check` commands generate local
   Docker Compose and Helm pilot bundles, verify required files, and fail bundles with secret-like
   values or unsafe privacy defaults.
+- `codetrials pilot doctor` now supports `--format json --out ...` plus
+  `codetrials pilot doctor explain ...`, with preflight checks for config/privacy artifacts,
+  GitHub App/webhook/MCP/CI readiness, writable storage, proof/redaction utilities, and downstream
+  ADR/Trust availability.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
