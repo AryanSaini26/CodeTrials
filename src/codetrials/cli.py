@@ -31517,3 +31517,174 @@ def adr_reasons() -> None:
     for reason in ADR_REASON_CODES:
         table.add_row(reason.code, reason.severity, reason.default_decision)
     console.print(table)
+
+
+# --- ADR telemetry ingestion (v2.5) -----------------------------------------
+
+
+@adr_ingest_manifest_app.command("create")
+def adr_ingest_manifest_create(
+    from_base: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a telemetry manifest by scanning existing CodeTrials telemetry."""
+    from codetrials.adr.telemetry import build_manifest
+
+    repo_root = _adr_repo()
+    base = from_base or (repo_root / ".codetrials")
+    manifest = build_manifest(repo_root, base)
+    _adr_save(repo_root, "telemetry-manifest.json", manifest)
+    console.print(
+        f"Telemetry manifest: {manifest['sources_present']}/{manifest['sources_total']} present.")
+    if out is not None:
+        _adr_out(out, json.dumps(manifest, indent=2) + "\n", "telemetry manifest")
+
+
+@adr_ingest_manifest_app.command("validate")
+def adr_ingest_manifest_validate(
+    path: Annotated[Path, typer.Argument()],
+) -> None:
+    """Validate a telemetry manifest."""
+    from codetrials.adr.telemetry import validate_manifest
+
+    manifest = _adr_fixture(path)
+    ok, errors = validate_manifest(manifest)
+    if ok:
+        console.print("[green]Telemetry manifest is valid.[/green]")
+    else:
+        console.print("[red]Invalid manifest:[/red]")
+        for error in errors:
+            console.print(f"  - {error}")
+        raise typer.Exit(code=1)
+
+
+def _adr_ingest_one(source: str, from_dir: "Path | None", out: "Path | None") -> None:
+    from codetrials.adr.ingest import SOURCE_LOCATIONS, SOURCE_OUTPUT, ingest_source
+
+    repo_root = _adr_repo()
+    if from_dir is not None:
+        location = from_dir
+    else:
+        location = repo_root / ".codetrials" / SOURCE_LOCATIONS[source]
+    projection = ingest_source(source, location)
+    _adr_save(repo_root, SOURCE_OUTPUT[source], projection)
+    console.print(
+        f"Ingested {source} telemetry: {projection['status']}, "
+        f"{len(projection.get('categories', []))} categories.")
+    if out is not None:
+        _adr_out(out, json.dumps(projection, indent=2) + "\n", f"{source} telemetry")
+
+
+@adr_ingest_app.command("all")
+def adr_ingest_all(
+    from_base: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest every known telemetry source and write a manifest."""
+    from codetrials.adr.ingest import SOURCE_OUTPUT, ingest_all
+    from codetrials.adr.telemetry import build_manifest
+
+    repo_root = _adr_repo()
+    base = from_base or (repo_root / ".codetrials")
+    projections = ingest_all(repo_root, base)
+    for source, projection in projections.items():
+        _adr_save(repo_root, SOURCE_OUTPUT[source], projection)
+    manifest = build_manifest(repo_root, base)
+    _adr_save(repo_root, "telemetry-manifest.json", manifest)
+    console.print(
+        f"Ingested {manifest['sources_present']}/{manifest['sources_total']} sources.")
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "telemetry-manifest.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote telemetry artifacts to {out}.")
+
+
+@adr_ingest_app.command("enterprise")
+def adr_ingest_enterprise(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest Enterprise Gateway telemetry."""
+    _adr_ingest_one("enterprise", from_dir, out)
+
+
+@adr_ingest_app.command("gateway")
+def adr_ingest_gateway(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest Agent Access Gateway telemetry."""
+    _adr_ingest_one("gateway", from_dir, out)
+
+
+@adr_ingest_app.command("redteam")
+def adr_ingest_redteam(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest Red Team validation telemetry."""
+    _adr_ingest_one("redteam", from_dir, out)
+
+
+@adr_ingest_app.command("skillchain")
+def adr_ingest_skillchain(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest Skillchain package telemetry."""
+    _adr_ingest_one("skillchain", from_dir, out)
+
+
+@adr_ingest_app.command("workgraph")
+def adr_ingest_workgraph(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest WorkGraph orchestration telemetry."""
+    _adr_ingest_one("workgraph", from_dir, out)
+
+
+@adr_ingest_app.command("agentops")
+def adr_ingest_agentops(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest AgentOps trust/routing telemetry."""
+    _adr_ingest_one("agentops", from_dir, out)
+
+
+@adr_ingest_app.command("github")
+def adr_ingest_github(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest GitHub integration telemetry."""
+    _adr_ingest_one("github", from_dir, out)
+
+
+@adr_ingest_app.command("mcp")
+def adr_ingest_mcp(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest MCP inventory telemetry."""
+    _adr_ingest_one("mcp", from_dir, out)
+
+
+@adr_ingest_app.command("ci")
+def adr_ingest_ci(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest CI integration telemetry."""
+    _adr_ingest_one("ci", from_dir, out)
+
+
+@adr_ingest_app.command("secrets")
+def adr_ingest_secrets(
+    from_dir: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest fixture secrets provider telemetry (scope categories only)."""
+    _adr_ingest_one("secrets", from_dir, out)
