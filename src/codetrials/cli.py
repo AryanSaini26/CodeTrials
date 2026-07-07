@@ -188,6 +188,9 @@ pilot_app = typer.Typer(help="Track pilot accounts locally.")
 pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
 pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
 pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor.")
+pilot_ci_app = typer.Typer(help="Production Pilot Runtime CI telemetry.")
+pilot_ci_github_actions_app = typer.Typer(help="GitHub Actions CI connector.")
+pilot_ci_app.add_typer(pilot_ci_github_actions_app, name="github-actions")
 pilot_github_app = typer.Typer(help="Production Pilot Runtime GitHub App setup.")
 pilot_github_permissions_app = typer.Typer(help="Pilot GitHub App permission explanation.")
 pilot_github_app.add_typer(pilot_github_permissions_app, name="permissions")
@@ -197,6 +200,7 @@ pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
 pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
 pilot_webhook_app = typer.Typer(help="Production Pilot Runtime webhook receiver.")
 pilot_app.add_typer(pilot_config_app, name="config")
+pilot_app.add_typer(pilot_ci_app, name="ci")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_github_app, name="github-app")
@@ -5370,6 +5374,67 @@ def _pilot_local_or_latest(name: str) -> Path:
     if local.is_file():
         return local
     return pilot_latest(_repo_root()) / name
+
+
+@pilot_ci_github_actions_app.command("connect-fixture")
+def pilot_ci_github_actions_connect_fixture(
+    from_fixture: Annotated[
+        Path,
+        typer.Option("--from", help="GitHub Actions workflow-run fixture JSON path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="CI event store output path."),
+    ] = Path("ci-events.json"),
+) -> None:
+    """Connect a GitHub Actions fixture as source-free pilot CI telemetry."""
+    from codetrials.pilot.ci_events import connect_fixture
+
+    try:
+        store = connect_fixture(from_fixture, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot connect GitHub Actions fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Connected GitHub Actions fixture: {from_fixture}")
+    console.print(f"Events: {store['event_count']} · {out}")
+
+
+@pilot_ci_github_actions_app.command("normalize")
+def pilot_ci_github_actions_normalize(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Normalized CI telemetry output path."),
+    ] = Path("ci-normalized.json"),
+) -> None:
+    """Normalize source-free GitHub Actions CI telemetry."""
+    from codetrials.pilot.ci_events import normalize_events
+
+    try:
+        source = _pilot_local_or_latest("ci-events.json")
+        normalized = normalize_events(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot normalize CI telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Normalized {normalized['event_count']} CI events to {out}.")
+
+
+@pilot_ci_github_actions_app.command("report")
+def pilot_ci_github_actions_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="CI HTML report output path."),
+    ] = Path("pilot-ci-events.html"),
+) -> None:
+    """Render a source-free GitHub Actions CI report."""
+    from codetrials.pilot.ci_events import render_report
+
+    try:
+        source = _pilot_local_or_latest("ci-normalized.json")
+        render_report(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot render CI telemetry report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote CI telemetry report to {out}.")
 
 
 @pilot_github_events_app.command("ingest-webhook-fixture")

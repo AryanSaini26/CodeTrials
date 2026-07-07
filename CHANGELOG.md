@@ -34,6 +34,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot mcp ingest-fixture|normalize|privacy-check` commands ingest MCP tool-call
   fixtures into source-free telemetry, normalize tool/permission buckets, and reject raw
   inputs/outputs or secret-like content before persistence.
+- New `codetrials pilot ci github-actions connect-fixture|normalize|report` commands ingest
+  GitHub Actions CI fixture telemetry, represent failed and suspicious test-suppression signals, and
+  render source-free public reports without raw logs, paths, names, or workflow YAML.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

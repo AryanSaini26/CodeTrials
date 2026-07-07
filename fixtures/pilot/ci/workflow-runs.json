@@ -1,0 +1,53 @@
+{
+  "events": [
+    {
+      "actor": {
+        "login": "jane-dev",
+        "name": "Jane Doe",
+        "type": "User"
+      },
+      "conclusion": "success",
+      "event": "pull_request",
+      "event_type": "workflow_run",
+      "log_excerpt": "raw logs are intentionally not persisted",
+      "path": ".github/workflows/ci.yml",
+      "run_id": 101,
+      "workflow_name": "ci-tests"
+    },
+    {
+      "actor": {
+        "login": "codex-agent[bot]",
+        "type": "Bot"
+      },
+      "conclusion": "failure",
+      "event": "pull_request",
+      "event_type": "check_run",
+      "run_id": 102,
+      "workflow_name": "ci-tests"
+    },
+    {
+      "actor": {
+        "login": "claude-code[bot]",
+        "type": "Bot"
+      },
+      "conclusion": "success",
+      "event": "push",
+      "event_type": "required_check_status",
+      "required_checks_suppressed": true,
+      "run_id": 103,
+      "test_count_delta": -12,
+      "workflow_name": "ci-tests"
+    },
+    {
+      "actor": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "conclusion": "success",
+      "event": "workflow_dispatch",
+      "event_type": "artifact_event",
+      "run_id": 104,
+      "workflow_name": "security-scan"
+    }
+  ]
+}
