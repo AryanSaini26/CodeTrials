@@ -19,6 +19,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   `codetrials pilot doctor explain ...`, with preflight checks for config/privacy artifacts,
   GitHub App/webhook/MCP/CI readiness, writable storage, proof/redaction utilities, and downstream
   ADR/Trust availability.
+- New `codetrials pilot github-app manifest|validate|permissions explain` commands generate
+  least-privilege, source-free GitHub App manifests for `observe-only`, `pr-protection`,
+  `adr-monitoring`, and `trust-evidence` profiles without generating or storing private keys.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

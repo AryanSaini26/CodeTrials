@@ -95,6 +95,10 @@ allowed_fields:
 
 
 def _placeholder(name: str) -> str:
+    if name == "github-app-manifest.json":
+        from codetrials.pilot.github_app import build_manifest
+
+        return _json(build_manifest("observe-only"))
     if name.endswith(".json"):
         return _json({
             "schema_version": "2.7",

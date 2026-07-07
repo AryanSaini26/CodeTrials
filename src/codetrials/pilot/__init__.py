@@ -18,6 +18,18 @@ from codetrials.pilot.documents import (
     proposal_markdown,
     renewal_plan_markdown,
 )
+from codetrials.pilot.github_app import (
+    build_manifest as build_github_app_manifest,
+)
+from codetrials.pilot.github_app import (
+    explain_permissions as explain_github_app_permissions,
+)
+from codetrials.pilot.github_app import (
+    profile_names as github_app_profile_names,
+)
+from codetrials.pilot.github_app import (
+    validate_manifest as validate_github_app_manifest,
+)
 from codetrials.pilot.pricing import (
     PRICING_PRESETS,
     PricingPreset,
@@ -54,13 +66,16 @@ __all__ = [
     "PilotState",
     "PilotWorkspace",
     "PricingPreset",
+    "build_github_app_manifest",
     "build_pilot_report",
     "clean",
     "default_pilot_config",
     "doctor",
     "explain_doctor",
+    "explain_github_app_permissions",
     "generate_deploy_bundle",
     "get_pricing_preset",
+    "github_app_profile_names",
     "init_runtime_layout",
     "intake_template",
     "invoice_draft_markdown",
@@ -78,5 +93,6 @@ __all__ = [
     "status_summary",
     "success_criteria_template",
     "validate_deploy_bundle",
+    "validate_github_app_manifest",
     "write_default_pilot_config",
 ]

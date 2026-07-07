@@ -188,9 +188,13 @@ pilot_app = typer.Typer(help="Track pilot accounts locally.")
 pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
 pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
 pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor.")
+pilot_github_app = typer.Typer(help="Production Pilot Runtime GitHub App setup.")
+pilot_github_permissions_app = typer.Typer(help="Pilot GitHub App permission explanation.")
+pilot_github_app.add_typer(pilot_github_permissions_app, name="permissions")
 pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
+pilot_app.add_typer(pilot_github_app, name="github-app")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
 ent_deploy_app = typer.Typer(help="Enterprise deployment bundles (docker-compose, helm).")
@@ -5271,6 +5275,84 @@ def pilot_deploy_security_check(
         error_console.print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
         raise typer.Exit(code=2)
     console.print(f"{result.target} deployment bundle security check passed.")
+
+
+@pilot_github_app.command("manifest")
+def pilot_github_app_manifest(
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="observe-only|pr-protection|adr-monitoring|trust-evidence"),
+    ] = "observe-only",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="GitHub App manifest output path."),
+    ] = Path("github-app-manifest.json"),
+) -> None:
+    """Generate a least-privilege pilot GitHub App manifest."""
+    from codetrials.pilot.github_app import build_manifest, profile_names
+
+    if profile not in profile_names():
+        error_console.print("[bold red]Unknown GitHub App profile[/bold red]")
+        raise typer.Exit(code=2)
+    manifest = build_manifest(profile)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    console.print(f"Wrote {profile} GitHub App manifest to {out}.")
+
+
+@pilot_github_app.command("validate")
+def pilot_github_app_validate(
+    path: Annotated[Path, typer.Argument(help="GitHub App manifest JSON path.")],
+) -> None:
+    """Validate a pilot GitHub App manifest."""
+    from codetrials.pilot.github_app import validate_manifest
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("manifest must be a JSON object")
+        errors = validate_manifest(cast("dict[str, object]", payload))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot validate GitHub App manifest[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        error_console.print("Invalid GitHub App manifest:")
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(f"GitHub App manifest valid: {path}.")
+
+
+@pilot_github_permissions_app.command("explain")
+def pilot_github_app_permissions_explain(
+    path: Annotated[Path, typer.Argument(help="GitHub App manifest JSON path.")],
+) -> None:
+    """Explain pilot GitHub App permissions."""
+    from codetrials.pilot.github_app import explain_permissions, validate_manifest
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("manifest must be a JSON object")
+        manifest = cast("dict[str, object]", payload)
+        errors = validate_manifest(manifest)
+        explanation = explain_permissions(manifest)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain GitHub App permissions[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        error_console.print("Invalid GitHub App manifest:")
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    table = Table(title=f"GitHub App permissions · {explanation['profile']}")
+    for column in ("Permission", "Level", "Rationale"):
+        table.add_column(column)
+    for item in cast("list[dict[str, object]]", explanation["permissions"]):
+        table.add_row(str(item["permission"]), str(item["level"]), str(item["rationale"]))
+    console.print(table)
+    write_permissions = cast("list[str]", explanation["write_permissions"])
+    console.print(f"Write permissions: {', '.join(write_permissions) or 'none'}")
 
 
 @pilot_app.command("init")
