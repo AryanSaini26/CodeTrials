@@ -236,7 +236,11 @@ adr_baseline_app = typer.Typer(help="ADR behavioral baselines.")
 adr_incidents_app = typer.Typer(help="ADR incidents.")
 adr_export_app = typer.Typer(help="ADR SOC/SIEM exports.")
 adr_proof_app = typer.Typer(help="ADR proof package.")
+adr_proof_bundle_app = typer.Typer(help="ADR proof bundle.")
+adr_proof_app.add_typer(adr_proof_bundle_app, name="bundle")
 adr_evidence_app = typer.Typer(help="ADR evidence bundle.")
+adr_evidence_bundle_app = typer.Typer(help="ADR evidence bundle archive.")
+adr_evidence_app.add_typer(adr_evidence_bundle_app, name="bundle")
 adr_schedule_app = typer.Typer(help="ADR continuous monitoring schedule.")
 adr_demo_fixture_app = typer.Typer(help="ADR deterministic demo fixtures.")
 adr_app.add_typer(adr_ingest_app, name="ingest")
@@ -31982,7 +31986,8 @@ def adr_baseline_compare(
 
     repo_root = _adr_repo()
     session_list = _adr_load_sessions(repo_root, sessions)
-    base = _adr_fixture(baseline) if baseline else (_adr_latest(repo_root, "adr-baseline.json") or {})
+    base = _adr_fixture(baseline) if baseline else (
+        _adr_latest(repo_root, "adr-baseline.json") or {})
     drift = compare_baseline(session_list, base)
     console.print(
         f"Drift: {drift['new_bucket_count']} new bucket(s); risk {drift['risk_bucket']}.")
@@ -32333,3 +32338,158 @@ def adr_incident_feedback_explain(
     repo_root = _adr_repo()
     feedback = _adr_latest(repo_root, "adr-incident-feedback.json") or {}
     console.print_json(json.dumps(explain_feedback(feedback)))
+
+
+# --- ADR evidence + proof + report (v2.5) -----------------------------------
+
+
+def _adr_artifact_map(repo_root: Path) -> "dict[str, Any]":
+    names = (
+        "telemetry-manifest.json", "agent-sessions.json", "detection-pack.yaml",
+        "detection-results.json", "correlation-graph.json", "adr-incidents.json",
+        "risk-score.json", "investigation-timeline.json", "response-plan.json",
+        "response-result.json", "adr-evidence.json", "adr-proof.json",
+    )
+    out: dict[str, Any] = {}
+    for name in names:
+        value = load_latest_text(repo_root, name) if name.endswith(".yaml") else _adr_latest(
+            repo_root, name)
+        if value is not None:
+            out[name] = value
+    return out
+
+
+def _adr_evidence_inputs(repo_root: Path) -> "dict[str, Any]":
+    latest = _adr_artifact_map(repo_root)
+    return {
+        "telemetry_manifest": latest.get("telemetry-manifest.json"),
+        "telemetry_sources": latest.get("telemetry-manifest.json"),
+        "agent_sessions": latest.get("agent-sessions.json"),
+        "detection_pack": latest.get("detection-pack.yaml"),
+        "detection_results": latest.get("detection-results.json"),
+        "correlation_graph": latest.get("correlation-graph.json"),
+        "incidents": latest.get("adr-incidents.json"),
+        "risk_score": latest.get("risk-score.json"),
+        "investigation_timeline": latest.get("investigation-timeline.json"),
+        "response_plan": latest.get("response-plan.json"),
+        "response_result": latest.get("response-result.json"),
+    }
+
+
+@adr_evidence_app.command("latest")
+def adr_evidence_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build an ADR evidence manifest from the latest artifacts."""
+    from codetrials.adr.evidence import build_evidence
+
+    repo_root = _adr_repo()
+    evidence = build_evidence(_adr_evidence_inputs(repo_root))
+    _adr_save(repo_root, "adr-evidence.json", evidence)
+    present = cast("list[object]", evidence.get("present_slots", []))
+    console.print(
+        f"Evidence {evidence['evidence_id']}: {len(present)} slot(s) present.")
+    if out is not None:
+        _adr_out(out, json.dumps(evidence, indent=2) + "\n", "adr evidence")
+
+
+@adr_evidence_bundle_app.command("latest")
+def adr_evidence_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Bundle the latest ADR evidence into a zip archive."""
+    from codetrials.adr.evidence import bundle_evidence
+
+    repo_root = _adr_repo()
+    evidence = _adr_latest(repo_root, "adr-evidence.json")
+    if evidence is None:
+        console.print("No evidence. Run `adr evidence latest` first.")
+        raise typer.Exit(code=1)
+    path = bundle_evidence(evidence, out)
+    console.print(f"Wrote evidence bundle to {path}.")
+
+
+@adr_evidence_app.command("verify")
+def adr_evidence_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an ADR evidence bundle."""
+    from codetrials.adr.evidence import verify_evidence_bundle
+
+    result = verify_evidence_bundle(path)
+    if result["valid"]:
+        console.print("[green]Evidence bundle verified.[/green]")
+    else:
+        console.print(f"[red]Evidence invalid:[/red] {result['reason']}")
+        raise typer.Exit(code=1)
+
+
+@adr_proof_app.command("latest")
+def adr_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed ADR proof from the latest artifacts."""
+    from codetrials.adr.proof import build_proof, verify_proof
+
+    repo_root = _adr_repo()
+    proof = build_proof(_adr_artifact_map(repo_root))
+    _adr_save(repo_root, "adr-proof.json", proof.to_dict())
+    console.print(
+        f"Proof {proof.proof_id}: state {proof.incident_state}, "
+        f"signature {'valid' if verify_proof(proof) else 'INVALID'}.")
+    if out is not None:
+        _adr_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "adr proof")
+
+
+@adr_proof_app.command("verify")
+def adr_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an ADR proof file."""
+    from codetrials.adr.proof import proof_from_dict, verify_proof
+
+    proof = proof_from_dict(_adr_fixture(path))
+    if verify_proof(proof):
+        console.print("[green]ADR proof signature is valid.[/green]")
+    else:
+        console.print("[red]ADR proof signature is INVALID.[/red]")
+        raise typer.Exit(code=1)
+
+
+@adr_proof_app.command("explain")
+def adr_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an ADR proof."""
+    from codetrials.adr.proof import explain_proof, proof_from_dict
+
+    console.print(explain_proof(proof_from_dict(_adr_fixture(path))))
+
+
+@adr_proof_bundle_app.command("latest")
+def adr_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    """Bundle the latest ADR proof into a zip archive."""
+    from codetrials.adr.proof import bundle_proof, proof_from_dict
+
+    repo_root = _adr_repo()
+    raw = _adr_latest(repo_root, "adr-proof.json")
+    if raw is None:
+        console.print("No proof. Run `adr proof latest` first.")
+        raise typer.Exit(code=1)
+    path = bundle_proof(proof_from_dict(raw), out)
+    console.print(f"Wrote proof bundle to {path}.")
+
+
+@adr_app.command("report")
+def adr_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a buyer-ready ADR report."""
+    from codetrials.adr.report import build_report_data, render_html, render_markdown
+
+    repo_root = _adr_repo()
+    data = build_report_data(_adr_artifact_map(repo_root))
+    text = render_markdown(data) if fmt == "markdown" else render_html(data)
+    console.print(
+        f"Report: {data['incident_count']} incident(s), risk {data['overall_risk_bucket']}, "
+        f"proof {'valid' if data['proof_valid'] else 'not verified'}.")
+    if out is not None:
+        _adr_out(out, text, "adr report")
