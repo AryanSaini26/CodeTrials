@@ -217,6 +217,35 @@ rt_schedule_app = typer.Typer(help="Red-team continuous validation schedule.")
 rt_demo_fixture_app = typer.Typer(help="Red-team deterministic demo fixtures.")
 redteam_benchmark_app = typer.Typer(help="Red-team deterministic benchmark suite.")
 v2_4_app = typer.Typer(help="v2.4 readiness (Continuous Agent Red Team).")
+# --- Agent Detection & Response (v2.5) --------------------------------------
+adr_app = typer.Typer(
+    help="Agent Detection & Response: detect, investigate, and respond to risky agent sessions.")
+adr_ingest_app = typer.Typer(help="ADR telemetry ingestion.")
+adr_ingest_manifest_app = typer.Typer(help="ADR telemetry manifest.")
+adr_ingest_app.add_typer(adr_ingest_manifest_app, name="manifest")
+adr_sessions_app = typer.Typer(help="ADR agent sessions.")
+adr_detections_app = typer.Typer(help="ADR detection registry.")
+adr_detections_pack_app = typer.Typer(help="ADR detection packs.")
+adr_detections_app.add_typer(adr_detections_pack_app, name="pack")
+adr_baseline_app = typer.Typer(help="ADR behavioral baselines.")
+adr_incidents_app = typer.Typer(help="ADR incidents.")
+adr_export_app = typer.Typer(help="ADR SOC/SIEM exports.")
+adr_proof_app = typer.Typer(help="ADR proof package.")
+adr_evidence_app = typer.Typer(help="ADR evidence bundle.")
+adr_schedule_app = typer.Typer(help="ADR continuous monitoring schedule.")
+adr_demo_fixture_app = typer.Typer(help="ADR deterministic demo fixtures.")
+adr_app.add_typer(adr_ingest_app, name="ingest")
+adr_app.add_typer(adr_sessions_app, name="sessions")
+adr_app.add_typer(adr_detections_app, name="detections")
+adr_app.add_typer(adr_baseline_app, name="baseline")
+adr_app.add_typer(adr_incidents_app, name="incidents")
+adr_app.add_typer(adr_export_app, name="export")
+adr_app.add_typer(adr_proof_app, name="proof")
+adr_app.add_typer(adr_evidence_app, name="evidence")
+adr_app.add_typer(adr_schedule_app, name="schedule")
+adr_app.add_typer(adr_demo_fixture_app, name="demo-fixture")
+adr_benchmark_app = typer.Typer(help="ADR deterministic benchmark suite.")
+v2_5_app = typer.Typer(help="v2.5 readiness (Agent Detection & Response).")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -801,6 +830,9 @@ app.add_typer(v2_3_app, name="v2.3")
 app.add_typer(redteam_app, name="redteam")
 app.add_typer(redteam_benchmark_app, name="redteam-benchmark")
 app.add_typer(v2_4_app, name="v2.4")
+app.add_typer(adr_app, name="adr")
+app.add_typer(adr_benchmark_app, name="adr-benchmark")
+app.add_typer(v2_5_app, name="v2.5")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -31328,7 +31360,7 @@ def v2_4_readiness_command(
         write_readiness_reports,
     )
 
-    repo_root = _rt_repo()
+    repo_root = _rt_repo()  # v2.4 readiness anchor
     checks = v2_4_readiness(repo_root)
     summary = v2_4_readiness_summary(checks)
     reports_dir = write_readiness_reports(repo_root, checks)
@@ -31348,3 +31380,140 @@ def v2_4_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Agent Detection & Response (v2.5) commands -----------------------------
+
+
+def _adr_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run adr command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _adr_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _adr_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.adr.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _adr_fixture(path: Path) -> "dict[str, Any]":
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else {}
+
+
+def _adr_latest(repo_root: Path, name: str) -> "dict[str, Any] | None":
+    from codetrials.adr.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
+
+
+@adr_app.command("init")
+def adr_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local ADR workspace."""
+    from codetrials.adr.store import RECORD_KINDS, init_layout
+
+    repo_root = _adr_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized ADR workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        _adr_out(out, str(base) + "\n", "adr path")
+
+
+@adr_app.command("status")
+def adr_status() -> None:
+    """Summarize ADR telemetry, sessions, detections, incidents, and proof state."""
+    from codetrials.adr.store import is_initialized, status_summary
+
+    repo_root = _adr_repo()
+    if not is_initialized(repo_root):
+        console.print("ADR not initialized. Run `adr init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="ADR status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@adr_app.command("doctor")
+def adr_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the ADR workspace and report readiness state."""
+    from codetrials.adr.store import doctor
+
+    repo_root = _adr_repo()
+    result = doctor(repo_root)
+    table = Table(title="ADR doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _adr_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@adr_app.command("clean")
+def adr_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove ADR storage (dry-run by default; confirm required to delete)."""
+    from codetrials.adr.store import clean
+
+    repo_root = _adr_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@adr_app.command("reasons")
+def adr_reasons() -> None:
+    """Show ADR states, detection/response categories, and reason codes."""
+    from codetrials.adr.reasons import (
+        ADR_REASON_CODES,
+        ADR_STATES,
+        DETECTION_CATEGORIES,
+        RESPONSE_ACTIONS,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(ADR_STATES)}")
+    console.print(f"[bold]Detections:[/bold] {', '.join(DETECTION_CATEGORIES)}")
+    console.print(f"[bold]Responses:[/bold] {', '.join(RESPONSE_ACTIONS)}")
+    table = Table(title="ADR reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason in ADR_REASON_CODES:
+        table.add_row(reason.code, reason.severity, reason.default_decision)
+    console.print(table)
