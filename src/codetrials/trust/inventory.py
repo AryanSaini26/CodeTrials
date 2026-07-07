@@ -50,8 +50,8 @@ def _coverage_bucket(present_sources: set[str], valid_proof_sources: set[str],
 def build_inventory(evidence_index: dict[str, object]) -> dict[str, object]:
     """Build a public-safe governance inventory from an evidence index."""
     entries_raw = evidence_index.get("entries", [])
-    entries = cast("list[dict[str, object]]", entries_raw) if isinstance(entries_raw, list) else []
-    entries = [e for e in entries if isinstance(e, dict)]
+    raw_list = cast("list[object]", entries_raw) if isinstance(entries_raw, list) else []
+    entries = [cast("dict[str, object]", e) for e in raw_list if isinstance(e, dict)]
     sources_present: dict[str, set[str]] = {}
     valid_proof_sources: set[str] = set()
     hashes_by_source: dict[str, list[str]] = {}

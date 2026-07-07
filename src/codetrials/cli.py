@@ -34087,3 +34087,127 @@ def trust_metrics_report(
         _trust_out(out, text, "metrics report")
     else:
         console.print(text)
+
+
+# --- Trust benchmark + demo + pilot (v2.6) ----------------------------------
+
+
+@trust_benchmark_app.command("list")
+def trust_benchmark_list() -> None:
+    """List Trust benchmark scenarios."""
+    from codetrials.trust.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@trust_benchmark_app.command("run")
+def trust_benchmark_run(
+    group: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a Trust benchmark group."""
+    from codetrials.trust.benchmark_suite import benchmark_report, run_benchmark
+
+    try:
+        cases = run_benchmark(group)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    report = benchmark_report(cases)
+    console.print(f"Benchmark {group}: {report['matched']}/{report['total']} matched (local demo).")
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "trust-benchmark.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark report to {out}.")
+    if report["matched"] != report["total"]:
+        raise typer.Exit(code=1)
+
+
+@trust_benchmark_app.command("report")
+def trust_benchmark_report_cmd(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a Trust benchmark HTML report (runs the full suite)."""
+    from codetrials.trust.benchmark_suite import (
+        benchmark_report,
+        render_benchmark_html,
+        run_benchmark,
+    )
+
+    report = benchmark_report(run_benchmark("all"))
+    text = render_benchmark_html(report)
+    if out is not None:
+        _trust_out(out, text, "benchmark report")
+    else:
+        console.print(text)
+
+
+@trust_demo_fixture_app.command("create")
+def trust_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "ai-agent-governance-review",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a deterministic Trust Center demo fixture."""
+    from codetrials.trust.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Fixture '{scenario}': trust {fixture['expected_score_bucket']}, "
+        f"proof {'valid' if fixture['proof_valid'] else 'INVALID'}.")
+    if out is not None:
+        _trust_out(out, json.dumps(fixture, indent=2) + "\n", "demo fixture")
+
+
+@trust_demo_fixture_app.command("list")
+def trust_demo_fixture_list() -> None:
+    """List Trust demo scenarios."""
+    from codetrials.trust.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@trust_app.command("demo-pack")
+def trust_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "ai-agent-governance-review",
+    out: Annotated[Path, typer.Option("--out")] = Path("trust-demo"),
+) -> None:
+    """Generate a polished Trust Center demo pack."""
+    from codetrials.trust.demo_pack import demo_pack_files, generate_demo_pack
+
+    try:
+        directory = generate_demo_pack(scenario, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {len(demo_pack_files())} demo files to {directory}.")
+
+
+@trust_app.command("pilot-package")
+def trust_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("trust-pilot-package"),
+) -> None:
+    """Generate a design-partner-ready Trust Center pilot package."""
+    from codetrials.trust.pilot import PILOT_FILES, build_pilot_package
+
+    directory = build_pilot_package(out)
+    console.print(f"Wrote {len(PILOT_FILES)} pilot files to {directory}.")
+
+
+@trust_app.command("pilot-report")
+def trust_pilot_report(
+    which: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("trust-pilot-report.html"),
+) -> None:
+    """Generate a Trust Center pilot report."""
+    from codetrials.trust.pilot import build_pilot_report
+
+    path = build_pilot_report(out)
+    console.print(f"Wrote pilot report to {path}.")
