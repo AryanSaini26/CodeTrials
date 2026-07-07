@@ -229,6 +229,8 @@ adr_detections_pack_app = typer.Typer(help="ADR detection packs.")
 adr_detections_app.add_typer(adr_detections_pack_app, name="pack")
 adr_detect_app = typer.Typer(
     help="Run ADR detections against sessions.", invoke_without_command=True)
+adr_correlate_app = typer.Typer(
+    help="Correlate detections into a graph.", invoke_without_command=True)
 adr_baseline_app = typer.Typer(help="ADR behavioral baselines.")
 adr_incidents_app = typer.Typer(help="ADR incidents.")
 adr_export_app = typer.Typer(help="ADR SOC/SIEM exports.")
@@ -240,6 +242,7 @@ adr_app.add_typer(adr_ingest_app, name="ingest")
 adr_app.add_typer(adr_sessions_app, name="sessions")
 adr_app.add_typer(adr_detections_app, name="detections")
 adr_app.add_typer(adr_detect_app, name="detect")
+adr_app.add_typer(adr_correlate_app, name="correlate")
 adr_app.add_typer(adr_baseline_app, name="baseline")
 adr_app.add_typer(adr_incidents_app, name="incidents")
 adr_app.add_typer(adr_export_app, name="export")
@@ -31944,3 +31947,82 @@ def adr_detect_explain(path: Annotated[Path, typer.Argument()]) -> None:
 
     artifact = _adr_fixture(path)
     console.print_json(json.dumps(explain_results(artifact)))
+
+
+# --- ADR baselines + correlation (v2.5) -------------------------------------
+
+
+@adr_baseline_app.command("build")
+def adr_baseline_build(
+    sessions: Annotated[Path | None, typer.Option("--sessions")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a behavioral baseline from sessions."""
+    from codetrials.adr.baseline import build_baseline
+
+    repo_root = _adr_repo()
+    session_list = _adr_load_sessions(repo_root, sessions)
+    baseline = build_baseline(session_list)
+    _adr_save(repo_root, "adr-baseline.json", baseline)
+    console.print(f"Built baseline over {baseline['session_count']} session(s).")
+    if out is not None:
+        _adr_out(out, json.dumps(baseline, indent=2) + "\n", "baseline")
+
+
+@adr_baseline_app.command("compare")
+def adr_baseline_compare(
+    sessions: Annotated[Path | None, typer.Option("--sessions")] = None,
+    baseline: Annotated[Path | None, typer.Option("--baseline")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compare sessions to a baseline and report drift."""
+    from codetrials.adr.baseline import compare_baseline
+
+    repo_root = _adr_repo()
+    session_list = _adr_load_sessions(repo_root, sessions)
+    base = _adr_fixture(baseline) if baseline else (_adr_latest(repo_root, "adr-baseline.json") or {})
+    drift = compare_baseline(session_list, base)
+    console.print(
+        f"Drift: {drift['new_bucket_count']} new bucket(s); risk {drift['risk_bucket']}.")
+    if out is not None:
+        _adr_out(out, json.dumps(drift, indent=2) + "\n", "baseline drift")
+
+
+@adr_baseline_app.command("explain")
+def adr_baseline_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a baseline."""
+    from codetrials.adr.baseline import explain_baseline
+
+    console.print_json(json.dumps(explain_baseline(_adr_fixture(path))))
+
+
+@adr_correlate_app.callback()
+def adr_correlate(
+    ctx: typer.Context,
+    detections: Annotated[Path | None, typer.Option("--detections")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Correlate detections into a correlation graph (default action)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.adr.correlate import correlate
+
+    repo_root = _adr_repo()
+    results = _adr_fixture(detections) if detections else (
+        _adr_latest(repo_root, "detection-results.json") or {})
+    session_list = _adr_load_sessions(repo_root, None)
+    graph = correlate(results, session_list)
+    _adr_save(repo_root, "correlation-graph.json", graph)
+    console.print(
+        f"Correlation graph: {graph['node_count']} nodes, {graph['edge_count']} edges, "
+        f"{graph['cluster_count']} cluster(s).")
+    if out is not None:
+        _adr_out(out, json.dumps(graph, indent=2) + "\n", "correlation graph")
+
+
+@adr_correlate_app.command("explain")
+def adr_correlate_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a correlation graph."""
+    from codetrials.adr.correlate import explain_graph
+
+    console.print_json(json.dumps(explain_graph(_adr_fixture(path))))
