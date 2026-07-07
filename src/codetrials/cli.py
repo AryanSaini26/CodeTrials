@@ -33592,3 +33592,152 @@ def trust_questionnaire_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.trust.answer import explain_answers
 
     console.print_json(json.dumps(explain_answers(_trust_fixture(path))))
+
+
+# --- Trust Center + diff + exceptions (v2.6) --------------------------------
+
+
+def _trust_center_artifacts(repo_root: Path) -> "dict[str, Any]":
+    names = ("control-evaluation.json", "trust-score.json", "framework-map.json",
+             "gap-analysis.json", "governance-inventory.json", "trust-proof.json")
+    out: dict[str, Any] = {}
+    for name in names:
+        value = _trust_latest(repo_root, name)
+        if value is not None:
+            out[name] = value
+    return out
+
+
+@trust_center_app.command("generate")
+def trust_center_generate(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a customer-facing Trust Center."""
+    from codetrials.trust.center import build_center_data, render_html, render_markdown
+
+    repo_root = _trust_repo()
+    data = build_center_data(_trust_center_artifacts(repo_root))
+    text = render_markdown(data) if fmt == "markdown" else render_html(data)
+    _trust_save(repo_root, "trust-center.html", render_html(data))
+    console.print(f"Trust Center: posture {data['trust_score_bucket']} ({data['state']}).")
+    if out is not None:
+        _trust_out(out, text, "trust center")
+
+
+@trust_center_app.command("package")
+def trust_center_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("trust-center-package"),
+) -> None:
+    """Generate a Trust Center package directory."""
+    from codetrials.trust.center import build_center_data, generate_package
+
+    repo_root = _trust_repo()
+    data = build_center_data(_trust_center_artifacts(repo_root))
+    directory = generate_package(data, out)
+    console.print(f"Wrote Trust Center package to {directory}.")
+
+
+@trust_app.command("diff")
+def trust_diff(
+    from_path: Annotated[Path, typer.Option("--from")],
+    to: Annotated[Path | None, typer.Option("--to")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diff a previous trust snapshot against the current workspace."""
+    from codetrials.trust.diff import diff_trust
+
+    repo_root = _trust_repo()
+    previous = _trust_fixture(from_path)
+    current = _trust_center_artifacts(repo_root) if to is None else _trust_fixture(to)
+    diff = diff_trust(previous, current)
+    _trust_save(repo_root, "trust-diff.json", diff)
+    console.print(
+        f"Diff: {len(diff['new_gaps'])} new gap(s), {len(diff['resolved_gaps'])} resolved; "
+        f"score {diff['score_changes']['change']}.")
+    if out is not None:
+        _trust_out(out, json.dumps(diff, indent=2) + "\n", "trust diff")
+
+
+@trust_app.command("diff-report")
+def trust_diff_report(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a trust diff HTML report."""
+    from codetrials.trust.diff import render_diff_html
+
+    text = render_diff_html(_trust_fixture(path))
+    if out is not None:
+        _trust_out(out, text, "trust diff report")
+    else:
+        console.print(text)
+
+
+@trust_exceptions_app.command("create")
+def trust_exceptions_create(
+    gap: Annotated[str, typer.Option("--gap")],
+    reason: Annotated[str, typer.Option("--reason")] = "accepted risk",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create an evidence exception (accepted risk)."""
+    from codetrials.trust.exceptions import create_exception
+
+    repo_root = _trust_repo()
+    from codetrials.trust.store import init_layout
+
+    init_layout(repo_root)
+    exception = create_exception(repo_root, gap, reason)
+    console.print(f"Created exception {exception['exception_id']} for gap {gap}.")
+    if out is not None:
+        _trust_out(out, json.dumps(exception, indent=2) + "\n", "exception")
+
+
+@trust_exceptions_app.command("list")
+def trust_exceptions_list() -> None:
+    """List evidence exceptions."""
+    from codetrials.trust.exceptions import list_exceptions
+
+    repo_root = _trust_repo()
+    exceptions = list_exceptions(repo_root)
+    if not exceptions:
+        console.print("No exceptions.")
+        return
+    table = Table(title="Trust exceptions")
+    for column in ("Exception", "Gap", "Status"):
+        table.add_column(column)
+    for exc in exceptions:
+        table.add_row(str(exc.get("exception_id")), str(exc.get("gap_id")), str(exc.get("status")))
+    console.print(table)
+
+
+@trust_exceptions_app.command("show")
+def trust_exceptions_show(exception_id: Annotated[str, typer.Argument()]) -> None:
+    """Show one evidence exception."""
+    from codetrials.trust.exceptions import get_exception
+
+    repo_root = _trust_repo()
+    exception = get_exception(repo_root, exception_id)
+    if exception is None:
+        console.print(f"No exception matching {exception_id}.")
+        raise typer.Exit(code=1)
+    console.print_json(json.dumps(exception))
+
+
+@trust_exceptions_app.command("expire")
+def trust_exceptions_expire(
+    exception_id: Annotated[str, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Expire an evidence exception (confirm required)."""
+    from codetrials.trust.exceptions import expire_exception
+
+    repo_root = _trust_repo()
+    result = expire_exception(repo_root, exception_id, confirm=confirm)
+    if result is None:
+        console.print(f"No exception matching {exception_id}.")
+        raise typer.Exit(code=1)
+    if confirm:
+        console.print(f"Expired exception {exception_id}.")
+    else:
+        console.print("[yellow]Dry run[/yellow] — pass --confirm to expire.")
