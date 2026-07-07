@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Production Pilot Runtime (v2.7)
+
+CodeTrials is adding a source-free Production Pilot Runtime for live-shaped design-partner pilots.
+Current work includes the integration map, managed `.codetrials/pilot/latest` storage, safe init /
+status / doctor / clean commands, and now a strict pilot configuration schema plus hardened
+Docker Compose and Helm deployment bundles with validation and secret/privacy checks.
+
+- New `codetrials pilot config init|validate|show` commands generate and validate an editable
+  observe-only config (`version: "1.0"`, `privacy_profile: source-free`) with explicit integration
+  and downstream toggles.
+- New `codetrials pilot deploy bundle|validate|security-check` commands generate local
+  Docker Compose and Helm pilot bundles, verify required files, and fail bundles with secret-like
+  values or unsafe privacy defaults.
+- Runtime initialization now writes the same normalized config used by validation, keeping pilot
+  storage, deployment, and docs aligned around source-free defaults.
+
 ### Agent Trust Center (v2.6)
 
 CodeTrials adds the Agent Trust Center — AI-governance evidence automation. It indexes the evidence

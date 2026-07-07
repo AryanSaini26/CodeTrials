@@ -185,6 +185,10 @@ company_app = typer.Typer(help="Company/data-room exports.")
 founder_app = typer.Typer(help="Founder operating metrics.")
 leads_app = typer.Typer(help="Track design-partner leads locally.")
 pilot_app = typer.Typer(help="Track pilot accounts locally.")
+pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
+pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
+pilot_app.add_typer(pilot_config_app, name="config")
+pilot_app.add_typer(pilot_deploy_app, name="deploy")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
 ent_deploy_app = typer.Typer(help="Enterprise deployment bundles (docker-compose, helm).")
@@ -5149,6 +5153,122 @@ def _pilot_metrics() -> OrgMetrics | None:
         return compute_org_metrics(_history_repository())
     except GitError:
         return None
+
+
+@pilot_config_app.command("init")
+def pilot_config_init(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot config output path."),
+    ] = Path("pilot-config.yaml"),
+) -> None:
+    """Create an editable observe-only pilot configuration."""
+    from codetrials.pilot.config import write_default_pilot_config
+
+    try:
+        write_default_pilot_config(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot write pilot config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote observe-only pilot config to {out}.")
+
+
+@pilot_config_app.command("validate")
+def pilot_config_validate(
+    path: Annotated[Path, typer.Argument(help="Pilot config YAML path.")],
+) -> None:
+    """Validate a pilot configuration file."""
+    from codetrials.pilot.config import load_pilot_config
+
+    try:
+        config = load_pilot_config(path)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Invalid pilot config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Pilot config valid: "
+        f"mode={config.mode}, deployment_target={config.deployment_target}, "
+        f"privacy_profile={config.privacy_profile}."
+    )
+
+
+@pilot_config_app.command("show")
+def pilot_config_show() -> None:
+    """Show the active runtime pilot config, or the default if none exists."""
+    from codetrials.pilot.config import default_pilot_config, load_pilot_config, render_pilot_config
+    from codetrials.pilot.runtime_store import pilot_latest
+
+    try:
+        path = pilot_latest(_repo_root()) / "pilot-config.yaml"
+        if path.exists():
+            config = load_pilot_config(path)
+            console.print(f"[dim]source: {path}[/dim]")
+        else:
+            config = default_pilot_config()
+            console.print("[dim]source: built-in default[/dim]")
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot show pilot config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(render_pilot_config(config))
+
+
+@pilot_deploy_app.command("bundle")
+def pilot_deploy_bundle(
+    target: Annotated[
+        str,
+        typer.Option("--target", help="Deployment target: docker-compose or helm."),
+    ],
+    out: Annotated[Path, typer.Option("--out", help="Deployment bundle output dir.")],
+) -> None:
+    """Generate a privacy-safe self-hosted deployment bundle."""
+    from codetrials.pilot.deploy import generate_deploy_bundle
+
+    if target not in ("docker-compose", "helm"):
+        error_console.print("[bold red]Unknown deployment target[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        result = generate_deploy_bundle(target, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate deploy bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {result.target} pilot deployment bundle to {out}.")
+    console.print(f"Validation: {'valid' if result.valid else 'invalid'}")
+
+
+@pilot_deploy_app.command("validate")
+def pilot_deploy_validate(
+    path: Annotated[Path, typer.Argument(help="Deployment bundle directory.")],
+) -> None:
+    """Validate a pilot deployment bundle."""
+    from codetrials.pilot.deploy import validate_deploy_bundle
+
+    try:
+        result = validate_deploy_bundle(path)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot validate deploy bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not result.valid:
+        error_console.print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+        raise typer.Exit(code=2)
+    console.print(f"{result.target} deployment bundle valid.")
+
+
+@pilot_deploy_app.command("security-check")
+def pilot_deploy_security_check(
+    path: Annotated[Path, typer.Argument(help="Deployment bundle directory.")],
+) -> None:
+    """Check a pilot deployment bundle for secrets and unsafe privacy defaults."""
+    from codetrials.pilot.deploy import security_check_deploy_bundle
+
+    try:
+        result = security_check_deploy_bundle(path)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot inspect deploy bundle[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if result.findings:
+        error_console.print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+        raise typer.Exit(code=2)
+    console.print(f"{result.target} deployment bundle security check passed.")
 
 
 @pilot_app.command("init")

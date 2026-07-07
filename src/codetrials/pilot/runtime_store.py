@@ -59,27 +59,9 @@ def _json(payload: dict[str, object]) -> str:
 
 
 def default_config() -> str:
-    return """\
-version: "2.7"
-name: production-pilot-runtime
-mode: observe
-privacy_profile: source-free
-confirm_required:
-  quarantine: true
-  kill_session: true
-  write_actions: true
-integrations:
-  github_app: observe-only
-  webhook_receiver: fixture
-  mcp_sensor: observe
-  ci_connector: fixture
-storage:
-  raw_source: forbidden
-  raw_diffs: forbidden
-  raw_prompts: forbidden
-  raw_logs: forbidden
-  secrets: forbidden
-"""
+    from codetrials.pilot.config import render_pilot_config
+
+    return render_pilot_config()
 
 
 def default_privacy_policy() -> str:
