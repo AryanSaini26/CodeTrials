@@ -28,6 +28,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot github ingest-webhook-fixture|normalize|report` commands ingest supported
   GitHub webhook fixtures into source-free telemetry, flag agent-like activity, and render a local
   HTML summary without raw PR/issue/comment text, paths, names, or emails.
+- New `codetrials pilot mcp sensor-config` generator/validator/explainer emits observe-by-default
+  MCP sensor configs, supports explicit proxy/disabled/fixture modes, and forbids raw tool
+  inputs/outputs and secrets.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

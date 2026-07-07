@@ -192,12 +192,16 @@ pilot_github_app = typer.Typer(help="Production Pilot Runtime GitHub App setup."
 pilot_github_permissions_app = typer.Typer(help="Pilot GitHub App permission explanation.")
 pilot_github_app.add_typer(pilot_github_permissions_app, name="permissions")
 pilot_github_events_app = typer.Typer(help="Production Pilot Runtime GitHub webhook ingestion.")
+pilot_mcp_app = typer.Typer(help="Production Pilot Runtime MCP sensor.")
+pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
+pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
 pilot_webhook_app = typer.Typer(help="Production Pilot Runtime webhook receiver.")
 pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
+pilot_app.add_typer(pilot_mcp_app, name="mcp")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
 # --- Enterprise Agent Security Gateway (v2.3) -------------------------------
@@ -5429,6 +5433,64 @@ def pilot_github_report(
         error_console.print(f"[bold red]Cannot render GitHub webhook report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote GitHub webhook report to {out}.")
+
+
+@pilot_mcp_sensor_app.callback(invoke_without_command=True)
+def pilot_mcp_sensor_config(
+    ctx: typer.Context,
+    mode: Annotated[str, typer.Option("--mode", help="observe|proxy|disabled|fixture")] = "observe",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="MCP sensor config output path."),
+    ] = Path("mcp-sensor-config.json"),
+) -> None:
+    """Generate an MCP sensor config; observe mode is the default."""
+    from codetrials.pilot.mcp import sensor_modes, write_sensor_config
+
+    if ctx.invoked_subcommand is not None:
+        return
+    if mode not in sensor_modes():
+        error_console.print("[bold red]Unknown MCP sensor mode[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        write_sensor_config(out, mode)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write MCP sensor config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {mode} MCP sensor config to {out}.")
+
+
+@pilot_mcp_sensor_app.command("validate")
+def pilot_mcp_sensor_validate(
+    path: Annotated[Path, typer.Argument(help="MCP sensor config JSON path.")],
+) -> None:
+    """Validate an MCP sensor config."""
+    from codetrials.pilot.mcp import load_sensor_config, validate_sensor_config
+
+    try:
+        errors = validate_sensor_config(load_sensor_config(path))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot validate MCP sensor config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(f"MCP sensor config valid: {path}.")
+
+
+@pilot_mcp_sensor_app.command("explain")
+def pilot_mcp_sensor_explain(
+    path: Annotated[Path, typer.Argument(help="MCP sensor config JSON path.")],
+) -> None:
+    """Explain an MCP sensor config."""
+    from codetrials.pilot.mcp import explain_sensor_config, load_sensor_config
+
+    try:
+        console.print(explain_sensor_config(load_sensor_config(path)))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain MCP sensor config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
 
 
 def _pilot_webhook_state_path() -> Path:
