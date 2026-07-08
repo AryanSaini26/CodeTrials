@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from codetrials.appsec_twin.model import RouteModel
 
 import typer
+import yaml
 from rich.console import Console
 from rich.table import Table
 
@@ -199,6 +200,9 @@ pilot_github_events_app = typer.Typer(help="Production Pilot Runtime GitHub webh
 pilot_mcp_app = typer.Typer(help="Production Pilot Runtime MCP sensor.")
 pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
 pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
+pilot_privacy_app = typer.Typer(help="Production Pilot Runtime privacy policy checks.")
+pilot_privacy_policy_app = typer.Typer(help="Pilot privacy policy files.")
+pilot_privacy_app.add_typer(pilot_privacy_policy_app, name="policy")
 pilot_telemetry_app = typer.Typer(help="Production Pilot Runtime telemetry contracts.")
 pilot_telemetry_schema_app = typer.Typer(help="Versioned pilot telemetry schema.")
 pilot_telemetry_app.add_typer(pilot_telemetry_schema_app, name="schema")
@@ -211,6 +215,7 @@ pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
+pilot_app.add_typer(pilot_privacy_app, name="privacy")
 pilot_app.add_typer(pilot_telemetry_app, name="telemetry")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -5380,6 +5385,79 @@ def _pilot_local_or_latest(name: str) -> Path:
     if local.is_file():
         return local
     return pilot_latest(_repo_root()) / name
+
+
+@pilot_privacy_policy_app.command("init")
+def pilot_privacy_policy_init(
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="source-free|strict|internal-demo"),
+    ] = "source-free",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Privacy policy YAML output path."),
+    ] = Path("privacy-policy.yaml"),
+) -> None:
+    """Generate a pilot privacy policy."""
+    from codetrials.pilot.privacy import PROFILES, write_policy
+
+    if profile not in PROFILES:
+        error_console.print(f"[bold red]Unknown privacy profile[/bold red]: {profile}")
+        raise typer.Exit(code=2)
+    try:
+        policy = write_policy(out, profile)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write privacy policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {policy['profile']} privacy policy to {out}.")
+
+
+@pilot_privacy_policy_app.command("validate")
+def pilot_privacy_policy_validate(
+    path: Annotated[Path, typer.Argument(help="Privacy policy YAML path.")],
+) -> None:
+    """Validate a pilot privacy policy."""
+    from codetrials.pilot.privacy import load_policy, validate_policy
+
+    try:
+        errors = validate_policy(load_policy(path))
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        error_console.print(f"[bold red]Cannot validate privacy policy[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(f"Privacy policy valid: {path}.")
+
+
+@pilot_privacy_app.command("check")
+def pilot_privacy_check(
+    telemetry: Annotated[
+        Path,
+        typer.Option("--telemetry", help="Normalized telemetry JSON path."),
+    ],
+    policy: Annotated[
+        Path,
+        typer.Option("--policy", help="Privacy policy YAML path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Privacy check JSON output path."),
+    ] = Path("privacy-check.json"),
+) -> None:
+    """Check telemetry against a pilot privacy policy."""
+    from codetrials.pilot.privacy import check_telemetry_file
+
+    try:
+        result = check_telemetry_file(telemetry, policy, out)
+    except (OSError, ValueError, json.JSONDecodeError, yaml.YAMLError) as error:
+        error_console.print(f"[bold red]Cannot privacy-check telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not result["valid"]:
+        error_console.print(f"Telemetry privacy check failed: {out}")
+        raise typer.Exit(code=2)
+    console.print(f"Telemetry privacy check passed: {out}.")
 
 
 @pilot_telemetry_schema_app.command("export")

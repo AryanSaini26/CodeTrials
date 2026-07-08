@@ -43,6 +43,10 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot telemetry schema export|validate|explain` commands publish and verify the
   versioned source-free telemetry contract for GitHub, MCP, CI, agent, Gateway, ADR, Trust, privacy,
   and unknown event categories.
+- New `codetrials pilot privacy policy init|validate` and `codetrials pilot privacy check` commands
+  generate source-free/strict/internal-demo privacy policies and reject raw prompts, completions,
+  diffs, code, terminal output, secrets, paths, names, emails, URLs, repo names, and customer data
+  before downstream use.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
