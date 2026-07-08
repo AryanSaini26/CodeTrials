@@ -55,6 +55,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot refresh plan|once|explain` commands create source-free downstream refresh
   plans, feed pilot telemetry projections into ADR, index pilot artifacts in Trust evidence, and
   warn instead of failing when optional downstream systems are unavailable.
+- New `codetrials pilot feed gateway` and `codetrials pilot feed gateway explain` commands map
+  normalized pilot MCP/tool telemetry into Gateway-compatible call categories, preserving
+  permission/credential buckets, data labels, decisions, and privacy guarantees.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

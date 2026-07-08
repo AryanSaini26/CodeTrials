@@ -191,6 +191,9 @@ pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
 pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
 pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor.")
 pilot_events_app = typer.Typer(help="Production Pilot Runtime normalized event store.")
+pilot_feed_app = typer.Typer(help="Production Pilot Runtime downstream feed adapters.")
+pilot_feed_gateway_app = typer.Typer(help="Gateway-compatible pilot telemetry feed.")
+pilot_feed_app.add_typer(pilot_feed_gateway_app, name="gateway")
 pilot_ci_app = typer.Typer(help="Production Pilot Runtime CI telemetry.")
 pilot_ci_github_actions_app = typer.Typer(help="GitHub Actions CI connector.")
 pilot_ci_app.add_typer(pilot_ci_github_actions_app, name="github-actions")
@@ -215,6 +218,7 @@ pilot_app.add_typer(pilot_ci_app, name="ci")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
 pilot_app.add_typer(pilot_events_app, name="events")
+pilot_app.add_typer(pilot_feed_app, name="feed")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
@@ -5527,6 +5531,52 @@ def pilot_refresh_explain(
         error_console.print(f"[bold red]Cannot explain pilot refresh[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(explain_refresh_result(result))
+
+
+@pilot_feed_gateway_app.callback(invoke_without_command=True)
+def pilot_feed_gateway(
+    ctx: typer.Context,
+    from_path: Annotated[
+        Path | None,
+        typer.Option("--from", help="Normalized pilot telemetry JSON input path."),
+    ] = None,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Gateway pilot feed JSON output path."),
+    ] = Path("gateway-pilot-feed.json"),
+) -> None:
+    """Generate a Gateway-compatible feed from normalized pilot telemetry."""
+    from codetrials.pilot.gateway_feed import build_gateway_feed
+    from codetrials.pilot.runtime_store import pilot_latest
+
+    if ctx.invoked_subcommand is not None:
+        return
+    try:
+        repo_root = _repo_root()
+        source = from_path or (pilot_latest(repo_root) / "normalized-telemetry.json")
+        feed = build_gateway_feed(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot build Gateway pilot feed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {feed['call_count']} Gateway pilot call(s) to {out}.")
+
+
+@pilot_feed_gateway_app.command("explain")
+def pilot_feed_gateway_explain(
+    path: Annotated[Path, typer.Argument(help="Gateway pilot feed JSON path.")],
+) -> None:
+    """Explain a Gateway pilot feed."""
+    from codetrials.pilot.gateway_feed import explain_gateway_feed
+
+    try:
+        payload_obj: object = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload_obj, dict):
+            raise ValueError("Gateway pilot feed must be a JSON object")
+        feed = cast("dict[str, object]", payload_obj)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain Gateway pilot feed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_gateway_feed(feed))
 
 
 @pilot_privacy_policy_app.command("init")
