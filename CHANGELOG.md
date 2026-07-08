@@ -50,6 +50,8 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot telemetry normalize|validate|explain` commands merge GitHub, MCP, CI, and
   agent connector outputs into one source-free downstream telemetry model with conservative unknown
   event handling, hashes, buckets, labels, decisions, risk, and validation.
+- New `codetrials pilot events store|verify|summarize` commands persist normalized pilot telemetry
+  as privacy-preserving JSONL with hash-chain tamper detection and bucket-only summaries.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

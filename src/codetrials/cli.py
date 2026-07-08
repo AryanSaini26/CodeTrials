@@ -190,6 +190,7 @@ pilot_agents_app = typer.Typer(help="Production Pilot Runtime agent session tele
 pilot_config_app = typer.Typer(help="Production Pilot Runtime configuration.")
 pilot_deploy_app = typer.Typer(help="Production Pilot Runtime deployment bundles.")
 pilot_doctor_app = typer.Typer(help="Production Pilot Runtime preflight doctor.")
+pilot_events_app = typer.Typer(help="Production Pilot Runtime normalized event store.")
 pilot_ci_app = typer.Typer(help="Production Pilot Runtime CI telemetry.")
 pilot_ci_github_actions_app = typer.Typer(help="GitHub Actions CI connector.")
 pilot_ci_app.add_typer(pilot_ci_github_actions_app, name="github-actions")
@@ -212,6 +213,7 @@ pilot_app.add_typer(pilot_config_app, name="config")
 pilot_app.add_typer(pilot_ci_app, name="ci")
 pilot_app.add_typer(pilot_deploy_app, name="deploy")
 pilot_app.add_typer(pilot_doctor_app, name="doctor")
+pilot_app.add_typer(pilot_events_app, name="events")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
@@ -5407,6 +5409,66 @@ def _pilot_existing_telemetry_sources() -> dict[str, Path]:
             if candidate.is_file():
                 sources[source_system] = candidate
     return sources
+
+
+@pilot_events_app.command("store")
+def pilot_events_store(
+    from_path: Annotated[
+        Path,
+        typer.Option("--from", help="Normalized telemetry JSON input path."),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot event JSONL store output path."),
+    ] = Path("pilot-events.jsonl"),
+) -> None:
+    """Store normalized pilot events as privacy-preserving JSONL."""
+    from codetrials.pilot.event_store import store_events
+
+    try:
+        result = store_events(from_path, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot store pilot events[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Stored {result['record_count']} pilot event(s) to {out}.")
+
+
+@pilot_events_app.command("verify")
+def pilot_events_verify(
+    path: Annotated[Path, typer.Argument(help="Pilot event JSONL store path.")],
+) -> None:
+    """Verify a pilot event JSONL store hash chain and privacy."""
+    from codetrials.pilot.event_store import verify_store
+
+    try:
+        result = verify_store(path)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot verify pilot event store[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not result["valid"]:
+        for error in cast(list[str], result["errors"]):
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(f"Pilot event store valid: {path}. Records: {result['record_count']}.")
+
+
+@pilot_events_app.command("summarize")
+def pilot_events_summarize(
+    path: Annotated[Path, typer.Argument(help="Pilot event JSONL store path.")],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot event summary JSON output path."),
+    ] = Path("pilot-event-summary.json"),
+) -> None:
+    """Summarize a pilot event store with buckets only."""
+    from codetrials.pilot.event_store import summarize_store
+
+    try:
+        summary = summarize_store(path, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot summarize pilot event store[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Summarized {summary['record_count']} pilot event(s) to {out}.")
 
 
 @pilot_privacy_policy_app.command("init")
