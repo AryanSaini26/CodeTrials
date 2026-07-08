@@ -210,6 +210,7 @@ pilot_privacy_policy_app = typer.Typer(help="Pilot privacy policy files.")
 pilot_privacy_app.add_typer(pilot_privacy_policy_app, name="policy")
 pilot_proof_app = typer.Typer(help="Production Pilot Runtime proof artifacts.")
 pilot_refresh_app = typer.Typer(help="Production Pilot Runtime downstream refresh.")
+pilot_schedule_app = typer.Typer(help="Production Pilot Runtime external CI schedule.")
 pilot_telemetry_app = typer.Typer(help="Production Pilot Runtime telemetry contracts.")
 pilot_telemetry_schema_app = typer.Typer(help="Versioned pilot telemetry schema.")
 pilot_telemetry_app.add_typer(pilot_telemetry_schema_app, name="schema")
@@ -228,6 +229,7 @@ pilot_app.add_typer(pilot_onboard_app, name="onboard")
 pilot_app.add_typer(pilot_privacy_app, name="privacy")
 pilot_app.add_typer(pilot_proof_app, name="proof")
 pilot_app.add_typer(pilot_refresh_app, name="refresh")
+pilot_app.add_typer(pilot_schedule_app, name="schedule")
 pilot_app.add_typer(pilot_telemetry_app, name="telemetry")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -6793,6 +6795,78 @@ def pilot_check(
         error_console.print(f"[bold red]Cannot generate pilot check[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote pilot check to {out} ({payload['state']}).")
+
+
+@pilot_schedule_app.command("create")
+def pilot_schedule_create(
+    cadence: Annotated[
+        str,
+        typer.Option("--cadence", help="Schedule cadence: hourly|daily|weekly."),
+    ] = "daily",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot schedule JSON output path."),
+    ] = Path("pilot-schedule.json"),
+) -> None:
+    """Create a pilot schedule config for external CI."""
+    from codetrials.pilot.schedule import write_schedule
+
+    try:
+        schedule = write_schedule(cadence, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot create pilot schedule[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Wrote pilot schedule to {out} "
+        f"({schedule['cadence']}, cron {schedule['cron']})."
+    )
+    console.print("[dim]No background execution is started; run this from external CI.[/dim]")
+
+
+@pilot_schedule_app.command("validate")
+def pilot_schedule_validate(
+    path: Annotated[Path, typer.Argument(help="Pilot schedule JSON path.")],
+) -> None:
+    """Validate a pilot schedule config."""
+    from codetrials.pilot.schedule import load_schedule, validate_schedule
+
+    try:
+        schedule = load_schedule(path)
+        ok, errors = validate_schedule(schedule)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot validate pilot schedule[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if ok:
+        console.print("Pilot schedule is valid.")
+        return
+    for error in errors:
+        error_console.print(f"- {error}")
+    raise typer.Exit(code=1)
+
+
+@pilot_schedule_app.command("github-actions-template")
+def pilot_schedule_github_actions_template(
+    cadence: Annotated[
+        str,
+        typer.Option("--cadence", help="Workflow cadence: hourly|daily|weekly."),
+    ] = "daily",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="GitHub Actions workflow output path."),
+    ] = Path(".github/workflows/codetrials-pilot.yml"),
+) -> None:
+    """Generate a GitHub Actions template for the pilot schedule."""
+    from codetrials.pilot.schedule import build_schedule, write_github_actions_workflow
+
+    try:
+        schedule = build_schedule(cadence)
+        write_github_actions_workflow(schedule, out)
+    except (OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot generate pilot GitHub Actions template[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot GitHub Actions template to {out} ({cadence}).")
 
 
 @pilot_app.command("clean")

@@ -84,6 +84,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot pr-comment latest`, `codetrials pilot issue-comment latest`, and
   `codetrials pilot check latest` commands generate GitHub-native, source-free pilot status
   artifacts with explicit pass/warn/fail states derived from health and proof verification.
+- New `codetrials pilot schedule create|validate|github-actions-template` commands generate
+  source-free hourly/daily/weekly pilot schedule configs and GitHub Actions templates while making
+  clear that CodeTrials starts no background scheduler.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
