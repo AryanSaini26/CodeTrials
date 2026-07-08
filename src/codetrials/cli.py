@@ -201,6 +201,10 @@ pilot_github_app = typer.Typer(help="Production Pilot Runtime GitHub App setup."
 pilot_github_permissions_app = typer.Typer(help="Pilot GitHub App permission explanation.")
 pilot_github_app.add_typer(pilot_github_permissions_app, name="permissions")
 pilot_github_events_app = typer.Typer(help="Production Pilot Runtime GitHub webhook ingestion.")
+pilot_metrics_app = typer.Typer(
+    help="Production Pilot Runtime metrics.",
+    invoke_without_command=True,
+)
 pilot_mcp_app = typer.Typer(help="Production Pilot Runtime MCP sensor.")
 pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
 pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
@@ -224,6 +228,7 @@ pilot_app.add_typer(pilot_events_app, name="events")
 pilot_app.add_typer(pilot_feed_app, name="feed")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
+pilot_app.add_typer(pilot_metrics_app, name="metrics")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
 pilot_app.add_typer(pilot_onboard_app, name="onboard")
 pilot_app.add_typer(pilot_privacy_app, name="privacy")
@@ -6867,6 +6872,48 @@ def pilot_schedule_github_actions_template(
         )
         raise typer.Exit(code=2) from error
     console.print(f"Wrote pilot GitHub Actions template to {out} ({cadence}).")
+
+
+@pilot_metrics_app.callback()
+def pilot_metrics_main(ctx: typer.Context) -> None:
+    """Show source-free pilot metrics."""
+    from codetrials.pilot.metrics import build_metrics
+
+    if ctx.invoked_subcommand is not None:
+        return
+    try:
+        metrics = build_metrics(_repo_root())
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot build pilot metrics[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Production Pilot Runtime metrics (local demo)")
+    table.add_column("Metric")
+    table.add_column("Value", justify="right")
+    for name, value in metrics.metric_values().items():
+        table.add_row(name, str(value))
+    console.print(table)
+    console.print(
+        "[dim]Source-free local operational counters only; not production, customer, "
+        "or revenue metrics.[/dim]"
+    )
+
+
+@pilot_metrics_app.command("report")
+def pilot_metrics_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot metrics HTML report output path."),
+    ] = Path("pilot-metrics.html"),
+) -> None:
+    """Render the pilot metrics report."""
+    from codetrials.pilot.metrics import write_metrics_report
+
+    try:
+        metrics = write_metrics_report(_repo_root(), out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot write pilot metrics report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot metrics report to {out} ({metrics.mode}).")
 
 
 @pilot_app.command("clean")

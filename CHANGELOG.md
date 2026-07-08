@@ -87,6 +87,10 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot schedule create|validate|github-actions-template` commands generate
   source-free hourly/daily/weekly pilot schedule configs and GitHub Actions templates while making
   clear that CodeTrials starts no background scheduler.
+- New `codetrials pilot metrics` and `codetrials pilot metrics report` commands summarize
+  source-free local pilot operational counters for integrations, telemetry, privacy rejections,
+  refreshes, feeds, reports, security packages, and proofs without production/customer/revenue
+  claims.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
