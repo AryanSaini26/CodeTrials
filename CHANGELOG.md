@@ -70,6 +70,10 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   `codetrials pilot onboard status` commands generate profile-specific onboarding plans, render the
   full pilot checklist, and show progress across install, deployment, privacy, GitHub, webhooks,
   MCP, CI, telemetry, ADR, Trust, reporting, and security-review package readiness.
+- New `codetrials pilot security-review-package` command writes a source-free design-partner
+  review bundle with architecture, deployment, privacy/data-handling, permissions, threat model,
+  sample report/proof, FAQ, runbook, GitHub App manifest, telemetry schema, and privacy policy
+  artifacts without unsupported compliance/customer/security claims.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

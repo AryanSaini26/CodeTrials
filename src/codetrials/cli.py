@@ -6609,6 +6609,27 @@ def pilot_onboard_status() -> None:
         console.print(f"Next: {status['next_section']}")
 
 
+@pilot_app.command("security-review-package")
+def pilot_security_review_package(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Security review package output directory."),
+    ] = Path("pilot-security-review-package"),
+) -> None:
+    """Generate a source-free pilot security review package."""
+    from codetrials.pilot.security_review import build_security_review_package
+
+    try:
+        result = build_security_review_package(_repo_root(), out)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(
+            f"[bold red]Cannot generate security review package[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot security review package to {result.directory}.")
+    console.print(f"[dim]{len(result.files)} file(s) · {result.public_safe_summary}[/dim]")
+
+
 @pilot_app.command("clean")
 def pilot_runtime_clean(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
