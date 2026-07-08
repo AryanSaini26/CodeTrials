@@ -92,6 +92,7 @@ def _window_for(entry: dict[str, object], windows: dict[str, int]) -> int:
         "incident": "adr_detection_run",
         "readiness": "proof_verification",
         "report": "proof_verification",
+        "telemetry": "adr_detection_run",
     }.get(category, "proof_verification")
     key = source_key or category_key
     return windows.get(key, windows.get(category_key, 30))

@@ -61,6 +61,8 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot feed adr` and `codetrials adr ingest pilot` commands transform normalized
   pilot telemetry into ADR-compatible projections and sessions for clean, suspicious, and critical
   pilot activity without storing raw prompts, logs, diffs, paths, or source.
+- New `codetrials pilot feed trust` command writes source-free pilot telemetry evidence and builds
+  a Trust Center feed where pilot proof, report, and telemetry artifacts are indexed with freshness.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

@@ -5605,6 +5605,31 @@ def pilot_feed_adr(
     console.print(f"Wrote ADR pilot feed with {sessions['session_count']} session(s) to {out}.")
 
 
+@pilot_feed_app.command("trust")
+def pilot_feed_trust(
+    from_base: Annotated[
+        Path | None,
+        typer.Option("--from", help="CodeTrials evidence base; defaults to .codetrials."),
+    ] = None,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Trust pilot feed JSON output path."),
+    ] = Path("trust-pilot-feed.json"),
+) -> None:
+    """Generate a Trust Center feed from pilot evidence."""
+    from codetrials.pilot.trust_feed import build_trust_feed
+
+    try:
+        repo_root = _repo_root()
+        feed = build_trust_feed(repo_root, out, from_base=from_base)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot build Trust pilot feed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Wrote Trust pilot feed with {feed['pilot_evidence_count']} pilot evidence item(s) "
+        f"to {out}.")
+
+
 @pilot_privacy_policy_app.command("init")
 def pilot_privacy_policy_init(
     profile: Annotated[

@@ -114,6 +114,8 @@ def _classify(name: str) -> str | None:
         return "audit_log"
     if name.endswith((".yaml", ".yml")) and "policy" in name:
         return "policy"
+    if name.endswith(".json") and "telemetry" in name:
+        return "telemetry"
     if "incident" in name and name.endswith(".json"):
         return "incident"
     if name.endswith(("-report.json", "-report.html", "-report.md")):
