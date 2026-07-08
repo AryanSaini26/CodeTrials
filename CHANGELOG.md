@@ -63,6 +63,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   pilot activity without storing raw prompts, logs, diffs, paths, or source.
 - New `codetrials pilot feed trust` command writes source-free pilot telemetry evidence and builds
   a Trust Center feed where pilot proof, report, and telemetry artifacts are indexed with freshness.
+- New `codetrials pilot health` and `codetrials pilot readiness-summary` commands summarize pilot
+  readiness, export JSON health, and separate blocking setup issues from advisory telemetry/feed
+  gaps for design-partner go/no-go checks.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

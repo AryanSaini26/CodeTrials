@@ -6474,6 +6474,69 @@ def pilot_doctor_explain(
     console.print(explanation)
 
 
+@pilot_app.command("health")
+def pilot_health(
+    fmt: Annotated[str, typer.Option("--format", help="Output format: table or json.")] = "table",
+    out: Annotated[Path | None, typer.Option("--out", help="Optional JSON output path.")] = None,
+) -> None:
+    """Summarize Production Pilot Runtime health and blocking/advisory readiness."""
+    from codetrials.pilot.health import build_health, health_json, write_health_json
+
+    try:
+        report = build_health(_repo_root())
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot compute pilot health[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if fmt not in ("table", "json"):
+        error_console.print("[bold red]Unknown health format[/bold red]")
+        raise typer.Exit(code=2)
+    if fmt == "json":
+        if out is not None:
+            write_health_json(report, out)
+            console.print(f"Wrote pilot health report to {out}.")
+        else:
+            console.print(health_json(report))
+        return
+
+    table = Table(title="Production Pilot Runtime health")
+    for column in ("Check", "State", "Type", "Detail"):
+        table.add_column(column)
+    for check in report.checks:
+        table.add_row(
+            check.name,
+            check.state,
+            "blocking" if check.required else "advisory",
+            check.detail,
+        )
+    console.print(table)
+    console.print(
+        f"[bold]state: {report.state}[/bold] · "
+        f"{len(report.blocking_issues)} blocking · {len(report.advisory_issues)} advisory"
+    )
+    if out is not None:
+        write_health_json(report, out)
+        console.print(f"Wrote pilot health report to {out}.")
+
+
+@pilot_app.command("readiness-summary")
+def pilot_readiness_summary(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Markdown readiness summary output path."),
+    ] = Path("pilot-readiness-summary.md"),
+) -> None:
+    """Write a Markdown pilot readiness summary separating blockers and advisories."""
+    from codetrials.pilot.health import build_health, write_readiness_summary
+
+    try:
+        report = build_health(_repo_root())
+        write_readiness_summary(report, out)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot write pilot readiness summary[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot readiness summary to {out}.")
+
+
 @pilot_app.command("clean")
 def pilot_runtime_clean(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
