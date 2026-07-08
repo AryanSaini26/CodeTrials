@@ -208,6 +208,7 @@ pilot_onboard_app = typer.Typer(help="Production Pilot Runtime guided onboarding
 pilot_privacy_app = typer.Typer(help="Production Pilot Runtime privacy policy checks.")
 pilot_privacy_policy_app = typer.Typer(help="Pilot privacy policy files.")
 pilot_privacy_app.add_typer(pilot_privacy_policy_app, name="policy")
+pilot_proof_app = typer.Typer(help="Production Pilot Runtime proof artifacts.")
 pilot_refresh_app = typer.Typer(help="Production Pilot Runtime downstream refresh.")
 pilot_telemetry_app = typer.Typer(help="Production Pilot Runtime telemetry contracts.")
 pilot_telemetry_schema_app = typer.Typer(help="Versioned pilot telemetry schema.")
@@ -225,6 +226,7 @@ pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
 pilot_app.add_typer(pilot_onboard_app, name="onboard")
 pilot_app.add_typer(pilot_privacy_app, name="privacy")
+pilot_app.add_typer(pilot_proof_app, name="proof")
 pilot_app.add_typer(pilot_refresh_app, name="refresh")
 pilot_app.add_typer(pilot_telemetry_app, name="telemetry")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
@@ -6648,6 +6650,83 @@ def pilot_security_review_package(
         raise typer.Exit(code=2) from error
     console.print(f"Wrote pilot security review package to {result.directory}.")
     console.print(f"[dim]{len(result.files)} file(s) · {result.public_safe_summary}[/dim]")
+
+
+@pilot_proof_app.command("latest")
+def pilot_proof_latest(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot proof JSON output path."),
+    ] = Path("pilot-proof.json"),
+) -> None:
+    """Generate the latest pilot proof."""
+    from codetrials.pilot.proof import build_pilot_proof
+
+    try:
+        payload = build_pilot_proof(_repo_root(), out)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot proof to {out}.")
+    console.print(f"[dim]{payload['artifact_count']} artifact hash(es).[/dim]")
+
+
+@pilot_proof_app.command("verify")
+def pilot_proof_verify(
+    path: Annotated[Path, typer.Argument(help="Pilot proof JSON path.")],
+) -> None:
+    """Verify a pilot proof against local artifacts."""
+    from codetrials.pilot.proof import verify_pilot_proof
+
+    try:
+        result = verify_pilot_proof(_repo_root(), path)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot verify pilot proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Pilot proof valid: {result['valid']}.")
+    for error in cast("list[str]", result["errors"]):
+        console.print(f"- {error}")
+    if result["valid"] is not True:
+        raise typer.Exit(code=1)
+
+
+@pilot_proof_app.command("explain")
+def pilot_proof_explain(
+    path: Annotated[Path, typer.Argument(help="Pilot proof JSON path.")],
+) -> None:
+    """Explain a pilot proof verification result."""
+    from codetrials.pilot.proof import explain_pilot_proof
+
+    try:
+        console.print(explain_pilot_proof(_repo_root(), path))
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain pilot proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@pilot_proof_app.command("bundle")
+def pilot_proof_bundle(
+    target: Annotated[
+        str,
+        typer.Argument(help="Proof target; only 'latest' is supported."),
+    ] = "latest",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot proof bundle zip output path."),
+    ] = Path("pilot-proof-bundle.zip"),
+) -> None:
+    """Bundle the latest pilot proof and hashed artifacts."""
+    from codetrials.pilot.proof import write_pilot_proof_bundle
+
+    if target != "latest":
+        error_console.print("[bold red]Only `latest` pilot proof bundles are supported.[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        path = write_pilot_proof_bundle(_repo_root(), out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot bundle pilot proof[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot proof bundle to {path}.")
 
 
 @pilot_app.command("clean")

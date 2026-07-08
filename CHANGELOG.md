@@ -78,6 +78,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   no legacy pilot ID is supplied, with HTML/Markdown output covering deployment, integrations,
   privacy, telemetry, Gateway/ADR/Trust feeds, risk findings, next steps, limitations, and proof
   verification while preserving `codetrials pilot report <pilot-id>` for legacy pilot workspaces.
+- New `codetrials pilot proof latest|verify|explain|bundle` commands hash the required pilot
+  runtime artifacts, verify tampering/missing evidence, render human-readable proof explanations,
+  and package the proof plus hashed artifacts without storing forbidden raw/private fields.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
