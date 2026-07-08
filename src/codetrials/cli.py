@@ -204,6 +204,7 @@ pilot_github_events_app = typer.Typer(help="Production Pilot Runtime GitHub webh
 pilot_mcp_app = typer.Typer(help="Production Pilot Runtime MCP sensor.")
 pilot_mcp_sensor_app = typer.Typer(help="MCP observe/proxy sensor config.")
 pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
+pilot_onboard_app = typer.Typer(help="Production Pilot Runtime guided onboarding.")
 pilot_privacy_app = typer.Typer(help="Production Pilot Runtime privacy policy checks.")
 pilot_privacy_policy_app = typer.Typer(help="Pilot privacy policy files.")
 pilot_privacy_app.add_typer(pilot_privacy_policy_app, name="policy")
@@ -222,6 +223,7 @@ pilot_app.add_typer(pilot_feed_app, name="feed")
 pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
+pilot_app.add_typer(pilot_onboard_app, name="onboard")
 pilot_app.add_typer(pilot_privacy_app, name="privacy")
 pilot_app.add_typer(pilot_refresh_app, name="refresh")
 pilot_app.add_typer(pilot_telemetry_app, name="telemetry")
@@ -6535,6 +6537,76 @@ def pilot_readiness_summary(
         error_console.print(f"[bold red]Cannot write pilot readiness summary[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote pilot readiness summary to {out}.")
+
+
+@pilot_onboard_app.callback(invoke_without_command=True)
+def pilot_onboard(
+    ctx: typer.Context,
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help="Onboarding profile: github-mcp-ci|github-only|local-fixture.",
+        ),
+    ] = "github-mcp-ci",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Markdown onboarding plan output path."),
+    ] = Path("pilot-onboarding-plan.md"),
+) -> None:
+    """Generate a guided pilot onboarding plan."""
+    from codetrials.pilot.onboarding import write_onboarding_plan
+
+    if ctx.invoked_subcommand is not None:
+        return
+    try:
+        write_onboarding_plan(_repo_root(), out, profile=profile)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot onboarding plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot onboarding plan to {out}.")
+
+
+@pilot_onboard_app.command("checklist")
+def pilot_onboard_checklist(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Markdown onboarding checklist output path."),
+    ] = Path("pilot-checklist.md"),
+) -> None:
+    """Generate the pilot onboarding checklist."""
+    from codetrials.pilot.onboarding import write_checklist
+
+    try:
+        write_checklist(_repo_root(), out)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot checklist[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot onboarding checklist to {out}.")
+
+
+@pilot_onboard_app.command("status")
+def pilot_onboard_status() -> None:
+    """Show pilot onboarding progress."""
+    from codetrials.pilot.onboarding import onboarding_status
+
+    try:
+        status = onboarding_status(_repo_root())
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot read pilot onboarding status[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="Production Pilot Runtime onboarding")
+    for column in ("Section", "Status", "Detail"):
+        table.add_column(column)
+    for item in cast("list[dict[str, object]]", status["items"]):
+        table.add_row(str(item["section"]), str(item["status"]), str(item["detail"]))
+    console.print(table)
+    console.print(
+        f"[bold]state: {status['state']}[/bold] · "
+        f"{status['completed']}/{status['total']} complete"
+    )
+    if status["next_section"]:
+        console.print(f"Next: {status['next_section']}")
 
 
 @pilot_app.command("clean")
