@@ -21,6 +21,7 @@ SCHEMA_VERSION = "1.0"
 
 # Directory name under ``.codetrials`` -> source system.
 _SOURCE_DIRS: dict[str, str] = {
+    "pilot": "pilot",
     "adr": "adr",
     "gateway": "gateway",
     "enterprise": "enterprise",

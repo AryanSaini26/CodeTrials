@@ -52,6 +52,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   event handling, hashes, buckets, labels, decisions, risk, and validation.
 - New `codetrials pilot events store|verify|summarize` commands persist normalized pilot telemetry
   as privacy-preserving JSONL with hash-chain tamper detection and bucket-only summaries.
+- New `codetrials pilot refresh plan|once|explain` commands create source-free downstream refresh
+  plans, feed pilot telemetry projections into ADR, index pilot artifacts in Trust evidence, and
+  warn instead of failing when optional downstream systems are unavailable.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

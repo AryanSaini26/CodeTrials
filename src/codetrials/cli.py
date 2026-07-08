@@ -204,6 +204,7 @@ pilot_mcp_app.add_typer(pilot_mcp_sensor_app, name="sensor-config")
 pilot_privacy_app = typer.Typer(help="Production Pilot Runtime privacy policy checks.")
 pilot_privacy_policy_app = typer.Typer(help="Pilot privacy policy files.")
 pilot_privacy_app.add_typer(pilot_privacy_policy_app, name="policy")
+pilot_refresh_app = typer.Typer(help="Production Pilot Runtime downstream refresh.")
 pilot_telemetry_app = typer.Typer(help="Production Pilot Runtime telemetry contracts.")
 pilot_telemetry_schema_app = typer.Typer(help="Versioned pilot telemetry schema.")
 pilot_telemetry_app.add_typer(pilot_telemetry_schema_app, name="schema")
@@ -218,6 +219,7 @@ pilot_app.add_typer(pilot_github_app, name="github-app")
 pilot_app.add_typer(pilot_github_events_app, name="github")
 pilot_app.add_typer(pilot_mcp_app, name="mcp")
 pilot_app.add_typer(pilot_privacy_app, name="privacy")
+pilot_app.add_typer(pilot_refresh_app, name="refresh")
 pilot_app.add_typer(pilot_telemetry_app, name="telemetry")
 pilot_app.add_typer(pilot_webhook_app, name="webhook")
 enterprise_app = typer.Typer(help="Enterprise security and evidence exports.")
@@ -5469,6 +5471,62 @@ def pilot_events_summarize(
         error_console.print(f"[bold red]Cannot summarize pilot event store[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Summarized {summary['record_count']} pilot event(s) to {out}.")
+
+
+@pilot_refresh_app.command("plan")
+def pilot_refresh_plan(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot refresh plan JSON output path."),
+    ] = Path("refresh-plan.json"),
+) -> None:
+    """Plan a downstream Production Pilot Runtime refresh."""
+    from codetrials.pilot.refresh import write_refresh_plan
+
+    try:
+        plan = write_refresh_plan(_repo_root(), out)
+    except (OSError, ValueError, GitError) as error:
+        error_console.print(f"[bold red]Cannot plan pilot refresh[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Planned {plan['target_count']} downstream refresh target(s) to {out}.")
+
+
+@pilot_refresh_app.command("once")
+def pilot_refresh_once(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot refresh result JSON output path."),
+    ] = Path("refresh-result.json"),
+) -> None:
+    """Run one source-free refresh into downstream CodeTrials systems."""
+    from codetrials.pilot.refresh import refresh_once
+
+    try:
+        result = refresh_once(_repo_root(), out=out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot run pilot refresh[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Refresh {result['state']}: {result['refreshed_count']}/"
+        f"{result['target_count']} target(s) refreshed. Wrote {out}.")
+
+
+@pilot_refresh_app.command("explain")
+def pilot_refresh_explain(
+    path: Annotated[Path, typer.Argument(help="Pilot refresh result JSON path.")],
+) -> None:
+    """Explain a pilot refresh result."""
+    from codetrials.pilot.refresh import explain_refresh_result
+
+    try:
+        payload_obj: object = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload_obj, dict):
+            raise ValueError("refresh result must be a JSON object")
+        result = cast("dict[str, object]", payload_obj)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain pilot refresh[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_refresh_result(result))
 
 
 @pilot_privacy_policy_app.command("init")
