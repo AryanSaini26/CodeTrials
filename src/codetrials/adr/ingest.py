@@ -29,6 +29,7 @@ SOURCE_LOCATIONS: dict[str, str] = {
     "mcp": "enterprise/latest/mcp-inventory.json",
     "ci": "enterprise/latest/ci-events.json",
     "secrets": "enterprise/latest/secrets-provider.json",
+    "pilot": "pilot/latest/pilot-telemetry.json",
     "runtime": "kernel/latest",
     "release": "release_assurance/latest",
     "incident": "incident/latest",

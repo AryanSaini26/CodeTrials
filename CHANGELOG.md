@@ -58,6 +58,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot feed gateway` and `codetrials pilot feed gateway explain` commands map
   normalized pilot MCP/tool telemetry into Gateway-compatible call categories, preserving
   permission/credential buckets, data labels, decisions, and privacy guarantees.
+- New `codetrials pilot feed adr` and `codetrials adr ingest pilot` commands transform normalized
+  pilot telemetry into ADR-compatible projections and sessions for clean, suspicious, and critical
+  pilot activity without storing raw prompts, logs, diffs, paths, or source.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

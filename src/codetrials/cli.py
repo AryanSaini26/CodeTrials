@@ -5579,6 +5579,32 @@ def pilot_feed_gateway_explain(
     console.print(explain_gateway_feed(feed))
 
 
+@pilot_feed_app.command("adr")
+def pilot_feed_adr(
+    from_path: Annotated[
+        Path | None,
+        typer.Option("--from", help="Pilot runtime dir or normalized telemetry JSON input."),
+    ] = None,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="ADR pilot feed JSON output path."),
+    ] = Path("adr-pilot-feed.json"),
+) -> None:
+    """Generate an ADR feed from normalized pilot telemetry."""
+    from codetrials.pilot.adr_feed import build_adr_feed
+    from codetrials.pilot.runtime_store import pilot_latest
+
+    try:
+        repo_root = _repo_root()
+        source = from_path or pilot_latest(repo_root)
+        feed = build_adr_feed(source, out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot build ADR pilot feed[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    sessions = cast("dict[str, object]", feed["agent_sessions"])
+    console.print(f"Wrote ADR pilot feed with {sessions['session_count']} session(s) to {out}.")
+
+
 @pilot_privacy_policy_app.command("init")
 def pilot_privacy_policy_init(
     profile: Annotated[
@@ -32895,6 +32921,36 @@ def adr_ingest_secrets(
 ) -> None:
     """Ingest fixture secrets provider telemetry (scope categories only)."""
     _adr_ingest_one("secrets", from_dir, out)
+
+
+@adr_ingest_app.command("pilot")
+def adr_ingest_pilot(
+    from_dir: Annotated[
+        Path | None,
+        typer.Option("--from", help="Pilot runtime latest dir or normalized telemetry JSON."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest Production Pilot Runtime telemetry into ADR."""
+    from codetrials.adr.ingest import SOURCE_OUTPUT
+    from codetrials.pilot.adr_feed import write_adr_projection
+    from codetrials.pilot.runtime_store import pilot_latest
+
+    try:
+        repo_root = _adr_repo()
+        source = from_dir or pilot_latest(repo_root)
+        target = repo_root / ".codetrials" / "adr" / "latest" / SOURCE_OUTPUT["pilot"]
+        projection = write_adr_projection(source, target)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot ingest pilot telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Ingested pilot telemetry: {projection['status']}, "
+        f"{projection['event_count']} event(s).")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(projection, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote pilot telemetry to {out}.")
 
 
 # --- ADR sessions (v2.5) ----------------------------------------------------

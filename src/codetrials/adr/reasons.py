@@ -155,6 +155,7 @@ TELEMETRY_SOURCES: tuple[str, ...] = (
     "mcp",
     "ci",
     "secrets",
+    "pilot",
     "runtime",
     "release",
     "incident",
