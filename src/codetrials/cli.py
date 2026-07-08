@@ -5387,6 +5387,28 @@ def _pilot_local_or_latest(name: str) -> Path:
     return pilot_latest(_repo_root()) / name
 
 
+def _pilot_existing_telemetry_sources() -> dict[str, Path]:
+    from codetrials.pilot.runtime_store import pilot_latest
+    from codetrials.pilot.telemetry_normalizer import SOURCE_FILENAMES
+
+    sources: dict[str, Path] = {}
+    latest: Path | None = None
+    try:
+        latest = pilot_latest(_repo_root())
+    except GitError:
+        latest = None
+    for source_system, filename in SOURCE_FILENAMES.items():
+        local = Path(filename)
+        if local.is_file():
+            sources[source_system] = local
+            continue
+        if latest is not None:
+            candidate = latest / filename
+            if candidate.is_file():
+                sources[source_system] = candidate
+    return sources
+
+
 @pilot_privacy_policy_app.command("init")
 def pilot_privacy_policy_init(
     profile: Annotated[
@@ -5515,6 +5537,74 @@ def pilot_telemetry_schema_explain(
             error_console.print(f"- {error}")
         raise typer.Exit(code=2)
     console.print(explain_schema(schema))
+
+
+@pilot_telemetry_app.command("normalize")
+def pilot_telemetry_normalize(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Normalized telemetry JSON output path."),
+    ] = Path("normalized-telemetry.json"),
+) -> None:
+    """Normalize available pilot connector outputs into one downstream telemetry model."""
+    from codetrials.pilot.telemetry_normalizer import normalize_sources
+
+    sources = _pilot_existing_telemetry_sources()
+    if not sources:
+        error_console.print("[bold red]No pilot telemetry sources found[/bold red]")
+        raise typer.Exit(code=2)
+    try:
+        document = normalize_sources(sources, out)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot normalize pilot telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Normalized {document['event_count']} pilot telemetry events from "
+        f"{len(sources)} source(s) to {out}."
+    )
+
+
+@pilot_telemetry_app.command("validate")
+def pilot_telemetry_validate(
+    path: Annotated[Path, typer.Argument(help="Normalized telemetry JSON path.")],
+) -> None:
+    """Validate normalized pilot telemetry."""
+    from codetrials.pilot.telemetry_normalizer import load_normalized, validate_normalized
+
+    try:
+        errors = validate_normalized(load_normalized(path))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot validate pilot telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(f"Pilot telemetry valid: {path}.")
+
+
+@pilot_telemetry_app.command("explain")
+def pilot_telemetry_explain(
+    path: Annotated[Path, typer.Argument(help="Normalized telemetry JSON path.")],
+) -> None:
+    """Explain normalized pilot telemetry."""
+    from codetrials.pilot.telemetry_normalizer import (
+        explain_normalized,
+        load_normalized,
+        validate_normalized,
+    )
+
+    try:
+        document = load_normalized(path)
+        errors = validate_normalized(document)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot explain pilot telemetry[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if errors:
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=2)
+    console.print(explain_normalized(document))
 
 
 @pilot_agents_app.command("ingest-fixture")

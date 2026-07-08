@@ -47,6 +47,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   generate source-free/strict/internal-demo privacy policies and reject raw prompts, completions,
   diffs, code, terminal output, secrets, paths, names, emails, URLs, repo names, and customer data
   before downstream use.
+- New `codetrials pilot telemetry normalize|validate|explain` commands merge GitHub, MCP, CI, and
+  agent connector outputs into one source-free downstream telemetry model with conservative unknown
+  event handling, hashes, buckets, labels, decisions, risk, and validation.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
