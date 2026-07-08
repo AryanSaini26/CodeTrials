@@ -74,6 +74,10 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   review bundle with architecture, deployment, privacy/data-handling, permissions, threat model,
   sample report/proof, FAQ, runbook, GitHub App manifest, telemetry schema, and privacy policy
   artifacts without unsupported compliance/customer/security claims.
+- `codetrials pilot report --out ...` now generates the Production Pilot Runtime buyer report when
+  no legacy pilot ID is supplied, with HTML/Markdown output covering deployment, integrations,
+  privacy, telemetry, Gateway/ADR/Trust feeds, risk findings, next steps, limitations, and proof
+  verification while preserving `codetrials pilot report <pilot-id>` for legacy pilot workspaces.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

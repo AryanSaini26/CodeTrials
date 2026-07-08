@@ -6333,7 +6333,10 @@ def pilot_run(
 
 @pilot_app.command("report")
 def pilot_report(
-    pilot_id: Annotated[str, typer.Argument(help="Pilot id.")],
+    pilot_id: Annotated[
+        str | None,
+        typer.Argument(help="Legacy pilot id; omit for Production Pilot Runtime report."),
+    ] = None,
     out: Annotated[Path | None, typer.Option("--out", help="Output file or dir.")] = None,
     fmt: Annotated[str, typer.Option("--format", help="html|markdown|zip.")] = "html",
 ) -> None:
@@ -6342,6 +6345,23 @@ def pilot_report(
 
     from codetrials.pilot import build_pilot_report, render_pilot_html
     from codetrials.pilot.report import render_pilot_markdown
+
+    if pilot_id is None:
+        from codetrials.pilot.runtime_report import write_runtime_report
+
+        if fmt not in ("html", "markdown"):
+            error_console.print(
+                "[bold red]Runtime pilot report format must be html or markdown[/bold red]"
+            )
+            raise typer.Exit(code=2)
+        target = out or Path("pilot-report.html" if fmt == "html" else "pilot-report.md")
+        try:
+            write_runtime_report(_repo_root(), target, fmt=fmt)
+        except (OSError, ValueError, GitError) as error:
+            error_console.print(f"[bold red]Cannot report pilot runtime[/bold red]\n{error}")
+            raise typer.Exit(code=2) from error
+        console.print(f"Wrote {fmt} pilot report to {target}.")
+        return
 
     workspace = _pilot_workspace(pilot_id)
     try:
