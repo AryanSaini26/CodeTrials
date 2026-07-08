@@ -81,6 +81,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New `codetrials pilot proof latest|verify|explain|bundle` commands hash the required pilot
   runtime artifacts, verify tampering/missing evidence, render human-readable proof explanations,
   and package the proof plus hashed artifacts without storing forbidden raw/private fields.
+- New `codetrials pilot pr-comment latest`, `codetrials pilot issue-comment latest`, and
+  `codetrials pilot check latest` commands generate GitHub-native, source-free pilot status
+  artifacts with explicit pass/warn/fail states derived from health and proof verification.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

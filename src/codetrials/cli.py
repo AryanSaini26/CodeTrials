@@ -6729,6 +6729,72 @@ def pilot_proof_bundle(
     console.print(f"Wrote pilot proof bundle to {path}.")
 
 
+def _require_latest(target: str) -> None:
+    if target != "latest":
+        error_console.print("[bold red]Only `latest` pilot artifacts are supported.[/bold red]")
+        raise typer.Exit(code=2)
+
+
+@pilot_app.command("pr-comment")
+def pilot_pr_comment(
+    target: Annotated[str, typer.Argument(help="Artifact target; only 'latest' is supported.")],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot PR comment Markdown output path."),
+    ] = Path("pilot-pr-comment.md"),
+) -> None:
+    """Generate a GitHub PR-ready pilot status comment."""
+    from codetrials.pilot.github_artifacts import write_pr_comment
+
+    _require_latest(target)
+    try:
+        summary = write_pr_comment(_repo_root(), out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot PR comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot PR comment to {out} ({summary.state}).")
+
+
+@pilot_app.command("issue-comment")
+def pilot_issue_comment(
+    target: Annotated[str, typer.Argument(help="Artifact target; only 'latest' is supported.")],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot issue comment Markdown output path."),
+    ] = Path("pilot-issue-comment.md"),
+) -> None:
+    """Generate a GitHub issue-ready pilot status comment."""
+    from codetrials.pilot.github_artifacts import write_issue_comment
+
+    _require_latest(target)
+    try:
+        summary = write_issue_comment(_repo_root(), out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot issue comment[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot issue comment to {out} ({summary.state}).")
+
+
+@pilot_app.command("check")
+def pilot_check(
+    target: Annotated[str, typer.Argument(help="Artifact target; only 'latest' is supported.")],
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Pilot check JSON output path."),
+    ] = Path("pilot-check.json"),
+) -> None:
+    """Generate a GitHub Checks-compatible pilot JSON payload."""
+    from codetrials.pilot.github_artifacts import write_check
+
+    _require_latest(target)
+    try:
+        payload = write_check(_repo_root(), out)
+    except (OSError, ValueError, GitError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot check[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote pilot check to {out} ({payload['state']}).")
+
+
 @pilot_app.command("clean")
 def pilot_runtime_clean(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
