@@ -37574,3 +37574,91 @@ def console_state_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.console.schema import explain_state
 
     console.print(explain_state(_console_read_json(path)))
+
+
+# --- Console proofs + report + health (v2.9) --------------------------------
+
+console_proofs_app = typer.Typer(help="Console linked proof verification.")
+console_app.add_typer(console_proofs_app, name="proofs")
+
+
+def _console_state(repo_root: Path) -> dict[str, object]:
+    from codetrials.console.state import build_state
+    from codetrials.console.store import load_latest
+
+    latest = load_latest(repo_root, "console-state.json")
+    if isinstance(latest, dict):
+        return cast("dict[str, object]", latest)
+    config_raw = load_latest(repo_root, "console-config.yaml")
+    return build_state(
+        repo_root / ".codetrials",
+        config_text=config_raw if isinstance(config_raw, str) else None)
+
+
+def _console_area_files(repo_root: Path) -> "dict[str, dict[str, Any]]":
+    from codetrials.console.state import load_area_files
+
+    area_files, _ = load_area_files(repo_root / ".codetrials")
+    return cast("dict[str, dict[str, Any]]", area_files)
+
+
+@console_proofs_app.command("verify-linked")
+def console_proofs_verify_linked(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify every area's stored proof generically."""
+    from codetrials.console.evidence import verify_linked_proofs
+
+    repo_root = _console_repo()
+    result = verify_linked_proofs(_console_area_files(repo_root))
+    _console_save(repo_root, "linked-proof-verification.json", result)
+    console.print(
+        f"Linked proofs: {result['valid_count']} valid, "
+        f"{result['invalid_count']} invalid (state {result['state']}).")
+    if out is not None:
+        _console_out(out, json.dumps(result, indent=2) + "\n", "linked proof verification")
+    if result["invalid_count"]:
+        raise typer.Exit(code=1)
+
+
+@console_proofs_app.command("explain")
+def console_proofs_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a linked proof verification result."""
+    from codetrials.console.evidence import explain_linked_proofs
+
+    console.print(explain_linked_proofs(_console_read_json(path)))
+
+
+@console_app.command("health")
+def console_health(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize console health."""
+    from codetrials.console.report import build_health
+
+    repo_root = _console_repo()
+    health = build_health(_console_state(repo_root))
+    _console_save(repo_root, "console-health.json", health)
+    table = Table(title="Console health")
+    table.add_column("Field")
+    table.add_column("Value")
+    for key, value in health.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+    if out is not None:
+        _console_out(out, json.dumps(health, indent=2) + "\n", "console health")
+
+
+@console_app.command("report")
+def console_report(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path, typer.Option("--out")] = Path("console-report.html"),
+) -> None:
+    """Generate the console report (HTML or Markdown)."""
+    from codetrials.console.report import render_html, render_markdown
+
+    repo_root = _console_repo()
+    state = _console_state(repo_root)
+    text = render_markdown(state) if fmt == "markdown" else render_html(state)
+    _console_save(repo_root, "console-report.html", render_html(state))
+    _console_out(out, text, "console report")
