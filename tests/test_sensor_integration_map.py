@@ -36,7 +36,8 @@ def test_integration_map_exists_and_names_reuse() -> None:
 def test_reason_codes_registry() -> None:
     assert len(reasons.SENSOR_REASON_CODES) == 12
     assert reasons.is_reason("SENSOR_EVENT_REJECTED_PRIVACY")
-    assert reasons.reason("SENSOR_PROOF_INVALID").severity == "critical"
+    proof_invalid = reasons.reason("SENSOR_PROOF_INVALID")
+    assert proof_invalid is not None and proof_invalid.severity == "critical"
     assert reasons.decision_for_reason("SENSOR_SCHEMA_VALID") == "sensor_schema_valid"
 
 

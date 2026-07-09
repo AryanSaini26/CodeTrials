@@ -46,7 +46,7 @@ def test_unsupported_events_recorded() -> None:
 
 
 def test_partial_replay() -> None:
-    events = _events() + [{"event_id": "u", "event_category": "unknown", "risk_bucket": "low"}]
+    events = [*_events(), {"event_id": "u", "event_category": "unknown", "risk_bucket": "low"}]
     result = replay(events)
     assert result["replay_status"] == "partial"
     assert result["skipped"] == 1

@@ -5,10 +5,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
-
-from typing import cast
 
 from codetrials.sensor import ci, github, local_agent, mcp, normalize
 from codetrials.sensor.common import find_forbidden_keys

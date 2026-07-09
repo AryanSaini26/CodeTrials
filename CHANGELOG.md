@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Agent Telemetry Sensor Runtime (v2.8)
+
+CodeTrials adds a source-free **Agent Telemetry Sensor Runtime** for AI coding agents: capture,
+normalize, export, replay, and prove privacy-preserving telemetry without storing source code,
+prompts, diffs, logs, or secrets.
+
+- New `codetrials sensor` command group: `init/status/doctor/clean`, canonical telemetry
+  `schema export|validate|explain|migrate|compatibility`, `privacy policy init|validate` +
+  `privacy check` (source-free/strict/internal-demo profiles).
+- Source ingestion: `sensor github ingest-fixture|verify-signature` (HMAC-SHA256 + delivery dedup),
+  `sensor mcp ingest-fixture|auth-check|privacy-check`, `sensor ci ingest-fixture`, and
+  `sensor run` (fixture/dry-run/local-confirmed local agent wrapper, observe-first).
+- `sensor normalize` projects GitHub/MCP/CI/local-agent/Gateway/ADR/Trust events onto the canonical
+  schema with deterministic trace/session hashes and privacy-rejects forbidden originals.
+- `sensor store` (hash-chained, tamper-evident, summarize/compact), `sensor export`
+  (otlp-json/jsonl/splunk-hec/elastic/sigma/markdown), `sensor replay` (deterministic, read-only),
+  and `sensor feed gateway|adr|trust|redteam`.
+- `sensor proof latest|verify|explain|bundle` (HMAC signature over 15 artifacts), `sensor report`,
+  `sensor metrics`, `sensor load-fixture`/`load-test`/`reliability check`, GitHub artifacts
+  (`pr-comment`/`issue-comment`/`check`), `sensor schedule`, and aggregate-only
+  `sensor intelligence` contribution.
+- `/app/sensor/*` dashboard routes, `/api/sensor/v1/*` API, Python + TypeScript `SensorClient` SDKs,
+  `sensor-benchmark` (17 scenarios), `sensor demo-pack`/`pilot-package`, and `codetrials v2.8
+  readiness`. Local-first, source-free, observe-first; no hosted SaaS in v2.8.
+
 ### Production Pilot Runtime (v2.7)
 
 CodeTrials is adding a source-free Production Pilot Runtime for live-shaped design-partner pilots.

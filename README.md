@@ -224,6 +224,30 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Agent Telemetry Sensor Runtime
+
+CodeTrials v2.8 adds the **Agent Telemetry Sensor Runtime** — a source-free telemetry runtime for AI
+coding agents. It captures GitHub, MCP, CI, and local-agent events, enforces a privacy policy before
+storage, normalizes everything into one canonical trace schema, stores it with hash-chain integrity,
+exports observability/security formats, replays sanitized traces through the existing Gateway/ADR/
+Trust/Red Team feeds, and produces a signed sensor proof. It **captures, normalizes, exports,
+replays, and proves** — without storing source code, prompts, diffs, logs, or secrets.
+
+- **Ingest**: `codetrials sensor github ingest-fixture` (HMAC-SHA256 signatures + dedup),
+  `codetrials sensor mcp ingest-fixture` / `mcp auth-check`, `codetrials sensor ci ingest-fixture`,
+  `codetrials sensor run --mode fixture` (local agent wrapper; observe-first).
+- **Privacy + normalize**: `codetrials sensor privacy policy init --profile source-free`;
+  `codetrials sensor normalize` projects onto the canonical schema and privacy-rejects forbidden
+  content before output.
+- **Store + export + replay**: `codetrials sensor store` (hash-chained, tamper-evident);
+  `codetrials sensor export --format otlp-json|jsonl|splunk-hec|elastic|sigma|markdown`;
+  `codetrials sensor replay` (deterministic, read-only); `codetrials sensor feed gateway|adr|trust`.
+- **Prove + report**: `codetrials sensor proof latest` + `verify`; `codetrials sensor report`.
+- **Demo + pilot**: `codetrials sensor demo-pack`, `codetrials sensor pilot-package`;
+  `codetrials sensor-benchmark run all`.
+- **Readiness**: `codetrials v2.8 readiness`. Source-free, local-first, privacy-preserving,
+  proof-backed, and observe-first. No auto-block/kill/quarantine; no hosted SaaS in v2.8.
+
 ## Agent Trust Center
 
 CodeTrials v2.6 adds the **Agent Trust Center** — AI-governance evidence automation. It indexes the

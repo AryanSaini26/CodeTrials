@@ -8,8 +8,8 @@ from codetrials.sensor.privacy import check_privacy, default_policy, validate_po
 from codetrials.sensor.reasons import PRIVACY_PROFILES
 from codetrials.sensor.schema import (
     REQUIRED_FIELDS,
-    export_schema,
     explain_schema,
+    export_schema,
     validate_event,
     validate_schema,
 )
