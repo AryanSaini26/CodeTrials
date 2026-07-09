@@ -515,6 +515,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_trust_api(app, root)
     _register_trust_routes(app, root)
+    from codetrials.pilot.api import register_pilot_api
+
+    register_pilot_api(app, root)
     _register_pilot_routes(app, root)
     return app
 
