@@ -41,6 +41,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added source-free assessment package building with `codetrials launch assessment build|validate|
   summary`, indexing existing artifacts by category, warning on missing optional evidence, producing
   executive summaries, and excluding private artifact contents from buyer-facing packages.
+- Added source-free remediation summaries with `codetrials launch remediation summarize|report`,
+  mapping ADR, Trust, Gateway, Red Team, Sensor, proof, privacy, credential, and GitHub evidence to
+  buyer-safe recommendations with artifact hashes and private-data warnings.
 
 ### Unified Console (v2.9)
 

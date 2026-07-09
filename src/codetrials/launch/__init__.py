@@ -21,6 +21,11 @@ from codetrials.launch.objections import (
 )
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
 from codetrials.launch.qualification import QualificationScore, score_intake
+from codetrials.launch.remediation import (
+    REMEDIATION_CATEGORIES,
+    RemediationSummary,
+    summarize_remediation,
+)
 from codetrials.launch.runtime_store import (
     LAUNCH_LATEST_FILES,
     LAUNCH_LAYOUT_DIRS,
@@ -55,6 +60,7 @@ __all__ = [
     "MAP_PROFILE_ORDER",
     "MAP_SECTIONS",
     "OBJECTION_ORDER",
+    "REMEDIATION_CATEGORIES",
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
     "SUCCESS_PROFILE_ORDER",
@@ -66,6 +72,7 @@ __all__ = [
     "ObjectionAnswer",
     "PersonaProfile",
     "QualificationScore",
+    "RemediationSummary",
     "ScopeValidation",
     "SuccessCriteriaDocument",
     "SuccessCriteriaSummary",
@@ -94,6 +101,7 @@ __all__ = [
     "load_intake",
     "score_intake",
     "status_summary",
+    "summarize_remediation",
     "summarize_success_criteria",
     "validate_map_text",
     "validate_objection_library",

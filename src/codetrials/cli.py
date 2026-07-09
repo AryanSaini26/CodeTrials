@@ -375,6 +375,7 @@ launch_intake_score_app = typer.Typer(
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
+launch_remediation_app = typer.Typer(help="Summarize Launch Kit remediation recommendations.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
@@ -385,6 +386,7 @@ launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_objections_app, name="objections")
 launch_app.add_typer(launch_personas_app, name="personas")
+launch_app.add_typer(launch_remediation_app, name="remediation")
 launch_app.add_typer(launch_scope_app, name="scope")
 launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
@@ -38095,6 +38097,50 @@ def launch_objections_generate(
         error_console.print(f"[bold red]Cannot generate objection handling[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit objection handling to {path}.")
+
+
+@launch_remediation_app.command("summarize")
+def launch_remediation_summarize(
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Source artifact root, usually .codetrials."),
+    ] = Path(".codetrials"),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("remediation-summary.md"),
+) -> None:
+    """Generate a source-free remediation summary from local artifacts."""
+    from codetrials.launch.remediation import write_remediation_summary
+
+    try:
+        path = write_remediation_summary(source, out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot summarize remediation[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit remediation summary to {path}.")
+
+
+@launch_remediation_app.command("report")
+def launch_remediation_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path."),
+    ] = Path("remediation-summary.html"),
+    summary: Annotated[
+        Path,
+        typer.Option("--summary", help="Remediation summary Markdown path."),
+    ] = Path("remediation-summary.md"),
+) -> None:
+    """Render a source-free remediation HTML report."""
+    from codetrials.launch.remediation import write_remediation_report
+
+    try:
+        path = write_remediation_report(out, summary)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot render remediation report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit remediation report to {path}.")
 
 
 @launch_assessment_app.command("build")
