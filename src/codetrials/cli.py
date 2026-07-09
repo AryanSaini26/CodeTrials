@@ -37721,3 +37721,55 @@ def console_export_demo(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=2) from error
     console.print(f"Generated console demo package in {directory}.")
+
+
+# --- Console benchmark suite (v2.9) -----------------------------------------
+
+
+@console_benchmark_app.command("list")
+def console_benchmark_list() -> None:
+    """List console benchmark scenarios."""
+    from codetrials.console.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+
+
+@console_benchmark_app.command("run")
+def console_benchmark_run(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run console benchmark scenarios."""
+    from codetrials.console.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    table = Table(title=f"Console benchmark: {target} (local demo)")
+    for column in ("Scenario", "Result", "Expected", "Observed"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(case.scenario, "match" if case.matched else "MISS",
+                      case.expected, case.observed)
+    console.print(table)
+    console.print(f"[bold]{matched}/{len(cases)} scenarios matched[/bold]")
+    if out is not None:
+        payload = {"target": target, "matched": matched, "total": len(cases),
+                   "cases": [c.to_dict() for c in cases]}
+        _console_out(out, json.dumps(payload, indent=2) + "\n", "benchmark result")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@console_benchmark_app.command("report")
+def console_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path("console-benchmark.html"),
+) -> None:
+    """Render a console benchmark HTML report."""
+    from codetrials.console.benchmark_suite import render_report, run_benchmark
+
+    _console_out(out, render_report(run_benchmark(target)), "benchmark report")
