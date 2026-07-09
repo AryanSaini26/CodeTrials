@@ -38,6 +38,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added an honest objection-handling library with `codetrials launch objections list|show|generate`,
   covering privacy, source/prompt storage, install friction, GitHub/MCP/CI access, legal review,
   budget, build-vs-buy, readiness, and existing-tool objections with evidence and limitations.
+- Added source-free assessment package building with `codetrials launch assessment build|validate|
+  summary`, indexing existing artifacts by category, warning on missing optional evidence, producing
+  executive summaries, and excluding private artifact contents from buyer-facing packages.
 
 ### Unified Console (v2.9)
 

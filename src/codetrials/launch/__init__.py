@@ -1,5 +1,6 @@
 """CodeTrials Launch Kit: design-partner and assessment workflow packaging."""
 
+from codetrials.launch.assessment import AssessmentPackage, build_assessment_package
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
 from codetrials.launch.discovery import discovery_guide, discovery_questions
 from codetrials.launch.intake import LaunchIntake, create_intake, load_intake
@@ -57,6 +58,7 @@ __all__ = [
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
     "SUCCESS_PROFILE_ORDER",
+    "AssessmentPackage",
     "LaunchConfig",
     "LaunchIntake",
     "LaunchPricing",
@@ -68,6 +70,7 @@ __all__ = [
     "SuccessCriteriaDocument",
     "SuccessCriteriaSummary",
     "SuccessCriterion",
+    "build_assessment_package",
     "clean",
     "create_intake",
     "default_config",

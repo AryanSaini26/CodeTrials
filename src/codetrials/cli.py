@@ -366,6 +366,7 @@ v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
+launch_assessment_app = typer.Typer(help="Build source-free Launch assessment packages.")
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
 launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer personas.")
 launch_intake_app = typer.Typer(help="Create, validate, and explain source-free buyer intakes.")
@@ -377,6 +378,7 @@ launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
+launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
@@ -38093,6 +38095,73 @@ def launch_objections_generate(
         error_console.print(f"[bold red]Cannot generate objection handling[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit objection handling to {path}.")
+
+
+@launch_assessment_app.command("build")
+def launch_assessment_build(
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Source artifact root, usually .codetrials."),
+    ] = Path(".codetrials"),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output assessment package directory."),
+    ] = Path("assessment"),
+) -> None:
+    """Build a source-free buyer-facing assessment package."""
+    from codetrials.launch.assessment import build_assessment_package
+
+    try:
+        package = build_assessment_package(source, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build assessment package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Wrote Launch Kit assessment package to {out}: "
+        f"sections={len(package.sections)} warnings={len(package.warnings)}."
+    )
+
+
+@launch_assessment_app.command("validate")
+def launch_assessment_validate(
+    path: Annotated[Path, typer.Argument(help="Assessment package directory.")],
+) -> None:
+    """Validate a Launch assessment package."""
+    from codetrials.launch.assessment import validate_assessment_package
+
+    try:
+        issues = validate_assessment_package(path)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot validate assessment package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if issues:
+        error_console.print("[bold red]Invalid assessment package[/bold red]")
+        for issue in issues:
+            error_console.print(f"- {issue}")
+        raise typer.Exit(code=1)
+    console.print("[green]Assessment package valid[/green].")
+
+
+@launch_assessment_app.command("summary")
+def launch_assessment_summary(
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Assessment package directory."),
+    ] = Path("assessment"),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output executive summary Markdown path."),
+    ] = Path("assessment/executive-summary.md"),
+) -> None:
+    """Generate a source-free executive summary for an assessment package."""
+    from codetrials.launch.assessment import write_executive_summary
+
+    try:
+        path = write_executive_summary(source, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write assessment summary[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit assessment executive summary to {path}.")
 
 
 @console_config_app.command("init")
