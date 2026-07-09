@@ -13,7 +13,7 @@ from codetrials.sensor.common import hash_obj
 from codetrials.sensor.reasons import REPLAY_TARGETS
 
 # Which event categories each downstream target can consume.
-_ROUTING: dict[str, frozenset[str]] = {
+ROUTING: dict[str, frozenset[str]] = {
     "gateway": frozenset({
         "agent_tool_call", "agent_command_run", "mcp_tool_call", "credential_decision",
         "dataflow_decision", "gateway_decision", "github_pr_event"}),
@@ -35,7 +35,7 @@ def _targets_for(event: dict[str, object], only: str | None) -> list[str]:
     for target in REPLAY_TARGETS:
         if only is not None and target != only:
             continue
-        routes = _ROUTING[target]
+        routes = ROUTING[target]
         if category in routes or (target == "redteam" and risk in ("high", "critical")):
             targets.append(target)
     return targets

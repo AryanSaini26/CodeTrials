@@ -36703,3 +36703,61 @@ def sensor_replay_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.sensor.replay import explain
 
     console.print(explain(_sensor_read_json(path)))
+
+
+# --- Sensor downstream feeds (v2.8) -----------------------------------------
+
+sensor_feed_app = typer.Typer(help="Feed sensor traces into downstream systems.")
+sensor_app.add_typer(sensor_feed_app, name="feed")
+
+_SENSOR_FEED_FILES: dict[str, str] = {
+    "gateway": "gateway-sensor-feed.json",
+    "adr": "adr-sensor-feed.json",
+    "trust": "trust-sensor-feed.json",
+    "redteam": "redteam-sensor-feed.json",
+}
+
+
+def _sensor_feed(target: str, out: "Path | None") -> None:
+    from codetrials.sensor.feeds import build_feed
+
+    repo_root = _sensor_repo()
+    feed = build_feed(_sensor_store_events(repo_root), target)
+    _sensor_save(repo_root, _SENSOR_FEED_FILES[target], feed)
+    console.print(
+        f"{target} feed: {feed['entry_count']} entry(ies), "
+        f"disposition {feed['disposition']}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(feed, indent=2) + "\n", f"{target} feed")
+
+
+@sensor_feed_app.command("gateway")
+def sensor_feed_gateway(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a Gateway sensor feed."""
+    _sensor_feed("gateway", out)
+
+
+@sensor_feed_app.command("adr")
+def sensor_feed_adr(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate an ADR sensor feed."""
+    _sensor_feed("adr", out)
+
+
+@sensor_feed_app.command("trust")
+def sensor_feed_trust(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a Trust sensor feed."""
+    _sensor_feed("trust", out)
+
+
+@sensor_feed_app.command("redteam")
+def sensor_feed_redteam(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a Red Team sensor feed."""
+    _sensor_feed("redteam", out)
+
+
+@sensor_feed_app.command("explain")
+def sensor_feed_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a sensor feed document."""
+    from codetrials.sensor.feeds import explain
+
+    console.print(explain(_sensor_read_json(path)))
