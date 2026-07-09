@@ -37569,6 +37569,29 @@ def launch_clean(
         console.print("Pass --confirm --no-dry-run to delete.")
 
 
+@launch_app.command("security-review-package")
+def launch_security_review_package(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Security review package output directory."),
+    ] = Path("launch-security-review-package"),
+) -> None:
+    """Generate a source-free Launch Kit security review package."""
+    from codetrials.launch.security_review import build_security_review_package
+
+    try:
+        package = build_security_review_package(out)
+    except (OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot generate security review package[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Wrote Launch Kit security review package to {package.directory}: "
+        f"files={len(package.files)}."
+    )
+
+
 def _launch_config_path(repo_root: Path) -> Path:
     from codetrials.launch.runtime_store import launch_latest
 

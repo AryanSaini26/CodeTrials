@@ -44,6 +44,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added source-free remediation summaries with `codetrials launch remediation summarize|report`,
   mapping ADR, Trust, Gateway, Red Team, Sensor, proof, privacy, credential, and GitHub evidence to
   buyer-safe recommendations with artifact hashes and private-data warnings.
+- Added `codetrials launch security-review-package`, generating a design-partner-ready source-free
+  review folder with architecture, privacy, data handling, GitHub/MCP/CI permission notes, proof
+  model, threat model, sample reports, sample proof verification, and security FAQ.
 
 ### Unified Console (v2.9)
 
