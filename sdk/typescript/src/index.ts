@@ -129,3 +129,6 @@ export * from "./trust.js";
 
 // CodeTrials Agent Telemetry Sensor Runtime SDK exports.
 export * from "./sensor.js";
+
+// CodeTrials Unified Console SDK exports.
+export * from "./console.js";
