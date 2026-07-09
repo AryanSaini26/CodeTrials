@@ -14,6 +14,8 @@ demo surfaces instead of rebuilding another security engine.
   boundaries, test strategy, and the minimum demo-call-to-pilot-proposal path.
 - New `codetrials launch` command group with source-free `.codetrials/launch/latest` storage plus
   `init`, `status`, `doctor`, and confirm-gated `clean` commands for the Launch Kit workflow.
+- Added strict Launch Kit config generation and validation through `codetrials launch config
+  init|validate|show`, including source-free defaults, pricing bands, and buyer personas.
 
 ### Unified Console (v2.9)
 

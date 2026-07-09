@@ -366,7 +366,9 @@ v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
+launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
+launch_app.add_typer(launch_config_app, name="config")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37544,6 +37546,85 @@ def launch_clean(
     else:
         console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
         console.print("Pass --confirm --no-dry-run to delete.")
+
+
+def _launch_config_path(repo_root: Path) -> Path:
+    from codetrials.launch.runtime_store import launch_latest
+
+    return launch_latest(repo_root) / "launch-config.yaml"
+
+
+@launch_config_app.command("init")
+def launch_config_init(
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out",
+            help="Output path; defaults to .codetrials/launch/latest/launch-config.yaml.",
+        ),
+    ] = None,
+) -> None:
+    """Generate the source-free Launch Kit config."""
+    from codetrials.launch.config import write_default_config
+    from codetrials.launch.runtime_store import init_launch_layout
+
+    repo_root = _launch_repo()
+    path = out
+    if path is None:
+        latest = init_launch_layout(repo_root)
+        path = latest / "launch-config.yaml"
+    try:
+        written = write_default_config(path)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot write launch config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated Launch Kit config at {written}.")
+
+
+@launch_config_app.command("validate")
+def launch_config_validate(
+    path: Annotated[Path, typer.Argument(help="Launch config YAML.")],
+) -> None:
+    """Validate a Launch Kit config."""
+    from codetrials.launch.config import load_config
+
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Invalid launch config[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "[green]Launch config valid[/green] "
+        f"offer={config.offer} privacy={config.privacy_profile} personas={len(config.personas)}"
+    )
+
+
+@launch_config_app.command("show")
+def launch_config_show() -> None:
+    """Show the current Launch Kit config summary."""
+    from codetrials.launch.config import load_config
+
+    path = _launch_config_path(_launch_repo())
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot show launch config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials Launch Kit config")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("path", str(path))
+    table.add_row("version", config.version)
+    table.add_row("offer", config.offer)
+    table.add_row("default_profile", config.default_profile)
+    table.add_row("artifact_label", config.artifact_label)
+    table.add_row("privacy_profile", config.privacy_profile)
+    table.add_row("personas", ", ".join(config.personas))
+    table.add_row("pricing.feedback_call", config.pricing.feedback_call)
+    table.add_row("pricing.design_partner", config.pricing.design_partner)
+    table.add_row("pricing.early_paid_assessment", config.pricing.early_paid_assessment)
+    table.add_row("pricing.serious_paid_pilot", config.pricing.serious_paid_pilot)
+    console.print(table)
 
 
 @console_config_app.command("init")

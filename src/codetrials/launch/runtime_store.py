@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from codetrials.launch.config import default_config
+
 LAUNCH_LAYOUT_DIRS: tuple[str, ...] = (
     "latest",
     "intakes",
@@ -62,26 +64,6 @@ def _now() -> str:
 
 def _json(payload: dict[str, object]) -> str:
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
-
-
-def default_config() -> str:
-    return """\
-# CodeTrials Launch Kit config
-version: "1.0"
-offer: ai_coding_agent_security_assessment
-default_profile: github-mcp-ci
-artifact_label: local_demo
-privacy_profile: source_free
-pricing:
-  feedback_call: free
-  design_partner: free_to_2k
-  early_paid_assessment: 2k_to_5k
-  serious_paid_pilot: 5k_to_15k
-personas:
-  - appsec
-  - platform-lead
-  - security-lead
-"""
 
 
 def _placeholder(name: str) -> str:
