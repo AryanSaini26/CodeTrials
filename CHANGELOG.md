@@ -26,6 +26,9 @@ demo surfaces instead of rebuilding another security engine.
   explanations, and source-free intake HTML reports for qualified/maybe/unqualified/discovery states.
 - Added neutral Launch Kit discovery-question generation with `codetrials launch discovery
   questions|guide`, covering persona-specific prompts and core AI-agent adoption/security categories.
+- Added source-free pilot scope generation with `codetrials launch scope generate|validate|report`,
+  covering GitHub, MCP, CI, ADR, Trust Center, regulated-fintech, startup, and assessment-lite
+  profiles with explicit privacy boundaries and local HTML validation reports.
 
 ### Unified Console (v2.9)
 

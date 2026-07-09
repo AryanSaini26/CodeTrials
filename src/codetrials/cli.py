@@ -372,11 +372,13 @@ launch_intake_app = typer.Typer(help="Create, validate, and explain source-free 
 launch_intake_score_app = typer.Typer(
     help="Score source-free Launch Kit intakes.", invoke_without_command=True)
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
+launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_personas_app, name="personas")
+launch_app.add_typer(launch_scope_app, name="scope")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
@@ -37857,6 +37859,75 @@ def launch_discovery_guide(
         error_console.print(f"[bold red]Cannot generate discovery guide[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit discovery guide to {path}.")
+
+
+@launch_scope_app.command("generate")
+def launch_scope_generate(
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="Pilot scope profile."),
+    ] = "github-mcp-ci",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("pilot-scope.md"),
+) -> None:
+    """Generate a source-free pilot scope for a Launch Kit profile."""
+    from codetrials.launch.scope import write_scope
+
+    try:
+        path = write_scope(out, profile)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot scope[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit pilot scope to {path}.")
+
+
+@launch_scope_app.command("validate")
+def launch_scope_validate(
+    path: Annotated[Path, typer.Argument(help="Pilot scope Markdown path.")],
+) -> None:
+    """Validate a source-free pilot scope."""
+    from codetrials.launch.scope import validate_scope
+
+    try:
+        result = validate_scope(path)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot validate pilot scope[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not result.valid:
+        error_console.print(
+            "[bold red]Invalid pilot scope[/bold red]\n"
+            + "\n".join(f"- {issue}" for issue in result.issues)
+        )
+        raise typer.Exit(code=1)
+    console.print(
+        "[green]Pilot scope valid[/green] "
+        f"profile={result.profile} sections={len(result.sections_present)} "
+        f"privacy={'yes' if result.privacy_boundaries_present else 'no'}"
+    )
+
+
+@launch_scope_app.command("report")
+def launch_scope_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path."),
+    ] = Path("pilot-scope.html"),
+    scope: Annotated[
+        Path,
+        typer.Option("--scope", help="Pilot scope Markdown path."),
+    ] = Path("pilot-scope.md"),
+) -> None:
+    """Render a source-free pilot scope validation report."""
+    from codetrials.launch.scope import write_scope_report
+
+    try:
+        path = write_scope_report(out, scope)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot render pilot scope report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit pilot scope report to {path}.")
 
 
 @console_config_app.command("init")
