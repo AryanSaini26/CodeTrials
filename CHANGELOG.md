@@ -19,6 +19,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added the Launch Kit buyer persona library with `codetrials launch personas list|show|export`,
   covering AppSec, platform, developer productivity, AI governance, security management, startup
   CTO, VP Engineering, and CISO discovery angles.
+- Added the source-free Launch Kit intake model with `codetrials launch intake create|validate|explain`
+  for bucketed buyer discovery without requiring names, emails, company names, URLs, source, prompts,
+  logs, or secrets.
 
 ### Unified Console (v2.9)
 

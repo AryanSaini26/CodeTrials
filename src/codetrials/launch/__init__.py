@@ -1,6 +1,7 @@
 """CodeTrials Launch Kit: design-partner and assessment workflow packaging."""
 
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
+from codetrials.launch.intake import LaunchIntake, create_intake, load_intake
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
 from codetrials.launch.runtime_store import (
     LAUNCH_LATEST_FILES,
@@ -18,9 +19,11 @@ __all__ = [
     "LAUNCH_LATEST_FILES",
     "LAUNCH_LAYOUT_DIRS",
     "LaunchConfig",
+    "LaunchIntake",
     "LaunchPricing",
     "PersonaProfile",
     "clean",
+    "create_intake",
     "default_config",
     "doctor",
     "get_persona",
@@ -30,5 +33,6 @@ __all__ = [
     "launch_latest",
     "list_personas",
     "load_config",
+    "load_intake",
     "status_summary",
 ]

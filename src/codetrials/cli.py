@@ -368,8 +368,10 @@ launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
 launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer personas.")
+launch_intake_app = typer.Typer(help="Create, validate, and explain source-free buyer intakes.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
+launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_personas_app, name="personas")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
@@ -37683,6 +37685,59 @@ def launch_personas_export(
         error_console.print(f"[bold red]Cannot export launch personas[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit buyer personas to {path}.")
+
+
+@launch_intake_app.command("create")
+def launch_intake_create(
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="Buyer persona/profile id."),
+    ] = "appsec",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output JSON path."),
+    ] = Path("intake.json"),
+) -> None:
+    """Create a source-free buyer intake template."""
+    from codetrials.launch.intake import create_intake, write_intake
+
+    try:
+        intake = create_intake(profile)
+        path = write_intake(out, intake)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot create launch intake[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit intake to {path}.")
+
+
+@launch_intake_app.command("validate")
+def launch_intake_validate(path: Annotated[Path, typer.Argument(help="Intake JSON path.")]) -> None:
+    """Validate a source-free buyer intake."""
+    from codetrials.launch.intake import load_intake
+
+    try:
+        intake = load_intake(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Invalid launch intake[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "[green]Launch intake valid[/green] "
+        f"persona={intake.persona_category} github={intake.github_usage} "
+        f"privacy={','.join(intake.privacy_requirements)}"
+    )
+
+
+@launch_intake_app.command("explain")
+def launch_intake_explain(path: Annotated[Path, typer.Argument(help="Intake JSON path.")]) -> None:
+    """Explain a source-free buyer intake."""
+    from codetrials.launch.intake import explain_intake, load_intake
+
+    try:
+        intake = load_intake(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain launch intake[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(explain_intake(intake))
 
 
 @console_config_app.command("init")
