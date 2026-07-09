@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Design Partner Launch Kit (v3.0)
+
+CodeTrials is adding a source-free **Launch Kit** for repeatable AI Coding Agent Security Assessment
+sales discovery, design-partner pilots, and paid-assessment handoffs. It packages existing Console,
+Pilot Runtime, Sensor, Gateway, ADR, Red Team, Trust Center, proof, report, dashboard, API, SDK, and
+demo surfaces instead of rebuilding another security engine.
+
+- Added the v3.0 integration map documenting modules to reuse/extend, duplicate-risk areas, buyer
+  workflow architecture, assessment/proposal/outreach/pilot-summary architecture, privacy
+  boundaries, test strategy, and the minimum demo-call-to-pilot-proposal path.
+
 ### Unified Console (v2.9)
 
 CodeTrials adds a thin, local-first **Unified Console** that summarizes setup, source-free agent
