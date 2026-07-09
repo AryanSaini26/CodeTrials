@@ -36648,3 +36648,58 @@ def sensor_export(
     console.print(f"Exported {meta['event_count']} event(s) as {resolved}.")
     if out is not None:
         _sensor_out(out, text, f"{resolved} export")
+
+
+# --- Sensor replay lab (v2.8) -----------------------------------------------
+
+sensor_replay_app = typer.Typer(
+    help="Replay sanitized traces through downstream systems.", invoke_without_command=True)
+sensor_app.add_typer(sensor_replay_app, name="replay")
+
+
+def _sensor_events_from_store_file(path: Path) -> list[dict[str, object]]:
+    from codetrials.sensor.normalize import from_jsonl
+
+    events: list[dict[str, object]] = []
+    for record in from_jsonl(path.read_text(encoding="utf-8")):
+        event = record.get("event")
+        if isinstance(event, dict):
+            events.append(cast("dict[str, object]", event))
+        elif "event_id" in record:
+            events.append(record)
+    return events
+
+
+@sensor_replay_app.callback()
+def sensor_replay(
+    ctx: typer.Context,
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    target: Annotated[str | None, typer.Option("--target")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Replay a sanitized event store through Gateway/ADR/Trust/Red Team feeds."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.sensor.replay import replay
+
+    repo_root = _sensor_repo()
+    if from_path is not None:
+        events = _sensor_events_from_store_file(from_path)
+    else:
+        events = _sensor_store_events(repo_root)
+    result = replay(events, target=target)
+    name = "replay-result.json" if target is None else f"{target}-replay.json"
+    _sensor_save(repo_root, "replay-result.json", result)
+    console.print(
+        f"Replay {result['replay_status']}: {result['event_count']} event(s), "
+        f"{result['skipped']} skipped.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", name)
+
+
+@sensor_replay_app.command("explain")
+def sensor_replay_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a replay result."""
+    from codetrials.sensor.replay import explain
+
+    console.print(explain(_sensor_read_json(path)))
