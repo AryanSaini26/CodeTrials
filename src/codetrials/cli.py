@@ -373,6 +373,7 @@ launch_intake_score_app = typer.Typer(
     help="Score source-free Launch Kit intakes.", invoke_without_command=True)
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
+launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
@@ -380,6 +381,7 @@ launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
+launch_app.add_typer(launch_objections_app, name="objections")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_scope_app, name="scope")
 launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
@@ -38026,6 +38028,71 @@ def launch_success_criteria_report(
         error_console.print(f"[bold red]Cannot render success criteria report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit success criteria report to {path}.")
+
+
+@launch_objections_app.command("list")
+def launch_objections_list() -> None:
+    """List Launch Kit objection categories."""
+    from codetrials.launch.objections import list_objections, validate_objection_library
+
+    issues = validate_objection_library()
+    if issues:
+        error_console.print("[bold red]Invalid objection library[/bold red]")
+        for issue in issues:
+            error_console.print(f"- {issue}")
+        raise typer.Exit(code=1)
+    table = Table(title="CodeTrials Launch objection library")
+    table.add_column("ID")
+    table.add_column("Title")
+    table.add_column("Short answer")
+    for answer in list_objections():
+        table.add_row(answer.id, answer.title, answer.short_answer)
+    console.print(table)
+
+
+@launch_objections_app.command("show")
+def launch_objections_show(
+    objection_id: Annotated[str, typer.Argument(help="Objection id.")],
+) -> None:
+    """Show one Launch Kit objection answer."""
+    from codetrials.launch.objections import get_objection
+
+    try:
+        answer = get_objection(objection_id)
+    except ValueError as error:
+        error_console.print(f"[bold red]Unknown objection[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Launch objection: {answer.id}")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("title", answer.title)
+    table.add_row("short_answer", answer.short_answer)
+    table.add_row("evidence", "\n".join(answer.evidence))
+    table.add_row("limitations", "\n".join(answer.limitations))
+    table.add_row("buyer_next_step", answer.buyer_next_step)
+    console.print(table)
+
+
+@launch_objections_app.command("generate")
+def launch_objections_generate(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Buyer persona id."),
+    ] = "appsec",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("objection-handling.md"),
+) -> None:
+    """Generate persona-aware objection handling guidance."""
+    from codetrials.launch.objections import write_objection_markdown
+
+    try:
+        path = write_objection_markdown(out, persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate objection handling[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit objection handling to {path}.")
 
 
 @console_config_app.command("init")

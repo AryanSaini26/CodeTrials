@@ -35,6 +35,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added measurable pilot success criteria with `codetrials launch success-criteria generate|report`,
   producing source-free JSON plus HTML summaries for pending, successful, partial, and failed pilot
   criteria without inventing buyer outcomes.
+- Added an honest objection-handling library with `codetrials launch objections list|show|generate`,
+  covering privacy, source/prompt storage, install friction, GitHub/MCP/CI access, legal review,
+  budget, build-vs-buy, readiness, and existing-tool objections with evidence and limitations.
 
 ### Unified Console (v2.9)
 

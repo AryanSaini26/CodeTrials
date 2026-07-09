@@ -11,6 +11,13 @@ from codetrials.launch.mutual_action_plan import (
     list_map_profiles,
     validate_map_text,
 )
+from codetrials.launch.objections import (
+    OBJECTION_ORDER,
+    ObjectionAnswer,
+    get_objection,
+    list_objections,
+    validate_objection_library,
+)
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
 from codetrials.launch.qualification import QualificationScore, score_intake
 from codetrials.launch.runtime_store import (
@@ -46,6 +53,7 @@ __all__ = [
     "LAUNCH_LAYOUT_DIRS",
     "MAP_PROFILE_ORDER",
     "MAP_SECTIONS",
+    "OBJECTION_ORDER",
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
     "SUCCESS_PROFILE_ORDER",
@@ -53,6 +61,7 @@ __all__ = [
     "LaunchIntake",
     "LaunchPricing",
     "MapValidation",
+    "ObjectionAnswer",
     "PersonaProfile",
     "QualificationScore",
     "ScopeValidation",
@@ -68,12 +77,14 @@ __all__ = [
     "generate_map",
     "generate_scope",
     "generate_success_criteria",
+    "get_objection",
     "get_persona",
     "init_launch_layout",
     "is_initialized",
     "launch_base",
     "launch_latest",
     "list_map_profiles",
+    "list_objections",
     "list_personas",
     "list_scope_profiles",
     "load_config",
@@ -82,5 +93,6 @@ __all__ = [
     "status_summary",
     "summarize_success_criteria",
     "validate_map_text",
+    "validate_objection_library",
     "validate_scope_text",
 ]
