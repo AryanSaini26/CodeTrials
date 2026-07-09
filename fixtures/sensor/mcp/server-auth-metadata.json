@@ -1,0 +1,24 @@
+{
+  "servers": [
+    {
+      "server_id": "s1",
+      "server_category": "remote",
+      "auth": true,
+      "oauth_metadata": true,
+      "resource_indicator": true,
+      "audience_validated": true,
+      "attested": true
+    },
+    {
+      "server_id": "s2",
+      "server_category": "remote",
+      "auth": false,
+      "oauth_metadata": false,
+      "resource_indicator": false,
+      "audience_validated": false,
+      "attested": false,
+      "scope_broad": true,
+      "tool_metadata_risk": true
+    }
+  ]
+}

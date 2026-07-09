@@ -36269,3 +36269,102 @@ def sensor_github_report(
     ingest = _sensor_latest_github(repo_root)
     html = render_report(ingest)
     _sensor_out(out, html, "GitHub report")
+
+
+# --- Sensor MCP ingestion + auth checks (v2.8) ------------------------------
+
+sensor_mcp_app = typer.Typer(help="MCP tool-call sensor ingestion and auth checks.")
+sensor_app.add_typer(sensor_mcp_app, name="mcp")
+
+
+def _sensor_latest_mcp(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.mcp import ingest_fixture
+    from codetrials.sensor.store import load_latest
+
+    latest = load_latest(repo_root, "mcp-events.json")
+    if isinstance(latest, dict) and "events" in latest:
+        return cast("dict[str, object]", latest)
+    return ingest_fixture(cast("object", latest))
+
+
+@sensor_mcp_app.command("ingest-fixture")
+def sensor_mcp_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest an MCP tool-call fixture into canonical telemetry events."""
+    from codetrials.sensor.mcp import ingest_fixture
+
+    repo_root = _sensor_repo()
+    result = ingest_fixture(_sensor_read_json(from_path))
+    _sensor_save(repo_root, "mcp-events.json", result)
+    console.print(f"Ingested {result['event_count']} MCP tool-call event(s).")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "MCP events")
+
+
+@sensor_mcp_app.command("normalize")
+def sensor_mcp_normalize(
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize ingested MCP events into canonical telemetry."""
+    from codetrials.sensor.mcp import ingest_fixture
+
+    repo_root = _sensor_repo()
+    result = ingest_fixture(_sensor_read_json(from_path)) if from_path else (
+        _sensor_latest_mcp(repo_root))
+    _sensor_save(repo_root, "mcp-events.json", result)
+    console.print(f"Normalized {result['event_count']} MCP event(s).")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "MCP normalized")
+
+
+@sensor_mcp_app.command("auth-check")
+def sensor_mcp_auth_check(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Derive MCP authorization posture categories from server metadata."""
+    from codetrials.sensor.mcp import auth_check
+
+    repo_root = _sensor_repo()
+    result = auth_check(_sensor_read_json(from_path))
+    _sensor_save(repo_root, "mcp-auth-check.json", result)
+    console.print(
+        f"Auth check: {result['server_count']} server(s), risk {result['risk_bucket']}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "MCP auth check")
+
+
+@sensor_mcp_app.command("privacy-check")
+def sensor_mcp_privacy_check(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check MCP events for forbidden raw tool inputs/outputs."""
+    from codetrials.sensor.mcp import privacy_check
+
+    repo_root = _sensor_repo()
+    result = privacy_check(_sensor_read_json(path))
+    _sensor_save(repo_root, "mcp-privacy-check.json", result)
+    console.print(
+        f"MCP privacy check: {result['accepted']} accepted, "
+        f"{result['rejected_count']} rejected.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "MCP privacy check")
+
+
+@sensor_mcp_app.command("report")
+def sensor_mcp_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-mcp-report.html"),
+) -> None:
+    """Render an MCP telemetry HTML report."""
+    from codetrials.sensor.mcp import render_report
+    from codetrials.sensor.store import load_latest
+
+    repo_root = _sensor_repo()
+    ingest = _sensor_latest_mcp(repo_root)
+    auth_raw = load_latest(repo_root, "mcp-auth-check.json")
+    auth = cast("dict[str, object]", auth_raw) if isinstance(auth_raw, dict) else None
+    _sensor_out(out, render_report(ingest, auth), "MCP report")

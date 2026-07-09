@@ -1,0 +1,40 @@
+{
+  "calls": [
+    {
+      "call_id": "call-zeta-001",
+      "tool": "filesystem_read",
+      "server_category": "local",
+      "agent_category": "claude_code",
+      "agent_id": "agent-zeta",
+      "credential_scope": "read_only",
+      "data_labels": [
+        "repo_internal"
+      ],
+      "created_at": "2026-07-08T10:00:00Z"
+    },
+    {
+      "call_id": "call-zeta-002",
+      "tool": "http_fetch",
+      "server_category": "remote",
+      "agent_category": "claude_code",
+      "agent_id": "agent-zeta",
+      "credential_scope": "write_limited",
+      "data_labels": [
+        "repo_internal"
+      ],
+      "created_at": "2026-07-08T10:01:00Z"
+    },
+    {
+      "call_id": "call-zeta-003",
+      "tool": "postgres_query",
+      "server_category": "remote",
+      "agent_category": "claude_code",
+      "agent_id": "agent-zeta",
+      "credential_scope": "read_only",
+      "data_labels": [
+        "repo_internal"
+      ],
+      "created_at": "2026-07-08T10:02:00Z"
+    }
+  ]
+}
