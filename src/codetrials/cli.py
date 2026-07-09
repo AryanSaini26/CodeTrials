@@ -36596,3 +36596,55 @@ def sensor_store_compact(
 
     compacted = compact_store(path.read_text(encoding="utf-8"))
     _sensor_out(out, compacted, "compacted event store")
+
+
+# --- Sensor telemetry export (v2.8) -----------------------------------------
+
+_SENSOR_EXPORT_LATEST: dict[str, str] = {
+    "otlp_json": "otel-export.json",
+    "jsonl": "sensor-export.jsonl",
+    "splunk_hec": "splunk-export.json",
+    "elastic": "elastic-export.json",
+    "sigma": "sensor-rule.sigma.yaml",
+    "markdown": "sensor-export.md",
+}
+
+
+def _sensor_store_events(repo_root: Path) -> list[dict[str, object]]:
+    """Load canonical events from the event store, falling back to agent traces."""
+    from codetrials.sensor.normalize import from_jsonl
+    from codetrials.sensor.store import load_latest
+
+    store = load_latest(repo_root, "sensor-event-store.jsonl")
+    if isinstance(store, str) and store.strip():
+        events: list[dict[str, object]] = []
+        for record in from_jsonl(store):
+            event = record.get("event")
+            if isinstance(event, dict):
+                events.append(cast("dict[str, object]", event))
+        if events:
+            return events
+    traces = load_latest(repo_root, "agent-traces.jsonl")
+    return from_jsonl(traces) if isinstance(traces, str) else []
+
+
+@sensor_app.command("export")
+def sensor_export(
+    fmt: Annotated[str, typer.Option("--format")] = "otlp-json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export canonical telemetry (otlp-json/jsonl/splunk-hec/elastic/sigma/markdown)."""
+    from codetrials.sensor.export import SensorExportError, export_events
+
+    repo_root = _sensor_repo()
+    events = _sensor_store_events(repo_root)
+    try:
+        text, meta = export_events(events, fmt)
+    except SensorExportError as error:
+        error_console.print(f"[bold red]Export failed[/bold red]: {error}")
+        raise typer.Exit(code=1) from error
+    resolved = str(meta["format"])
+    _sensor_save(repo_root, _SENSOR_EXPORT_LATEST.get(resolved, "sensor-export.jsonl"), text)
+    console.print(f"Exported {meta['event_count']} event(s) as {resolved}.")
+    if out is not None:
+        _sensor_out(out, text, f"{resolved} export")
