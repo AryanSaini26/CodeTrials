@@ -37068,3 +37068,72 @@ def sensor_schedule_workflow(
     from codetrials.sensor.schedule import github_actions_workflow
 
     _sensor_out(out, github_actions_workflow(cadence), "GitHub Actions workflow")
+
+
+# --- Sensor Intelligence integration (v2.8) ---------------------------------
+
+sensor_intel_app = typer.Typer(help="Sensor -> Intelligence Network aggregate contribution.")
+sensor_app.add_typer(sensor_intel_app, name="intelligence")
+
+
+def _sensor_contribution(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.intelligence_link import sensor_contribution_buckets
+    from codetrials.sensor.store import load_latest
+
+    events = _sensor_store_events(repo_root)
+    privacy = load_latest(repo_root, "privacy-check.json")
+    rejected = 0
+    if isinstance(privacy, dict):
+        value = cast("dict[str, Any]", privacy).get("rejected_count")
+        rejected = value if isinstance(value, int) else 0
+    replay = load_latest(repo_root, "replay-result.json")
+    status = "unknown"
+    if isinstance(replay, dict):
+        status = str(cast("dict[str, Any]", replay).get("replay_status", "unknown"))
+    return sensor_contribution_buckets(
+        events, privacy_rejected=rejected, export_formats=["otlp_json", "jsonl"],
+        replay_status=status)
+
+
+@sensor_intel_app.command("preview")
+def sensor_intel_preview(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Preview the aggregate-only Intelligence contribution."""
+    from codetrials.sensor.intelligence_link import contribution_is_aggregate_only
+
+    repo_root = _sensor_repo()
+    contribution = _sensor_contribution(repo_root)
+    ok = contribution_is_aggregate_only(contribution)
+    console.print(f"Aggregate-only contribution: {ok}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(contribution, indent=2) + "\n", "intelligence contribution")
+
+
+@sensor_intel_app.command("advisories")
+def sensor_intel_advisories(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build sensor advisories from the aggregate contribution."""
+    from codetrials.sensor.intelligence_link import build_sensor_advisories
+
+    repo_root = _sensor_repo()
+    advisories = build_sensor_advisories(_sensor_contribution(repo_root))
+    console.print(f"Built {len(advisories)} sensor advisory(ies).")
+    if out is not None:
+        _sensor_out(out, json.dumps(advisories, indent=2) + "\n", "sensor advisories")
+
+
+@sensor_intel_app.command("pack")
+def sensor_intel_pack(
+    label: Annotated[str, typer.Option("--label")] = "sensor-policy-2026-07",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a sensor policy pack from the aggregate contribution."""
+    from codetrials.sensor.intelligence_link import sensor_policy_pack
+
+    repo_root = _sensor_repo()
+    pack = sensor_policy_pack(_sensor_contribution(repo_root), label)
+    console.print(f"Built sensor policy pack {pack['pack_id']} ({pack['advisory_count']}).")
+    if out is not None:
+        _sensor_out(out, json.dumps(pack, indent=2) + "\n", "sensor policy pack")
