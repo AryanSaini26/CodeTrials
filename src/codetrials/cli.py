@@ -36368,3 +36368,102 @@ def sensor_mcp_report(
     auth_raw = load_latest(repo_root, "mcp-auth-check.json")
     auth = cast("dict[str, object]", auth_raw) if isinstance(auth_raw, dict) else None
     _sensor_out(out, render_report(ingest, auth), "MCP report")
+
+
+# --- Sensor CI ingestion + local agent wrapper (v2.8) -----------------------
+
+sensor_ci_app = typer.Typer(help="CI telemetry sensor ingestion.")
+sensor_app.add_typer(sensor_ci_app, name="ci")
+sensor_run_app = typer.Typer(help="Local agent/command wrapper.", invoke_without_command=True)
+sensor_app.add_typer(sensor_run_app, name="run")
+
+
+def _sensor_latest_ci(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.ci import ingest_fixture
+    from codetrials.sensor.store import load_latest
+
+    latest = load_latest(repo_root, "ci-events.json")
+    if isinstance(latest, dict) and "events" in latest:
+        return cast("dict[str, object]", latest)
+    return ingest_fixture(cast("object", latest))
+
+
+@sensor_ci_app.command("ingest-fixture")
+def sensor_ci_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest a CI workflow fixture into canonical telemetry events."""
+    from codetrials.sensor.ci import ingest_fixture
+
+    repo_root = _sensor_repo()
+    result = ingest_fixture(_sensor_read_json(from_path))
+    _sensor_save(repo_root, "ci-events.json", result)
+    console.print(
+        f"Ingested {result['event_count']} CI event(s); "
+        f"{result['suspicious_count']} suspicious.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "CI events")
+
+
+@sensor_ci_app.command("normalize")
+def sensor_ci_normalize(
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize ingested CI events into canonical telemetry."""
+    from codetrials.sensor.ci import ingest_fixture
+
+    repo_root = _sensor_repo()
+    result = ingest_fixture(_sensor_read_json(from_path)) if from_path else (
+        _sensor_latest_ci(repo_root))
+    _sensor_save(repo_root, "ci-events.json", result)
+    console.print(f"Normalized {result['event_count']} CI event(s).")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "CI normalized")
+
+
+@sensor_ci_app.command("report")
+def sensor_ci_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-ci-report.html"),
+) -> None:
+    """Render a CI telemetry HTML report."""
+    from codetrials.sensor.ci import render_report
+
+    repo_root = _sensor_repo()
+    _sensor_out(out, render_report(_sensor_latest_ci(repo_root)), "CI report")
+
+
+@sensor_run_app.callback()
+def sensor_run(
+    ctx: typer.Context,
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    agent: Annotated[str, typer.Option("--agent")] = "custom",
+    command: Annotated[str, typer.Option("--command")] = "",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Capture a local agent/command execution as source-free telemetry."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.sensor.local_agent import capture
+
+    repo_root = _sensor_repo()
+    result = capture(
+        agent=agent.replace("-", "_"), command=command, mode=mode.replace("_", "-"),
+        confirm=confirm)
+    _sensor_save(repo_root, "local-agent-events.json", result)
+    event = cast("list[dict[str, object]]", result["events"])[0]
+    console.print(
+        f"Captured local agent event (mode {result['mode']}): "
+        f"{event['command_category']} / {event['tool_category']}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "local agent events")
+
+
+@sensor_run_app.command("explain")
+def sensor_run_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a captured local agent event."""
+    from codetrials.sensor.local_agent import explain
+
+    console.print(explain(_sensor_read_json(path)))

@@ -1,0 +1,33 @@
+{
+  "runs": [
+    {
+      "run_id": "wr-001",
+      "ci_category": "workflow_run",
+      "conclusion": "success",
+      "agent_category": "claude_code",
+      "agent_id": "agent-ci",
+      "created_at": "2026-07-08T09:00:00Z"
+    },
+    {
+      "run_id": "cr-002",
+      "ci_category": "required_check_status",
+      "conclusion": "failure",
+      "required": true,
+      "created_at": "2026-07-08T09:05:00Z"
+    },
+    {
+      "run_id": "cr-003",
+      "ci_category": "required_check_status",
+      "conclusion": "skipped",
+      "required": true,
+      "suppressed": true,
+      "created_at": "2026-07-08T09:06:00Z"
+    },
+    {
+      "run_id": "tr-004",
+      "ci_category": "test_result_bucket",
+      "conclusion": "success",
+      "created_at": "2026-07-08T09:07:00Z"
+    }
+  ]
+}
