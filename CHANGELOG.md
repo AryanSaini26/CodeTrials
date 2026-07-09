@@ -97,6 +97,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
 - New local `/api/pilot/v1/*` endpoints initialize pilot storage, report status/doctor/health,
   accept source-free GitHub/MCP/CI/agent event batches, normalize telemetry, run privacy checks,
   refresh downstream feeds, verify proofs, and expose metrics with forbidden-field rejection.
+- Added Production Pilot Runtime Python/TypeScript SDK clients plus examples for pilot init, status,
+  deploy/GitHub manifest generation, source-free event ingestion, telemetry normalization, privacy
+  checks, refresh, health, proof lookup/verification, and metrics.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 
