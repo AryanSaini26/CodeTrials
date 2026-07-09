@@ -37702,3 +37702,22 @@ def console_demo_state_list() -> None:
 
     for scenario in DEMO_SCENARIOS:
         console.print(scenario)
+
+
+# --- Console demo export (v2.9) ---------------------------------------------
+
+
+@console_app.command("export-demo")
+def console_export_demo(
+    scenario: Annotated[str, typer.Option("--scenario")] = "github-mcp-ci-agent-trace",
+    out: Annotated[Path, typer.Option("--out")] = Path("codetrials-console-demo/"),
+) -> None:
+    """Export a complete console demo package."""
+    from codetrials.console.demo_export import generate_demo_export
+
+    try:
+        directory = generate_demo_export(out, scenario=scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated console demo package in {directory}.")

@@ -22,7 +22,7 @@ DEMO_SCENARIOS: tuple[str, ...] = (
 )
 
 
-def _sensor_area(fixture: dict[str, object]) -> dict[str, object]:
+def sensor_area_from_fixture(fixture: dict[str, object]) -> dict[str, object]:
     return {
         "sensor-privacy-policy.yaml": "profile: source_free\n",
         "github-events.json": cast("dict[str, object]", fixture["sources"])["github"],
@@ -84,7 +84,7 @@ def build_demo_state(scenario: str) -> dict[str, object]:
     base_scenario = "privacy-rejection" if scenario == "privacy-rejection" else (
         "github-mcp-ci-agent-trace")
     fixture = build_demo_fixture(base_scenario)
-    sensor_area = _sensor_area(fixture)
+    sensor_area = sensor_area_from_fixture(fixture)
 
     area_files: Artifacts = {
         "sensor": sensor_area,
