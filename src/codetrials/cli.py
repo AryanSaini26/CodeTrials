@@ -37662,3 +37662,43 @@ def console_report(
     text = render_markdown(state) if fmt == "markdown" else render_html(state)
     _console_save(repo_root, "console-report.html", render_html(state))
     _console_out(out, text, "console report")
+
+
+# --- Console demo state (v2.9) ----------------------------------------------
+
+console_demo_state_app = typer.Typer(help="Console demo states.", invoke_without_command=True)
+console_app.add_typer(console_demo_state_app, name="demo-state")
+
+
+@console_demo_state_app.callback()
+def console_demo_state(
+    ctx: typer.Context,
+    scenario: Annotated[str, typer.Option("--scenario")] = "github-mcp-ci-agent-trace",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a deterministic demo console state."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.console.demo_state import build_demo_state
+
+    repo_root = _console_repo()
+    try:
+        state = build_demo_state(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    _console_save(repo_root, "demo-state.json", state)
+    console.print(
+        f"Built demo state '{scenario}' (mode {state['mode']}, "
+        f"{len(cast('list[Any]', state['sessions']))} session(s)).")
+    if out is not None:
+        _console_out(out, json.dumps(state, indent=2, default=str) + "\n", "demo state")
+
+
+@console_demo_state_app.command("list")
+def console_demo_state_list() -> None:
+    """List demo state scenarios."""
+    from codetrials.console.demo_state import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)

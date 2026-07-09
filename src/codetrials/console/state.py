@@ -82,11 +82,21 @@ def build_state(
     mode: str = "local",
 ) -> dict[str, object]:
     """Build the unified console state from ``.codetrials`` artifacts under ``base``."""
-    from codetrials.console.actions import recommend_actions
     from codetrials.console.config import parse_config
 
     settings = parse_config(config_text)
     area_files, warnings = load_area_files(base)
+    return assemble_state(
+        area_files, warnings=warnings, mode=mode, scenario=scenario, settings=settings,
+        reports=_report_links(base))
+
+
+def assemble_state(
+    area_files: Artifacts, *, warnings: list[str], mode: str, scenario: str | None,
+    settings: dict[str, object], reports: list[dict[str, object]] | None = None,
+) -> dict[str, object]:
+    """Assemble a console state from already-loaded area artifacts (disk or in-memory)."""
+    from codetrials.console.actions import recommend_actions
 
     setup = setup_mod.build_setup(area_files)
     sessions = sessions_mod.build_sessions(
@@ -111,7 +121,7 @@ def build_state(
         "incidents": incidents,
         "trust": trust,
         "evidence": evidence,
-        "reports": _report_links(base),
+        "reports": reports or [],
         "recommended_next_actions": [],
         "privacy": privacy,
         "proofs": proofs,
