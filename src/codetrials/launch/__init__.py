@@ -3,6 +3,14 @@
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
 from codetrials.launch.discovery import discovery_guide, discovery_questions
 from codetrials.launch.intake import LaunchIntake, create_intake, load_intake
+from codetrials.launch.mutual_action_plan import (
+    MAP_PROFILE_ORDER,
+    MAP_SECTIONS,
+    MapValidation,
+    generate_map,
+    list_map_profiles,
+    validate_map_text,
+)
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
 from codetrials.launch.qualification import QualificationScore, score_intake
 from codetrials.launch.runtime_store import (
@@ -28,11 +36,14 @@ from codetrials.launch.scope import (
 __all__ = [
     "LAUNCH_LATEST_FILES",
     "LAUNCH_LAYOUT_DIRS",
+    "MAP_PROFILE_ORDER",
+    "MAP_SECTIONS",
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
     "LaunchConfig",
     "LaunchIntake",
     "LaunchPricing",
+    "MapValidation",
     "PersonaProfile",
     "QualificationScore",
     "ScopeValidation",
@@ -42,17 +53,20 @@ __all__ = [
     "discovery_guide",
     "discovery_questions",
     "doctor",
+    "generate_map",
     "generate_scope",
     "get_persona",
     "init_launch_layout",
     "is_initialized",
     "launch_base",
     "launch_latest",
+    "list_map_profiles",
     "list_personas",
     "list_scope_profiles",
     "load_config",
     "load_intake",
     "score_intake",
     "status_summary",
+    "validate_map_text",
     "validate_scope_text",
 ]

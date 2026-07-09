@@ -29,6 +29,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added source-free pilot scope generation with `codetrials launch scope generate|validate|report`,
   covering GitHub, MCP, CI, ADR, Trust Center, regulated-fintech, startup, and assessment-lite
   profiles with explicit privacy boundaries and local HTML validation reports.
+- Added source-free mutual action plan generation with `codetrials launch map generate|report`,
+  supporting scope-backed and 7-day, 14-day, and 30-day timelines with separated buyer and
+  CodeTrials responsibilities from kickoff through paid pilot or assessment decisions.
 
 ### Unified Console (v2.9)
 

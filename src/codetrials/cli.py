@@ -372,11 +372,13 @@ launch_intake_app = typer.Typer(help="Create, validate, and explain source-free 
 launch_intake_score_app = typer.Typer(
     help="Score source-free Launch Kit intakes.", invoke_without_command=True)
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
+launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
+launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_scope_app, name="scope")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
@@ -37928,6 +37930,56 @@ def launch_scope_report(
         error_console.print(f"[bold red]Cannot render pilot scope report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit pilot scope report to {path}.")
+
+
+@launch_map_app.command("generate")
+def launch_map_generate(
+    scope: Annotated[
+        Path | None,
+        typer.Option("--scope", help="Optional pilot scope Markdown path."),
+    ] = None,
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="MAP timeline profile: 7-day, 14-day, or 30-day."),
+    ] = "14-day",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("mutual-action-plan.md"),
+) -> None:
+    """Generate a source-free mutual action plan."""
+    from codetrials.launch.mutual_action_plan import write_map
+
+    try:
+        path = write_map(out, profile=profile, scope_path=scope)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate mutual action plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit mutual action plan to {path}.")
+
+
+@launch_map_app.command("report")
+def launch_map_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path."),
+    ] = Path("mutual-action-plan.html"),
+    map_path: Annotated[
+        Path,
+        typer.Option("--map", help="Mutual action plan Markdown path."),
+    ] = Path("mutual-action-plan.md"),
+) -> None:
+    """Render a source-free mutual action plan validation report."""
+    from codetrials.launch.mutual_action_plan import write_map_report
+
+    try:
+        path = write_map_report(out, map_path)
+    except OSError as error:
+        error_console.print(
+            f"[bold red]Cannot render mutual action plan report[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit mutual action plan report to {path}.")
 
 
 @console_config_app.command("init")
