@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Unified Console (v2.9)
+
+CodeTrials adds a thin, local-first **Unified Console** that summarizes setup, source-free agent
+sessions, ADR incidents, Trust Center posture, evidence, proofs, reports, and recommended next
+actions from existing `.codetrials/<area>/latest` artifacts — without exposing source code, prompts,
+diffs, logs, repo names, or secrets. It reuses and summarizes; it does not rebuild any subsystem.
+
+- New `codetrials console` command group: `init/status/doctor/clean/reasons`, `config init|validate|
+  show`, `schema export|validate`, `build-state`/`validate-state`/`state explain`, `proofs
+  verify-linked|explain`, `health`, `report`, `demo-state`/`demo-state list`, and `export-demo`.
+- One `console-state.json` powers five areas (Setup, Sessions, Incidents, Trust, Evidence) built from
+  whatever artifacts exist; missing optional systems become warnings. Sessions sort by risk;
+  incidents surface critical-first; recommended actions are prioritized most-severe-first.
+- Linked proofs are verified **generically** across Sensor/Pilot/ADR/Trust/Gateway/Red Team (each
+  proof signs its dict-minus-signature identically), so any tampered proof invalidates itself.
+- 10 `/app/console/*` dashboard routes, `/api/console/v1/*` API, Python + TypeScript `ConsoleClient`
+  SDKs, `console-benchmark` (10 scenarios), a 12-file demo export, and `codetrials v2.9 readiness`.
+  Source-free, observe-only, local-first; no new backend, hosted SaaS, billing, RBAC, or SSO.
+
 ### Agent Telemetry Sensor Runtime (v2.8)
 
 CodeTrials adds a source-free **Agent Telemetry Sensor Runtime** for AI coding agents: capture,

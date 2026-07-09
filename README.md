@@ -224,6 +224,28 @@ script, and readiness checklist:
 - [Demo script](docs/demo/incident-forensics-demo-script.md)
 - [Readiness](docs/engineering/v1.7-ai-change-incident-forensics-readiness.md)
 
+## Unified Console
+
+CodeTrials v2.9 adds the **Unified Console** — one console that makes the existing backend
+understandable and demoable. It **reuses and summarizes** the artifacts every existing area writes
+to `.codetrials/<area>/latest` and presents five areas: **Setup, Sessions, Incidents, Trust,
+Evidence**. It answers: what is connected, what agent activity happened, what was risky, what was
+detected, what trust evidence exists, what proof verifies, and what to do next — without exposing
+source code, prompts, raw logs, diffs, repo names, or secrets.
+
+- **State**: `codetrials console build-state --from .codetrials` assembles one source-free
+  `console-state.json` from existing artifacts (missing systems become warnings);
+  `codetrials console validate-state` / `console state explain`.
+- **Proofs**: `codetrials console proofs verify-linked` verifies every area's proof **generically**
+  (recomputes the HMAC over the stored proof minus its signature); tampering surfaces
+  `console_proofs_invalid`.
+- **Demo + report**: `codetrials console demo-state --scenario ...` (5 deterministic scenarios),
+  `codetrials console health`, `codetrials console report`, `codetrials console export-demo`.
+- **Console UI**: `/app/console` plus `setup`, `sessions[/{id}]`, `incidents[/{id}]`, `trust`,
+  `evidence`, `reports`, `readiness`. API `/api/console/v1/*`; Python + TypeScript `ConsoleClient`.
+- **Readiness**: `codetrials v2.9 readiness`; `codetrials console-benchmark run all`. Thin,
+  local-first, source-free; summarizes rather than rebuilds. No new backend, SaaS, billing, or RBAC.
+
 ## Agent Telemetry Sensor Runtime
 
 CodeTrials v2.8 adds the **Agent Telemetry Sensor Runtime** — a source-free telemetry runtime for AI

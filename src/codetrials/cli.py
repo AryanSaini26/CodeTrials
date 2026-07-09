@@ -37773,3 +37773,40 @@ def console_benchmark_report(
     from codetrials.console.benchmark_suite import render_report, run_benchmark
 
     _console_out(out, render_report(run_benchmark(target)), "benchmark report")
+
+
+# --- v2.9 readiness (Unified Console) ----------------------------------------
+
+
+@v2_9_app.command("readiness")
+def v2_9_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v2.9 readiness checklist (Unified Console)."""
+    from codetrials.release.v2_9 import (
+        v2_9_readiness,
+        v2_9_readiness_markdown,
+        v2_9_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _console_repo()
+    checks = v2_9_readiness(repo_root)
+    summary = v2_9_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v2_9_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v2.9 readiness to {out}.")
+    table = Table(title="CodeTrials v2.9 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
