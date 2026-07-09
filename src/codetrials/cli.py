@@ -371,8 +371,10 @@ launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer pers
 launch_intake_app = typer.Typer(help="Create, validate, and explain source-free buyer intakes.")
 launch_intake_score_app = typer.Typer(
     help="Score source-free Launch Kit intakes.", invoke_without_command=True)
+launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
+launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
@@ -37815,6 +37817,46 @@ def launch_intake_report(
         error_console.print(f"[bold red]Cannot render intake report[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote Launch Kit intake report to {out}.")
+
+
+@launch_discovery_app.command("questions")
+def launch_discovery_questions(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Buyer persona id."),
+    ] = "appsec",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("discovery-questions.md"),
+) -> None:
+    """Generate source-free discovery questions for a persona."""
+    from codetrials.launch.discovery import write_questions
+
+    try:
+        path = write_questions(out, persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate discovery questions[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit discovery questions to {path}.")
+
+
+@launch_discovery_app.command("guide")
+def launch_discovery_guide(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("discovery-guide.md"),
+) -> None:
+    """Generate the source-free Launch Kit discovery guide."""
+    from codetrials.launch.discovery import write_guide
+
+    try:
+        path = write_guide(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot generate discovery guide[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit discovery guide to {path}.")
 
 
 @console_config_app.command("init")

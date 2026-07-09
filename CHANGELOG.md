@@ -24,6 +24,8 @@ demo surfaces instead of rebuilding another security engine.
   logs, or secrets.
 - Added bucketed Launch Kit qualification scoring with `codetrials launch intake score`, score
   explanations, and source-free intake HTML reports for qualified/maybe/unqualified/discovery states.
+- Added neutral Launch Kit discovery-question generation with `codetrials launch discovery
+  questions|guide`, covering persona-specific prompts and core AI-agent adoption/security categories.
 
 ### Unified Console (v2.9)
 
