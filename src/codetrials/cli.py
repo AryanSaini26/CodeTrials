@@ -363,6 +363,10 @@ console_app = typer.Typer(
     "evidence from existing CodeTrials artifacts.")
 console_benchmark_app = typer.Typer(help="Console deterministic benchmark suite.")
 v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
+# --- Design Partner Launch Kit (v3.0) ---------------------------------------
+launch_app = typer.Typer(
+    help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
+v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -965,6 +969,8 @@ app.add_typer(usage_app, name="usage")
 app.add_typer(billing_app, name="billing")
 app.add_typer(leads_app, name="leads")
 app.add_typer(pilot_app, name="pilot")
+app.add_typer(launch_app, name="launch")
+app.add_typer(v3_0_app, name="v3.0")
 app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(procurement_app, name="procurement")
 app.add_typer(auth_app, name="auth")
@@ -37436,6 +37442,108 @@ def console_reasons() -> None:
     for reason_code in CONSOLE_REASON_CODES:
         table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
     console.print(table)
+
+
+# --- Design Partner Launch Kit (v3.0): storage ------------------------------
+
+
+def _launch_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run launch command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@launch_app.command("init")
+def launch_init(
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Launch output dir; defaults to .codetrials/launch/latest."),
+    ] = None,
+) -> None:
+    """Initialize Launch Kit storage under .codetrials/launch/latest."""
+    from codetrials.launch.runtime_store import LAUNCH_LAYOUT_DIRS, init_launch_layout
+
+    try:
+        latest = init_launch_layout(_launch_repo(), out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot initialize launch workspace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Initialized CodeTrials Launch Kit at {latest}.")
+    console.print(f"[dim]Managed dirs: {', '.join(LAUNCH_LAYOUT_DIRS)}[/dim]")
+
+
+@launch_app.command("status")
+def launch_status() -> None:
+    """Summarize Launch Kit artifacts."""
+    from codetrials.launch.runtime_store import is_initialized, status_summary
+
+    repo_root = _launch_repo()
+    if not is_initialized(repo_root):
+        console.print("Launch Kit not initialized. Run `codetrials launch init`.")
+        return
+    summary = status_summary(repo_root)
+    table = Table(title="CodeTrials Launch Kit status")
+    table.add_column("Artifact")
+    table.add_column("Present/Value")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@launch_app.command("doctor")
+def launch_doctor(
+    out: Annotated[Path | None, typer.Option("--out", help="Optional JSON output path.")] = None,
+) -> None:
+    """Diagnose Launch Kit readiness."""
+    from codetrials.launch.runtime_store import doctor
+
+    try:
+        result = doctor(_launch_repo())
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run launch doctor[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials Launch Kit doctor")
+    for column in ("Check", "Required", "Present", "Detail"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            "yes" if check["required"] else "no",
+            "yes" if check["present"] else "no",
+            str(check["detail"]),
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote launch doctor report to {out}.")
+
+
+@launch_app.command("clean")
+def launch_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Launch Kit storage (dry-run by default; confirm required)."""
+    from codetrials.launch.runtime_store import clean
+
+    try:
+        do_confirm = confirm and not dry_run
+        targets = clean(_launch_repo(), confirm=do_confirm)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot clean launch workspace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
 
 
 @console_config_app.command("init")

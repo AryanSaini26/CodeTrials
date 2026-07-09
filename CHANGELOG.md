@@ -12,6 +12,8 @@ demo surfaces instead of rebuilding another security engine.
 - Added the v3.0 integration map documenting modules to reuse/extend, duplicate-risk areas, buyer
   workflow architecture, assessment/proposal/outreach/pilot-summary architecture, privacy
   boundaries, test strategy, and the minimum demo-call-to-pilot-proposal path.
+- New `codetrials launch` command group with source-free `.codetrials/launch/latest` storage plus
+  `init`, `status`, `doctor`, and confirm-gated `clean` commands for the Launch Kit workflow.
 
 ### Unified Console (v2.9)
 
