@@ -36761,3 +36761,141 @@ def sensor_feed_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.sensor.feeds import explain
 
     console.print(explain(_sensor_read_json(path)))
+
+
+# --- Sensor metrics + reliability + schema migration (v2.8) -----------------
+
+sensor_metrics_app = typer.Typer(help="Sensor runtime metrics.", invoke_without_command=True)
+sensor_app.add_typer(sensor_metrics_app, name="metrics")
+sensor_load_fixture_app = typer.Typer(help="Sensor load fixture generator.")
+sensor_app.add_typer(sensor_load_fixture_app, name="load-fixture")
+sensor_reliability_app = typer.Typer(help="Sensor reliability checks.")
+sensor_app.add_typer(sensor_reliability_app, name="reliability")
+
+
+def _sensor_metrics_artifacts(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.store import load_latest
+
+    names = (
+        "github-events.json", "mcp-events.json", "ci-events.json", "local-agent-events.json",
+        "privacy-check.json", "replay-result.json", "gateway-sensor-feed.json",
+        "adr-sensor-feed.json", "trust-sensor-feed.json", "sensor-proof.json")
+    artifacts: dict[str, object] = {}
+    for name in names:
+        value = load_latest(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    traces = load_latest(repo_root, "agent-traces.jsonl")
+    if isinstance(traces, str):
+        artifacts["agent-traces"] = {"event_count": len(
+            [line for line in traces.splitlines() if line.strip()])}
+    store = load_latest(repo_root, "sensor-event-store.jsonl")
+    if isinstance(store, str):
+        artifacts["sensor-event-store"] = store
+    return artifacts
+
+
+@sensor_metrics_app.callback()
+def sensor_metrics(ctx: typer.Context) -> None:
+    """Show sensor runtime metrics (local demo)."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.sensor.metrics import METRIC_FIELDS, build_metrics
+
+    repo_root = _sensor_repo()
+    metrics = build_metrics(_sensor_metrics_artifacts(repo_root))
+    _sensor_save(repo_root, "metrics.json", metrics)
+    table = Table(title="Sensor metrics (local demo)")
+    table.add_column("Metric")
+    table.add_column("Count")
+    for field in METRIC_FIELDS:
+        table.add_row(field, str(metrics.get(field, 0)))
+    console.print(table)
+
+
+@sensor_metrics_app.command("report")
+def sensor_metrics_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-metrics.html"),
+) -> None:
+    """Render a sensor metrics HTML report."""
+    from codetrials.sensor.metrics import build_metrics, render_html
+
+    repo_root = _sensor_repo()
+    metrics = build_metrics(_sensor_metrics_artifacts(repo_root))
+    _sensor_out(out, render_html(metrics), "metrics report")
+
+
+@sensor_load_fixture_app.command("generate")
+def sensor_load_fixture_generate(
+    events: Annotated[int, typer.Option("--events")] = 10000,
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-load-fixture.jsonl"),
+) -> None:
+    """Generate a deterministic load fixture."""
+    from codetrials.sensor.reliability import generate_load_fixture
+
+    _sensor_out(out, generate_load_fixture(events), f"{events}-event load fixture")
+
+
+@sensor_app.command("load-test")
+def sensor_load_test(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a local load test over a fixture."""
+    from codetrials.sensor.reliability import load_test
+
+    result = load_test(from_path.read_text(encoding="utf-8"))
+    console.print(
+        f"Load test: {result['event_count']} event(s), throughput "
+        f"{result['throughput_bucket']}, store valid {result['event_store_valid']}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "load result")
+
+
+@sensor_reliability_app.command("check")
+def sensor_reliability_check(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run local reliability checks."""
+    from codetrials.sensor.reliability import reliability_check
+
+    result = reliability_check()
+    console.print(f"Reliability: {result['passed']}/{result['total']} checks passed (local demo).")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "reliability report")
+
+
+@sensor_schema_app.command("migrate")
+def sensor_schema_migrate(
+    from_version: Annotated[str, typer.Option("--from-version")] = "1.0",
+    to_version: Annotated[str, typer.Option("--to-version")] = "1.1",
+    events: Annotated[Path | None, typer.Option("--events")] = None,
+    out: Annotated[Path, typer.Option("--out")] = Path("migrated-events.jsonl"),
+) -> None:
+    """Migrate telemetry events between schema versions."""
+    from codetrials.sensor.migration import migrate_events
+    from codetrials.sensor.normalize import from_jsonl
+
+    text = events.read_text(encoding="utf-8") if events else ""
+    result = migrate_events(from_jsonl(text), from_version, to_version)
+    migrated = cast("list[dict[str, object]]", result["events"])
+    jsonl = "".join(json.dumps(e, sort_keys=True) + "\n" for e in migrated)
+    _sensor_out(out, jsonl, "migrated events")
+    console.print(f"Migrated {len(migrated)} event(s) from {from_version} to {to_version}.")
+
+
+@sensor_schema_app.command("compatibility")
+def sensor_schema_compatibility(
+    events: Annotated[Path, typer.Option("--events")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Report schema compatibility for events."""
+    from codetrials.sensor.migration import compatibility_report
+    from codetrials.sensor.normalize import from_jsonl
+
+    result = compatibility_report(from_jsonl(events.read_text(encoding="utf-8")))
+    console.print(
+        f"Compatibility: {'compatible' if result['compatible'] else 'incompatible'}; "
+        f"{result['unknown_version_count']} unknown-version event(s).")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "compatibility report")
