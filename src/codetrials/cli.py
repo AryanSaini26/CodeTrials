@@ -35964,7 +35964,9 @@ def sensor_init(
     base = init_layout(repo_root)
     console.print(f"Initialized Sensor Runtime workspace at {base}.")
     console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
-    if out is not None:
+    # ``--out`` may name the workspace directory itself (the north-star form); only write a
+    # pointer file when it is not an existing directory.
+    if out is not None and not out.is_dir():
         _sensor_out(out, str(base) + "\n", "sensor path")
 
 
