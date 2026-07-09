@@ -367,8 +367,10 @@ v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
+launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer personas.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
+launch_app.add_typer(launch_personas_app, name="personas")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37625,6 +37627,62 @@ def launch_config_show() -> None:
     table.add_row("pricing.early_paid_assessment", config.pricing.early_paid_assessment)
     table.add_row("pricing.serious_paid_pilot", config.pricing.serious_paid_pilot)
     console.print(table)
+
+
+@launch_personas_app.command("list")
+def launch_personas_list() -> None:
+    """List Launch Kit buyer personas."""
+    from codetrials.launch.personas import list_personas
+
+    table = Table(title="CodeTrials Launch Kit buyer personas")
+    table.add_column("Persona")
+    table.add_column("Title")
+    table.add_column("Demo angle")
+    for persona in list_personas():
+        table.add_row(persona.id, persona.title, persona.preferred_demo_angle)
+    console.print(table)
+
+
+@launch_personas_app.command("show")
+def launch_personas_show(persona_id: Annotated[str, typer.Argument(help="Persona id.")]) -> None:
+    """Show one Launch Kit buyer persona."""
+    from codetrials.launch.personas import get_persona
+
+    try:
+        persona = get_persona(persona_id)
+    except ValueError as error:
+        error_console.print(f"[bold red]Unknown launch persona[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title=f"Launch persona: {persona.id}")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("title", persona.title)
+    table.add_row("pain_points", "\n".join(persona.pain_points))
+    table.add_row("likely_objections", "\n".join(persona.likely_objections))
+    table.add_row("technical_concerns", "\n".join(persona.technical_concerns))
+    table.add_row("privacy_concerns", "\n".join(persona.privacy_concerns))
+    table.add_row("preferred_proof_artifacts", "\n".join(persona.preferred_proof_artifacts))
+    table.add_row("preferred_demo_angle", persona.preferred_demo_angle)
+    table.add_row("qualifying_questions", "\n".join(persona.qualifying_questions))
+    console.print(table)
+
+
+@launch_personas_app.command("export")
+def launch_personas_export(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output JSON path."),
+    ] = Path("buyer-personas.json"),
+) -> None:
+    """Export the source-free buyer persona library as JSON."""
+    from codetrials.launch.personas import write_personas
+
+    try:
+        path = write_personas(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot export launch personas[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit buyer personas to {path}.")
 
 
 @console_config_app.command("init")

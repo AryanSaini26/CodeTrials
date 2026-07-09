@@ -16,6 +16,9 @@ demo surfaces instead of rebuilding another security engine.
   `init`, `status`, `doctor`, and confirm-gated `clean` commands for the Launch Kit workflow.
 - Added strict Launch Kit config generation and validation through `codetrials launch config
   init|validate|show`, including source-free defaults, pricing bands, and buyer personas.
+- Added the Launch Kit buyer persona library with `codetrials launch personas list|show|export`,
+  covering AppSec, platform, developer productivity, AI governance, security management, startup
+  CTO, VP Engineering, and CISO discovery angles.
 
 ### Unified Console (v2.9)
 
