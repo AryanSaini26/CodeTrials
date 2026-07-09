@@ -20,6 +20,14 @@ from codetrials.launch.objections import (
     validate_objection_library,
 )
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
+from codetrials.launch.pricing import (
+    PRICING_TIER_ORDER,
+    PricingGuide,
+    PricingTier,
+    default_pricing_guide,
+    load_pricing_json,
+    pricing_markdown,
+)
 from codetrials.launch.qualification import QualificationScore, score_intake
 from codetrials.launch.remediation import (
     REMEDIATION_CATEGORIES,
@@ -67,6 +75,7 @@ __all__ = [
     "MAP_SECTIONS",
     "OBJECTION_ORDER",
     "PACKAGE_FILES",
+    "PRICING_TIER_ORDER",
     "REMEDIATION_CATEGORIES",
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
@@ -79,6 +88,8 @@ __all__ = [
     "MapValidation",
     "ObjectionAnswer",
     "PersonaProfile",
+    "PricingGuide",
+    "PricingTier",
     "QualificationScore",
     "RemediationSummary",
     "ScopeValidation",
@@ -90,6 +101,7 @@ __all__ = [
     "clean",
     "create_intake",
     "default_config",
+    "default_pricing_guide",
     "discovery_guide",
     "discovery_questions",
     "doctor",
@@ -108,6 +120,8 @@ __all__ = [
     "list_scope_profiles",
     "load_config",
     "load_intake",
+    "load_pricing_json",
+    "pricing_markdown",
     "score_intake",
     "status_summary",
     "summarize_remediation",

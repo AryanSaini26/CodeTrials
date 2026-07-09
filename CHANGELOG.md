@@ -47,6 +47,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added `codetrials launch security-review-package`, generating a design-partner-ready source-free
   review folder with architecture, privacy, data handling, GitHub/MCP/CI permission notes, proof
   model, threat model, sample reports, sample proof verification, and security FAQ.
+- Added suggested early-stage pricing/package definitions with `codetrials launch pricing
+  explain|export`, covering feedback calls, design partners, paid assessments, serious pilots,
+  mid-market assessments, and future monitoring without revenue promises.
 
 ### Unified Console (v2.9)
 

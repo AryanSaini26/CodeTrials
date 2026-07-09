@@ -375,6 +375,7 @@ launch_intake_score_app = typer.Typer(
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
+launch_pricing_app = typer.Typer(help="Generate suggested early-stage Launch Kit pricing.")
 launch_remediation_app = typer.Typer(help="Summarize Launch Kit remediation recommendations.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
@@ -386,6 +387,7 @@ launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_objections_app, name="objections")
 launch_app.add_typer(launch_personas_app, name="personas")
+launch_app.add_typer(launch_pricing_app, name="pricing")
 launch_app.add_typer(launch_remediation_app, name="remediation")
 launch_app.add_typer(launch_scope_app, name="scope")
 launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
@@ -37590,6 +37592,42 @@ def launch_security_review_package(
         f"Wrote Launch Kit security review package to {package.directory}: "
         f"files={len(package.files)}."
     )
+
+
+@launch_pricing_app.command("explain")
+def launch_pricing_explain(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("pricing.md"),
+) -> None:
+    """Generate suggested early-stage Launch Kit pricing Markdown."""
+    from codetrials.launch.pricing import write_pricing_markdown
+
+    try:
+        path = write_pricing_markdown(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate pricing docs[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit pricing docs to {path}.")
+
+
+@launch_pricing_app.command("export")
+def launch_pricing_export(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output JSON path."),
+    ] = Path("pricing.json"),
+) -> None:
+    """Export suggested early-stage Launch Kit pricing JSON."""
+    from codetrials.launch.pricing import write_pricing_json
+
+    try:
+        path = write_pricing_json(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export pricing JSON[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit pricing JSON to {path}.")
 
 
 def _launch_config_path(repo_root: Path) -> Path:
