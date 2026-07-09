@@ -37137,3 +37137,129 @@ def sensor_intel_pack(
     console.print(f"Built sensor policy pack {pack['pack_id']} ({pack['advisory_count']}).")
     if out is not None:
         _sensor_out(out, json.dumps(pack, indent=2) + "\n", "sensor policy pack")
+
+
+# --- Sensor benchmark + demo fixtures/pack + pilot (v2.8) -------------------
+
+sensor_demo_fixture_app = typer.Typer(help="Sensor deterministic demo fixtures.")
+sensor_app.add_typer(sensor_demo_fixture_app, name="demo-fixture")
+
+
+@sensor_benchmark_app.command("list")
+def sensor_benchmark_list() -> None:
+    """List sensor benchmark scenarios."""
+    from codetrials.sensor.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+
+
+@sensor_benchmark_app.command("run")
+def sensor_benchmark_run(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run sensor benchmark scenarios."""
+    from codetrials.sensor.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    table = Table(title=f"Sensor benchmark: {target} (local demo)")
+    for column in ("Scenario", "Result", "Expected", "Observed"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(case.scenario, "match" if case.matched else "MISS",
+                      case.expected, case.observed)
+    console.print(table)
+    console.print(f"[bold]{matched}/{len(cases)} scenarios matched[/bold]")
+    if out is not None:
+        payload = {"target": target, "matched": matched, "total": len(cases),
+                   "cases": [c.to_dict() for c in cases]}
+        _sensor_out(out, json.dumps(payload, indent=2) + "\n", "benchmark result")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@sensor_benchmark_app.command("report")
+def sensor_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-benchmark.html"),
+) -> None:
+    """Render a sensor benchmark HTML report."""
+    from codetrials.sensor.benchmark_suite import render_report, run_benchmark
+
+    _sensor_out(out, render_report(run_benchmark(target)), "benchmark report")
+
+
+@sensor_demo_fixture_app.command("create")
+def sensor_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "github-mcp-ci-agent-trace",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a deterministic sensor demo fixture."""
+    from codetrials.sensor.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Built demo fixture '{scenario}': {fixture['expected_event_count']} event(s), "
+        f"proof valid {fixture['proof_valid']}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(fixture, indent=2, default=str) + "\n", "demo fixture")
+
+
+@sensor_demo_fixture_app.command("list")
+def sensor_demo_fixture_list() -> None:
+    """List sensor demo fixture scenarios."""
+    from codetrials.sensor.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
+
+
+@sensor_app.command("demo-pack")
+def sensor_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "github-mcp-ci-agent-trace",
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-demo/"),
+) -> None:
+    """Generate a polished sensor demo pack."""
+    from codetrials.sensor.demo_pack import generate_demo_pack
+
+    try:
+        directory = generate_demo_pack(scenario, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated sensor demo pack in {directory}.")
+
+
+@sensor_app.command("pilot-package")
+def sensor_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-pilot-package/"),
+) -> None:
+    """Generate a design-partner-ready sensor pilot package."""
+    from codetrials.sensor.pilot import build_pilot_package
+
+    directory = build_pilot_package(out)
+    console.print(f"Generated sensor pilot package in {directory}.")
+
+
+sensor_pilot_report_app = typer.Typer(help="Sensor pilot report.")
+sensor_app.add_typer(sensor_pilot_report_app, name="pilot-report")
+
+
+@sensor_pilot_report_app.command("latest")
+def sensor_pilot_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-pilot-report.html"),
+) -> None:
+    """Render the sensor pilot report."""
+    from codetrials.sensor.pilot import build_pilot_report
+
+    build_pilot_report(out)
+    console.print(f"Wrote sensor pilot report to {out}.")
