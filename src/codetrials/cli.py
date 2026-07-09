@@ -36977,3 +36977,94 @@ def sensor_report(
     text = render_markdown(data) if fmt == "markdown" else render_html(data)
     _sensor_save(repo_root, "sensor-report.html", render_html(data))
     _sensor_out(out, text, "sensor report")
+
+
+# --- Sensor GitHub artifacts + schedule (v2.8) ------------------------------
+
+sensor_prcomment_app = typer.Typer(help="Sensor PR comment.")
+sensor_issuecomment_app = typer.Typer(help="Sensor issue comment.")
+sensor_check_app = typer.Typer(help="Sensor check run.")
+sensor_schedule_app = typer.Typer(help="Sensor schedule and runner templates.")
+sensor_app.add_typer(sensor_prcomment_app, name="pr-comment")
+sensor_app.add_typer(sensor_issuecomment_app, name="issue-comment")
+sensor_app.add_typer(sensor_check_app, name="check")
+sensor_app.add_typer(sensor_schedule_app, name="schedule")
+
+
+def _sensor_artifact_summary(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.github_artifacts import summary_from_artifacts
+    from codetrials.sensor.proof import build_proof, load_artifacts, verify_proof
+
+    artifacts = load_artifacts(repo_root)
+    proof_valid = verify_proof(build_proof(artifacts)) if artifacts else None
+    return summary_from_artifacts(artifacts, proof_valid=proof_valid)
+
+
+@sensor_prcomment_app.command("latest")
+def sensor_pr_comment(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-pr-comment.md"),
+) -> None:
+    """Render a sensor PR comment."""
+    from codetrials.sensor.github_artifacts import render_pr_comment
+
+    repo_root = _sensor_repo()
+    _sensor_out(out, render_pr_comment(_sensor_artifact_summary(repo_root)), "PR comment")
+
+
+@sensor_issuecomment_app.command("latest")
+def sensor_issue_comment(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-issue-comment.md"),
+) -> None:
+    """Render a sensor issue comment."""
+    from codetrials.sensor.github_artifacts import render_issue_comment
+
+    repo_root = _sensor_repo()
+    _sensor_out(out, render_issue_comment(_sensor_artifact_summary(repo_root)), "issue comment")
+
+
+@sensor_check_app.command("latest")
+def sensor_check(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-check.json"),
+) -> None:
+    """Render a sensor check-run JSON."""
+    from codetrials.sensor.github_artifacts import render_check_run
+
+    repo_root = _sensor_repo()
+    check = render_check_run(_sensor_artifact_summary(repo_root))
+    _sensor_out(out, json.dumps(check, indent=2) + "\n", "check run")
+
+
+@sensor_schedule_app.command("create")
+def sensor_schedule_create(
+    cadence: Annotated[str, typer.Option("--cadence")] = "daily",
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-schedule.json"),
+) -> None:
+    """Create a sensor schedule config."""
+    from codetrials.sensor.schedule import build_schedule
+
+    config = build_schedule(cadence)
+    _sensor_out(out, json.dumps(config, indent=2) + "\n", "schedule config")
+
+
+@sensor_schedule_app.command("validate")
+def sensor_schedule_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a sensor schedule config."""
+    from codetrials.sensor.schedule import validate_schedule
+
+    ok, errors = validate_schedule(_sensor_read_json(path))
+    if ok:
+        console.print("[green]Schedule valid.[/green]")
+    else:
+        error_console.print(f"[bold red]Schedule invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@sensor_schedule_app.command("github-actions-template")
+def sensor_schedule_workflow(
+    cadence: Annotated[str, typer.Option("--cadence")] = "daily",
+    out: Annotated[Path, typer.Option("--out")] = Path(".github/workflows/codetrials-sensor.yml"),
+) -> None:
+    """Generate a GitHub Actions workflow template."""
+    from codetrials.sensor.schedule import github_actions_workflow
+
+    _sensor_out(out, github_actions_workflow(cadence), "GitHub Actions workflow")
