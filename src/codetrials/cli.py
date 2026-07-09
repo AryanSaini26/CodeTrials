@@ -36184,3 +36184,88 @@ def sensor_privacy_check(
         _sensor_out(out, json.dumps(result, indent=2) + "\n", "privacy check")
     if result["rejected_count"]:
         raise typer.Exit(code=0)
+
+
+# --- Sensor GitHub ingestion (v2.8) -----------------------------------------
+
+sensor_github_app = typer.Typer(help="GitHub webhook sensor ingestion.")
+sensor_app.add_typer(sensor_github_app, name="github")
+
+
+@sensor_github_app.command("ingest-fixture")
+def sensor_github_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest a GitHub webhook fixture into canonical telemetry events."""
+    from codetrials.sensor.github import ingest_fixture
+
+    repo_root = _sensor_repo()
+    result = ingest_fixture(_sensor_read_json(from_path))
+    _sensor_save(repo_root, "github-events.json", result)
+    console.print(
+        f"Ingested {result['event_count']} GitHub event(s); "
+        f"{result['duplicate_count']} duplicate(s) dropped.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "GitHub events")
+
+
+@sensor_github_app.command("verify-signature")
+def sensor_github_verify_signature(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify a signed GitHub webhook fixture (HMAC-SHA256)."""
+    from codetrials.sensor.github import verify_fixture_signature
+
+    repo_root = _sensor_repo()
+    result = verify_fixture_signature(_sensor_read_json(from_path))
+    _sensor_save(repo_root, "github-signature-check.json", result)
+    if result["valid"]:
+        console.print("[green]Signature valid[/green].")
+    else:
+        console.print("[yellow]Signature invalid[/yellow].")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "GitHub signature check")
+
+
+@sensor_github_app.command("normalize")
+def sensor_github_normalize(
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize ingested GitHub events into canonical telemetry."""
+    from codetrials.sensor.github import ingest_fixture
+
+    repo_root = _sensor_repo()
+    if from_path is not None:
+        result = ingest_fixture(_sensor_read_json(from_path))
+    else:
+        result = _sensor_latest_github(repo_root)
+    _sensor_save(repo_root, "github-events.json", result)
+    console.print(f"Normalized {result['event_count']} GitHub event(s).")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "GitHub normalized")
+
+
+def _sensor_latest_github(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.github import ingest_fixture
+    from codetrials.sensor.store import load_latest
+
+    latest = load_latest(repo_root, "github-events.json")
+    if isinstance(latest, dict) and "events" in latest:
+        return cast("dict[str, object]", latest)
+    return ingest_fixture(cast("object", latest))
+
+
+@sensor_github_app.command("report")
+def sensor_github_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-github-report.html"),
+) -> None:
+    """Render a GitHub telemetry HTML report."""
+    from codetrials.sensor.github import render_report
+
+    repo_root = _sensor_repo()
+    ingest = _sensor_latest_github(repo_root)
+    html = render_report(ingest)
+    _sensor_out(out, html, "GitHub report")

@@ -1,0 +1,36 @@
+{
+  "events": [
+    {
+      "delivery_id": "d-1001",
+      "event_type": "pull_request",
+      "action": "opened",
+      "agent_authored": true,
+      "agent_category": "claude_code",
+      "agent_id": "agent-alpha",
+      "credential_scope": "write_limited",
+      "private": true,
+      "created_at": "2026-07-08T10:00:00Z"
+    },
+    {
+      "delivery_id": "d-1002",
+      "event_type": "pull_request_review",
+      "action": "submitted",
+      "agent_authored": false,
+      "agent_id": "reviewer-1",
+      "credential_scope": "read_only",
+      "private": true,
+      "created_at": "2026-07-08T10:05:00Z"
+    },
+    {
+      "delivery_id": "d-1001",
+      "event_type": "pull_request",
+      "action": "opened",
+      "agent_authored": true,
+      "agent_category": "claude_code",
+      "agent_id": "agent-alpha",
+      "credential_scope": "write_limited",
+      "private": true,
+      "created_at": "2026-07-08T10:00:00Z"
+    }
+  ]
+}

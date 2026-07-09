@@ -1,0 +1,14 @@
+{
+  "payload": {
+    "delivery_id": "d-3001",
+    "event_type": "pull_request",
+    "action": "opened",
+    "agent_authored": true,
+    "agent_category": "claude_code",
+    "agent_id": "agent-alpha",
+    "credential_scope": "write_limited",
+    "private": true,
+    "created_at": "2026-07-08T12:00:00Z"
+  },
+  "signature": "sha256=0eb127079ec7d049bd04b57699df1efae92f6ebcad8dff588243e9e97b49fd82"
+}
