@@ -126,3 +126,6 @@ export * from "./enterprise.js";
 export * from "./redteam.js";
 export * from "./adr.js";
 export * from "./trust.js";
+
+// CodeTrials Agent Telemetry Sensor Runtime SDK exports.
+export * from "./sensor.js";

@@ -519,6 +519,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_pilot_api(app, root)
     _register_pilot_routes(app, root)
+    from codetrials.sensor.api import register_sensor_api
+
+    register_sensor_api(app, root)
+    _register_sensor_routes(app, root)
     return app
 
 
@@ -3138,3 +3142,84 @@ def _register_pilot_routes(app: FastAPI, root: Path) -> None:
         except (OSError, ValueError, _json.JSONDecodeError) as error:
             body = f"<p><em>{_html.escape(str(error))}</em></p>"
         return _pilot_page("Pilot readiness", body)
+
+
+def _sensor_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/sensor'>&larr; Agent Telemetry Sensor Runtime</a></p></body></html>"
+    )
+
+
+def _register_sensor_routes(app: FastAPI, root: Path) -> None:
+    """Agent Telemetry Sensor Runtime dashboard routes (public-safe inline HTML)."""
+
+    import html as _html
+    import json as _json
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    from codetrials.sensor.store import load_latest
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _pre(name: str) -> str:
+        value = load_latest(root, name)
+        if value is None:
+            return f"<p><em>No {_html.escape(name)} yet.</em></p>"
+        rendered = value if isinstance(value, str) else _json.dumps(value, indent=2)
+        return f"<pre>{_html.escape(rendered[:8000])}</pre>"
+
+    _PAGES: tuple[tuple[str, str, str], ...] = (
+        ("schema", "Schema", "agent-telemetry-schema.json"),
+        ("privacy", "Privacy", "privacy-check.json"),
+        ("events", "Events", "agent-traces.jsonl"),
+        ("github", "GitHub", "github-events.json"),
+        ("mcp", "MCP", "mcp-events.json"),
+        ("ci", "CI", "ci-events.json"),
+        ("local-agent", "Local agent", "local-agent-events.json"),
+        ("store", "Event store", "sensor-event-store.jsonl"),
+        ("exports", "Exports", "otel-export.json"),
+        ("replay", "Replay", "replay-result.json"),
+        ("feeds", "Feeds", "gateway-sensor-feed.json"),
+        ("proofs", "Proofs", "sensor-proof.json"),
+        ("reports", "Reports", "sensor-report.html"),
+        ("metrics", "Metrics", "metrics.json"),
+    )
+
+    @_both("/sensor")
+    def sensor_index() -> HTMLResponse:
+        links = [(slug, label) for slug, label, _ in _PAGES] + [("readiness", "Readiness")]
+        nav = " · ".join(f"<a href='/app/sensor/{slug}'>{label}</a>" for slug, label in links)
+        body = ("<p>Capture, normalize, export, replay, and prove source-free AI-agent telemetry. "
+                "Observe-first; no source code, prompts, diffs, logs, or secrets.</p>"
+                f"<p>{nav}</p>")
+        return _sensor_page("Agent Telemetry Sensor Runtime", body)
+
+    def _make(slug: str, label: str, artifact: str) -> None:
+        @_both(f"/sensor/{slug}")
+        def _page() -> HTMLResponse:
+            return _sensor_page(label, _pre(artifact))
+
+    for _slug, _label, _artifact in _PAGES:
+        _make(_slug, _label, _artifact)
+
+    @_both("/sensor/readiness")
+    def sensor_readiness_page() -> HTMLResponse:
+        value = load_latest(root, "metrics.json")
+        summary = cast("dict[str, object]", value) if isinstance(value, dict) else {}
+        body = (
+            "<p>Run <code>codetrials v2.8 readiness</code> for the full checklist.</p>"
+            f"<pre>{_html.escape(_json.dumps(summary, indent=2))}</pre>")
+        return _sensor_page("Sensor readiness", body)
