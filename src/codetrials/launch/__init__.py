@@ -3,6 +3,7 @@
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
 from codetrials.launch.intake import LaunchIntake, create_intake, load_intake
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
+from codetrials.launch.qualification import QualificationScore, score_intake
 from codetrials.launch.runtime_store import (
     LAUNCH_LATEST_FILES,
     LAUNCH_LAYOUT_DIRS,
@@ -22,6 +23,7 @@ __all__ = [
     "LaunchIntake",
     "LaunchPricing",
     "PersonaProfile",
+    "QualificationScore",
     "clean",
     "create_intake",
     "default_config",
@@ -34,5 +36,6 @@ __all__ = [
     "list_personas",
     "load_config",
     "load_intake",
+    "score_intake",
     "status_summary",
 ]

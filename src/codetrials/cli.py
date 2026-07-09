@@ -369,10 +369,13 @@ launch_app = typer.Typer(
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
 launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer personas.")
 launch_intake_app = typer.Typer(help="Create, validate, and explain source-free buyer intakes.")
+launch_intake_score_app = typer.Typer(
+    help="Score source-free Launch Kit intakes.", invoke_without_command=True)
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_personas_app, name="personas")
+launch_intake_app.add_typer(launch_intake_score_app, name="score")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37738,6 +37741,80 @@ def launch_intake_explain(path: Annotated[Path, typer.Argument(help="Intake JSON
         error_console.print(f"[bold red]Cannot explain launch intake[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(explain_intake(intake))
+
+
+@launch_intake_score_app.callback(invoke_without_command=True)
+def launch_intake_score(
+    ctx: typer.Context,
+    intake: Annotated[
+        Path | None,
+        typer.Option("--intake", help="Source-free intake JSON path."),
+    ] = None,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output qualification score JSON path."),
+    ] = Path("qualification-score.json"),
+) -> None:
+    """Score whether a source-free Launch Kit intake is worth pursuing."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if intake is None:
+        error_console.print("[bold red]Missing --intake[/bold red]")
+        raise typer.Exit(code=2)
+    from codetrials.launch.qualification import score_intake_file, write_qualification_score
+
+    try:
+        score = score_intake_file(intake)
+        path = write_qualification_score(out, score)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot score launch intake[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "Wrote Launch Kit qualification score "
+        f"to {path}: outcome={score.outcome} confidence={score.confidence}."
+    )
+
+
+@launch_intake_score_app.command("explain")
+def launch_intake_score_explain(
+    path: Annotated[Path, typer.Argument(help="Qualification score JSON path.")],
+) -> None:
+    """Explain a Launch Kit qualification score."""
+    from codetrials.launch.qualification import (
+        explain_qualification_score,
+        load_qualification_score,
+    )
+
+    try:
+        score = load_qualification_score(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain qualification score[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(explain_qualification_score(score))
+
+
+@launch_intake_app.command("report")
+def launch_intake_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path."),
+    ] = Path("intake-report.html"),
+    score_path: Annotated[
+        Path,
+        typer.Option("--score", help="Qualification score JSON path."),
+    ] = Path("qualification-score.json"),
+) -> None:
+    """Render a source-free intake qualification report."""
+    from codetrials.launch.qualification import load_qualification_score, qualification_report_html
+
+    try:
+        score = load_qualification_score(score_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(qualification_report_html(score), encoding="utf-8")
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot render intake report[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote Launch Kit intake report to {out}.")
 
 
 @console_config_app.command("init")

@@ -22,6 +22,8 @@ demo surfaces instead of rebuilding another security engine.
 - Added the source-free Launch Kit intake model with `codetrials launch intake create|validate|explain`
   for bucketed buyer discovery without requiring names, emails, company names, URLs, source, prompts,
   logs, or secrets.
+- Added bucketed Launch Kit qualification scoring with `codetrials launch intake score`, score
+  explanations, and source-free intake HTML reports for qualified/maybe/unqualified/discovery states.
 
 ### Unified Console (v2.9)
 
