@@ -36467,3 +36467,132 @@ def sensor_run_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.sensor.local_agent import explain
 
     console.print(explain(_sensor_read_json(path)))
+
+
+# --- Sensor normalizer + event store (v2.8) ---------------------------------
+
+sensor_normalize_app = typer.Typer(
+    help="Normalize events into canonical traces.", invoke_without_command=True)
+sensor_app.add_typer(sensor_normalize_app, name="normalize")
+sensor_store_app = typer.Typer(
+    help="Privacy-preserving event store with integrity checks.", invoke_without_command=True)
+sensor_app.add_typer(sensor_store_app, name="store")
+
+_SENSOR_SOURCE_FILES: dict[str, str] = {
+    "github": "github-events.json",
+    "mcp": "mcp-events.json",
+    "ci": "ci-events.json",
+    "local_agent": "local-agent-events.json",
+}
+
+
+def _sensor_collect_sources(repo_root: Path) -> dict[str, object]:
+    from codetrials.sensor.store import load_latest
+
+    sources: dict[str, object] = {}
+    for source, name in _SENSOR_SOURCE_FILES.items():
+        latest = load_latest(repo_root, name)
+        if latest is not None:
+            sources[source] = latest
+    return sources
+
+
+@sensor_normalize_app.callback()
+def sensor_normalize(
+    ctx: typer.Context,
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    source: Annotated[str, typer.Option("--source")] = "unknown",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize source telemetry into a canonical JSONL trace stream."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.sensor.normalize import normalize, normalize_from, to_jsonl
+
+    repo_root = _sensor_repo()
+    if from_path is not None:
+        result = normalize_from(_sensor_read_json(from_path), source)
+    else:
+        result = normalize(_sensor_collect_sources(repo_root))
+    jsonl = to_jsonl(result)
+    _sensor_save(repo_root, "agent-traces.jsonl", jsonl)
+    console.print(
+        f"Normalized {result['event_count']} trace(s); "
+        f"{result['rejected_count']} privacy-rejected.")
+    if out is not None:
+        _sensor_out(out, jsonl, "agent traces")
+
+
+@sensor_normalize_app.command("explain")
+def sensor_normalize_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a normalized trace file."""
+    from codetrials.sensor.normalize import explain, from_jsonl
+
+    events = from_jsonl(path.read_text(encoding="utf-8"))
+    console.print(explain({"event_count": len(events), "rejected_count": 0, "events": events}))
+
+
+@sensor_store_app.callback()
+def sensor_store_cmd(
+    ctx: typer.Context,
+    events: Annotated[Path | None, typer.Option("--events")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Store canonical traces in a hash-chained event store."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.sensor.event_store import build_store
+    from codetrials.sensor.normalize import from_jsonl
+    from codetrials.sensor.store import load_latest
+
+    repo_root = _sensor_repo()
+    if events is not None:
+        text = events.read_text(encoding="utf-8")
+    else:
+        latest = load_latest(repo_root, "agent-traces.jsonl")
+        text = latest if isinstance(latest, str) else ""
+    store_text = build_store(from_jsonl(text))
+    _sensor_save(repo_root, "sensor-event-store.jsonl", store_text)
+    console.print(f"Stored {len(from_jsonl(text))} event(s) with hash-chain integrity.")
+    if out is not None:
+        _sensor_out(out, store_text, "event store")
+
+
+@sensor_store_app.command("verify")
+def sensor_store_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify event store hash-chain integrity."""
+    from codetrials.sensor.event_store import verify_store
+
+    result = verify_store(path.read_text(encoding="utf-8"))
+    if result["valid"]:
+        console.print(f"[green]Event store valid[/green] ({result['entry_count']} entries).")
+    else:
+        error_console.print(
+            f"[bold red]Event store invalid[/bold red] (broken at {result['broken_at']}).")
+        raise typer.Exit(code=1)
+
+
+@sensor_store_app.command("summarize")
+def sensor_store_summarize(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize an event store into buckets."""
+    from codetrials.sensor.event_store import summarize_store
+
+    summary = summarize_store(path.read_text(encoding="utf-8"))
+    console.print(f"Event store: {summary['entry_count']} entries.")
+    if out is not None:
+        _sensor_out(out, json.dumps(summary, indent=2) + "\n", "event summary")
+
+
+@sensor_store_app.command("compact")
+def sensor_store_compact(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-event-store.compact.jsonl"),
+) -> None:
+    """Compact an event store (dedupe by event id) and rebuild the chain."""
+    from codetrials.sensor.event_store import compact_store
+
+    compacted = compact_store(path.read_text(encoding="utf-8"))
+    _sensor_out(out, compacted, "compacted event store")
