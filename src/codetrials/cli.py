@@ -37486,3 +37486,91 @@ def console_config_show() -> None:
     for key, value in settings.items():
         table.add_row(str(key), str(value))
     console.print(table)
+
+
+# --- Console state schema + builder (v2.9) ----------------------------------
+
+console_schema_app = typer.Typer(help="Console state schema.")
+console_state_app = typer.Typer(help="Console state helpers.")
+console_app.add_typer(console_schema_app, name="schema")
+console_app.add_typer(console_state_app, name="state")
+
+
+def _console_read_json(path: Path) -> "Any":
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@console_schema_app.command("export")
+def console_schema_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the console state schema."""
+    from codetrials.console.schema import export_state_schema
+
+    schema = export_state_schema()
+    console.print(f"Exported console state schema v{schema['schema_version']}.")
+    if out is not None:
+        _console_out(out, json.dumps(schema, indent=2) + "\n", "console state schema")
+
+
+@console_schema_app.command("validate")
+def console_schema_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a console state schema document."""
+    from codetrials.console.schema import validate_state_schema
+
+    ok, errors = validate_state_schema(_console_read_json(path))
+    if ok:
+        console.print("[green]Console state schema valid.[/green]")
+    else:
+        error_console.print(f"[bold red]Schema invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@console_app.command("build-state")
+def console_build_state(
+    from_dir: Annotated[Path, typer.Option("--from")] = Path(".codetrials"),
+    scenario: Annotated[str | None, typer.Option("--scenario")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build unified console state from existing .codetrials artifacts."""
+    from codetrials.console.state import build_state
+    from codetrials.console.store import load_latest
+
+    repo_root = _console_repo()
+    config_raw = load_latest(repo_root, "console-config.yaml")
+    state = build_state(
+        from_dir, config_text=config_raw if isinstance(config_raw, str) else None,
+        scenario=scenario)
+    _console_save(repo_root, "console-state.json", state)
+    console.print(
+        f"Built console state: {len(cast('list[Any]', state['sessions']))} session(s), "
+        f"{len(cast('list[Any]', state['incidents']))} incident(s).")
+    if out is not None:
+        _console_out(out, json.dumps(state, indent=2) + "\n", "console state")
+
+
+@console_app.command("validate-state")
+def console_validate_state(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a console state document."""
+    from codetrials.console.schema import validate_state
+
+    result = validate_state(_console_read_json(path))
+    if result["valid"]:
+        console.print("[green]Console state valid[/green] (console_state_valid).")
+    else:
+        error_console.print(
+            f"[bold red]Console state invalid[/bold red]: missing {result['missing']}, "
+            f"invalid {result['invalid']}")
+        raise typer.Exit(code=1)
+
+
+@console_state_app.command("explain")
+def console_state_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a console state document."""
+    from codetrials.console.schema import explain_state
+
+    console.print(explain_state(_console_read_json(path)))
