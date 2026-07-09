@@ -36899,3 +36899,81 @@ def sensor_schema_compatibility(
         f"{result['unknown_version_count']} unknown-version event(s).")
     if out is not None:
         _sensor_out(out, json.dumps(result, indent=2) + "\n", "compatibility report")
+
+
+# --- Sensor proof + report (v2.8) -------------------------------------------
+
+sensor_proof_app = typer.Typer(help="Sensor proof package.")
+sensor_proof_bundle_app = typer.Typer(help="Sensor proof bundle.")
+sensor_proof_app.add_typer(sensor_proof_bundle_app, name="bundle")
+sensor_app.add_typer(sensor_proof_app, name="proof")
+
+
+@sensor_proof_app.command("latest")
+def sensor_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed sensor proof from the latest artifacts."""
+    from codetrials.sensor.proof import build_proof, load_artifacts
+
+    repo_root = _sensor_repo()
+    proof = build_proof(load_artifacts(repo_root))
+    _sensor_save(repo_root, "sensor-proof.json", proof.to_dict())
+    console.print(f"Generated sensor proof {proof.proof_id} (state {proof.sensor_state}).")
+    if out is not None:
+        _sensor_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "sensor proof")
+
+
+@sensor_proof_app.command("verify")
+def sensor_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a sensor proof signature."""
+    from codetrials.sensor.proof import proof_from_dict, verify_proof
+
+    proof = proof_from_dict(_sensor_read_json(path))
+    if verify_proof(proof):
+        console.print("[green]Sensor proof signature is valid.[/green]")
+    else:
+        error_console.print("[bold red]Sensor proof signature is INVALID.[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@sensor_proof_app.command("explain")
+def sensor_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a sensor proof."""
+    from codetrials.sensor.proof import explain_proof, proof_from_dict
+
+    console.print(explain_proof(proof_from_dict(_sensor_read_json(path))))
+
+
+@sensor_proof_bundle_app.command("latest")
+def sensor_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-proof-bundle.zip"),
+) -> None:
+    """Bundle the latest sensor proof into a zip."""
+    from codetrials.sensor.proof import build_proof, bundle_proof, load_artifacts
+
+    repo_root = _sensor_repo()
+    proof = build_proof(load_artifacts(repo_root))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bundle_proof(proof, out)
+    console.print(f"Wrote sensor proof bundle to {out}.")
+
+
+@sensor_app.command("report")
+def sensor_report(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path, typer.Option("--out")] = Path("sensor-report.html"),
+) -> None:
+    """Generate a buyer-ready sensor report (HTML or Markdown)."""
+    from codetrials.sensor.proof import build_proof, load_artifacts, verify_proof
+    from codetrials.sensor.report import build_report_data, render_html, render_markdown
+
+    repo_root = _sensor_repo()
+    artifacts = load_artifacts(repo_root)
+    proof_valid: bool | None = None
+    if artifacts:
+        proof_valid = verify_proof(build_proof(artifacts))
+    data = build_report_data(artifacts, proof_valid=proof_valid)
+    text = render_markdown(data) if fmt == "markdown" else render_html(data)
+    _sensor_save(repo_root, "sensor-report.html", render_html(data))
+    _sensor_out(out, text, "sensor report")
