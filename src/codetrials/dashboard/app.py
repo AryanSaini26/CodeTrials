@@ -523,6 +523,10 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_sensor_api(app, root)
     _register_sensor_routes(app, root)
+    from codetrials.console.api import register_console_api
+
+    register_console_api(app, root)
+    _register_console_routes(app, root)
     return app
 
 
@@ -3223,3 +3227,151 @@ def _register_sensor_routes(app: FastAPI, root: Path) -> None:
             "<p>Run <code>codetrials v2.8 readiness</code> for the full checklist.</p>"
             f"<pre>{_html.escape(_json.dumps(summary, indent=2))}</pre>")
         return _sensor_page("Sensor readiness", body)
+
+
+def _console_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/console'>&larr; Unified Console</a></p></body></html>"
+    )
+
+
+def _register_console_routes(app: FastAPI, root: Path) -> None:
+    """Unified Console dashboard routes (public-safe inline HTML)."""
+
+    import html as _html
+    from collections.abc import Callable
+    from typing import TypeVar, cast
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _state() -> dict[str, object]:
+        from codetrials.console.state import build_state
+        from codetrials.console.store import load_latest
+
+        latest = load_latest(root, "console-state.json")
+        if isinstance(latest, dict):
+            return cast("dict[str, object]", latest)
+        demo = load_latest(root, "demo-state.json")
+        if isinstance(demo, dict):
+            return cast("dict[str, object]", demo)
+        config = load_latest(root, "console-config.yaml")
+        return build_state(root / ".codetrials",
+                           config_text=config if isinstance(config, str) else None)
+
+    def _slice(name: str) -> dict[str, object]:
+        value = _state().get(name)
+        return cast("dict[str, object]", value) if isinstance(value, dict) else {}
+
+    def _list(name: str) -> list[dict[str, object]]:
+        value = _state().get(name)
+        return [cast("dict[str, object]", x) for x in cast("list[object]", value)
+                if isinstance(x, dict)] if isinstance(value, list) else []
+
+    def _kv_table(data: dict[str, object]) -> str:
+        rows = "".join(
+            f"<tr><td>{_html.escape(str(k))}</td><td>{_html.escape(str(v))}</td></tr>"
+            for k, v in data.items() if not isinstance(v, (dict, list)))
+        if not rows:
+            return "<p><em>None.</em></p>"
+        return f"<table border='1' cellpadding='6'>{rows}</table>"
+
+    @_both("/console")
+    def console_index() -> HTMLResponse:
+        links = [
+            ("setup", "Setup"), ("sessions", "Sessions"), ("incidents", "Incidents"),
+            ("trust", "Trust"), ("evidence", "Evidence"), ("reports", "Reports"),
+            ("readiness", "Readiness")]
+        nav = " · ".join(f"<a href='/app/console/{slug}'>{label}</a>" for slug, label in links)
+        state = _state()
+        body = ("<p>One console summarizing setup, sessions, incidents, trust, and evidence from "
+                "existing CodeTrials artifacts. Source-free.</p>"
+                f"<p>mode: {_html.escape(str(state.get('mode', 'local')))}</p>"
+                f"<p>{nav}</p>")
+        return _console_page("Unified Console", body)
+
+    @_both("/console/setup")
+    def console_setup() -> HTMLResponse:
+        return _console_page("Setup", _kv_table(_slice("setup")))
+
+    @_both("/console/sessions")
+    def console_sessions() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td><a href='/app/console/sessions/{_html.escape(str(s.get('session_hash')))}'>"
+            f"{_html.escape(str(s.get('session_hash')))}</a></td>"
+            f"<td>{_html.escape(str(s.get('agent_category')))}</td>"
+            f"<td>{_html.escape(str(s.get('risk_bucket')))}</td>"
+            f"<td>{_html.escape(str(s.get('gateway_decision')))}</td></tr>"
+            for s in _list("sessions"))
+        table = (
+            "<table border='1' cellpadding='6'><tr><th>Session</th><th>Agent</th><th>Risk</th>"
+            f"<th>Gateway</th></tr>{rows}</table>" if rows else "<p><em>No sessions.</em></p>")
+        return _console_page("Sessions", table)
+
+    @_both("/console/sessions/{session_id}")
+    def console_session_detail(session_id: str) -> HTMLResponse:
+        for session in _list("sessions"):
+            if str(session.get("session_hash")) == session_id:
+                return _console_page("Session detail", _kv_table(session))
+        return _console_page("Session detail", "<p><em>Session not found.</em></p>")
+
+    @_both("/console/incidents")
+    def console_incidents() -> HTMLResponse:
+        rows = "".join(
+            f"<tr><td><a href='/app/console/incidents/{_html.escape(str(i.get('incident_id')))}'>"
+            f"{_html.escape(str(i.get('incident_id')))}</a></td>"
+            f"<td>{_html.escape(str(i.get('incident_category')))}</td>"
+            f"<td>{_html.escape(str(i.get('severity_bucket')))}</td>"
+            f"<td>{_html.escape(str(i.get('status')))}</td></tr>"
+            for i in _list("incidents"))
+        table = (
+            "<table border='1' cellpadding='6'><tr><th>Incident</th><th>Category</th>"
+            f"<th>Severity</th><th>Status</th></tr>{rows}</table>"
+            if rows else "<p><em>No incidents.</em></p>")
+        return _console_page("Incidents", table)
+
+    @_both("/console/incidents/{incident_id}")
+    def console_incident_detail(incident_id: str) -> HTMLResponse:
+        for incident in _list("incidents"):
+            if str(incident.get("incident_id")) == incident_id:
+                return _console_page("Incident detail", _kv_table(incident))
+        return _console_page("Incident detail", "<p><em>Incident not found.</em></p>")
+
+    @_both("/console/trust")
+    def console_trust() -> HTMLResponse:
+        return _console_page("Trust", _kv_table(_slice("trust")))
+
+    @_both("/console/evidence")
+    def console_evidence() -> HTMLResponse:
+        return _console_page("Evidence", _kv_table(_slice("evidence")))
+
+    @_both("/console/reports")
+    def console_reports() -> HTMLResponse:
+        reports = _list("reports")
+        items = "".join(
+            f"<li>{_html.escape(str(r.get('area')))}: {_html.escape(str(r.get('report')))} "
+            f"({_html.escape(str(r.get('status')))})</li>" for r in reports)
+        body = f"<ul>{items}</ul>" if items else "<p><em>No reports yet.</em></p>"
+        return _console_page("Reports", body)
+
+    @_both("/console/readiness")
+    def console_readiness() -> HTMLResponse:
+        actions = _list("recommended_next_actions")
+        items = "".join(
+            f"<li>[{_html.escape(str(a.get('severity_bucket')))}] "
+            f"{_html.escape(str(a.get('action_category')))}: "
+            f"{_html.escape(str(a.get('public_safe_summary')))}</li>" for a in actions)
+        body = ("<p>Run <code>codetrials v2.9 readiness</code> for the full checklist.</p>"
+                f"<h2>Recommended next actions</h2><ul>{items}</ul>")
+        return _console_page("Readiness", body)
