@@ -32,6 +32,14 @@ from codetrials.launch.scope import (
     list_scope_profiles,
     validate_scope_text,
 )
+from codetrials.launch.success_criteria import (
+    SUCCESS_PROFILE_ORDER,
+    SuccessCriteriaDocument,
+    SuccessCriteriaSummary,
+    SuccessCriterion,
+    generate_success_criteria,
+    summarize_success_criteria,
+)
 
 __all__ = [
     "LAUNCH_LATEST_FILES",
@@ -40,6 +48,7 @@ __all__ = [
     "MAP_SECTIONS",
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
+    "SUCCESS_PROFILE_ORDER",
     "LaunchConfig",
     "LaunchIntake",
     "LaunchPricing",
@@ -47,6 +56,9 @@ __all__ = [
     "PersonaProfile",
     "QualificationScore",
     "ScopeValidation",
+    "SuccessCriteriaDocument",
+    "SuccessCriteriaSummary",
+    "SuccessCriterion",
     "clean",
     "create_intake",
     "default_config",
@@ -55,6 +67,7 @@ __all__ = [
     "doctor",
     "generate_map",
     "generate_scope",
+    "generate_success_criteria",
     "get_persona",
     "init_launch_layout",
     "is_initialized",
@@ -67,6 +80,7 @@ __all__ = [
     "load_intake",
     "score_intake",
     "status_summary",
+    "summarize_success_criteria",
     "validate_map_text",
     "validate_scope_text",
 ]

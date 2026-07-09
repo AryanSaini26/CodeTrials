@@ -374,6 +374,7 @@ launch_intake_score_app = typer.Typer(
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
+launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_discovery_app, name="discovery")
@@ -381,6 +382,7 @@ launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_scope_app, name="scope")
+launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
@@ -37980,6 +37982,50 @@ def launch_map_report(
         )
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit mutual action plan report to {path}.")
+
+
+@launch_success_criteria_app.command("generate")
+def launch_success_criteria_generate(
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="Pilot success criteria profile."),
+    ] = "github-mcp-ci",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output JSON path."),
+    ] = Path("success-criteria.json"),
+) -> None:
+    """Generate measurable source-free pilot success criteria."""
+    from codetrials.launch.success_criteria import write_success_criteria
+
+    try:
+        path = write_success_criteria(out, profile)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate success criteria[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit success criteria to {path}.")
+
+
+@launch_success_criteria_app.command("report")
+def launch_success_criteria_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path."),
+    ] = Path("success-criteria.html"),
+    criteria: Annotated[
+        Path,
+        typer.Option("--criteria", help="Success criteria JSON path."),
+    ] = Path("success-criteria.json"),
+) -> None:
+    """Render a source-free pilot success criteria report."""
+    from codetrials.launch.success_criteria import write_success_criteria_report
+
+    try:
+        path = write_success_criteria_report(out, criteria)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot render success criteria report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit success criteria report to {path}.")
 
 
 @console_config_app.command("init")

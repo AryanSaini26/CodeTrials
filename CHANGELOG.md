@@ -32,6 +32,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added source-free mutual action plan generation with `codetrials launch map generate|report`,
   supporting scope-backed and 7-day, 14-day, and 30-day timelines with separated buyer and
   CodeTrials responsibilities from kickoff through paid pilot or assessment decisions.
+- Added measurable pilot success criteria with `codetrials launch success-criteria generate|report`,
+  producing source-free JSON plus HTML summaries for pending, successful, partial, and failed pilot
+  criteria without inventing buyer outcomes.
 
 ### Unified Console (v2.9)
 
