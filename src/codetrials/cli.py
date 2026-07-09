@@ -357,6 +357,12 @@ sensor_app = typer.Typer(
     "source-free AI-agent telemetry.")
 sensor_benchmark_app = typer.Typer(help="Sensor deterministic benchmark suite.")
 v2_8_app = typer.Typer(help="v2.8 readiness (Agent Telemetry Sensor Runtime).")
+# --- Unified Console (v2.9) --------------------------------------------------
+console_app = typer.Typer(
+    help="Unified Console: one console summarizing setup, sessions, incidents, trust, and "
+    "evidence from existing CodeTrials artifacts.")
+console_benchmark_app = typer.Typer(help="Console deterministic benchmark suite.")
+v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -950,6 +956,9 @@ app.add_typer(v2_6_app, name="v2.6")
 app.add_typer(sensor_app, name="sensor")
 app.add_typer(sensor_benchmark_app, name="sensor-benchmark")
 app.add_typer(v2_8_app, name="v2.8")
+app.add_typer(console_app, name="console")
+app.add_typer(console_benchmark_app, name="console-benchmark")
+app.add_typer(v2_9_app, name="v2.9")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -37302,3 +37311,178 @@ def v2_8_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Unified Console (v2.9) commands ----------------------------------------
+
+
+def _console_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run console command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _console_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _console_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.console.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+console_config_app = typer.Typer(help="Console configuration.")
+console_app.add_typer(console_config_app, name="config")
+
+
+@console_app.command("init")
+def console_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Unified Console workspace."""
+    from codetrials.console.store import RECORD_KINDS, init_layout
+
+    repo_root = _console_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Unified Console workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None and not out.is_dir():
+        _console_out(out, str(base) + "\n", "console path")
+
+
+@console_app.command("status")
+def console_status() -> None:
+    """Summarize console config, state, proofs, health, and report artifacts."""
+    from codetrials.console.store import is_initialized, status_summary
+
+    repo_root = _console_repo()
+    if not is_initialized(repo_root):
+        console.print("Unified Console not initialized. Run `console init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Unified Console status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@console_app.command("doctor")
+def console_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the console workspace and report readiness state."""
+    from codetrials.console.store import doctor
+
+    repo_root = _console_repo()
+    result = doctor(repo_root)
+    table = Table(title="Unified Console doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _console_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@console_app.command("clean")
+def console_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove console storage (dry-run by default; confirm required to delete)."""
+    from codetrials.console.store import clean
+
+    repo_root = _console_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@console_app.command("reasons")
+def console_reasons() -> None:
+    """Show console states, areas, and reason codes."""
+    from codetrials.console.reasons import (
+        ACTION_CATEGORIES,
+        CONSOLE_AREAS,
+        CONSOLE_REASON_CODES,
+        CONSOLE_STATES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(CONSOLE_STATES)}")
+    console.print(f"[bold]Areas:[/bold] {', '.join(CONSOLE_AREAS)}")
+    console.print(f"[bold]Actions:[/bold] {', '.join(ACTION_CATEGORIES)}")
+    table = Table(title="Console reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason_code in CONSOLE_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
+    console.print(table)
+
+
+@console_config_app.command("init")
+def console_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a console config."""
+    from codetrials.console.config import default_config
+
+    repo_root = _console_repo()
+    text = default_config()
+    _console_save(repo_root, "console-config.yaml", text)
+    console.print("Generated console config.")
+    if out is not None:
+        _console_out(out, text, "console config")
+
+
+@console_config_app.command("validate")
+def console_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a console config."""
+    from codetrials.console.config import validate_config
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_config(text)
+    if ok:
+        console.print("[green]Console config valid.[/green]")
+    else:
+        error_console.print(f"[bold red]Console config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@console_config_app.command("show")
+def console_config_show() -> None:
+    """Show the current console config settings."""
+    from codetrials.console.config import parse_config
+    from codetrials.console.store import load_latest
+
+    repo_root = _console_repo()
+    raw = load_latest(repo_root, "console-config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    table = Table(title="Console config")
+    table.add_column("Setting")
+    table.add_column("Value")
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
