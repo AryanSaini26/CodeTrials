@@ -91,6 +91,9 @@ Docker Compose and Helm deployment bundles with validation and secret/privacy ch
   source-free local pilot operational counters for integrations, telemetry, privacy rejections,
   refreshes, feeds, reports, security packages, and proofs without production/customer/revenue
   claims.
+- The local dashboard now exposes `/app/pilot` plus config, deploy, GitHub, webhooks, MCP, CI,
+  agents, telemetry, privacy, events, refresh, health, reports, proofs, metrics, and readiness
+  pages using escaped source-free summaries.
 - Runtime initialization now writes the same normalized config used by validation, keeping pilot
   storage, deployment, and docs aligned around source-free defaults.
 

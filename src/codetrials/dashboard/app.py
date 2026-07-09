@@ -515,6 +515,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_trust_api(app, root)
     _register_trust_routes(app, root)
+    _register_pilot_routes(app, root)
     return app
 
 
@@ -2895,3 +2896,242 @@ def _register_trust_routes(app: FastAPI, root: Path) -> None:
         return _trust_page(
             "Readiness",
             "<p>Run <code>codetrials v2.6 readiness</code> for the full checklist.</p>")
+
+
+def _pilot_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}</title>"
+        f"</head><body><h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/pilot'>&larr; Production Pilot Runtime</a></p></body></html>"
+    )
+
+
+def _register_pilot_routes(app: FastAPI, root: Path) -> None:
+    """Production Pilot Runtime dashboard routes (source-free inline HTML)."""
+
+    import html as _html
+    import json as _json
+    from collections.abc import Callable, Mapping
+    from typing import TypeVar, cast
+
+    from codetrials.pilot.health import build_health
+    from codetrials.pilot.metrics import build_metrics, render_metrics_html
+    from codetrials.pilot.runtime_store import pilot_latest, public_safe, status_summary
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+    latest = pilot_latest(root)
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _json_file(name: str) -> dict[str, object]:
+        for path in (root / name, latest / name):
+            if not path.is_file():
+                continue
+            try:
+                payload: object = _json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, _json.JSONDecodeError):
+                return {}
+            return cast("dict[str, object]", payload) if isinstance(payload, dict) else {}
+        return {}
+
+    def _safe_pre(name: str) -> str:
+        path = next(
+            (candidate for candidate in (root / name, latest / name) if candidate.is_file()),
+            None,
+        )
+        if path is None:
+            return f"<p><em>No {_html.escape(name)} yet.</em></p>"
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            return f"<p><em>Cannot read {_html.escape(name)}.</em></p>"
+        payload: dict[str, object] = {"artifact": name, "content": text}
+        if not public_safe(payload):
+            return (
+                f"<p><em>{_html.escape(name)} is present but not displayed because it "
+                "contains forbidden raw/private field names.</em></p>"
+            )
+        return f"<pre>{_html.escape(text)}</pre>"
+
+    def _dict_table(payload: Mapping[str, object]) -> str:
+        rows = "".join(
+            "<tr>"
+            f"<td>{_html.escape(str(key))}</td>"
+            f"<td>{_html.escape(_json.dumps(value, sort_keys=True, default=str))}</td>"
+            "</tr>"
+            for key, value in sorted(payload.items())
+            if public_safe({str(key): value})
+        )
+        return (
+            "<table border='1' cellpadding='6'><tr><th>Field</th><th>Value</th></tr>"
+            f"{rows}</table>"
+            if rows else "<p><em>No public-safe fields yet.</em></p>"
+        )
+
+    def _event_summary(name: str) -> str:
+        payload = _json_file(name)
+        count = payload.get("event_count", 0)
+        privacy = payload.get("privacy", "source-free")
+        return (
+            "<ul>"
+            f"<li>Artifact: <code>{_html.escape(name)}</code></li>"
+            f"<li>Events: {_html.escape(str(count))}</li>"
+            f"<li>Privacy: {_html.escape(str(privacy))}</li>"
+            "</ul>"
+        )
+
+    @_both("/pilot")
+    def pilot_index() -> HTMLResponse:
+        links = [
+            ("config", "Config"), ("deploy", "Deploy"), ("github", "GitHub"),
+            ("webhooks", "Webhooks"), ("mcp", "MCP"), ("ci", "CI"), ("agents", "Agents"),
+            ("telemetry", "Telemetry"), ("privacy", "Privacy"), ("events", "Events"),
+            ("refresh", "Refresh"), ("health", "Health"), ("reports", "Reports"),
+            ("proofs", "Proofs"), ("metrics", "Metrics"), ("readiness", "Readiness"),
+        ]
+        nav = " · ".join(f"<a href='/app/pilot/{slug}'>{label}</a>" for slug, label in links)
+        status = status_summary(root)
+        body = (
+            "<p>Source-free local dashboard for the Production Pilot Runtime.</p>"
+            f"<p>{nav}</p>"
+            f"<h2>Status</h2>{_dict_table(status)}"
+        )
+        return _pilot_page("Production Pilot Runtime", body)
+
+    @_both("/pilot/config")
+    def pilot_config_page() -> HTMLResponse:
+        return _pilot_page(
+            "Pilot config",
+            "<p>Editable observe-first runtime config.</p>" + _safe_pre("pilot-config.yaml"),
+        )
+
+    @_both("/pilot/deploy")
+    def pilot_deploy_page() -> HTMLResponse:
+        configured = latest.is_dir()
+        body = (
+            "<ul>"
+            f"<li>Runtime layout: {'present' if configured else 'missing'}</li>"
+            f"<li>Docker/Helm bundles: {_html.escape(str((root / 'pilot-deploy').exists()))}</li>"
+            "<li>Run <code>codetrials pilot deploy bundle</code> to generate a bundle.</li>"
+            "</ul>"
+        )
+        return _pilot_page("Pilot deployment", body)
+
+    @_both("/pilot/github")
+    def pilot_github_page() -> HTMLResponse:
+        return _pilot_page("Pilot GitHub", _dict_table(_json_file("github-app-manifest.json")))
+
+    @_both("/pilot/webhooks")
+    def pilot_webhooks_page() -> HTMLResponse:
+        return _pilot_page("Pilot webhooks", _event_summary("github-webhook-events.json"))
+
+    @_both("/pilot/mcp")
+    def pilot_mcp_page() -> HTMLResponse:
+        body = _event_summary("mcp-events.json") + _dict_table(_json_file("mcp-sensor-config.json"))
+        return _pilot_page("Pilot MCP", body)
+
+    @_both("/pilot/ci")
+    def pilot_ci_page() -> HTMLResponse:
+        return _pilot_page("Pilot CI", _event_summary("ci-events.json"))
+
+    @_both("/pilot/agents")
+    def pilot_agents_page() -> HTMLResponse:
+        return _pilot_page("Pilot agents", _event_summary("agent-events.json"))
+
+    @_both("/pilot/telemetry")
+    def pilot_telemetry_page() -> HTMLResponse:
+        payload = _json_file("normalized-telemetry.json")
+        safe = {
+            "event_count": payload.get("event_count", 0),
+            "source_counts": payload.get("source_counts", {}),
+            "privacy": payload.get("privacy", "source-free"),
+        }
+        return _pilot_page("Pilot telemetry", _dict_table(safe))
+
+    @_both("/pilot/privacy")
+    def pilot_privacy_page() -> HTMLResponse:
+        checks = [_json_file("privacy-check.json"), _json_file("mcp-privacy-check.json")]
+        rows = "".join(
+            "<tr>"
+            f"<td>{index}</td>"
+            f"<td>{_html.escape(str(check.get('valid', 'missing')))}</td>"
+            f"<td>{_html.escape(str(check.get('finding_count', 0)))}</td>"
+            "</tr>"
+            for index, check in enumerate(checks, start=1)
+            if check
+        ) or "<tr><td colspan='3'>No privacy check artifacts yet.</td></tr>"
+        body = (
+            "<p>Privacy policy content is summarized, not dumped, because it names forbidden "
+            "raw fields by design.</p>"
+            "<table border='1' cellpadding='6'><tr><th>Check</th><th>Valid</th>"
+            f"<th>Findings</th></tr>{rows}</table>"
+        )
+        return _pilot_page("Pilot privacy", body)
+
+    @_both("/pilot/events")
+    def pilot_events_page() -> HTMLResponse:
+        body = _safe_pre("pilot-event-summary.json")
+        if "No pilot-event-summary.json" in body:
+            body = _event_summary("pilot-events.jsonl")
+        return _pilot_page("Pilot events", body)
+
+    @_both("/pilot/refresh")
+    def pilot_refresh_page() -> HTMLResponse:
+        return _pilot_page("Pilot refresh", _dict_table(_json_file("refresh-result.json")))
+
+    @_both("/pilot/health")
+    def pilot_health_page() -> HTMLResponse:
+        health: dict[str, object]
+        try:
+            health = build_health(root).to_dict()
+        except (OSError, ValueError, _json.JSONDecodeError) as error:
+            health = {"state": "unknown", "error": str(error)}
+        return _pilot_page("Pilot health", _dict_table(health))
+
+    @_both("/pilot/reports")
+    def pilot_reports_page() -> HTMLResponse:
+        latest_report = "present" if (latest / "pilot-report.html").is_file() else "missing"
+        root_report = "present" if (root / "pilot-report.html").is_file() else "missing"
+        body = (
+            "<ul>"
+            f"<li>HTML report: {latest_report}</li>"
+            f"<li>Root report: {root_report}</li>"
+            "</ul>"
+        )
+        return _pilot_page("Pilot reports", body)
+
+    @_both("/pilot/proofs")
+    def pilot_proofs_page() -> HTMLResponse:
+        return _pilot_page("Pilot proofs", _dict_table(_json_file("pilot-proof.json")))
+
+    @_both("/pilot/metrics")
+    def pilot_metrics_page() -> HTMLResponse:
+        try:
+            return HTMLResponse(render_metrics_html(build_metrics(root)))
+        except (OSError, ValueError, _json.JSONDecodeError) as error:
+            return _pilot_page("Pilot metrics", f"<p><em>{_html.escape(str(error))}</em></p>")
+
+    @_both("/pilot/readiness")
+    def pilot_readiness_page() -> HTMLResponse:
+        try:
+            health = build_health(root)
+            body = (
+                "<ul>"
+                f"<li>State: {_html.escape(health.state)}</li>"
+                f"<li>Blocking issues: {len(health.blocking_issues)}</li>"
+                f"<li>Advisory issues: {len(health.advisory_issues)}</li>"
+                "</ul>"
+                "<p>Run <code>codetrials pilot readiness-summary</code> for the Markdown "
+                "design-partner summary.</p>"
+            )
+        except (OSError, ValueError, _json.JSONDecodeError) as error:
+            body = f"<p><em>{_html.escape(str(error))}</em></p>"
+        return _pilot_page("Pilot readiness", body)
