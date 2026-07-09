@@ -36049,3 +36049,138 @@ def sensor_reasons() -> None:
     for reason_code in SENSOR_REASON_CODES:
         table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
     console.print(table)
+
+
+# --- Sensor schema + privacy (v2.8) -----------------------------------------
+
+sensor_schema_app = typer.Typer(help="Canonical agent telemetry schema.")
+sensor_privacy_app = typer.Typer(help="Sensor source-free privacy policy engine.")
+sensor_privacy_policy_app = typer.Typer(help="Sensor privacy policy files.")
+sensor_privacy_app.add_typer(sensor_privacy_policy_app, name="policy")
+sensor_app.add_typer(sensor_schema_app, name="schema")
+sensor_app.add_typer(sensor_privacy_app, name="privacy")
+
+
+def _sensor_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.sensor.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _sensor_read_json(path: Path) -> "Any":
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _sensor_read_events(path: Path) -> "list[Any]":
+    """Read a JSON array or JSONL file into a list of events."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    stripped = text.strip()
+    if stripped.startswith("["):
+        raw = json.loads(stripped)
+        return cast("list[Any]", raw) if isinstance(raw, list) else []
+    events: list[Any] = []
+    for line in stripped.splitlines():
+        line = line.strip()
+        if line:
+            events.append(json.loads(line))
+    return events
+
+
+@sensor_schema_app.command("export")
+def sensor_schema_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the canonical source-free agent telemetry schema."""
+    from codetrials.sensor.schema import export_schema
+
+    repo_root = _sensor_repo()
+    schema = export_schema()
+    _sensor_save(repo_root, "agent-telemetry-schema.json", schema)
+    console.print(f"Exported telemetry schema v{schema['schema_version']}.")
+    if out is not None:
+        _sensor_out(out, json.dumps(schema, indent=2) + "\n", "telemetry schema")
+
+
+@sensor_schema_app.command("validate")
+def sensor_schema_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a telemetry schema document."""
+    from codetrials.sensor.schema import validate_schema
+
+    ok, errors = validate_schema(_sensor_read_json(path))
+    if ok:
+        console.print("[green]Schema valid[/green] (sensor_schema_valid).")
+    else:
+        error_console.print(f"[bold red]Schema invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@sensor_schema_app.command("explain")
+def sensor_schema_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a telemetry schema document."""
+    from codetrials.sensor.schema import explain_schema
+
+    console.print(explain_schema(_sensor_read_json(path)))
+
+
+@sensor_privacy_policy_app.command("init")
+def sensor_privacy_policy_init(
+    profile: Annotated[str, typer.Option("--profile")] = "source-free",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a sensor privacy policy for a profile (source-free/strict/internal-demo)."""
+    from codetrials.sensor.privacy import default_policy
+
+    repo_root = _sensor_repo()
+    text = default_policy(profile.replace("-", "_"))
+    _sensor_save(repo_root, "sensor-privacy-policy.yaml", text)
+    console.print(f"Generated {profile} privacy policy.")
+    if out is not None:
+        _sensor_out(out, text, "privacy policy")
+
+
+@sensor_privacy_policy_app.command("validate")
+def sensor_privacy_policy_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a sensor privacy policy."""
+    from codetrials.sensor.privacy import validate_policy
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_policy(text)
+    if ok:
+        console.print("[green]Privacy policy valid[/green] (sensor_privacy_policy_ready).")
+    else:
+        error_console.print(f"[bold red]Privacy policy invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@sensor_privacy_app.command("check")
+def sensor_privacy_check(
+    events: Annotated[Path, typer.Option("--events")],
+    policy: Annotated[Path | None, typer.Option("--policy")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check events against the privacy policy; reject forbidden private content."""
+    from codetrials.sensor.privacy import check_privacy
+
+    repo_root = _sensor_repo()
+    policy_text = policy.read_text(encoding="utf-8") if policy and policy.is_file() else None
+    result = check_privacy(_sensor_read_events(events), policy_text)
+    _sensor_save(repo_root, "privacy-check.json", result)
+    console.print(
+        f"Privacy check: {result['accepted']} accepted, {result['rejected_count']} rejected.")
+    if out is not None:
+        _sensor_out(out, json.dumps(result, indent=2) + "\n", "privacy check")
+    if result["rejected_count"]:
+        raise typer.Exit(code=0)
