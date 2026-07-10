@@ -77,6 +77,9 @@ demo surfaces instead of rebuilding another security engine.
   HTML or Markdown readiness reports across qualification, scope, MAP, success criteria,
   assessment, security review, proposal, outreach, pilot summary, case-study status, readiness,
   next steps, and limitations.
+- Added source-free Launch Kit dashboard routes at `/app/launch` plus intake, scope, assessment,
+  proposal, outreach, pilot-summary, and readiness detail pages, showing artifact readiness without
+  rendering private artifact contents.
 
 ### Unified Console (v2.9)
 

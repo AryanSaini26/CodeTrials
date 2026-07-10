@@ -527,6 +527,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_console_api(app, root)
     _register_console_routes(app, root)
+    _register_launch_routes(app, root)
     return app
 
 
@@ -3237,6 +3238,173 @@ def _console_page(title: str, body: str) -> HTMLResponse:
         f"</head><body><h1>{_html.escape(title)}</h1>{body}"
         "<p><a href='/app/console'>&larr; Unified Console</a></p></body></html>"
     )
+
+
+def _launch_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}"
+        " - CodeTrials Launch Kit</title></head><body>"
+        f"<h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/launch'>&larr; Launch Kit</a></p></body></html>"
+    )
+
+
+def _register_launch_routes(app: FastAPI, root: Path) -> None:
+    """Design Partner Launch Kit dashboard routes (source-free inline HTML)."""
+
+    import html as _html
+    from collections.abc import Callable
+    from typing import TypeVar
+
+    from codetrials.launch.report import build_launch_report
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+    latest = root / ".codetrials" / "launch" / "latest"
+    artifacts: tuple[tuple[str, str, str, str], ...] = (
+        (
+            "intake",
+            "Intake",
+            "intake.json",
+            "Confirm bucketed buyer context and qualification inputs.",
+        ),
+        (
+            "scope",
+            "Scope",
+            "pilot-scope.md",
+            "Confirm pilot scope, boundaries, and implementation profile.",
+        ),
+        (
+            "assessment",
+            "Assessment",
+            "assessment/executive-summary.md",
+            "Review source-free assessment readiness and evidence categories.",
+        ),
+        (
+            "proposal",
+            "Proposal",
+            "proposal.md",
+            "Check proposal readiness before sharing an editable buyer draft.",
+        ),
+        (
+            "outreach",
+            "Outreach",
+            "outreach",
+            "Prepare persona-targeted outreach without private traction claims.",
+        ),
+        (
+            "pilot-summary",
+            "Pilot summary",
+            "pilot-summary.md",
+            "Summarize evidence categories and remaining pilot gaps.",
+        ),
+        (
+            "readiness",
+            "Readiness",
+            "launch-report.html",
+            "Review aggregate launch readiness and next-step guidance.",
+        ),
+    )
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _artifact_status(relative: str) -> str:
+        target = latest / relative
+        if target.is_dir():
+            return "present" if any(target.iterdir()) else "missing"
+        return "present" if target.is_file() else "missing"
+
+    def _privacy_note() -> str:
+        return (
+            "<p><em>Privacy boundary: this dashboard shows source-free artifact presence and "
+            "readiness buckets only. It does not render artifact contents, prompts, logs, diffs, "
+            "buyer identifiers, repository names, URLs, emails, or secrets.</em></p>"
+        )
+
+    def _card(slug: str, label: str, relative: str, next_action: str) -> str:
+        status = _artifact_status(relative)
+        return (
+            "<article style='border:1px solid #e2e8f0;border-radius:8px;padding:12px;"
+            "margin:12px 0'>"
+            f"<h2><a href='/app/launch/{_html.escape(slug)}'>{_html.escape(label)}</a></h2>"
+            f"<p>Status: <strong>{_html.escape(status)}</strong></p>"
+            f"<p>Artifact category: <code>{_html.escape(relative)}</code></p>"
+            f"<p>Next action: {_html.escape(next_action)}</p>"
+            "</article>"
+        )
+
+    def _detail_page(slug: str) -> HTMLResponse:
+        for item_slug, label, relative, next_action in artifacts:
+            if item_slug == slug:
+                body = (
+                    f"{_privacy_note()}"
+                    "<ul>"
+                    f"<li>Area: {_html.escape(label)}</li>"
+                    f"<li>Status: {_html.escape(_artifact_status(relative))}</li>"
+                    f"<li>Artifact category: <code>{_html.escape(relative)}</code></li>"
+                    f"<li>Recommended next action: {_html.escape(next_action)}</li>"
+                    "</ul>"
+                )
+                if slug == "readiness":
+                    report = build_launch_report(latest)
+                    body += (
+                        "<h2>Aggregate readiness</h2>"
+                        "<ul>"
+                        f"<li>Bucket: {_html.escape(report.readiness)}</li>"
+                        f"<li>Present categories: {report.present_count}/{report.total_count}</li>"
+                        "</ul>"
+                    )
+                return _launch_page(label, body)
+        raise HTTPException(status_code=404, detail="Launch area not found")
+
+    @_both("/launch")
+    def launch_index() -> HTMLResponse:
+        report = build_launch_report(latest)
+        cards = "".join(_card(*artifact) for artifact in artifacts)
+        workspace_status = "present" if latest.exists() else "missing"
+        body = (
+            "<p>Source-free local dashboard for the Design Partner Launch Kit.</p>"
+            f"<p>Workspace: {_html.escape(workspace_status)}</p>"
+            f"<p>Readiness: {_html.escape(report.readiness)}; artifact categories present: "
+            f"{report.present_count}/{report.total_count}.</p>"
+            f"{_privacy_note()}{cards}"
+        )
+        return _launch_page("CodeTrials Launch Kit", body)
+
+    @_both("/launch/intake")
+    def launch_intake() -> HTMLResponse:
+        return _detail_page("intake")
+
+    @_both("/launch/scope")
+    def launch_scope() -> HTMLResponse:
+        return _detail_page("scope")
+
+    @_both("/launch/assessment")
+    def launch_assessment() -> HTMLResponse:
+        return _detail_page("assessment")
+
+    @_both("/launch/proposal")
+    def launch_proposal() -> HTMLResponse:
+        return _detail_page("proposal")
+
+    @_both("/launch/outreach")
+    def launch_outreach() -> HTMLResponse:
+        return _detail_page("outreach")
+
+    @_both("/launch/pilot-summary")
+    def launch_pilot_summary() -> HTMLResponse:
+        return _detail_page("pilot-summary")
+
+    @_both("/launch/readiness")
+    def launch_readiness() -> HTMLResponse:
+        return _detail_page("readiness")
 
 
 def _register_console_routes(app: FastAPI, root: Path) -> None:
