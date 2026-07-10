@@ -366,6 +366,7 @@ v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
+launch_benchmark_app = typer.Typer(help="Launch Kit deterministic benchmark suite.")
 launch_assessment_app = typer.Typer(help="Build source-free Launch assessment packages.")
 launch_case_study_app = typer.Typer(help="Draft and validate source-free case studies.")
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
@@ -1007,6 +1008,7 @@ app.add_typer(billing_app, name="billing")
 app.add_typer(leads_app, name="leads")
 app.add_typer(pilot_app, name="pilot")
 app.add_typer(launch_app, name="launch")
+app.add_typer(launch_benchmark_app, name="launch-benchmark")
 app.add_typer(v3_0_app, name="v3.0")
 app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(procurement_app, name="procurement")
@@ -38865,6 +38867,74 @@ def console_benchmark_report(
     from codetrials.console.benchmark_suite import render_report, run_benchmark
 
     _console_out(out, render_report(run_benchmark(target)), "benchmark report")
+
+
+# --- Launch benchmark suite (v3.0) ------------------------------------------
+
+
+@launch_benchmark_app.command("list")
+def launch_benchmark_list() -> None:
+    """List Launch Kit benchmark scenarios."""
+    from codetrials.launch.benchmark_suite import BENCHMARK_GROUPS, BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+    console.print(f"[dim]groups: {', '.join(sorted(BENCHMARK_GROUPS))}, all[/dim]")
+
+
+@launch_benchmark_app.command("run")
+def launch_benchmark_run(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run Launch Kit benchmark scenarios."""
+    from codetrials.launch.benchmark_suite import benchmark_payload, run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown launch benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    table = Table(title=f"Launch benchmark: {target} (local demo)")
+    for column in ("Scenario", "Result", "Expected", "Observed", "Label"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(
+            case.scenario,
+            "match" if case.matched else "MISS",
+            case.expected,
+            case.observed,
+            case.label,
+        )
+    console.print(table)
+    console.print(f"[bold]{matched}/{len(cases)} scenarios matched[/bold]")
+    if out is not None:
+        path = out / "launch-benchmark.json" if out.suffix == "" else out
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(benchmark_payload(target, cases), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        console.print(f"Wrote launch benchmark result to {path}.")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@launch_benchmark_app.command("report")
+def launch_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("launch-benchmark.html"),
+) -> None:
+    """Render a Launch Kit benchmark HTML report."""
+    from codetrials.launch.benchmark_suite import write_benchmark_report
+
+    latest_dir = Path(".codetrials/launch-benchmarks/latest")
+    try:
+        path = write_benchmark_report(target, out, latest_dir=latest_dir)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote launch benchmark report to {path}.")
 
 
 # --- v2.9 readiness (Unified Console) ----------------------------------------

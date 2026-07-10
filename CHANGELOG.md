@@ -85,6 +85,8 @@ demo surfaces instead of rebuilding another security engine.
   with source-free JSON summaries and private-input rejection.
 - Added Python and TypeScript Launch Kit SDK clients plus examples for driving the end-to-end
   launch workflow locally or through the `/api/launch/v1/*` API.
+- Added the deterministic `codetrials launch-benchmark` suite with intake, proposal, assessment,
+  outreach, and case-study scenarios plus JSON and HTML local-demo reports.
 
 ### Unified Console (v2.9)
 
