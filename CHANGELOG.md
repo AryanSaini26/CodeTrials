@@ -23,6 +23,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added the Public Launch Surface positioning engine with `codetrials market positioning
   generate|explain|export`, producing narrow source-free assessment positioning while rejecting
   broad platform messaging and fake public claims.
+- Added `codetrials market landing-page generate|validate` for Markdown and standalone HTML public
+  landing-page copy with required privacy-model, sample-output, buyer-fit, pilot-offer, FAQ, and CTA
+  sections plus fake-claim validation.
 
 ### Design Partner Launch Kit (v3.0)
 

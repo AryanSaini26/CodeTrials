@@ -1,6 +1,14 @@
 """CodeTrials Public Launch Surface packaging helpers."""
 
 from codetrials.market.config import MarketConfig, default_config, load_config, write_default_config
+from codetrials.market.landing_page import (
+    LANDING_PAGE_SECTIONS,
+    render_landing_page_html,
+    render_landing_page_markdown,
+    validate_landing_page,
+    validate_landing_page_text,
+    write_landing_page,
+)
 from codetrials.market.positioning import (
     MarketPositioning,
     explain_positioning,
@@ -23,6 +31,7 @@ from codetrials.market.runtime_store import (
 )
 
 __all__ = [
+    "LANDING_PAGE_SECTIONS",
     "MARKET_LATEST_DIRS",
     "MARKET_LATEST_FILES",
     "MARKET_LAYOUT_DIRS",
@@ -40,7 +49,12 @@ __all__ = [
     "load_positioning",
     "market_base",
     "market_latest",
+    "render_landing_page_html",
+    "render_landing_page_markdown",
     "status_summary",
+    "validate_landing_page",
+    "validate_landing_page_text",
     "write_default_config",
+    "write_landing_page",
     "write_positioning_json",
 ]

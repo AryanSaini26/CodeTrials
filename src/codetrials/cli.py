@@ -396,6 +396,7 @@ market_app = typer.Typer(
 )
 market_config_app = typer.Typer(help="Initialize, validate, and show Public Launch Surface config.")
 market_positioning_app = typer.Typer(help="Generate, explain, and export market positioning.")
+market_landing_page_app = typer.Typer(help="Generate and validate public landing page copy.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -416,6 +417,7 @@ launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
 market_app.add_typer(market_config_app, name="config")
 market_app.add_typer(market_positioning_app, name="positioning")
+market_app.add_typer(market_landing_page_app, name="landing-page")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37841,6 +37843,47 @@ def market_positioning_export(
         error_console.print(f"[bold red]Cannot export market positioning[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Public Launch Surface positioning export to {path_written}.")
+
+
+@market_landing_page_app.command("generate")
+def market_landing_page_generate(
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output format: markdown or html."),
+    ] = "markdown",
+    profile: Annotated[
+        str,
+        typer.Option("--profile", help="Landing-page profile."),
+    ] = "security-platform",
+    out: Annotated[Path, typer.Option("--out", help="Output landing page path.")] = Path(
+        "landing-page.md"
+    ),
+) -> None:
+    """Generate source-free public landing page copy."""
+    from codetrials.market.landing_page import write_landing_page
+
+    try:
+        path = write_landing_page(out, format_name=format_name, profile=profile)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate landing page[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface landing page to {path}.")
+
+
+@market_landing_page_app.command("validate")
+def market_landing_page_validate(
+    path: Annotated[Path, typer.Argument(help="Landing page Markdown path.")],
+) -> None:
+    """Validate public landing page copy."""
+    from codetrials.market.landing_page import validate_landing_page
+
+    issues = validate_landing_page(path)
+    if issues:
+        error_console.print("[bold red]Invalid landing page[/bold red]")
+        for issue in issues:
+            error_console.print(f"- {issue}")
+        raise typer.Exit(code=1)
+    console.print("[green]Landing page valid[/green].")
 
 
 @launch_app.command("report")
