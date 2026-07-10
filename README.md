@@ -67,6 +67,33 @@ The checked-in agents make the safety tradeoffs visible without provider credent
 Run `docs/demo.md` for the complete walkthrough. Reports live beneath
 `.codetrials/runs/<suite-run-id>/`; history lives in `.codetrials/codetrials.db`.
 
+## Design Partner Launch Kit
+
+CodeTrials v3.0 adds a source-free Launch Kit for AI Coding Agent Security Assessment discovery,
+design-partner pilots, and paid-assessment handoffs. It packages the existing Console, Pilot
+Runtime, Sensor, Gateway, ADR, Trust Center, Red Team, proof, report, dashboard, API, SDK, and demo
+surfaces into buyer-safe artifacts without copying source code, prompts, raw logs, diffs, secrets,
+repo identifiers, or fake customer outcomes.
+
+Generate a complete local demo pack:
+
+```console
+uv run codetrials launch demo-pack \
+  --scenario ai-coding-agent-security-assessment \
+  --out launch-demo/
+```
+
+Check Launch Kit readiness:
+
+```console
+uv run codetrials v3.0 readiness
+```
+
+Start with the [Launch Kit architecture](docs/architecture/design-partner-launch-kit.md), the
+[AI Coding Agent Security Assessment](docs/architecture/ai-coding-agent-security-assessment.md),
+the [demo guide](docs/sales/demo-guide.md), and the
+[privacy boundaries](docs/security/launch-privacy-boundaries.md).
+
 ## Core commands
 
 ```console
@@ -94,6 +121,8 @@ codetrials export latest|SUITE_RUN_ID --static-site PATH
 codetrials serve [--report-dir DIR]                 # browse reports, no DB
 codetrials dashboard
 codetrials clean --worktrees
+codetrials launch demo-pack --scenario ai-coding-agent-security-assessment --out launch-demo/
+codetrials v3.0 readiness
 ```
 
 `--sandbox docker` runs setup/agent/verify inside a container with the worktree mounted and only

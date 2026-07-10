@@ -94,6 +94,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added the v3.0 Launch Kit documentation set across architecture, buyer personas, discovery,
   pilot scope, mutual action plans, pricing, outreach, demo guidance, privacy boundaries, and
   readiness expectations.
+- Added `codetrials v3.0 readiness`, producing source-free JSON, Markdown, and HTML readiness
+  reports for the Design Partner Launch Kit and checking Launch modules, docs, tests, demo pack,
+  benchmark, redaction, fake-claim rejection, README, and changelog coverage.
 
 ### Unified Console (v2.9)
 
