@@ -379,6 +379,7 @@ launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
 launch_one_pager_app = typer.Typer(help="Generate source-free buyer one-pagers.")
 launch_outreach_app = typer.Typer(help="Generate honest Launch Kit outreach messages.")
+launch_pilot_summary_app = typer.Typer(help="Generate source-free pilot summaries.")
 launch_pricing_app = typer.Typer(help="Generate suggested early-stage Launch Kit pricing.")
 launch_remediation_app = typer.Typer(help="Summarize Launch Kit remediation recommendations.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
@@ -393,6 +394,7 @@ launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_objections_app, name="objections")
 launch_app.add_typer(launch_one_pager_app, name="one-pager")
 launch_app.add_typer(launch_outreach_app, name="outreach")
+launch_app.add_typer(launch_pilot_summary_app, name="pilot-summary")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_pricing_app, name="pricing")
 launch_app.add_typer(launch_proposal_app, name="proposal")
@@ -37771,6 +37773,50 @@ def launch_one_pager_generate(
         error_console.print(f"[bold red]Cannot generate buyer one-pager[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit buyer one-pager to {path}.")
+
+
+@launch_pilot_summary_app.command("generate")
+def launch_pilot_summary_generate(
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Assessment package directory."),
+    ] = Path("assessment"),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("pilot-summary.md"),
+) -> None:
+    """Generate a source-free pilot summary from an assessment package."""
+    from codetrials.launch.pilot_summary import write_pilot_summary
+
+    try:
+        path = write_pilot_summary(source, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate pilot summary[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit pilot summary to {path}.")
+
+
+@launch_pilot_summary_app.command("report")
+def launch_pilot_summary_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output HTML path."),
+    ] = Path("pilot-summary.html"),
+    summary: Annotated[
+        Path,
+        typer.Option("--summary", help="Pilot summary Markdown path."),
+    ] = Path("pilot-summary.md"),
+) -> None:
+    """Render a source-free pilot summary HTML report."""
+    from codetrials.launch.pilot_summary import write_pilot_summary_report
+
+    try:
+        path = write_pilot_summary_report(out, summary)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot render pilot summary report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit pilot summary report to {path}.")
 
 
 def _launch_config_path(repo_root: Path) -> Path:

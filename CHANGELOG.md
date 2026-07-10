@@ -66,6 +66,10 @@ demo surfaces instead of rebuilding another security engine.
 - Added buyer one-pager generation with `codetrials launch one-pager generate`, producing Markdown
   and standalone HTML summaries of the assessment offer, buyer fit, workflow, deliverables, privacy
   model, sample outputs, pilot offer, and feedback-call CTA without fake traction or overclaims.
+- Added source-free pilot summary generation with `codetrials launch pilot-summary generate|report`,
+  summarizing connected evidence categories, observed signals, detected warnings, validation status,
+  generated evidence, remaining gaps, next steps, paid-pilot recommendation, and limitations without
+  inventing outcomes or exposing private assessment contents.
 
 ### Unified Console (v2.9)
 

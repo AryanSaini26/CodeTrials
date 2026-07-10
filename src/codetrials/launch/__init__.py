@@ -46,6 +46,13 @@ from codetrials.launch.outreach import (
     generate_linkedin,
 )
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
+from codetrials.launch.pilot_summary import (
+    PILOT_SUMMARY_SECTIONS,
+    PilotSectionEvidence,
+    PilotSummary,
+    generate_pilot_summary,
+    validate_pilot_summary_text,
+)
 from codetrials.launch.pricing import (
     PRICING_TIER_ORDER,
     PricingGuide,
@@ -113,6 +120,7 @@ __all__ = [
     "OBJECTION_ORDER",
     "ONE_PAGER_SECTIONS",
     "PACKAGE_FILES",
+    "PILOT_SUMMARY_SECTIONS",
     "PRICING_TIER_ORDER",
     "PROPOSAL_SECTIONS",
     "PROPOSAL_TIERS",
@@ -132,6 +140,8 @@ __all__ = [
     "OutreachEmail",
     "OutreachMessage",
     "PersonaProfile",
+    "PilotSectionEvidence",
+    "PilotSummary",
     "PricingGuide",
     "PricingTier",
     "ProposalProfile",
@@ -159,6 +169,7 @@ __all__ = [
     "generate_linkedin",
     "generate_map",
     "generate_one_pager",
+    "generate_pilot_summary",
     "generate_proposal",
     "generate_scope",
     "generate_success_criteria",
@@ -188,6 +199,7 @@ __all__ = [
     "validate_map_text",
     "validate_objection_library",
     "validate_one_pager_text",
+    "validate_pilot_summary_text",
     "validate_scope_text",
     "validate_security_review_package",
 ]
