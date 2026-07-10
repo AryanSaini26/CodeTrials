@@ -19,7 +19,17 @@ from codetrials.launch.objections import (
     list_objections,
     validate_objection_library,
 )
-from codetrials.launch.outreach import OutreachEmail, generate_all_emails, generate_email
+from codetrials.launch.outreach import (
+    FOLLOWUP_STAGES,
+    OutreachEmail,
+    OutreachMessage,
+    generate_all_emails,
+    generate_all_followups,
+    generate_all_linkedin,
+    generate_email,
+    generate_followup,
+    generate_linkedin,
+)
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
 from codetrials.launch.pricing import (
     PRICING_TIER_ORDER,
@@ -78,6 +88,7 @@ from codetrials.launch.success_criteria import (
 )
 
 __all__ = [
+    "FOLLOWUP_STAGES",
     "LAUNCH_LATEST_FILES",
     "LAUNCH_LAYOUT_DIRS",
     "MAP_PROFILE_ORDER",
@@ -99,6 +110,7 @@ __all__ = [
     "MapValidation",
     "ObjectionAnswer",
     "OutreachEmail",
+    "OutreachMessage",
     "PersonaProfile",
     "PricingGuide",
     "PricingTier",
@@ -119,7 +131,11 @@ __all__ = [
     "discovery_questions",
     "doctor",
     "generate_all_emails",
+    "generate_all_followups",
+    "generate_all_linkedin",
     "generate_email",
+    "generate_followup",
+    "generate_linkedin",
     "generate_map",
     "generate_proposal",
     "generate_scope",

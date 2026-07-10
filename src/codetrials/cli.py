@@ -37681,6 +37681,50 @@ def launch_outreach_email(
     console.print(f"Wrote Launch Kit outreach email to {path}.")
 
 
+@launch_outreach_app.command("linkedin")
+def launch_outreach_linkedin(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Buyer persona id."),
+    ] = "appsec",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("linkedin-message.md"),
+) -> None:
+    """Generate a concise, honest LinkedIn outreach message."""
+    from codetrials.launch.outreach import write_linkedin
+
+    try:
+        path = write_linkedin(out, persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate LinkedIn message[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit LinkedIn message to {path}.")
+
+
+@launch_outreach_app.command("followup")
+def launch_outreach_followup(
+    stage: Annotated[
+        str,
+        typer.Option("--stage", help="Follow-up stage: post-demo, no-response, pilot-proposal."),
+    ] = "no-response",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("followup.md"),
+) -> None:
+    """Generate a concise, honest Launch Kit follow-up message."""
+    from codetrials.launch.outreach import write_followup
+
+    try:
+        path = write_followup(out, stage)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate follow-up message[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit follow-up message to {path}.")
+
+
 def _launch_config_path(repo_root: Path) -> Path:
     from codetrials.launch.runtime_store import launch_latest
 

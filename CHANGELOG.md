@@ -57,6 +57,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added honest persona-targeted outreach emails with `codetrials launch outreach email`, including
   short 20-minute feedback-call asks for AppSec, platform, startup CTO, and the rest of the Launch
   persona library without fake traction or spammy claims.
+- Added concise LinkedIn and follow-up outreach with `codetrials launch outreach linkedin|followup`,
+  covering every Launch persona and post-demo, no-response, and pilot-proposal stages with honest
+  20-minute feedback-call asks.
 
 ### Unified Console (v2.9)
 
