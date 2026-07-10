@@ -17,6 +17,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added the initial `codetrials market` command group with managed `.codetrials/market/latest`
   storage plus `init`, `status`, `doctor`, and confirm-gated `clean` commands for source-free
   positioning, demo-request, report-gallery, pipeline, sales-call, and launch-readiness artifacts.
+- Added strict Public Launch Surface configuration through `codetrials market config
+  init|validate|show`, including source-free defaults for the assessment offer, demo CTA, buyer
+  persona buckets, site-generation switches, and founder-led pipeline stages.
 
 ### Design Partner Launch Kit (v3.0)
 

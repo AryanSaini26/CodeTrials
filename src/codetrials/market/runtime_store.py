@@ -65,38 +65,9 @@ def _json(payload: dict[str, object]) -> str:
 
 
 def _default_config() -> str:
-    return "\n".join(
-        (
-            'version: "1.0"',
-            "offer: ai_coding_agent_security_assessment",
-            "primary_cta: request_demo",
-            "artifact_label: sample",
-            "privacy_profile: source_free",
-            "target_personas:",
-            "  - appsec",
-            "  - platform_lead",
-            "  - developer_productivity",
-            "  - ai_governance",
-            "  - startup_cto",
-            "site:",
-            "  generate_html: true",
-            "  generate_markdown: true",
-            "  include_sample_reports: true",
-            "  include_demo_request_form: true",
-            "pipeline:",
-            "  stages:",
-            "    - target",
-            "    - contacted",
-            "    - discovery",
-            "    - demo",
-            "    - pilot_scoped",
-            "    - proposal_sent",
-            "    - pilot_active",
-            "    - closed_won",
-            "    - closed_lost",
-            "",
-        )
-    )
+    from codetrials.market.config import default_config
+
+    return default_config()
 
 
 def _placeholder(name: str) -> str:
@@ -318,4 +289,3 @@ def clean(repo_root: Path, *, confirm: bool = False) -> list[str]:
     if confirm:
         shutil.rmtree(target)
     return targets
-

@@ -394,6 +394,7 @@ market_app = typer.Typer(
         "founder-led pipeline."
     )
 )
+market_config_app = typer.Typer(help="Initialize, validate, and show Public Launch Surface config.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -412,6 +413,7 @@ launch_app.add_typer(launch_remediation_app, name="remediation")
 launch_app.add_typer(launch_scope_app, name="scope")
 launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
+market_app.add_typer(market_config_app, name="config")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -521,7 +523,6 @@ ciso_app = typer.Typer(help="CISO security reports.")
 engineering_app = typer.Typer(help="Engineering performance reports.")
 funding_app = typer.Typer(help="Funding proof pack.")
 adoption_app = typer.Typer(help="Required-check adoption analytics.")
-market_app = typer.Typer(help="Competitive positioning.")
 acquisition_app = typer.Typer(help="Strategic acquirer map.")
 fundraising_app = typer.Typer(help="Fundraising milestone tracker.")
 data_contribution_app = typer.Typer(help="Consent-gated anonymized data contribution.")
@@ -1017,7 +1018,6 @@ app.add_typer(pilot_app, name="pilot")
 app.add_typer(launch_app, name="launch")
 app.add_typer(launch_benchmark_app, name="launch-benchmark")
 app.add_typer(v3_0_app, name="v3.0")
-app.add_typer(market_app, name="market")
 app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(procurement_app, name="procurement")
 app.add_typer(auth_app, name="auth")
@@ -37604,6 +37604,12 @@ def _market_repo() -> Path:
         raise typer.Exit(code=2) from error
 
 
+def _market_config_path(repo_root: Path) -> Path:
+    from codetrials.market.runtime_store import market_latest
+
+    return market_latest(repo_root) / "market-config.yaml"
+
+
 @market_app.command("init")
 def market_init(
     out: Annotated[
@@ -37693,6 +37699,81 @@ def market_clean(
     else:
         console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
         console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@market_config_app.command("init")
+def market_config_init(
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out",
+            help="Output path; defaults to .codetrials/market/latest/market-config.yaml.",
+        ),
+    ] = None,
+) -> None:
+    """Generate the source-free Public Launch Surface config."""
+    from codetrials.market.config import write_default_config
+    from codetrials.market.runtime_store import init_market_layout
+
+    repo_root = _market_repo()
+    path = out
+    if path is None:
+        latest = init_market_layout(repo_root)
+        path = latest / "market-config.yaml"
+    try:
+        written = write_default_config(path)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot write market config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated Public Launch Surface config at {written}.")
+
+
+@market_config_app.command("validate")
+def market_config_validate(
+    path: Annotated[Path, typer.Argument(help="Public Launch Surface config YAML.")],
+) -> None:
+    """Validate a Public Launch Surface config."""
+    from codetrials.market.config import load_config
+
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Invalid market config[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "[green]Market config valid[/green] "
+        f"offer={config.offer} privacy={config.privacy_profile} "
+        f"personas={len(config.target_personas)} stages={len(config.pipeline.stages)}"
+    )
+
+
+@market_config_app.command("show")
+def market_config_show() -> None:
+    """Show the current Public Launch Surface config summary."""
+    from codetrials.market.config import load_config
+
+    path = _market_config_path(_market_repo())
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot show market config[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials Public Launch Surface config")
+    table.add_column("Field")
+    table.add_column("Value")
+    table.add_row("path", str(path))
+    table.add_row("version", config.version)
+    table.add_row("offer", config.offer)
+    table.add_row("primary_cta", config.primary_cta)
+    table.add_row("artifact_label", config.artifact_label)
+    table.add_row("privacy_profile", config.privacy_profile)
+    table.add_row("target_personas", ", ".join(config.target_personas))
+    table.add_row("site.generate_html", str(config.site.generate_html))
+    table.add_row("site.generate_markdown", str(config.site.generate_markdown))
+    table.add_row("site.include_sample_reports", str(config.site.include_sample_reports))
+    table.add_row("site.include_demo_request_form", str(config.site.include_demo_request_form))
+    table.add_row("pipeline.stages", ", ".join(config.pipeline.stages))
+    console.print(table)
 
 
 @launch_app.command("report")
