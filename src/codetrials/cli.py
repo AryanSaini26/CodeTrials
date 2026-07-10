@@ -376,6 +376,7 @@ launch_intake_score_app = typer.Typer(
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
+launch_outreach_app = typer.Typer(help="Generate honest Launch Kit outreach messages.")
 launch_pricing_app = typer.Typer(help="Generate suggested early-stage Launch Kit pricing.")
 launch_remediation_app = typer.Typer(help="Summarize Launch Kit remediation recommendations.")
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
@@ -387,6 +388,7 @@ launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_objections_app, name="objections")
+launch_app.add_typer(launch_outreach_app, name="outreach")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_pricing_app, name="pricing")
 launch_app.add_typer(launch_proposal_app, name="proposal")
@@ -37655,6 +37657,28 @@ def launch_proposal_generate(
         error_console.print(f"[bold red]Cannot generate proposal[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit proposal to {path}.")
+
+
+@launch_outreach_app.command("email")
+def launch_outreach_email(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Buyer persona id."),
+    ] = "appsec",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("outreach-email.md"),
+) -> None:
+    """Generate a short, honest, feedback-oriented outreach email."""
+    from codetrials.launch.outreach import write_email
+
+    try:
+        path = write_email(out, persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate outreach email[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit outreach email to {path}.")
 
 
 def _launch_config_path(repo_root: Path) -> Path:

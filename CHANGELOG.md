@@ -54,6 +54,9 @@ demo surfaces instead of rebuilding another security engine.
   producing design-partner, paid-assessment, and serious-paid-pilot proposals with scope,
   deliverables, privacy boundaries, timeline, success criteria, pricing tier, limitations, and
   next steps.
+- Added honest persona-targeted outreach emails with `codetrials launch outreach email`, including
+  short 20-minute feedback-call asks for AppSec, platform, startup CTO, and the rest of the Launch
+  persona library without fake traction or spammy claims.
 
 ### Unified Console (v2.9)
 

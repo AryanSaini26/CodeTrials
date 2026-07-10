@@ -19,6 +19,7 @@ from codetrials.launch.objections import (
     list_objections,
     validate_objection_library,
 )
+from codetrials.launch.outreach import OutreachEmail, generate_all_emails, generate_email
 from codetrials.launch.personas import PersonaProfile, get_persona, list_personas
 from codetrials.launch.pricing import (
     PRICING_TIER_ORDER,
@@ -97,6 +98,7 @@ __all__ = [
     "LaunchSecurityReviewPackage",
     "MapValidation",
     "ObjectionAnswer",
+    "OutreachEmail",
     "PersonaProfile",
     "PricingGuide",
     "PricingTier",
@@ -116,6 +118,8 @@ __all__ = [
     "discovery_guide",
     "discovery_questions",
     "doctor",
+    "generate_all_emails",
+    "generate_email",
     "generate_map",
     "generate_proposal",
     "generate_scope",
