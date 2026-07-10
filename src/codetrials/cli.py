@@ -37583,6 +37583,32 @@ def launch_clean(
         console.print("Pass --confirm --no-dry-run to delete.")
 
 
+@launch_app.command("report")
+def launch_report(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output report path."),
+    ] = Path("launch-report.html"),
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output format: html or markdown."),
+    ] = "html",
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Launch workspace directory."),
+    ] = Path(".codetrials/launch/latest"),
+) -> None:
+    """Generate a source-free aggregate Launch report."""
+    from codetrials.launch.report import write_launch_report
+
+    try:
+        path = write_launch_report(out, source, format_name)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate launch report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit report to {path}.")
+
+
 @launch_app.command("security-review-package")
 def launch_security_review_package(
     out: Annotated[

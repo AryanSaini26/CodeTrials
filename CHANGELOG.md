@@ -73,6 +73,10 @@ demo surfaces instead of rebuilding another security engine.
 - Added honest case-study draft generation with `codetrials launch case-study draft|validate`,
   enforcing allowed labels, source-free candidate language, and fake-claim rejection for customer
   names, emails, URLs, ROI, revenue, production-success, compliance, audit, and raw-data claims.
+- Added aggregate Launch report generation with `codetrials launch report`, producing source-free
+  HTML or Markdown readiness reports across qualification, scope, MAP, success criteria,
+  assessment, security review, proposal, outreach, pilot summary, case-study status, readiness,
+  next steps, and limitations.
 
 ### Unified Console (v2.9)
 

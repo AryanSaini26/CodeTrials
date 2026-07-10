@@ -83,6 +83,13 @@ from codetrials.launch.remediation import (
     RemediationSummary,
     summarize_remediation,
 )
+from codetrials.launch.report import (
+    LAUNCH_REPORT_SECTIONS,
+    LaunchReport,
+    build_launch_report,
+    render_launch_report,
+    validate_launch_report_text,
+)
 from codetrials.launch.runtime_store import (
     LAUNCH_LATEST_FILES,
     LAUNCH_LAYOUT_DIRS,
@@ -125,6 +132,7 @@ __all__ = [
     "FOLLOWUP_STAGES",
     "LAUNCH_LATEST_FILES",
     "LAUNCH_LAYOUT_DIRS",
+    "LAUNCH_REPORT_SECTIONS",
     "MAP_PROFILE_ORDER",
     "MAP_SECTIONS",
     "OBJECTION_ORDER",
@@ -144,6 +152,7 @@ __all__ = [
     "LaunchConfig",
     "LaunchIntake",
     "LaunchPricing",
+    "LaunchReport",
     "LaunchSecurityReviewPackage",
     "MapValidation",
     "ObjectionAnswer",
@@ -163,6 +172,7 @@ __all__ = [
     "SuccessCriteriaSummary",
     "SuccessCriterion",
     "build_assessment_package",
+    "build_launch_report",
     "build_security_review_package",
     "clean",
     "create_intake",
@@ -202,6 +212,7 @@ __all__ = [
     "load_intake",
     "load_pricing_json",
     "pricing_markdown",
+    "render_launch_report",
     "render_one_pager",
     "score_intake",
     "status_summary",
@@ -210,6 +221,7 @@ __all__ = [
     "validate_case_study_file",
     "validate_case_study_text",
     "validate_demo_script_text",
+    "validate_launch_report_text",
     "validate_map_text",
     "validate_objection_library",
     "validate_one_pager_text",
