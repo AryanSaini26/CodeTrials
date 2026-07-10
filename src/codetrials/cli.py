@@ -367,6 +367,7 @@ v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
 launch_assessment_app = typer.Typer(help="Build source-free Launch assessment packages.")
+launch_case_study_app = typer.Typer(help="Draft and validate source-free case studies.")
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
 launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer personas.")
 launch_proposal_app = typer.Typer(help="Generate source-free Launch Kit proposals.")
@@ -386,6 +387,7 @@ launch_scope_app = typer.Typer(help="Generate and validate source-free pilot sco
 launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_assessment_app, name="assessment")
+launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
 launch_app.add_typer(launch_demo_script_app, name="demo-script")
 launch_app.add_typer(launch_discovery_app, name="discovery")
@@ -37817,6 +37819,48 @@ def launch_pilot_summary_report(
         error_console.print(f"[bold red]Cannot render pilot summary report[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit pilot summary report to {path}.")
+
+
+@launch_case_study_app.command("draft")
+def launch_case_study_draft(
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Pilot summary Markdown path."),
+    ] = Path("pilot-summary.md"),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("case-study-draft.md"),
+    label: Annotated[
+        str,
+        typer.Option("--label", help="Draft label, default local_demo."),
+    ] = "local_demo",
+) -> None:
+    """Generate an honest source-free case-study draft."""
+    from codetrials.launch.case_study import write_case_study_draft
+
+    try:
+        path = write_case_study_draft(source, out, label)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot draft case study[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit case-study draft to {path}.")
+
+
+@launch_case_study_app.command("validate")
+def launch_case_study_validate(
+    path: Annotated[Path, typer.Argument(help="Case-study draft Markdown path.")],
+) -> None:
+    """Validate a source-free case-study draft."""
+    from codetrials.launch.case_study import validate_case_study_file
+
+    issues = validate_case_study_file(path)
+    if issues:
+        error_console.print("[bold red]Invalid case-study draft[/bold red]")
+        for issue in issues:
+            error_console.print(f"- {issue}")
+        raise typer.Exit(code=1)
+    console.print("[green]Case-study draft valid[/green].")
 
 
 def _launch_config_path(repo_root: Path) -> Path:

@@ -1,6 +1,14 @@
 """CodeTrials Launch Kit: design-partner and assessment workflow packaging."""
 
 from codetrials.launch.assessment import AssessmentPackage, build_assessment_package
+from codetrials.launch.case_study import (
+    CASE_STUDY_LABELS,
+    CASE_STUDY_SECTIONS,
+    CaseStudyDraft,
+    generate_case_study_draft,
+    validate_case_study_file,
+    validate_case_study_text,
+)
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
 from codetrials.launch.demo_script import (
     DEMO_FLOW,
@@ -110,6 +118,8 @@ from codetrials.launch.success_criteria import (
 )
 
 __all__ = [
+    "CASE_STUDY_LABELS",
+    "CASE_STUDY_SECTIONS",
     "DEMO_FLOW",
     "DEMO_SCRIPT_LENGTHS",
     "FOLLOWUP_STAGES",
@@ -129,6 +139,7 @@ __all__ = [
     "SCOPE_SECTIONS",
     "SUCCESS_PROFILE_ORDER",
     "AssessmentPackage",
+    "CaseStudyDraft",
     "DemoScript",
     "LaunchConfig",
     "LaunchIntake",
@@ -163,6 +174,7 @@ __all__ = [
     "generate_all_emails",
     "generate_all_followups",
     "generate_all_linkedin",
+    "generate_case_study_draft",
     "generate_demo_script",
     "generate_email",
     "generate_followup",
@@ -195,6 +207,8 @@ __all__ = [
     "status_summary",
     "summarize_remediation",
     "summarize_success_criteria",
+    "validate_case_study_file",
+    "validate_case_study_text",
     "validate_demo_script_text",
     "validate_map_text",
     "validate_objection_library",

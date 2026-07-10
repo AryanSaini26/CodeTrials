@@ -70,6 +70,9 @@ demo surfaces instead of rebuilding another security engine.
   summarizing connected evidence categories, observed signals, detected warnings, validation status,
   generated evidence, remaining gaps, next steps, paid-pilot recommendation, and limitations without
   inventing outcomes or exposing private assessment contents.
+- Added honest case-study draft generation with `codetrials launch case-study draft|validate`,
+  enforcing allowed labels, source-free candidate language, and fake-claim rejection for customer
+  names, emails, URLs, ROI, revenue, production-success, compliance, audit, and raw-data claims.
 
 ### Unified Console (v2.9)
 
