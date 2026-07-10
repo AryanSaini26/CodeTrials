@@ -50,6 +50,10 @@ demo surfaces instead of rebuilding another security engine.
 - Added suggested early-stage pricing/package definitions with `codetrials launch pricing
   explain|export`, covering feedback calls, design partners, paid assessments, serious pilots,
   mid-market assessments, and future monitoring without revenue promises.
+- Added source-free proposal generation with `codetrials launch proposal generate --tier ...`,
+  producing design-partner, paid-assessment, and serious-paid-pilot proposals with scope,
+  deliverables, privacy boundaries, timeline, success criteria, pricing tier, limitations, and
+  next steps.
 
 ### Unified Console (v2.9)
 

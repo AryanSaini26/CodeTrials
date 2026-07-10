@@ -28,6 +28,14 @@ from codetrials.launch.pricing import (
     load_pricing_json,
     pricing_markdown,
 )
+from codetrials.launch.proposal import (
+    PROPOSAL_SECTIONS,
+    PROPOSAL_TIERS,
+    ProposalProfile,
+    generate_proposal,
+    get_proposal_profile,
+    list_proposal_tiers,
+)
 from codetrials.launch.qualification import QualificationScore, score_intake
 from codetrials.launch.remediation import (
     REMEDIATION_CATEGORIES,
@@ -76,6 +84,8 @@ __all__ = [
     "OBJECTION_ORDER",
     "PACKAGE_FILES",
     "PRICING_TIER_ORDER",
+    "PROPOSAL_SECTIONS",
+    "PROPOSAL_TIERS",
     "REMEDIATION_CATEGORIES",
     "SCOPE_PROFILE_ORDER",
     "SCOPE_SECTIONS",
@@ -90,6 +100,7 @@ __all__ = [
     "PersonaProfile",
     "PricingGuide",
     "PricingTier",
+    "ProposalProfile",
     "QualificationScore",
     "RemediationSummary",
     "ScopeValidation",
@@ -106,10 +117,12 @@ __all__ = [
     "discovery_questions",
     "doctor",
     "generate_map",
+    "generate_proposal",
     "generate_scope",
     "generate_success_criteria",
     "get_objection",
     "get_persona",
+    "get_proposal_profile",
     "init_launch_layout",
     "is_initialized",
     "launch_base",
@@ -117,6 +130,7 @@ __all__ = [
     "list_map_profiles",
     "list_objections",
     "list_personas",
+    "list_proposal_tiers",
     "list_scope_profiles",
     "load_config",
     "load_intake",

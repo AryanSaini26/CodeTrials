@@ -369,6 +369,7 @@ launch_app = typer.Typer(
 launch_assessment_app = typer.Typer(help="Build source-free Launch assessment packages.")
 launch_config_app = typer.Typer(help="Initialize, validate, and show Launch Kit config.")
 launch_personas_app = typer.Typer(help="Inspect and export Launch Kit buyer personas.")
+launch_proposal_app = typer.Typer(help="Generate source-free Launch Kit proposals.")
 launch_intake_app = typer.Typer(help="Create, validate, and explain source-free buyer intakes.")
 launch_intake_score_app = typer.Typer(
     help="Score source-free Launch Kit intakes.", invoke_without_command=True)
@@ -388,6 +389,7 @@ launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_objections_app, name="objections")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_pricing_app, name="pricing")
+launch_app.add_typer(launch_proposal_app, name="proposal")
 launch_app.add_typer(launch_remediation_app, name="remediation")
 launch_app.add_typer(launch_scope_app, name="scope")
 launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
@@ -37628,6 +37630,31 @@ def launch_pricing_export(
         error_console.print(f"[bold red]Cannot export pricing JSON[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit pricing JSON to {path}.")
+
+
+@launch_proposal_app.command("generate")
+def launch_proposal_generate(
+    tier: Annotated[
+        str,
+        typer.Option(
+            "--tier",
+            help="Proposal tier: design-partner, paid-assessment, serious-paid-pilot.",
+        ),
+    ] = "design-partner",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("proposal.md"),
+) -> None:
+    """Generate a source-free Launch Kit proposal."""
+    from codetrials.launch.proposal import write_proposal
+
+    try:
+        path = write_proposal(out, tier)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate proposal[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit proposal to {path}.")
 
 
 def _launch_config_path(repo_root: Path) -> Path:
