@@ -33,3 +33,23 @@ await incidents.generatePostmortem(incidentId);
 const proof = await incidents.getIncidentProof(incidentId);
 await incidents.verifyIncidentProof((proof.proof as Record<string, unknown>).proof_id as string);
 ```
+
+## Launch Kit
+
+```ts
+import { LaunchClient } from "@codetrials/runtime";
+
+const launch = new LaunchClient({ baseUrl: "http://localhost:8765" });
+await launch.createLaunchIntake("appsec");
+await launch.scoreLaunchIntake();
+await launch.generateLaunchScope("github-mcp-ci");
+await launch.generateMutualActionPlan();
+await launch.generateSuccessCriteria();
+await launch.buildLaunchAssessment();
+await launch.generateLaunchProposal("design-partner");
+await launch.generateLaunchEmail("appsec");
+await launch.generateLaunchLinkedin("platform_lead");
+await launch.generatePilotSummary();
+await launch.draftCaseStudy();
+console.log((await launch.getLaunchReadiness()).state);
+```

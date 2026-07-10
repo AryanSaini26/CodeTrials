@@ -132,3 +132,6 @@ export * from "./sensor.js";
 
 // CodeTrials Unified Console SDK exports.
 export * from "./console.js";
+
+// CodeTrials Launch Kit SDK exports.
+export * from "./launch.js";

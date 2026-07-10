@@ -83,6 +83,8 @@ demo surfaces instead of rebuilding another security engine.
 - Added local Launch Kit API endpoints under `/api/launch/v1/*` for intake, scoring, scope, MAP,
   success criteria, assessment, proposal, outreach, pilot summary, case-study draft, and readiness
   with source-free JSON summaries and private-input rejection.
+- Added Python and TypeScript Launch Kit SDK clients plus examples for driving the end-to-end
+  launch workflow locally or through the `/api/launch/v1/*` API.
 
 ### Unified Console (v2.9)
 

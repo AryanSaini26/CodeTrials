@@ -32,3 +32,23 @@ incidents.generate_postmortem(incident_id)
 proof = incidents.get_incident_proof(incident_id)
 incidents.verify_incident_proof(proof["proof"]["proof_id"])
 ```
+
+## Launch Kit
+
+```python
+from codetrials_launch import LaunchClient
+
+launch = LaunchClient(repo_root=".")
+launch.create_launch_intake(profile="appsec")
+launch.score_launch_intake()
+launch.generate_launch_scope(profile="github-mcp-ci")
+launch.generate_mutual_action_plan()
+launch.generate_success_criteria()
+launch.build_launch_assessment()
+launch.generate_launch_proposal(tier="design-partner")
+launch.generate_launch_email(persona="appsec")
+launch.generate_launch_linkedin(persona="platform_lead")
+launch.generate_pilot_summary()
+launch.draft_case_study()
+print(launch.get_launch_readiness()["state"])
+```
