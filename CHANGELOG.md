@@ -80,6 +80,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added source-free Launch Kit dashboard routes at `/app/launch` plus intake, scope, assessment,
   proposal, outreach, pilot-summary, and readiness detail pages, showing artifact readiness without
   rendering private artifact contents.
+- Added local Launch Kit API endpoints under `/api/launch/v1/*` for intake, scoring, scope, MAP,
+  success criteria, assessment, proposal, outreach, pilot summary, case-study draft, and readiness
+  with source-free JSON summaries and private-input rejection.
 
 ### Unified Console (v2.9)
 

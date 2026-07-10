@@ -527,6 +527,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_console_api(app, root)
     _register_console_routes(app, root)
+    from codetrials.launch.api import register_launch_api
+
+    register_launch_api(app, root)
     _register_launch_routes(app, root)
     return app
 
