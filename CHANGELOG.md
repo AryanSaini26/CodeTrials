@@ -91,6 +91,9 @@ demo surfaces instead of rebuilding another security engine.
   package with intake, qualification, scope, MAP, success criteria, assessment, security review,
   proposal, outreach, pilot summary, case-study draft, launch report, scripts, and screenshot
   checklist artifacts.
+- Added the v3.0 Launch Kit documentation set across architecture, buyer personas, discovery,
+  pilot scope, mutual action plans, pricing, outreach, demo guidance, privacy boundaries, and
+  readiness expectations.
 
 ### Unified Console (v2.9)
 
