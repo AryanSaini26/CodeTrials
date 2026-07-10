@@ -374,6 +374,7 @@ launch_intake_app = typer.Typer(help="Create, validate, and explain source-free 
 launch_intake_score_app = typer.Typer(
     help="Score source-free Launch Kit intakes.", invoke_without_command=True)
 launch_discovery_app = typer.Typer(help="Generate source-free discovery questions and guides.")
+launch_demo_script_app = typer.Typer(help="Generate source-free Launch Kit demo scripts.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
 launch_outreach_app = typer.Typer(help="Generate honest Launch Kit outreach messages.")
@@ -384,6 +385,7 @@ launch_success_criteria_app = typer.Typer(help="Generate source-free pilot succe
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_config_app, name="config")
+launch_app.add_typer(launch_demo_script_app, name="demo-script")
 launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
@@ -37723,6 +37725,28 @@ def launch_outreach_followup(
         error_console.print(f"[bold red]Cannot generate follow-up message[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit follow-up message to {path}.")
+
+
+@launch_demo_script_app.command("generate")
+def launch_demo_script_generate(
+    length: Annotated[
+        str,
+        typer.Option("--length", help="Demo length: 3min, 10min, or 30min."),
+    ] = "3min",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output Markdown path."),
+    ] = Path("demo-script-3min.md"),
+) -> None:
+    """Generate a source-free Launch Kit demo script."""
+    from codetrials.launch.demo_script import write_demo_script
+
+    try:
+        path = write_demo_script(out, length)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate demo script[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit demo script to {path}.")
 
 
 def _launch_config_path(repo_root: Path) -> Path:

@@ -2,6 +2,14 @@
 
 from codetrials.launch.assessment import AssessmentPackage, build_assessment_package
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
+from codetrials.launch.demo_script import (
+    DEMO_FLOW,
+    DEMO_SCRIPT_LENGTHS,
+    DemoScript,
+    generate_demo_script,
+    list_demo_script_lengths,
+    validate_demo_script_text,
+)
 from codetrials.launch.discovery import discovery_guide, discovery_questions
 from codetrials.launch.intake import LaunchIntake, create_intake, load_intake
 from codetrials.launch.mutual_action_plan import (
@@ -88,6 +96,8 @@ from codetrials.launch.success_criteria import (
 )
 
 __all__ = [
+    "DEMO_FLOW",
+    "DEMO_SCRIPT_LENGTHS",
     "FOLLOWUP_STAGES",
     "LAUNCH_LATEST_FILES",
     "LAUNCH_LAYOUT_DIRS",
@@ -103,6 +113,7 @@ __all__ = [
     "SCOPE_SECTIONS",
     "SUCCESS_PROFILE_ORDER",
     "AssessmentPackage",
+    "DemoScript",
     "LaunchConfig",
     "LaunchIntake",
     "LaunchPricing",
@@ -133,6 +144,7 @@ __all__ = [
     "generate_all_emails",
     "generate_all_followups",
     "generate_all_linkedin",
+    "generate_demo_script",
     "generate_email",
     "generate_followup",
     "generate_linkedin",
@@ -147,6 +159,7 @@ __all__ = [
     "is_initialized",
     "launch_base",
     "launch_latest",
+    "list_demo_script_lengths",
     "list_map_profiles",
     "list_objections",
     "list_personas",
@@ -160,6 +173,7 @@ __all__ = [
     "status_summary",
     "summarize_remediation",
     "summarize_success_criteria",
+    "validate_demo_script_text",
     "validate_map_text",
     "validate_objection_library",
     "validate_scope_text",

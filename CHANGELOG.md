@@ -60,6 +60,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added concise LinkedIn and follow-up outreach with `codetrials launch outreach linkedin|followup`,
   covering every Launch persona and post-demo, no-response, and pilot-proposal stages with honest
   20-minute feedback-call asks.
+- Added source-free demo script generation with `codetrials launch demo-script generate`, producing
+  3-minute, 10-minute, and 30-minute buyer-demo scripts that follow the exact problem-to-next-steps
+  flow without module overload, private data, fake customer claims, or compliance overclaims.
 
 ### Unified Console (v2.9)
 
