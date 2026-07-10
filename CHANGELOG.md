@@ -20,6 +20,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added strict Public Launch Surface configuration through `codetrials market config
   init|validate|show`, including source-free defaults for the assessment offer, demo CTA, buyer
   persona buckets, site-generation switches, and founder-led pipeline stages.
+- Added the Public Launch Surface positioning engine with `codetrials market positioning
+  generate|explain|export`, producing narrow source-free assessment positioning while rejecting
+  broad platform messaging and fake public claims.
 
 ### Design Partner Launch Kit (v3.0)
 

@@ -395,6 +395,7 @@ market_app = typer.Typer(
     )
 )
 market_config_app = typer.Typer(help="Initialize, validate, and show Public Launch Surface config.")
+market_positioning_app = typer.Typer(help="Generate, explain, and export market positioning.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -414,6 +415,7 @@ launch_app.add_typer(launch_scope_app, name="scope")
 launch_app.add_typer(launch_success_criteria_app, name="success-criteria")
 launch_intake_app.add_typer(launch_intake_score_app, name="score")
 market_app.add_typer(market_config_app, name="config")
+market_app.add_typer(market_positioning_app, name="positioning")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37774,6 +37776,71 @@ def market_config_show() -> None:
     table.add_row("site.include_demo_request_form", str(config.site.include_demo_request_form))
     table.add_row("pipeline.stages", ", ".join(config.pipeline.stages))
     console.print(table)
+
+
+@market_positioning_app.command("generate")
+def market_positioning_generate(
+    offer: Annotated[
+        str,
+        typer.Option("--offer", help="Offer id; use ai-coding-agent-security-assessment."),
+    ] = "ai-coding-agent-security-assessment",
+    out: Annotated[Path, typer.Option("--out", help="Output positioning JSON path.")] = Path(
+        ".codetrials/market/latest/positioning.json"
+    ),
+) -> None:
+    """Generate source-free market positioning JSON."""
+    from codetrials.market.positioning import write_positioning_json
+
+    try:
+        path = write_positioning_json(out, offer=offer)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate market positioning[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface positioning to {path}.")
+
+
+@market_positioning_app.command("explain")
+def market_positioning_explain(
+    path: Annotated[Path, typer.Argument(help="Positioning JSON path.")],
+) -> None:
+    """Explain why a positioning artifact is ready."""
+    from codetrials.market.positioning import explain_positioning
+
+    try:
+        explanation = explain_positioning(path)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain market positioning[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    table = Table(title="CodeTrials Public Launch Surface positioning")
+    table.add_column("Check")
+    for check in explanation.checks:
+        table.add_row(check)
+    console.print(table)
+    console.print(f"[bold]state: {explanation.state}[/bold]")
+    console.print(explanation.summary)
+
+
+@market_positioning_app.command("export")
+def market_positioning_export(
+    path: Annotated[
+        Path,
+        typer.Argument(help="Positioning JSON path."),
+    ] = Path(".codetrials/market/latest/positioning.json"),
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output format: markdown, html, or json."),
+    ] = "markdown",
+    out: Annotated[Path, typer.Option("--out", help="Output path.")] = Path("positioning.md"),
+) -> None:
+    """Export source-free market positioning."""
+    from codetrials.market.positioning import export_positioning
+
+    try:
+        path_written = export_positioning(path, out, format_name=format_name)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot export market positioning[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface positioning export to {path_written}.")
 
 
 @launch_app.command("report")
