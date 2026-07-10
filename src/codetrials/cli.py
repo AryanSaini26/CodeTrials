@@ -37634,6 +37634,28 @@ def launch_security_review_package(
     )
 
 
+@launch_app.command("demo-pack")
+def launch_demo_pack(
+    scenario: Annotated[
+        str,
+        typer.Option("--scenario", help="Demo-pack scenario id."),
+    ] = "ai-coding-agent-security-assessment",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Demo-pack output directory."),
+    ] = Path("launch-demo"),
+) -> None:
+    """Generate a complete source-free Launch Kit demo pack."""
+    from codetrials.launch.demo_pack import generate_demo_pack
+
+    try:
+        path = generate_demo_pack(scenario=scenario, out_dir=out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate launch demo pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit demo pack to {path}.")
+
+
 @launch_pricing_app.command("explain")
 def launch_pricing_explain(
     out: Annotated[

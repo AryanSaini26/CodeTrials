@@ -87,6 +87,10 @@ demo surfaces instead of rebuilding another security engine.
   launch workflow locally or through the `/api/launch/v1/*` API.
 - Added the deterministic `codetrials launch-benchmark` suite with intake, proposal, assessment,
   outreach, and case-study scenarios plus JSON and HTML local-demo reports.
+- Added `codetrials launch demo-pack`, generating a complete source-free local-demo Launch Kit
+  package with intake, qualification, scope, MAP, success criteria, assessment, security review,
+  proposal, outreach, pilot summary, case-study draft, launch report, scripts, and screenshot
+  checklist artifacts.
 
 ### Unified Console (v2.9)
 

@@ -10,6 +10,13 @@ from codetrials.launch.case_study import (
     validate_case_study_text,
 )
 from codetrials.launch.config import LaunchConfig, LaunchPricing, default_config, load_config
+from codetrials.launch.demo_pack import (
+    DEMO_PACK_FILES,
+    DEMO_PACK_SCENARIOS,
+    LaunchDemoPackError,
+    demo_pack_files,
+    generate_demo_pack,
+)
 from codetrials.launch.demo_script import (
     DEMO_FLOW,
     DEMO_SCRIPT_LENGTHS,
@@ -128,6 +135,8 @@ __all__ = [
     "CASE_STUDY_LABELS",
     "CASE_STUDY_SECTIONS",
     "DEMO_FLOW",
+    "DEMO_PACK_FILES",
+    "DEMO_PACK_SCENARIOS",
     "DEMO_SCRIPT_LENGTHS",
     "FOLLOWUP_STAGES",
     "LAUNCH_LATEST_FILES",
@@ -150,6 +159,7 @@ __all__ = [
     "CaseStudyDraft",
     "DemoScript",
     "LaunchConfig",
+    "LaunchDemoPackError",
     "LaunchIntake",
     "LaunchPricing",
     "LaunchReport",
@@ -178,6 +188,7 @@ __all__ = [
     "create_intake",
     "default_config",
     "default_pricing_guide",
+    "demo_pack_files",
     "discovery_guide",
     "discovery_questions",
     "doctor",
@@ -185,6 +196,7 @@ __all__ = [
     "generate_all_followups",
     "generate_all_linkedin",
     "generate_case_study_draft",
+    "generate_demo_pack",
     "generate_demo_script",
     "generate_email",
     "generate_followup",
