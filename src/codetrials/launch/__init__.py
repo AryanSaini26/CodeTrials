@@ -27,6 +27,13 @@ from codetrials.launch.objections import (
     list_objections,
     validate_objection_library,
 )
+from codetrials.launch.one_pager import (
+    ONE_PAGER_SECTIONS,
+    OnePager,
+    generate_one_pager,
+    render_one_pager,
+    validate_one_pager_text,
+)
 from codetrials.launch.outreach import (
     FOLLOWUP_STAGES,
     OutreachEmail,
@@ -104,6 +111,7 @@ __all__ = [
     "MAP_PROFILE_ORDER",
     "MAP_SECTIONS",
     "OBJECTION_ORDER",
+    "ONE_PAGER_SECTIONS",
     "PACKAGE_FILES",
     "PRICING_TIER_ORDER",
     "PROPOSAL_SECTIONS",
@@ -120,6 +128,7 @@ __all__ = [
     "LaunchSecurityReviewPackage",
     "MapValidation",
     "ObjectionAnswer",
+    "OnePager",
     "OutreachEmail",
     "OutreachMessage",
     "PersonaProfile",
@@ -149,6 +158,7 @@ __all__ = [
     "generate_followup",
     "generate_linkedin",
     "generate_map",
+    "generate_one_pager",
     "generate_proposal",
     "generate_scope",
     "generate_success_criteria",
@@ -169,6 +179,7 @@ __all__ = [
     "load_intake",
     "load_pricing_json",
     "pricing_markdown",
+    "render_one_pager",
     "score_intake",
     "status_summary",
     "summarize_remediation",
@@ -176,6 +187,7 @@ __all__ = [
     "validate_demo_script_text",
     "validate_map_text",
     "validate_objection_library",
+    "validate_one_pager_text",
     "validate_scope_text",
     "validate_security_review_package",
 ]

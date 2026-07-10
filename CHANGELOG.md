@@ -63,6 +63,9 @@ demo surfaces instead of rebuilding another security engine.
 - Added source-free demo script generation with `codetrials launch demo-script generate`, producing
   3-minute, 10-minute, and 30-minute buyer-demo scripts that follow the exact problem-to-next-steps
   flow without module overload, private data, fake customer claims, or compliance overclaims.
+- Added buyer one-pager generation with `codetrials launch one-pager generate`, producing Markdown
+  and standalone HTML summaries of the assessment offer, buyer fit, workflow, deliverables, privacy
+  model, sample outputs, pilot offer, and feedback-call CTA without fake traction or overclaims.
 
 ### Unified Console (v2.9)
 

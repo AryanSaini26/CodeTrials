@@ -377,6 +377,7 @@ launch_discovery_app = typer.Typer(help="Generate source-free discovery question
 launch_demo_script_app = typer.Typer(help="Generate source-free Launch Kit demo scripts.")
 launch_map_app = typer.Typer(help="Generate source-free mutual action plans.")
 launch_objections_app = typer.Typer(help="Inspect Launch Kit objection handling.")
+launch_one_pager_app = typer.Typer(help="Generate source-free buyer one-pagers.")
 launch_outreach_app = typer.Typer(help="Generate honest Launch Kit outreach messages.")
 launch_pricing_app = typer.Typer(help="Generate suggested early-stage Launch Kit pricing.")
 launch_remediation_app = typer.Typer(help="Summarize Launch Kit remediation recommendations.")
@@ -390,6 +391,7 @@ launch_app.add_typer(launch_discovery_app, name="discovery")
 launch_app.add_typer(launch_intake_app, name="intake")
 launch_app.add_typer(launch_map_app, name="map")
 launch_app.add_typer(launch_objections_app, name="objections")
+launch_app.add_typer(launch_one_pager_app, name="one-pager")
 launch_app.add_typer(launch_outreach_app, name="outreach")
 launch_app.add_typer(launch_personas_app, name="personas")
 launch_app.add_typer(launch_pricing_app, name="pricing")
@@ -37747,6 +37749,28 @@ def launch_demo_script_generate(
         error_console.print(f"[bold red]Cannot generate demo script[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Launch Kit demo script to {path}.")
+
+
+@launch_one_pager_app.command("generate")
+def launch_one_pager_generate(
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output format: markdown or html."),
+    ] = "markdown",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output path."),
+    ] = Path("buyer-one-pager.md"),
+) -> None:
+    """Generate a source-free buyer one-pager."""
+    from codetrials.launch.one_pager import write_one_pager
+
+    try:
+        path = write_one_pager(out, format_name)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate buyer one-pager[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Launch Kit buyer one-pager to {path}.")
 
 
 def _launch_config_path(repo_root: Path) -> Path:
