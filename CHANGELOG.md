@@ -14,6 +14,9 @@ readiness assets without rebuilding the underlying security systems.
   duplicate-risk areas, public site architecture, demo microsite architecture, sample report gallery
   architecture, founder-led pipeline architecture, sales-call workflow, pilot-conversion workflow,
   privacy/honesty validation boundaries, test strategy, and the minimum public launch path.
+- Added the initial `codetrials market` command group with managed `.codetrials/market/latest`
+  storage plus `init`, `status`, `doctor`, and confirm-gated `clean` commands for source-free
+  positioning, demo-request, report-gallery, pipeline, sales-call, and launch-readiness artifacts.
 
 ### Design Partner Launch Kit (v3.0)
 

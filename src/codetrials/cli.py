@@ -387,6 +387,13 @@ launch_remediation_app = typer.Typer(help="Summarize Launch Kit remediation reco
 launch_scope_app = typer.Typer(help="Generate and validate source-free pilot scopes.")
 launch_success_criteria_app = typer.Typer(help="Generate source-free pilot success criteria.")
 v3_0_app = typer.Typer(help="v3.0 readiness (Design Partner Launch Kit).")
+# --- Public Launch Surface (v3.1) -------------------------------------------
+market_app = typer.Typer(
+    help=(
+        "Public Launch Surface: positioning, demo requests, sample reports, and "
+        "founder-led pipeline."
+    )
+)
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -1010,6 +1017,7 @@ app.add_typer(pilot_app, name="pilot")
 app.add_typer(launch_app, name="launch")
 app.add_typer(launch_benchmark_app, name="launch-benchmark")
 app.add_typer(v3_0_app, name="v3.0")
+app.add_typer(market_app, name="market")
 app.add_typer(enterprise_app, name="enterprise")
 app.add_typer(procurement_app, name="procurement")
 app.add_typer(auth_app, name="auth")
@@ -37574,6 +37582,108 @@ def launch_clean(
         targets = clean(_launch_repo(), confirm=do_confirm)
     except (OSError, ValueError) as error:
         error_console.print(f"[bold red]Cannot clean launch workspace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+# --- Public Launch Surface (v3.1): storage ----------------------------------
+
+
+def _market_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run market command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@market_app.command("init")
+def market_init(
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Market output dir; defaults to .codetrials/market/latest."),
+    ] = None,
+) -> None:
+    """Initialize Public Launch Surface storage under .codetrials/market/latest."""
+    from codetrials.market.runtime_store import MARKET_LAYOUT_DIRS, init_market_layout
+
+    try:
+        latest = init_market_layout(_market_repo(), out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot initialize market workspace[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Initialized CodeTrials Public Launch Surface at {latest}.")
+    console.print(f"[dim]Managed dirs: {', '.join(MARKET_LAYOUT_DIRS)}[/dim]")
+
+
+@market_app.command("status")
+def market_status() -> None:
+    """Summarize Public Launch Surface artifacts."""
+    from codetrials.market.runtime_store import is_initialized, status_summary
+
+    repo_root = _market_repo()
+    if not is_initialized(repo_root):
+        console.print("Market workspace not initialized. Run `codetrials market init`.")
+        return
+    summary = status_summary(repo_root)
+    table = Table(title="CodeTrials Public Launch Surface status")
+    table.add_column("Artifact")
+    table.add_column("Present/Value")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@market_app.command("doctor")
+def market_doctor(
+    out: Annotated[Path | None, typer.Option("--out", help="Optional JSON output path.")] = None,
+) -> None:
+    """Diagnose Public Launch Surface readiness."""
+    from codetrials.market.runtime_store import doctor
+
+    try:
+        result = doctor(_market_repo())
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot run market doctor[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    table = Table(title="CodeTrials Public Launch Surface doctor")
+    for column in ("Check", "Required", "Present", "Detail"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            "yes" if check["required"] else "no",
+            "yes" if check["present"] else "no",
+            str(check["detail"]),
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote market doctor report to {out}.")
+
+
+@market_app.command("clean")
+def market_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Public Launch Surface storage (dry-run by default; confirm required)."""
+    from codetrials.market.runtime_store import clean
+
+    try:
+        do_confirm = confirm and not dry_run
+        targets = clean(_market_repo(), confirm=do_confirm)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot clean market workspace[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     if not targets:
         console.print("Nothing to clean.")
