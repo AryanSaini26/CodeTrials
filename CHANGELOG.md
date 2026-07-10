@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Public Launch Surface (v3.1)
+
+CodeTrials is adding a public launch and founder-led-sales layer for the AI Coding Agent Security
+Assessment wedge. It will package the existing Launch Kit, Console, Sensor, Gateway, ADR, Trust,
+Pilot Runtime, Red Team, proof, dashboard, API, SDK, and report surfaces into source-free public
+positioning, demo-request, sample-report, pipeline, sales-call, pilot-conversion, validation, and
+readiness assets without rebuilding the underlying security systems.
+
+- Added the v3.1 integration map documenting existing modules to reuse, modules to extend,
+  duplicate-risk areas, public site architecture, demo microsite architecture, sample report gallery
+  architecture, founder-led pipeline architecture, sales-call workflow, pilot-conversion workflow,
+  privacy/honesty validation boundaries, test strategy, and the minimum public launch path.
+
 ### Design Partner Launch Kit (v3.0)
 
 CodeTrials is adding a source-free **Launch Kit** for repeatable AI Coding Agent Security Assessment
