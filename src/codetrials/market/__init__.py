@@ -13,6 +13,23 @@ from codetrials.market.analytics import (
     write_market_analytics_schema,
 )
 from codetrials.market.api import create_market_api, register_market_api
+from codetrials.market.benchmark_suite import (
+    MARKET_BENCHMARK_SCENARIOS,
+    MarketBenchmarkCase,
+    benchmark_payload,
+)
+from codetrials.market.benchmark_suite import (
+    render_report as render_market_benchmark_report,
+)
+from codetrials.market.benchmark_suite import (
+    run_benchmark as run_market_benchmark,
+)
+from codetrials.market.benchmark_suite import (
+    write_benchmark_report as write_market_benchmark_report,
+)
+from codetrials.market.benchmark_suite import (
+    write_benchmark_result as write_market_benchmark_result,
+)
 from codetrials.market.config import MarketConfig, default_config, load_config, write_default_config
 from codetrials.market.demo_request import (
     DemoRequest,
@@ -158,6 +175,7 @@ __all__ = [
     "DOCS_ENTRY_SECTIONS",
     "LANDING_PAGE_SECTIONS",
     "MARKET_ANALYTICS_CATEGORIES",
+    "MARKET_BENCHMARK_SCENARIOS",
     "MARKET_LATEST_DIRS",
     "MARKET_LATEST_FILES",
     "MARKET_LAYOUT_DIRS",
@@ -172,6 +190,7 @@ __all__ = [
     "GallerySample",
     "GalleryValidation",
     "MarketAnalyticsEvent",
+    "MarketBenchmarkCase",
     "MarketConfig",
     "MarketPipeline",
     "MarketPositioning",
@@ -186,6 +205,7 @@ __all__ = [
     "SalesCallNotes",
     "SalesCallScore",
     "add_lead",
+    "benchmark_payload",
     "build_market_report",
     "build_pilot_conversion_package",
     "build_report_gallery",
@@ -231,6 +251,7 @@ __all__ = [
     "render_followup_email",
     "render_landing_page_html",
     "render_landing_page_markdown",
+    "render_market_benchmark_report",
     "render_market_report",
     "render_market_report_html",
     "render_market_report_markdown",
@@ -239,6 +260,7 @@ __all__ = [
     "render_pilot_conversion_plan",
     "render_public_launch_checklist",
     "render_report_gallery_index",
+    "run_market_benchmark",
     "sample_market_analytics_events",
     "sample_notes",
     "score_call_notes",
@@ -270,6 +292,8 @@ __all__ = [
     "write_landing_page",
     "write_market_analytics_sample",
     "write_market_analytics_schema",
+    "write_market_benchmark_report",
+    "write_market_benchmark_result",
     "write_market_report",
     "write_notes_template",
     "write_outreach_sequence",

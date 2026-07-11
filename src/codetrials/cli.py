@@ -416,6 +416,7 @@ market_launch_checklist_app = typer.Typer(
     help="Generate and validate the public launch checklist.",
     invoke_without_command=True,
 )
+market_benchmark_app = typer.Typer(help="Public Launch Surface deterministic benchmark suite.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -972,6 +973,7 @@ app.add_typer(engineering_app, name="engineering")
 app.add_typer(funding_app, name="funding")
 app.add_typer(adoption_app, name="adoption")
 app.add_typer(market_app, name="market")
+app.add_typer(market_benchmark_app, name="market-benchmark")
 app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(fundraising_app, name="fundraising")
 app.add_typer(data_contribution_app, name="data-contribution")
@@ -39914,6 +39916,77 @@ def launch_benchmark_report(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote launch benchmark report to {path}.")
+
+
+# --- Market benchmark suite (v3.1) ------------------------------------------
+
+
+@market_benchmark_app.command("list")
+def market_benchmark_list() -> None:
+    """List Public Launch Surface benchmark scenarios."""
+    from codetrials.market.benchmark_suite import MARKET_BENCHMARK_SCENARIOS
+
+    for scenario in MARKET_BENCHMARK_SCENARIOS:
+        console.print(scenario)
+    console.print("[dim]groups: all[/dim]")
+
+
+@market_benchmark_app.command("run")
+def market_benchmark_run(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run Public Launch Surface benchmark scenarios."""
+    from codetrials.market.benchmark_suite import benchmark_payload, run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown market benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    average = round(sum(case.score for case in cases) / len(cases), 2)
+    table = Table(title=f"Market benchmark: {target} (local demo)")
+    for column in ("Scenario", "Result", "Score", "Expected", "Observed", "Weaknesses", "Label"):
+        table.add_column(column)
+    for case in cases:
+        table.add_row(
+            case.scenario,
+            "match" if case.matched else "MISS",
+            str(case.score),
+            case.expected,
+            case.observed,
+            "; ".join(case.weaknesses) or "no weaknesses detected",
+            case.label,
+        )
+    console.print(table)
+    console.print(f"[bold]{matched}/{len(cases)} scenarios matched; average score {average}[/bold]")
+    if out is not None:
+        path = out / "market-benchmark.json" if out.suffix == "" else out
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(benchmark_payload(target, cases), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        console.print(f"Wrote market benchmark result to {path}.")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@market_benchmark_app.command("report")
+def market_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("market-benchmark.html"),
+) -> None:
+    """Render a Public Launch Surface benchmark HTML report."""
+    from codetrials.market.benchmark_suite import write_benchmark_report
+
+    latest_dir = Path(".codetrials/market-benchmarks/latest")
+    try:
+        path = write_benchmark_report(target, out, latest_dir=latest_dir)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote market benchmark report to {path}.")
 
 
 # --- v2.9 readiness (Unified Console) ----------------------------------------
