@@ -67,6 +67,33 @@ The checked-in agents make the safety tradeoffs visible without provider credent
 Run `docs/demo.md` for the complete walkthrough. Reports live beneath
 `.codetrials/runs/<suite-run-id>/`; history lives in `.codetrials/codetrials.db`.
 
+## Public Launch Surface
+
+CodeTrials v3.1 turns the Launch Kit into a public, source-free launch surface for the AI Coding
+Agent Security Assessment wedge: positioning, landing-page copy, demo-request intake, a local demo
+microsite, sample-report gallery, founder-led pipeline, sales-call workflow, pilot-conversion
+package, outreach sequence, privacy-safe analytics, validation, and readiness reporting.
+
+Generate a complete local public-launch demo pack:
+
+```console
+uv run codetrials market demo-pack \
+  --scenario ai-coding-agent-security-assessment \
+  --out market-demo/
+```
+
+Run the deterministic market benchmark and final readiness proof:
+
+```console
+uv run codetrials market-benchmark run all
+uv run codetrials v3.1 readiness
+```
+
+Start with the [public launch guide](docs/market/public-launch-surface.md), the
+[landing page guide](docs/market/landing-page-guide.md), the
+[founder-led sales pipeline](docs/market/founder-led-sales-pipeline.md), and the
+[market privacy boundaries](docs/security/market-privacy-boundaries.md).
+
 ## Design Partner Launch Kit
 
 CodeTrials v3.0 adds a source-free Launch Kit for AI Coding Agent Security Assessment discovery,
@@ -123,6 +150,9 @@ codetrials dashboard
 codetrials clean --worktrees
 codetrials launch demo-pack --scenario ai-coding-agent-security-assessment --out launch-demo/
 codetrials v3.0 readiness
+codetrials market demo-pack --scenario ai-coding-agent-security-assessment --out market-demo/
+codetrials market-benchmark run all
+codetrials v3.1 readiness
 ```
 
 `--sandbox docker` runs setup/agent/verify inside a container with the worktree mounted and only

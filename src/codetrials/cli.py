@@ -417,6 +417,7 @@ market_launch_checklist_app = typer.Typer(
     invoke_without_command=True,
 )
 market_benchmark_app = typer.Typer(help="Public Launch Surface deterministic benchmark suite.")
+v3_1_app = typer.Typer(help="v3.1 readiness (Public Launch Surface).")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -974,6 +975,7 @@ app.add_typer(funding_app, name="funding")
 app.add_typer(adoption_app, name="adoption")
 app.add_typer(market_app, name="market")
 app.add_typer(market_benchmark_app, name="market-benchmark")
+app.add_typer(v3_1_app, name="v3.1")
 app.add_typer(acquisition_app, name="acquisition")
 app.add_typer(fundraising_app, name="fundraising")
 app.add_typer(data_contribution_app, name="data-contribution")
@@ -40074,6 +40076,43 @@ def v3_0_readiness_command(
         out.write_text(v3_0_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v3.0 readiness to {out}.")
     table = Table(title="CodeTrials v3.0 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- v3.1 readiness (Public Launch Surface) ---------------------------------
+
+
+@v3_1_app.command("readiness")
+def v3_1_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v3.1 readiness checklist (Public Launch Surface)."""
+    from codetrials.release.v3_1 import (
+        v3_1_readiness,
+        v3_1_readiness_markdown,
+        v3_1_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _market_repo()
+    checks = v3_1_readiness(repo_root)
+    summary = v3_1_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v3_1_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v3.1 readiness to {out}.")
+    table = Table(title="CodeTrials v3.1 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

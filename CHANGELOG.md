@@ -85,6 +85,10 @@ readiness assets without rebuilding the underlying security systems.
   schema, pipeline sample, sales/pilot assets, validation, market report, and screenshot checklist.
 - Added Public Launch Surface market, sales, validation, privacy-boundary, and v3.1 readiness
   documentation covering the local buyer path from landing page to discovery and pilot workflow.
+- Added `codetrials v3.1 readiness`, producing source-free JSON, Markdown, and HTML readiness
+  reports across market commands, config, positioning, landing page, demo request, demo site, report
+  gallery, docs entry, pipeline, sales-call, pilot-conversion, outreach, analytics, public-asset
+  validation, benchmark, demo-pack, release-check, README, and CHANGELOG coverage.
 
 ### Design Partner Launch Kit (v3.0)
 
