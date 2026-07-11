@@ -83,6 +83,8 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market demo-pack` to generate a polished source-free public launch demo pack
   with positioning, landing page, demo microsite, report gallery, docs entrypoint, demo-request
   schema, pipeline sample, sales/pilot assets, validation, market report, and screenshot checklist.
+- Added Public Launch Surface market, sales, validation, privacy-boundary, and v3.1 readiness
+  documentation covering the local buyer path from landing page to discovery and pilot workflow.
 
 ### Design Partner Launch Kit (v3.0)
 
