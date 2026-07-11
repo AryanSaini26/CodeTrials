@@ -398,6 +398,7 @@ market_config_app = typer.Typer(help="Initialize, validate, and show Public Laun
 market_positioning_app = typer.Typer(help="Generate, explain, and export market positioning.")
 market_landing_page_app = typer.Typer(help="Generate and validate public landing page copy.")
 market_demo_request_app = typer.Typer(help="Generate and validate source-free demo requests.")
+market_demo_site_app = typer.Typer(help="Generate and validate the public demo microsite.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -420,6 +421,7 @@ market_app.add_typer(market_config_app, name="config")
 market_app.add_typer(market_positioning_app, name="positioning")
 market_app.add_typer(market_landing_page_app, name="landing-page")
 market_app.add_typer(market_demo_request_app, name="demo-request")
+market_app.add_typer(market_demo_site_app, name="demo-site")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37943,6 +37945,43 @@ def market_demo_request_validate(
         "[green]Demo request valid[/green] "
         f"persona={request.persona_category} next_step={request.preferred_next_step}"
     )
+
+
+@market_demo_site_app.command("generate")
+def market_demo_site_generate(
+    scenario: Annotated[
+        str,
+        typer.Option("--scenario", help="Demo microsite scenario."),
+    ] = "ai-coding-agent-security-assessment",
+    out: Annotated[Path, typer.Option("--out", help="Output demo microsite directory.")] = Path(
+        "site/demo"
+    ),
+) -> None:
+    """Generate a self-contained source-free product demo microsite."""
+    from codetrials.market.demo_site import generate_demo_site
+
+    try:
+        path = generate_demo_site(out, scenario=scenario)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate demo microsite[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface demo microsite to {path}.")
+
+
+@market_demo_site_app.command("validate")
+def market_demo_site_validate(
+    path: Annotated[Path, typer.Argument(help="Demo microsite directory.")],
+) -> None:
+    """Validate a source-free product demo microsite."""
+    from codetrials.market.demo_site import validate_demo_site
+
+    issues = validate_demo_site(path)
+    if issues:
+        error_console.print("[bold red]Invalid demo microsite[/bold red]")
+        for issue in issues:
+            error_console.print(f"- {issue}")
+        raise typer.Exit(code=1)
+    console.print("[green]Demo microsite valid[/green].")
 
 
 @launch_app.command("report")

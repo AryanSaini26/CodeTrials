@@ -29,6 +29,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market demo-request schema|sample|validate` for source-free, bucketed demo
   request intake artifacts that require no names, emails, companies, URLs, repositories, prompts,
   raw logs, diffs, source code, or secrets.
+- Added `codetrials market demo-site generate|validate` for a self-contained source-free public
+  product demo microsite covering setup, telemetry, agent sessions, ADR, Trust Center, evidence,
+  proof, and assessment deliverables with local-demo/sample labels and sample-report links.
 
 ### Design Partner Launch Kit (v3.0)
 

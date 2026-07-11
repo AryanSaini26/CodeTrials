@@ -9,6 +9,13 @@ from codetrials.market.demo_request import (
     write_demo_request_sample,
     write_demo_request_schema,
 )
+from codetrials.market.demo_site import (
+    DEMO_SITE_PAGES,
+    generate_demo_site,
+    render_demo_index,
+    render_demo_page,
+    validate_demo_site,
+)
 from codetrials.market.landing_page import (
     LANDING_PAGE_SECTIONS,
     render_landing_page_html,
@@ -39,6 +46,7 @@ from codetrials.market.runtime_store import (
 )
 
 __all__ = [
+    "DEMO_SITE_PAGES",
     "LANDING_PAGE_SECTIONS",
     "MARKET_LATEST_DIRS",
     "MARKET_LATEST_FILES",
@@ -53,6 +61,7 @@ __all__ = [
     "doctor",
     "explain_positioning",
     "export_positioning",
+    "generate_demo_site",
     "generate_positioning",
     "init_market_layout",
     "is_initialized",
@@ -61,9 +70,12 @@ __all__ = [
     "load_positioning",
     "market_base",
     "market_latest",
+    "render_demo_index",
+    "render_demo_page",
     "render_landing_page_html",
     "render_landing_page_markdown",
     "status_summary",
+    "validate_demo_site",
     "validate_landing_page",
     "validate_landing_page_text",
     "write_default_config",
