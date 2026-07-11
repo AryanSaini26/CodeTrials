@@ -80,6 +80,9 @@ readiness assets without rebuilding the underlying security systems.
   commands covering positioning, landing page, demo-site, report-gallery, pipeline, sales-call,
   pilot-conversion, fake-claim rejection, forbidden-data rejection, and public-asset validation
   scenarios with local-only source-free scoring.
+- Added `codetrials market demo-pack` to generate a polished source-free public launch demo pack
+  with positioning, landing page, demo microsite, report gallery, docs entrypoint, demo-request
+  schema, pipeline sample, sales/pilot assets, validation, market report, and screenshot checklist.
 
 ### Design Partner Launch Kit (v3.0)
 

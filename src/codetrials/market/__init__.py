@@ -32,6 +32,13 @@ from codetrials.market.benchmark_suite import (
     write_benchmark_result as write_market_benchmark_result,
 )
 from codetrials.market.config import MarketConfig, default_config, load_config, write_default_config
+from codetrials.market.demo_pack import (
+    MARKET_DEMO_PACK_FILES,
+    MARKET_DEMO_PACK_SCENARIOS,
+    MarketDemoPackError,
+    generate_market_demo_pack,
+    market_demo_pack_files,
+)
 from codetrials.market.demo_request import (
     DemoRequest,
     create_demo_request_sample,
@@ -178,6 +185,8 @@ __all__ = [
     "MARKET_ANALYTICS_CATEGORIES",
     "MARKET_BENCHMARK_ALIASES",
     "MARKET_BENCHMARK_SCENARIOS",
+    "MARKET_DEMO_PACK_FILES",
+    "MARKET_DEMO_PACK_SCENARIOS",
     "MARKET_LATEST_DIRS",
     "MARKET_LATEST_FILES",
     "MARKET_LAYOUT_DIRS",
@@ -194,6 +203,7 @@ __all__ = [
     "MarketAnalyticsEvent",
     "MarketBenchmarkCase",
     "MarketConfig",
+    "MarketDemoPackError",
     "MarketPipeline",
     "MarketPositioning",
     "MarketReport",
@@ -225,6 +235,7 @@ __all__ = [
     "explain_public_asset_validation",
     "export_positioning",
     "generate_demo_site",
+    "generate_market_demo_pack",
     "generate_outreach_sequence",
     "generate_positioning",
     "generate_report_gallery",
@@ -238,6 +249,7 @@ __all__ = [
     "load_public_asset_validation",
     "market_analytics_schema",
     "market_base",
+    "market_demo_pack_files",
     "market_latest",
     "market_report_schema",
     "move_lead",

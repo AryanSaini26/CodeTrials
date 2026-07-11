@@ -37762,6 +37762,27 @@ def market_report(
     console.print(f"Wrote Public Launch Surface market readiness report to {path}.")
 
 
+@market_app.command("demo-pack")
+def market_demo_pack(
+    out: Annotated[Path, typer.Option("--out", help="Output demo pack directory.")] = Path(
+        "market-demo"
+    ),
+    scenario: Annotated[
+        str,
+        typer.Option("--scenario", help="Demo pack scenario."),
+    ] = "ai-coding-agent-security-assessment",
+) -> None:
+    """Generate a polished source-free Public Launch Surface demo pack."""
+    from codetrials.market.demo_pack import generate_market_demo_pack
+
+    try:
+        path = generate_market_demo_pack(out, scenario=scenario)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write market demo pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface demo pack to {path}.")
+
+
 @market_config_app.command("init")
 def market_config_init(
     out: Annotated[
