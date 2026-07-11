@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from codetrials.cli import app
 from codetrials.market.benchmark_suite import (
+    MARKET_BENCHMARK_ALIASES,
     MARKET_BENCHMARK_SCENARIOS,
     benchmark_payload,
     render_report,
@@ -28,6 +29,19 @@ def test_market_benchmark_all_scenarios_match_and_are_deterministic() -> None:
     assert all(case.matched for case in first)
     assert all(case.score == 100 for case in first)
     assert [case.to_dict() for case in first] == [case.to_dict() for case in second]
+    assert set(MARKET_BENCHMARK_SCENARIOS) == {
+        "positioning-clear",
+        "landing-page-valid",
+        "demo-site-valid",
+        "report-gallery-valid",
+        "pipeline-add-move-summary",
+        "sales-call-plan-appsec",
+        "pilot-conversion-package",
+        "fake-customer-rejected",
+        "fake-revenue-rejected",
+        "forbidden-data-rejected",
+        "public-assets-valid",
+    }
 
 
 def test_market_benchmark_payload_and_report_are_source_free() -> None:
@@ -35,8 +49,8 @@ def test_market_benchmark_payload_and_report_are_source_free() -> None:
     payload = json.dumps(benchmark_payload("all", cases), sort_keys=True)
     html = render_report(cases)
 
-    assert "positioning-mvp" in html
-    assert "launch-readiness-mvp" in html
+    assert "positioning-clear" in html
+    assert "forbidden-data-rejected" in html
     assert "no weaknesses detected" in payload
     for forbidden in (
         "buyer@example.invalid",
@@ -84,14 +98,19 @@ def test_market_benchmark_cli_run_and_report(
     assert payload["average_score"] == 100.0
     report = (tmp_path / "market-benchmark.html").read_text(encoding="utf-8")
     assert "CodeTrials Public Launch Surface benchmark" in report
-    assert "demo-request-mvp" in report
+    assert "pipeline-add-move-summary" in report
 
 
-def test_market_benchmark_cli_list_and_rejects_unknown_target() -> None:
+def test_market_benchmark_aliases_list_and_rejects_unknown_target() -> None:
     list_result = runner.invoke(app, ["market-benchmark", "list"])
+    alias_result = runner.invoke(app, ["market-benchmark", "run", "validation-mvp"])
     run_result = runner.invoke(app, ["market-benchmark", "run", "nope"])
 
+    assert "validation-mvp" in MARKET_BENCHMARK_ALIASES
     assert list_result.exit_code == 0
-    assert "positioning-mvp" in list_result.output
+    assert "positioning-clear" in list_result.output
+    assert "validation-mvp" in list_result.output
+    assert alias_result.exit_code == 0, alias_result.output
+    assert "4/4 scenarios matched" in alias_result.output
     assert run_result.exit_code == 2
     assert "Unknown market benchmark target" in run_result.output

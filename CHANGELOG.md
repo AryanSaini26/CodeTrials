@@ -77,7 +77,8 @@ readiness assets without rebuilding the underlying security systems.
   sales-call planning, pilot-conversion planning, public-asset validation, and readiness plus
   runnable SDK examples.
 - Added the deterministic `codetrials market-benchmark` suite with `list`, `run`, and `report`
-  commands covering positioning, landing page, demo-request, pipeline, and launch-readiness MVP
+  commands covering positioning, landing page, demo-site, report-gallery, pipeline, sales-call,
+  pilot-conversion, fake-claim rejection, forbidden-data rejection, and public-asset validation
   scenarios with local-only source-free scoring.
 
 ### Design Partner Launch Kit (v3.0)

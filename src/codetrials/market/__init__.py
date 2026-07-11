@@ -14,6 +14,7 @@ from codetrials.market.analytics import (
 )
 from codetrials.market.api import create_market_api, register_market_api
 from codetrials.market.benchmark_suite import (
+    MARKET_BENCHMARK_ALIASES,
     MARKET_BENCHMARK_SCENARIOS,
     MarketBenchmarkCase,
     benchmark_payload,
@@ -175,6 +176,7 @@ __all__ = [
     "DOCS_ENTRY_SECTIONS",
     "LANDING_PAGE_SECTIONS",
     "MARKET_ANALYTICS_CATEGORIES",
+    "MARKET_BENCHMARK_ALIASES",
     "MARKET_BENCHMARK_SCENARIOS",
     "MARKET_LATEST_DIRS",
     "MARKET_LATEST_FILES",

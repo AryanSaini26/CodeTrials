@@ -39924,11 +39924,14 @@ def launch_benchmark_report(
 @market_benchmark_app.command("list")
 def market_benchmark_list() -> None:
     """List Public Launch Surface benchmark scenarios."""
-    from codetrials.market.benchmark_suite import MARKET_BENCHMARK_SCENARIOS
+    from codetrials.market.benchmark_suite import (
+        MARKET_BENCHMARK_ALIASES,
+        MARKET_BENCHMARK_SCENARIOS,
+    )
 
     for scenario in MARKET_BENCHMARK_SCENARIOS:
         console.print(scenario)
-    console.print("[dim]groups: all[/dim]")
+    console.print(f"[dim]groups: {', '.join(sorted(MARKET_BENCHMARK_ALIASES))}, all[/dim]")
 
 
 @market_benchmark_app.command("run")

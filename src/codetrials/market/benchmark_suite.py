@@ -19,26 +19,61 @@ from codetrials.market.analytics import (
     write_market_analytics_schema,
 )
 from codetrials.market.demo_request import DemoRequest, create_demo_request_sample
+from codetrials.market.demo_site import generate_demo_site, validate_demo_site
 from codetrials.market.landing_page import render_landing_page_markdown, validate_landing_page_text
 from codetrials.market.launch_checklist import write_public_launch_checklist
 from codetrials.market.pilot_conversion import (
+    build_pilot_conversion_package,
+    validate_pilot_conversion_package,
     write_pilot_conversion_checklist,
     write_pilot_conversion_plan,
 )
-from codetrials.market.pipeline import add_lead, load_pipeline, move_lead, write_pipeline
+from codetrials.market.pipeline import (
+    add_lead,
+    load_pipeline,
+    move_lead,
+    pipeline_summary_markdown,
+    validate_pipeline_summary_text,
+    write_pipeline,
+)
 from codetrials.market.positioning import generate_positioning, validate_positioning
-from codetrials.market.public_assets import write_public_asset_validation
+from codetrials.market.public_assets import validate_public_assets, write_public_asset_validation
 from codetrials.market.report import build_market_report
-from codetrials.market.report_gallery import generate_report_gallery
-from codetrials.market.sales_call import write_call_plan, write_notes_template
+from codetrials.market.report_gallery import generate_report_gallery, validate_report_gallery
+from codetrials.market.sales_call import (
+    render_call_plan,
+    validate_sales_call_text,
+    write_call_plan,
+    write_notes_template,
+)
 
 MARKET_BENCHMARK_SCENARIOS: tuple[str, ...] = (
-    "positioning-mvp",
-    "landing-page-mvp",
-    "demo-request-mvp",
-    "pipeline-mvp",
-    "launch-readiness-mvp",
+    "positioning-clear",
+    "landing-page-valid",
+    "demo-site-valid",
+    "report-gallery-valid",
+    "pipeline-add-move-summary",
+    "sales-call-plan-appsec",
+    "pilot-conversion-package",
+    "fake-customer-rejected",
+    "fake-revenue-rejected",
+    "forbidden-data-rejected",
+    "public-assets-valid",
 )
+
+MARKET_BENCHMARK_ALIASES: dict[str, tuple[str, ...]] = {
+    "positioning-mvp": ("positioning-clear",),
+    "landing-page-mvp": ("landing-page-valid",),
+    "demo-request-mvp": ("public-assets-valid",),
+    "pipeline-mvp": ("pipeline-add-move-summary",),
+    "validation-mvp": (
+        "fake-customer-rejected",
+        "fake-revenue-rejected",
+        "forbidden-data-rejected",
+        "public-assets-valid",
+    ),
+    "launch-readiness-mvp": ("launch-readiness-mvp",),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +109,8 @@ def run_benchmark(target: str = "all") -> list[MarketBenchmarkCase]:
         scenarios = MARKET_BENCHMARK_SCENARIOS
     elif target in MARKET_BENCHMARK_SCENARIOS:
         scenarios = (target,)
+    elif target in MARKET_BENCHMARK_ALIASES:
+        scenarios = MARKET_BENCHMARK_ALIASES[target]
     else:
         return []
     return [_run_scenario(scenario) for scenario in scenarios]
@@ -201,14 +238,28 @@ def _case_from_payload(item: dict[str, object]) -> MarketBenchmarkCase:
 
 
 def _run_scenario(scenario: str) -> MarketBenchmarkCase:
-    if scenario == "positioning-mvp":
-        return _positioning_case()
-    if scenario == "landing-page-mvp":
-        return _landing_page_case()
-    if scenario == "demo-request-mvp":
-        return _demo_request_case()
-    if scenario == "pipeline-mvp":
-        return _pipeline_case()
+    if scenario == "positioning-clear":
+        return _positioning_case(scenario)
+    if scenario == "landing-page-valid":
+        return _landing_page_case(scenario)
+    if scenario == "demo-site-valid":
+        return _demo_site_case()
+    if scenario == "report-gallery-valid":
+        return _report_gallery_case()
+    if scenario == "pipeline-add-move-summary":
+        return _pipeline_case(scenario)
+    if scenario == "sales-call-plan-appsec":
+        return _sales_call_case()
+    if scenario == "pilot-conversion-package":
+        return _pilot_conversion_case()
+    if scenario == "fake-customer-rejected":
+        return _rejection_case(scenario, "Trusted by AcmeCorp customer logos.")
+    if scenario == "fake-revenue-rejected":
+        return _rejection_case(scenario, "Guaranteed ROI and $1000000 revenue impact.")
+    if scenario == "forbidden-data-rejected":
+        return _rejection_case(scenario, "Contact buyer@example.invalid for the private repo.")
+    if scenario == "public-assets-valid":
+        return _public_assets_valid_case()
     if scenario == "launch-readiness-mvp":
         return _readiness_case()
     return MarketBenchmarkCase(
@@ -221,12 +272,12 @@ def _run_scenario(scenario: str) -> MarketBenchmarkCase:
     )
 
 
-def _positioning_case() -> MarketBenchmarkCase:
+def _positioning_case(scenario: str) -> MarketBenchmarkCase:
     positioning = generate_positioning()
     weaknesses = tuple(validate_positioning(positioning))
     observed = "valid" if not weaknesses else "invalid"
     return MarketBenchmarkCase(
-        scenario="positioning-mvp",
+        scenario=scenario,
         matched=observed == "valid",
         score=100 if observed == "valid" else 60,
         expected="valid",
@@ -235,12 +286,12 @@ def _positioning_case() -> MarketBenchmarkCase:
     )
 
 
-def _landing_page_case() -> MarketBenchmarkCase:
+def _landing_page_case(scenario: str) -> MarketBenchmarkCase:
     markdown = render_landing_page_markdown()
     issues = tuple(validate_landing_page_text(markdown))
     observed = "valid" if not issues else "invalid"
     return MarketBenchmarkCase(
-        scenario="landing-page-mvp",
+        scenario=scenario,
         matched=observed == "valid",
         score=max(0, 100 - (len(issues) * 15)),
         expected="valid",
@@ -249,21 +300,41 @@ def _landing_page_case() -> MarketBenchmarkCase:
     )
 
 
-def _demo_request_case() -> MarketBenchmarkCase:
-    sample = create_demo_request_sample("appsec")
-    issues = _demo_request_weaknesses(sample)
+def _demo_site_case() -> MarketBenchmarkCase:
+    with tempfile.TemporaryDirectory(prefix="codetrials-market-demo-site-") as temp:
+        out = Path(temp) / "demo-site"
+        generate_demo_site(out)
+        issues = tuple(validate_demo_site(out))
     observed = "valid" if not issues else "invalid"
     return MarketBenchmarkCase(
-        scenario="demo-request-mvp",
+        scenario="demo-site-valid",
         matched=observed == "valid",
-        score=max(0, 100 - (len(issues) * 20)),
+        score=max(0, 100 - (len(issues) * 15)),
         expected="valid",
         observed=observed,
-        weaknesses=tuple(issues),
+        weaknesses=issues,
     )
 
 
-def _pipeline_case() -> MarketBenchmarkCase:
+def _report_gallery_case() -> MarketBenchmarkCase:
+    with tempfile.TemporaryDirectory(prefix="codetrials-market-report-gallery-") as temp:
+        root = Path(temp)
+        gallery = root / "report-gallery"
+        generate_report_gallery(root, gallery)
+        validation = validate_report_gallery(gallery)
+    issues = tuple(validation.errors)
+    observed = "valid" if not issues else "invalid"
+    return MarketBenchmarkCase(
+        scenario="report-gallery-valid",
+        matched=observed == "valid",
+        score=max(0, 100 - (len(issues) * 15)),
+        expected="valid",
+        observed=observed,
+        weaknesses=issues,
+    )
+
+
+def _pipeline_case(scenario: str) -> MarketBenchmarkCase:
     with tempfile.TemporaryDirectory(prefix="codetrials-market-benchmark-") as temp:
         path = Path(temp) / "pipeline.json"
         write_pipeline(path)
@@ -277,19 +348,92 @@ def _pipeline_case() -> MarketBenchmarkCase:
         )
         move_lead(path, lead.lead_id, stage="demo")
         pipeline = load_pipeline(path)
+        summary_issues = validate_pipeline_summary_text(pipeline_summary_markdown(pipeline))
     weaknesses: list[str] = []
     if len(pipeline.leads) != 1:
         weaknesses.append("expected one source-free benchmark lead")
     if not pipeline.leads or pipeline.leads[0].stage != "demo":
         weaknesses.append("benchmark lead did not move to demo stage")
+    weaknesses.extend(summary_issues)
     observed = "valid" if not weaknesses else "invalid"
     return MarketBenchmarkCase(
-        scenario="pipeline-mvp",
+        scenario=scenario,
         matched=observed == "valid",
         score=max(0, 100 - (len(weaknesses) * 30)),
         expected="valid",
         observed=observed,
         weaknesses=tuple(weaknesses),
+    )
+
+
+def _sales_call_case() -> MarketBenchmarkCase:
+    plan = render_call_plan("appsec")
+    issues = tuple(validate_sales_call_text(plan))
+    observed = "valid" if not issues else "invalid"
+    return MarketBenchmarkCase(
+        scenario="sales-call-plan-appsec",
+        matched=observed == "valid",
+        score=max(0, 100 - (len(issues) * 15)),
+        expected="valid",
+        observed=observed,
+        weaknesses=issues,
+    )
+
+
+def _pilot_conversion_case() -> MarketBenchmarkCase:
+    with tempfile.TemporaryDirectory(prefix="codetrials-market-pilot-conversion-") as temp:
+        package = Path(temp) / "pilot-conversion"
+        build_pilot_conversion_package(package)
+        issues = tuple(validate_pilot_conversion_package(package))
+    observed = "valid" if not issues else "invalid"
+    return MarketBenchmarkCase(
+        scenario="pilot-conversion-package",
+        matched=observed == "valid",
+        score=max(0, 100 - (len(issues) * 10)),
+        expected="valid",
+        observed=observed,
+        weaknesses=issues,
+    )
+
+
+def _rejection_case(scenario: str, text: str) -> MarketBenchmarkCase:
+    with tempfile.TemporaryDirectory(prefix="codetrials-market-rejection-") as temp:
+        path = Path(temp) / "public.md"
+        path.write_text(f"# Public sample\n\n{text}\n", encoding="utf-8")
+        report = validate_public_assets(path)
+    observed = "rejected" if report.issues else "accepted"
+    weaknesses = () if report.issues else ("validator accepted unsafe public asset",)
+    return MarketBenchmarkCase(
+        scenario=scenario,
+        matched=observed == "rejected",
+        score=100 if observed == "rejected" else 0,
+        expected="rejected",
+        observed=observed,
+        weaknesses=weaknesses,
+    )
+
+
+def _public_assets_valid_case() -> MarketBenchmarkCase:
+    sample = create_demo_request_sample("appsec")
+    issues = _demo_request_weaknesses(sample)
+    with tempfile.TemporaryDirectory(prefix="codetrials-market-public-assets-") as temp:
+        root = Path(temp)
+        root.joinpath("index.md").write_text(
+            "# CodeTrials source-free local demo\n\n"
+            "Local demo sample using category labels, proof status, risk buckets, "
+            "and source-free assessment summaries only.\n",
+            encoding="utf-8",
+        )
+        report = validate_public_assets(root)
+    issues.extend(issue.category for issue in report.issues)
+    observed = "valid" if not issues else "invalid"
+    return MarketBenchmarkCase(
+        scenario="public-assets-valid",
+        matched=observed == "valid",
+        score=max(0, 100 - (len(issues) * 20)),
+        expected="valid",
+        observed=observed,
+        weaknesses=tuple(issues),
     )
 
 
