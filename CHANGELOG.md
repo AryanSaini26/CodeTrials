@@ -47,6 +47,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market pilot-conversion plan|checklist|package` to turn qualified demo leads
   into source-free pilot packages composed from v3.0 Launch Kit scope, MAP, success criteria,
   security-review, proposal, follow-up, and decision-checklist artifacts.
+- Added `codetrials market outreach-sequence generate|validate` for persona-specific founder-led
+  outreach sequences covering initial, follow-up, post-demo, pilot-proposal, and closed-lost
+  learning messages with source-free, no-automation, no-fake-traction, and privacy validation.
 
 ### Design Partner Launch Kit (v3.0)
 

@@ -404,6 +404,9 @@ market_docs_entry_app = typer.Typer(help="Generate and validate the public start
 market_pipeline_app = typer.Typer(help="Track source-free founder-led sales pipeline leads.")
 market_sales_call_app = typer.Typer(help="Generate and score source-free sales-call assets.")
 market_pilot_conversion_app = typer.Typer(help="Generate source-free pilot conversion assets.")
+market_outreach_sequence_app = typer.Typer(
+    help="Generate and validate founder-led outreach sequences."
+)
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -432,6 +435,7 @@ market_app.add_typer(market_docs_entry_app, name="docs-entry")
 market_app.add_typer(market_pipeline_app, name="pipeline")
 market_app.add_typer(market_sales_call_app, name="sales-call")
 market_app.add_typer(market_pilot_conversion_app, name="pilot-conversion")
+market_app.add_typer(market_outreach_sequence_app, name="outreach-sequence")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38308,6 +38312,47 @@ def market_pilot_conversion_package(
         error_console.print(f"[bold red]Cannot build pilot conversion package[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Public Launch Surface pilot conversion package to {path}.")
+
+
+@market_outreach_sequence_app.command("generate")
+def market_outreach_sequence_generate(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Persona bucket for the outreach sequence."),
+    ] = "appsec",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output outreach sequence Markdown path."),
+    ] = Path("outreach-sequence.md"),
+) -> None:
+    """Generate a persona-specific, manually reviewed outreach sequence."""
+    from codetrials.market.outreach_sequence import write_outreach_sequence
+
+    try:
+        path = write_outreach_sequence(out, persona=persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write outreach sequence[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface outreach sequence to {path}.")
+
+
+@market_outreach_sequence_app.command("validate")
+def market_outreach_sequence_validate(
+    source: Annotated[Path, typer.Argument(help="Outreach sequence Markdown path.")],
+) -> None:
+    """Validate a source-free outreach sequence."""
+    from codetrials.market.outreach_sequence import validate_outreach_sequence
+
+    try:
+        issues = validate_outreach_sequence(source)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot validate outreach sequence[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if issues:
+        for issue in issues:
+            error_console.print(f"[red]- {issue}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"Outreach sequence is valid: {source}")
 
 
 @launch_app.command("report")
