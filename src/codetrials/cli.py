@@ -399,6 +399,7 @@ market_positioning_app = typer.Typer(help="Generate, explain, and export market 
 market_landing_page_app = typer.Typer(help="Generate and validate public landing page copy.")
 market_demo_request_app = typer.Typer(help="Generate and validate source-free demo requests.")
 market_demo_site_app = typer.Typer(help="Generate and validate the public demo microsite.")
+market_report_gallery_app = typer.Typer(help="Generate and validate sample report galleries.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -422,6 +423,7 @@ market_app.add_typer(market_positioning_app, name="positioning")
 market_app.add_typer(market_landing_page_app, name="landing-page")
 market_app.add_typer(market_demo_request_app, name="demo-request")
 market_app.add_typer(market_demo_site_app, name="demo-site")
+market_app.add_typer(market_report_gallery_app, name="report-gallery")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37982,6 +37984,49 @@ def market_demo_site_validate(
             error_console.print(f"- {issue}")
         raise typer.Exit(code=1)
     console.print("[green]Demo microsite valid[/green].")
+
+
+@market_report_gallery_app.command("generate")
+def market_report_gallery_generate(
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Source .codetrials artifact directory."),
+    ] = Path(".codetrials"),
+    out: Annotated[Path, typer.Option("--out", help="Output report gallery directory.")] = Path(
+        "site/reports"
+    ),
+) -> None:
+    """Generate a source-free sample report gallery."""
+    from codetrials.market.report_gallery import generate_report_gallery
+
+    try:
+        gallery = generate_report_gallery(source, out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot generate report gallery[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface report gallery to {out}.")
+    for warning in gallery.warnings:
+        console.print(f"[yellow]warning:[/yellow] {warning}")
+
+
+@market_report_gallery_app.command("validate")
+def market_report_gallery_validate(
+    path: Annotated[Path, typer.Argument(help="Report gallery directory.")],
+) -> None:
+    """Validate a source-free sample report gallery."""
+    from codetrials.market.report_gallery import validate_report_gallery
+
+    result = validate_report_gallery(path)
+    if result.errors:
+        error_console.print("[bold red]Invalid report gallery[/bold red]")
+        for error in result.errors:
+            error_console.print(f"- {error}")
+        for warning in result.warnings:
+            error_console.print(f"- warning: {warning}")
+        raise typer.Exit(code=1)
+    for warning in result.warnings:
+        console.print(f"[yellow]warning:[/yellow] {warning}")
+    console.print("[green]Report gallery valid[/green].")
 
 
 @launch_app.command("report")

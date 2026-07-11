@@ -32,6 +32,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market demo-site generate|validate` for a self-contained source-free public
   product demo microsite covering setup, telemetry, agent sessions, ADR, Trust Center, evidence,
   proof, and assessment deliverables with local-demo/sample labels and sample-report links.
+- Added `codetrials market report-gallery generate|validate` for public-safe sample report
+  galleries that index console, sensor, ADR, trust, security-review, proof, and assessment-summary
+  artifacts with local-demo/sample labels, hashes, missing-report warnings, and privacy validation.
 
 ### Design Partner Launch Kit (v3.0)
 
