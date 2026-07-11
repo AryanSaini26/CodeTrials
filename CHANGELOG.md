@@ -68,6 +68,10 @@ readiness assets without rebuilding the underlying security systems.
 - Added Public Launch Surface dashboard routes under `/app/market`, covering positioning, site,
   demo, reports, pipeline, sales calls, launch checklist, and readiness with source-free status
   cards, category-only pipeline summaries, checklist visibility, and no artifact-body rendering.
+- Added Public Launch Surface API routes under `/api/market/v1/*` for positioning, landing page,
+  demo site, report gallery, demo-request schema, pipeline, sales-call planning, pilot-conversion
+  planning, public-asset validation, and readiness, including OpenAPI generation, token auth, path
+  containment, and private-input rejection.
 
 ### Design Partner Launch Kit (v3.0)
 

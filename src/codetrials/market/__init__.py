@@ -12,6 +12,7 @@ from codetrials.market.analytics import (
     write_market_analytics_sample,
     write_market_analytics_schema,
 )
+from codetrials.market.api import create_market_api, register_market_api
 from codetrials.market.config import MarketConfig, default_config, load_config, write_default_config
 from codetrials.market.demo_request import (
     DemoRequest,
@@ -192,6 +193,7 @@ __all__ = [
     "category_names",
     "clean",
     "create_demo_request_sample",
+    "create_market_api",
     "create_pipeline",
     "default_config",
     "demo_request_schema",
@@ -220,6 +222,7 @@ __all__ = [
     "parse_market_analytics_jsonl",
     "pipeline_summary_markdown",
     "pipeline_to_json",
+    "register_market_api",
     "render_call_plan",
     "render_decision_checklist",
     "render_demo_index",

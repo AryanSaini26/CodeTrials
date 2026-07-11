@@ -531,6 +531,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_launch_api(app, root)
     _register_launch_routes(app, root)
+    from codetrials.market.api import register_market_api
+
+    register_market_api(app, root)
     _register_market_routes(app, root)
     return app
 

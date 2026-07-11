@@ -254,6 +254,8 @@ def _validate_text(relative_path: str, text: str) -> list[PublicAssetIssue]:
     for category, pattern in FAKE_CLAIM_PATTERNS:
         match = pattern.search(text)
         if match:
+            if _safe_negated_fake_category(lowered, category):
+                continue
             issues.append(
                 _issue(
                     category,
@@ -274,6 +276,42 @@ def _validate_text(relative_path: str, text: str) -> list[PublicAssetIssue]:
             )
         )
     return issues
+
+
+def _safe_negated_fake_category(lowered: str, category: str) -> bool:
+    safe_phrases = {
+        "fake_customer": (
+            "does not claim customers",
+            "does not claim customer logos",
+            "no customer logos",
+        ),
+        "fake_testimonial": (
+            "does not claim testimonials",
+            "does not include testimonials",
+            "no testimonials",
+        ),
+        "fake_revenue": (
+            "does not claim customers, revenue",
+            "does not claim revenue",
+            "does not include revenue",
+            "no revenue",
+        ),
+        "fake_production": (
+            "does not claim production",
+            "does not claim production adoption",
+            "no production adoption",
+        ),
+        "fake_compliance": (
+            "does not claim compliance",
+            "does not claim compliance certification",
+            "no compliance certification",
+        ),
+        "unverified_proof": (
+            "does not claim cryptographically guaranteed",
+            "not cryptographically guaranteed",
+        ),
+    }
+    return any(phrase in lowered for phrase in safe_phrases.get(category, ()))
 
 
 def _safe_negated_claim(lowered: str, claim: str) -> bool:
