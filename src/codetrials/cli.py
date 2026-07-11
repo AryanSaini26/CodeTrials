@@ -412,6 +412,10 @@ market_public_assets_app = typer.Typer(
     help="Validate source-free public assets for privacy and honesty.",
     invoke_without_command=True,
 )
+market_launch_checklist_app = typer.Typer(
+    help="Generate and validate the public launch checklist.",
+    invoke_without_command=True,
+)
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -443,6 +447,7 @@ market_app.add_typer(market_pilot_conversion_app, name="pilot-conversion")
 market_app.add_typer(market_outreach_sequence_app, name="outreach-sequence")
 market_app.add_typer(market_analytics_app, name="analytics")
 market_app.add_typer(market_public_assets_app, name="validate-public-assets")
+market_app.add_typer(market_launch_checklist_app, name="launch-checklist")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38470,6 +38475,46 @@ def market_validate_public_assets_explain(
         console.print(f"Wrote public asset validation explanation to {out}.")
         return
     console.print(text)
+
+
+@market_launch_checklist_app.callback()
+def market_launch_checklist_callback(
+    ctx: typer.Context,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output public launch checklist path."),
+    ] = Path("public-launch-checklist.md"),
+) -> None:
+    """Generate a source-free public launch checklist."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.market.launch_checklist import write_public_launch_checklist
+
+    try:
+        path = write_public_launch_checklist(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write launch checklist[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface checklist to {path}.")
+
+
+@market_launch_checklist_app.command("validate")
+def market_launch_checklist_validate(
+    source: Annotated[Path, typer.Argument(help="Public launch checklist path.")],
+) -> None:
+    """Validate a source-free public launch checklist."""
+    from codetrials.market.launch_checklist import validate_public_launch_checklist
+
+    try:
+        issues = validate_public_launch_checklist(source)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot validate launch checklist[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if issues:
+        for issue in issues:
+            error_console.print(f"[red]- {issue}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"Public launch checklist is valid: {source}")
 
 
 @launch_app.command("report")

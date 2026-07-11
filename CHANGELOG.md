@@ -57,6 +57,10 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market validate-public-assets` plus `explain` to hard-fail public launch
   assets containing forbidden private data, secrets, unlabeled demo content, fake customer/revenue,
   fake production, fake compliance, testimonial, or unverified proof claims.
+- Added `codetrials market launch-checklist` plus `validate` for a source-free public launch
+  checklist covering landing page, demo site, sample reports, docs, demo request, pipeline,
+  sales-call, pilot-conversion, public-asset-validation, and clearly manual demo-video/outreach-list
+  gates.
 
 ### Design Partner Launch Kit (v3.0)
 

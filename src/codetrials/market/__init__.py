@@ -43,6 +43,13 @@ from codetrials.market.landing_page import (
     validate_landing_page_text,
     write_landing_page,
 )
+from codetrials.market.launch_checklist import (
+    PUBLIC_LAUNCH_CHECKLIST_SECTIONS,
+    render_public_launch_checklist,
+    validate_public_launch_checklist,
+    validate_public_launch_checklist_text,
+    write_public_launch_checklist,
+)
 from codetrials.market.outreach_sequence import (
     OUTREACH_SEQUENCE_STAGES,
     OutreachSequence,
@@ -144,6 +151,7 @@ __all__ = [
     "OUTREACH_SEQUENCE_STAGES",
     "PILOT_CONVERSION_PACKAGE_ITEMS",
     "PIPELINE_STAGES",
+    "PUBLIC_LAUNCH_CHECKLIST_SECTIONS",
     "REPORT_GALLERY_SAMPLES",
     "SALES_CALL_PLAN_SECTIONS",
     "DemoRequest",
@@ -206,6 +214,7 @@ __all__ = [
     "render_notes_template",
     "render_pilot_conversion_checklist",
     "render_pilot_conversion_plan",
+    "render_public_launch_checklist",
     "render_report_gallery_index",
     "sample_market_analytics_events",
     "sample_notes",
@@ -225,6 +234,8 @@ __all__ = [
     "validate_pipeline",
     "validate_pipeline_summary_text",
     "validate_public_assets",
+    "validate_public_launch_checklist",
+    "validate_public_launch_checklist_text",
     "validate_report_gallery",
     "validate_sales_call_text",
     "write_call_plan",
@@ -243,4 +254,5 @@ __all__ = [
     "write_pipeline_summary",
     "write_positioning_json",
     "write_public_asset_validation",
+    "write_public_launch_checklist",
 ]
