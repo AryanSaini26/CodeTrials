@@ -35,6 +35,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market report-gallery generate|validate` for public-safe sample report
   galleries that index console, sensor, ADR, trust, security-review, proof, and assessment-summary
   artifacts with local-demo/sample labels, hashes, missing-report warnings, and privacy validation.
+- Added `codetrials market docs-entry generate|validate` for a source-free `docs/start-here.md`
+  flow linking technical evaluators to core architecture, privacy, demo, sample-report, pilot, and
+  setup docs while checking required sections, links, and public-safe privacy boundaries.
 
 ### Design Partner Launch Kit (v3.0)
 

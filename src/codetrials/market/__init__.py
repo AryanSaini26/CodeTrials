@@ -16,6 +16,13 @@ from codetrials.market.demo_site import (
     render_demo_page,
     validate_demo_site,
 )
+from codetrials.market.docs_entry import (
+    DOCS_ENTRY_SECTIONS,
+    render_docs_entry,
+    validate_docs_entry,
+    validate_docs_entry_text,
+    write_docs_entry,
+)
 from codetrials.market.landing_page import (
     LANDING_PAGE_SECTIONS,
     render_landing_page_html,
@@ -57,6 +64,7 @@ from codetrials.market.runtime_store import (
 
 __all__ = [
     "DEMO_SITE_PAGES",
+    "DOCS_ENTRY_SECTIONS",
     "LANDING_PAGE_SECTIONS",
     "MARKET_LATEST_DIRS",
     "MARKET_LATEST_FILES",
@@ -88,17 +96,21 @@ __all__ = [
     "market_latest",
     "render_demo_index",
     "render_demo_page",
+    "render_docs_entry",
     "render_landing_page_html",
     "render_landing_page_markdown",
     "render_report_gallery_index",
     "status_summary",
     "validate_demo_site",
+    "validate_docs_entry",
+    "validate_docs_entry_text",
     "validate_landing_page",
     "validate_landing_page_text",
     "validate_report_gallery",
     "write_default_config",
     "write_demo_request_sample",
     "write_demo_request_schema",
+    "write_docs_entry",
     "write_landing_page",
     "write_positioning_json",
 ]

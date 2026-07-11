@@ -400,6 +400,7 @@ market_landing_page_app = typer.Typer(help="Generate and validate public landing
 market_demo_request_app = typer.Typer(help="Generate and validate source-free demo requests.")
 market_demo_site_app = typer.Typer(help="Generate and validate the public demo microsite.")
 market_report_gallery_app = typer.Typer(help="Generate and validate sample report galleries.")
+market_docs_entry_app = typer.Typer(help="Generate and validate the public start-here docs flow.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -424,6 +425,7 @@ market_app.add_typer(market_landing_page_app, name="landing-page")
 market_app.add_typer(market_demo_request_app, name="demo-request")
 market_app.add_typer(market_demo_site_app, name="demo-site")
 market_app.add_typer(market_report_gallery_app, name="report-gallery")
+market_app.add_typer(market_docs_entry_app, name="docs-entry")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38027,6 +38029,39 @@ def market_report_gallery_validate(
     for warning in result.warnings:
         console.print(f"[yellow]warning:[/yellow] {warning}")
     console.print("[green]Report gallery valid[/green].")
+
+
+@market_docs_entry_app.command("generate")
+def market_docs_entry_generate(
+    out: Annotated[Path, typer.Option("--out", help="Output docs entrypoint path.")] = Path(
+        "docs/start-here.md"
+    ),
+) -> None:
+    """Generate the source-free start-here docs entrypoint."""
+    from codetrials.market.docs_entry import write_docs_entry
+
+    try:
+        path = write_docs_entry(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot generate docs entrypoint[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface docs entrypoint to {path}.")
+
+
+@market_docs_entry_app.command("validate")
+def market_docs_entry_validate(
+    path: Annotated[Path, typer.Argument(help="Docs entrypoint path.")],
+) -> None:
+    """Validate the source-free start-here docs entrypoint."""
+    from codetrials.market.docs_entry import validate_docs_entry
+
+    issues = validate_docs_entry(path)
+    if issues:
+        error_console.print("[bold red]Invalid docs entrypoint[/bold red]")
+        for issue in issues:
+            error_console.print(f"- {issue}")
+        raise typer.Exit(code=1)
+    console.print("[green]Docs entrypoint valid[/green].")
 
 
 @launch_app.command("report")
