@@ -251,11 +251,26 @@ def register_market_api(app: FastAPI, repo_root: Path, *, token: str | None = No
         request: Request, authorization: str | None = Header(default=None)
     ) -> JSONResponse:
         _check_auth(authorization)
-        from codetrials.market.pipeline import add_lead, load_pipeline, write_pipeline
+        from codetrials.market.pipeline import add_lead, load_pipeline, move_lead, write_pipeline
 
         body = await _json(request)
         out = _latest() / "pipeline.json"
         try:
+            lead_id = body.get("lead_id")
+            if lead_id:
+                moved = move_lead(out, str(lead_id), stage=str(body.get("stage", "discovery")))
+                pipeline = load_pipeline(out)
+                return JSONResponse(
+                    _artifact_response(
+                        state="pipeline_lead_moved",
+                        artifact="pipeline",
+                        path=out,
+                        extra={
+                            "lead": moved.model_dump(mode="json"),
+                            "lead_count": len(pipeline.leads),
+                        },
+                    )
+                )
             if bool(body.get("reset", True)):
                 write_pipeline(out)
             else:

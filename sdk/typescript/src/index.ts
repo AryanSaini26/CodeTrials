@@ -135,3 +135,6 @@ export * from "./console.js";
 
 // CodeTrials Launch Kit SDK exports.
 export * from "./launch.js";
+
+// CodeTrials Public Launch Surface SDK exports.
+export * from "./market.js";

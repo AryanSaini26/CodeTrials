@@ -72,6 +72,10 @@ readiness assets without rebuilding the underlying security systems.
   demo site, report gallery, demo-request schema, pipeline, sales-call planning, pilot-conversion
   planning, public-asset validation, and readiness, including OpenAPI generation, token auth, path
   containment, and private-input rejection.
+- Added Python and TypeScript Public Launch Surface SDKs with `MarketClient` helpers for
+  positioning, landing page, demo site, report gallery, demo-request schema, pipeline init/add/move,
+  sales-call planning, pilot-conversion planning, public-asset validation, and readiness plus
+  runnable SDK examples.
 
 ### Design Partner Launch Kit (v3.0)
 
