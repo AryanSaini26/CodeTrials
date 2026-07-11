@@ -403,6 +403,7 @@ market_report_gallery_app = typer.Typer(help="Generate and validate sample repor
 market_docs_entry_app = typer.Typer(help="Generate and validate the public start-here docs flow.")
 market_pipeline_app = typer.Typer(help="Track source-free founder-led sales pipeline leads.")
 market_sales_call_app = typer.Typer(help="Generate and score source-free sales-call assets.")
+market_pilot_conversion_app = typer.Typer(help="Generate source-free pilot conversion assets.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -430,6 +431,7 @@ market_app.add_typer(market_report_gallery_app, name="report-gallery")
 market_app.add_typer(market_docs_entry_app, name="docs-entry")
 market_app.add_typer(market_pipeline_app, name="pipeline")
 market_app.add_typer(market_sales_call_app, name="sales-call")
+market_app.add_typer(market_pilot_conversion_app, name="pilot-conversion")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38251,6 +38253,61 @@ def market_sales_call_score_notes(
         "Wrote Public Launch Surface call score to "
         f"{out} qualification={score.qualification_bucket} score={score.score}."
     )
+
+
+@market_pilot_conversion_app.command("plan")
+def market_pilot_conversion_plan(
+    out: Annotated[Path, typer.Option("--out", help="Output pilot conversion plan path.")] = Path(
+        "pilot-conversion-plan.md"
+    ),
+) -> None:
+    """Generate a source-free pilot conversion plan."""
+    from codetrials.market.pilot_conversion import write_pilot_conversion_plan
+
+    try:
+        path = write_pilot_conversion_plan(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write pilot conversion plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface pilot conversion plan to {path}.")
+
+
+@market_pilot_conversion_app.command("checklist")
+def market_pilot_conversion_checklist(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output pilot conversion checklist path."),
+    ] = Path("pilot-conversion-checklist.md"),
+) -> None:
+    """Generate a source-free pilot conversion checklist."""
+    from codetrials.market.pilot_conversion import write_pilot_conversion_checklist
+
+    try:
+        path = write_pilot_conversion_checklist(out)
+    except (OSError, ValueError) as error:
+        error_console.print(
+            f"[bold red]Cannot write pilot conversion checklist[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface pilot conversion checklist to {path}.")
+
+
+@market_pilot_conversion_app.command("package")
+def market_pilot_conversion_package(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output pilot conversion package directory."),
+    ] = Path("pilot-conversion-package"),
+) -> None:
+    """Generate the complete source-free pilot conversion package."""
+    from codetrials.market.pilot_conversion import build_pilot_conversion_package
+
+    try:
+        path = build_pilot_conversion_package(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build pilot conversion package[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface pilot conversion package to {path}.")
 
 
 @launch_app.command("report")

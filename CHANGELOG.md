@@ -44,6 +44,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market sales-call plan|notes-template|score-notes` for persona-specific
   source-free discovery/demo call plans, structured editable notes, qualification scoring, red-flag
   handling, and privacy validation for sales-call artifacts.
+- Added `codetrials market pilot-conversion plan|checklist|package` to turn qualified demo leads
+  into source-free pilot packages composed from v3.0 Launch Kit scope, MAP, success criteria,
+  security-review, proposal, follow-up, and decision-checklist artifacts.
 
 ### Design Partner Launch Kit (v3.0)
 
