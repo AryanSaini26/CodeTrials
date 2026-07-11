@@ -407,6 +407,7 @@ market_pilot_conversion_app = typer.Typer(help="Generate source-free pilot conve
 market_outreach_sequence_app = typer.Typer(
     help="Generate and validate founder-led outreach sequences."
 )
+market_analytics_app = typer.Typer(help="Generate and validate source-free launch analytics.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -436,6 +437,7 @@ market_app.add_typer(market_pipeline_app, name="pipeline")
 market_app.add_typer(market_sales_call_app, name="sales-call")
 market_app.add_typer(market_pilot_conversion_app, name="pilot-conversion")
 market_app.add_typer(market_outreach_sequence_app, name="outreach-sequence")
+market_app.add_typer(market_analytics_app, name="analytics")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38353,6 +38355,61 @@ def market_outreach_sequence_validate(
             error_console.print(f"[red]- {issue}[/red]")
         raise typer.Exit(code=1)
     console.print(f"Outreach sequence is valid: {source}")
+
+
+@market_analytics_app.command("schema")
+def market_analytics_schema_command(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output analytics JSON Schema path."),
+    ] = Path("market-analytics-schema.json"),
+) -> None:
+    """Generate the source-free launch analytics JSON Schema."""
+    from codetrials.market.analytics import write_market_analytics_schema
+
+    try:
+        path = write_market_analytics_schema(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot write analytics schema[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface analytics schema to {path}.")
+
+
+@market_analytics_app.command("sample")
+def market_analytics_sample_command(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output analytics sample JSONL path."),
+    ] = Path("market-analytics-sample.jsonl"),
+) -> None:
+    """Generate deterministic source-free launch analytics samples."""
+    from codetrials.market.analytics import write_market_analytics_sample
+
+    try:
+        path = write_market_analytics_sample(out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write analytics sample[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface analytics sample to {path}.")
+
+
+@market_analytics_app.command("validate")
+def market_analytics_validate_command(
+    source: Annotated[Path, typer.Argument(help="Analytics JSONL path.")],
+) -> None:
+    """Validate source-free launch analytics JSONL."""
+    from codetrials.market.analytics import validate_market_analytics_jsonl
+
+    try:
+        issues = validate_market_analytics_jsonl(source)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot validate analytics sample[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if issues:
+        for issue in issues:
+            error_console.print(f"[red]- {issue}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"Market analytics JSONL is valid: {source}")
 
 
 @launch_app.command("report")

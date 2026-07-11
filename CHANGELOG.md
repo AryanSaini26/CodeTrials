@@ -50,6 +50,10 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market outreach-sequence generate|validate` for persona-specific founder-led
   outreach sequences covering initial, follow-up, post-demo, pilot-proposal, and closed-lost
   learning messages with source-free, no-automation, no-fake-traction, and privacy validation.
+- Added `codetrials market analytics schema|sample|validate` for privacy-preserving launch
+  analytics events across landing-page, demo-request, report-gallery, docs, manual outreach,
+  discovery, pilot-scope, proposal, and pilot-start milestones without names, emails, companies,
+  URLs, IPs, repositories, or secrets.
 
 ### Design Partner Launch Kit (v3.0)
 
