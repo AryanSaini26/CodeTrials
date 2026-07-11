@@ -401,6 +401,7 @@ market_demo_request_app = typer.Typer(help="Generate and validate source-free de
 market_demo_site_app = typer.Typer(help="Generate and validate the public demo microsite.")
 market_report_gallery_app = typer.Typer(help="Generate and validate sample report galleries.")
 market_docs_entry_app = typer.Typer(help="Generate and validate the public start-here docs flow.")
+market_pipeline_app = typer.Typer(help="Track source-free founder-led sales pipeline leads.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -426,6 +427,7 @@ market_app.add_typer(market_demo_request_app, name="demo-request")
 market_app.add_typer(market_demo_site_app, name="demo-site")
 market_app.add_typer(market_report_gallery_app, name="report-gallery")
 market_app.add_typer(market_docs_entry_app, name="docs-entry")
+market_app.add_typer(market_pipeline_app, name="pipeline")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38062,6 +38064,128 @@ def market_docs_entry_validate(
             error_console.print(f"- {issue}")
         raise typer.Exit(code=1)
     console.print("[green]Docs entrypoint valid[/green].")
+
+
+@market_pipeline_app.command("init")
+def market_pipeline_init(
+    out: Annotated[Path, typer.Option("--out", help="Output pipeline JSON path.")] = Path(
+        "pipeline.json"
+    ),
+) -> None:
+    """Initialize an empty source-free local pipeline."""
+    from codetrials.market.pipeline import write_pipeline
+
+    try:
+        path = write_pipeline(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot initialize pipeline[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface pipeline to {path}.")
+
+
+@market_pipeline_app.command("validate")
+def market_pipeline_validate(
+    path: Annotated[Path, typer.Argument(help="Pipeline JSON path.")],
+) -> None:
+    """Validate a source-free local pipeline."""
+    from codetrials.market.pipeline import load_pipeline
+
+    try:
+        pipeline = load_pipeline(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Invalid pipeline[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]Pipeline valid[/green] leads={len(pipeline.leads)}.")
+
+
+@market_pipeline_app.command("add-lead")
+def market_pipeline_add_lead(
+    persona: Annotated[str, typer.Option("--persona", help="Persona category bucket.")],
+    stage: Annotated[str, typer.Option("--stage", help="Pipeline stage.")],
+    source: Annotated[str, typer.Option("--source", help="Lead source category bucket.")],
+    out: Annotated[Path, typer.Option("--out", help="Pipeline JSON path.")] = Path(
+        "pipeline.json"
+    ),
+    company_size_bucket: Annotated[
+        str,
+        typer.Option("--company-size", help="Company-size bucket."),
+    ] = "unknown",
+    industry_bucket: Annotated[
+        str,
+        typer.Option("--industry", help="Industry bucket."),
+    ] = "unknown",
+    qualification_bucket: Annotated[
+        str,
+        typer.Option("--qualification", help="Qualification bucket."),
+    ] = "unknown",
+    last_touch_bucket: Annotated[
+        str,
+        typer.Option("--last-touch", help="Last-touch recency bucket."),
+    ] = "none",
+    next_action_category: Annotated[
+        str,
+        typer.Option("--next-action", help="Next-action category."),
+    ] = "schedule_discovery",
+) -> None:
+    """Add a category-only lead without names, emails, companies, or URLs."""
+    from codetrials.market.pipeline import add_lead
+
+    try:
+        lead = add_lead(
+            out,
+            persona=persona,
+            stage=stage,
+            source=source,
+            company_size_bucket=company_size_bucket,
+            industry_bucket=industry_bucket,
+            qualification_bucket=qualification_bucket,
+            last_touch_bucket=last_touch_bucket,
+            next_action_category=next_action_category,
+        )
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot add lead[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Added source-free lead {lead.lead_id} stage={lead.stage}.")
+
+
+@market_pipeline_app.command("move-lead")
+def market_pipeline_move_lead(
+    lead_id: Annotated[str, typer.Argument(help="Lead ID.")],
+    stage: Annotated[str, typer.Option("--stage", help="New pipeline stage.")],
+    out: Annotated[Path, typer.Option("--out", help="Pipeline JSON path.")] = Path(
+        "pipeline.json"
+    ),
+) -> None:
+    """Move a lead to another pipeline stage."""
+    from codetrials.market.pipeline import move_lead
+
+    try:
+        lead = move_lead(out, lead_id, stage=stage)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot move lead[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Moved source-free lead {lead.lead_id} to stage={lead.stage}.")
+
+
+@market_pipeline_app.command("summary")
+def market_pipeline_summary(
+    out: Annotated[Path, typer.Option("--out", help="Output Markdown summary path.")] = Path(
+        "pipeline-summary.md"
+    ),
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Pipeline JSON path."),
+    ] = Path("pipeline.json"),
+) -> None:
+    """Generate a source-free Markdown pipeline summary."""
+    from codetrials.market.pipeline import write_pipeline_summary
+
+    try:
+        path = write_pipeline_summary(source, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write pipeline summary[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface pipeline summary to {path}.")
 
 
 @launch_app.command("report")
