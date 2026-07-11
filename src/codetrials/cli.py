@@ -397,6 +397,7 @@ market_app = typer.Typer(
 market_config_app = typer.Typer(help="Initialize, validate, and show Public Launch Surface config.")
 market_positioning_app = typer.Typer(help="Generate, explain, and export market positioning.")
 market_landing_page_app = typer.Typer(help="Generate and validate public landing page copy.")
+market_demo_request_app = typer.Typer(help="Generate and validate source-free demo requests.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -418,6 +419,7 @@ launch_intake_app.add_typer(launch_intake_score_app, name="score")
 market_app.add_typer(market_config_app, name="config")
 market_app.add_typer(market_positioning_app, name="positioning")
 market_app.add_typer(market_landing_page_app, name="landing-page")
+market_app.add_typer(market_demo_request_app, name="demo-request")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -37884,6 +37886,63 @@ def market_landing_page_validate(
             error_console.print(f"- {issue}")
         raise typer.Exit(code=1)
     console.print("[green]Landing page valid[/green].")
+
+
+@market_demo_request_app.command("schema")
+def market_demo_request_schema(
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output demo request JSON Schema path."),
+    ] = Path(".codetrials/market/latest/demo-request-schema.json"),
+) -> None:
+    """Generate the source-free demo request JSON Schema."""
+    from codetrials.market.demo_request import write_demo_request_schema
+
+    try:
+        path = write_demo_request_schema(out)
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot write demo request schema[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface demo request schema to {path}.")
+
+
+@market_demo_request_app.command("sample")
+def market_demo_request_sample(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Persona bucket for the sample request."),
+    ] = "appsec",
+    out: Annotated[Path, typer.Option("--out", help="Output demo request sample path.")] = Path(
+        "demo-request-sample.json"
+    ),
+) -> None:
+    """Generate a persona-specific source-free demo request sample."""
+    from codetrials.market.demo_request import write_demo_request_sample
+
+    try:
+        path = write_demo_request_sample(out, persona=persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write demo request sample[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface demo request sample to {path}.")
+
+
+@market_demo_request_app.command("validate")
+def market_demo_request_validate(
+    path: Annotated[Path, typer.Argument(help="Demo request JSON path.")],
+) -> None:
+    """Validate a source-free demo request."""
+    from codetrials.market.demo_request import load_demo_request
+
+    try:
+        request = load_demo_request(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Invalid demo request[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "[green]Demo request valid[/green] "
+        f"persona={request.persona_category} next_step={request.preferred_next_step}"
+    )
 
 
 @launch_app.command("report")

@@ -26,6 +26,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market landing-page generate|validate` for Markdown and standalone HTML public
   landing-page copy with required privacy-model, sample-output, buyer-fit, pilot-offer, FAQ, and CTA
   sections plus fake-claim validation.
+- Added `codetrials market demo-request schema|sample|validate` for source-free, bucketed demo
+  request intake artifacts that require no names, emails, companies, URLs, repositories, prompts,
+  raw logs, diffs, source code, or secrets.
 
 ### Design Partner Launch Kit (v3.0)
 
