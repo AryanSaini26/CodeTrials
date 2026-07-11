@@ -402,6 +402,7 @@ market_demo_site_app = typer.Typer(help="Generate and validate the public demo m
 market_report_gallery_app = typer.Typer(help="Generate and validate sample report galleries.")
 market_docs_entry_app = typer.Typer(help="Generate and validate the public start-here docs flow.")
 market_pipeline_app = typer.Typer(help="Track source-free founder-led sales pipeline leads.")
+market_sales_call_app = typer.Typer(help="Generate and score source-free sales-call assets.")
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -428,6 +429,7 @@ market_app.add_typer(market_demo_site_app, name="demo-site")
 market_app.add_typer(market_report_gallery_app, name="report-gallery")
 market_app.add_typer(market_docs_entry_app, name="docs-entry")
 market_app.add_typer(market_pipeline_app, name="pipeline")
+market_app.add_typer(market_sales_call_app, name="sales-call")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38186,6 +38188,69 @@ def market_pipeline_summary(
         error_console.print(f"[bold red]Cannot write pipeline summary[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote Public Launch Surface pipeline summary to {path}.")
+
+
+@market_sales_call_app.command("plan")
+def market_sales_call_plan(
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Persona bucket for the call plan."),
+    ] = "appsec",
+    out: Annotated[Path, typer.Option("--out", help="Output call plan path.")] = Path(
+        "discovery-call-plan.md"
+    ),
+) -> None:
+    """Generate a persona-specific source-free discovery/demo call plan."""
+    from codetrials.market.sales_call import write_call_plan
+
+    try:
+        path = write_call_plan(out, persona=persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write sales call plan[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface sales call plan to {path}.")
+
+
+@market_sales_call_app.command("notes-template")
+def market_sales_call_notes_template(
+    out: Annotated[Path, typer.Option("--out", help="Output notes template path.")] = Path(
+        "call-notes-template.md"
+    ),
+    persona: Annotated[
+        str,
+        typer.Option("--persona", help="Persona bucket for the notes template."),
+    ] = "appsec",
+) -> None:
+    """Generate an editable source-free call notes template."""
+    from codetrials.market.sales_call import write_notes_template
+
+    try:
+        path = write_notes_template(out, persona=persona)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write sales call notes template[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface sales call notes template to {path}.")
+
+
+@market_sales_call_app.command("score-notes")
+def market_sales_call_score_notes(
+    source: Annotated[Path, typer.Option("--from", help="Structured call notes path.")],
+    out: Annotated[Path, typer.Option("--out", help="Output call score JSON path.")] = Path(
+        "call-score.json"
+    ),
+) -> None:
+    """Score structured source-free call notes."""
+    from codetrials.market.sales_call import score_notes_file
+
+    try:
+        score = score_notes_file(source, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot score sales call notes[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(
+        "Wrote Public Launch Surface call score to "
+        f"{out} qualification={score.qualification_bucket} score={score.score}."
+    )
 
 
 @launch_app.command("report")

@@ -41,6 +41,9 @@ readiness assets without rebuilding the underlying security systems.
 - Added `codetrials market pipeline init|validate|add-lead|move-lead|summary` for a lightweight
   local founder-led pipeline with category-only lead fields, generated lead IDs, stage movement,
   source-free summaries, and privacy validation that avoids names, emails, companies, and URLs.
+- Added `codetrials market sales-call plan|notes-template|score-notes` for persona-specific
+  source-free discovery/demo call plans, structured editable notes, qualification scoring, red-flag
+  handling, and privacy validation for sales-call artifacts.
 
 ### Design Partner Launch Kit (v3.0)
 
