@@ -408,6 +408,10 @@ market_outreach_sequence_app = typer.Typer(
     help="Generate and validate founder-led outreach sequences."
 )
 market_analytics_app = typer.Typer(help="Generate and validate source-free launch analytics.")
+market_public_assets_app = typer.Typer(
+    help="Validate source-free public assets for privacy and honesty.",
+    invoke_without_command=True,
+)
 launch_app.add_typer(launch_assessment_app, name="assessment")
 launch_app.add_typer(launch_case_study_app, name="case-study")
 launch_app.add_typer(launch_config_app, name="config")
@@ -438,6 +442,7 @@ market_app.add_typer(market_sales_call_app, name="sales-call")
 market_app.add_typer(market_pilot_conversion_app, name="pilot-conversion")
 market_app.add_typer(market_outreach_sequence_app, name="outreach-sequence")
 market_app.add_typer(market_analytics_app, name="analytics")
+market_app.add_typer(market_public_assets_app, name="validate-public-assets")
 redteam_app.add_typer(rt_surface_app, name="surface")
 redteam_app.add_typer(rt_catalog_app, name="catalog")
 redteam_app.add_typer(rt_suite_app, name="suite")
@@ -38410,6 +38415,61 @@ def market_analytics_validate_command(
             error_console.print(f"[red]- {issue}[/red]")
         raise typer.Exit(code=1)
     console.print(f"Market analytics JSONL is valid: {source}")
+
+
+@market_public_assets_app.callback()
+def market_validate_public_assets_callback(
+    ctx: typer.Context,
+    path: Annotated[
+        Path,
+        typer.Option("--path", help="Public asset file or directory to validate."),
+    ] = Path("site"),
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output public asset validation JSON path."),
+    ] = Path("public-asset-validation.json"),
+) -> None:
+    """Validate source-free public assets for privacy and honesty."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.market.public_assets import write_public_asset_validation
+
+    try:
+        report = write_public_asset_validation(path, out)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot validate public assets[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if report.issues:
+        error_console.print(
+            f"[bold red]Public assets invalid[/bold red]: {len(report.issues)} issue(s). "
+            f"Wrote {out}."
+        )
+        raise typer.Exit(code=1)
+    console.print(f"Public assets valid. Wrote validation report to {out}.")
+
+
+@market_public_assets_app.command("explain")
+def market_validate_public_assets_explain(
+    source: Annotated[Path, typer.Argument(help="Public asset validation JSON path.")],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Optional Markdown explanation output path."),
+    ] = None,
+) -> None:
+    """Explain a public asset validation report."""
+    from codetrials.market.public_assets import explain_public_asset_validation
+
+    try:
+        text = explain_public_asset_validation(source)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain public asset validation[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote public asset validation explanation to {out}.")
+        return
+    console.print(text)
 
 
 @launch_app.command("report")

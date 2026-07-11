@@ -54,6 +54,9 @@ readiness assets without rebuilding the underlying security systems.
   analytics events across landing-page, demo-request, report-gallery, docs, manual outreach,
   discovery, pilot-scope, proposal, and pilot-start milestones without names, emails, companies,
   URLs, IPs, repositories, or secrets.
+- Added `codetrials market validate-public-assets` plus `explain` to hard-fail public launch
+  assets containing forbidden private data, secrets, unlabeled demo content, fake customer/revenue,
+  fake production, fake compliance, testimonial, or unverified proof claims.
 
 ### Design Partner Launch Kit (v3.0)
 

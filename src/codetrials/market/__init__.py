@@ -87,6 +87,14 @@ from codetrials.market.positioning import (
     load_positioning,
     write_positioning_json,
 )
+from codetrials.market.public_assets import (
+    PublicAssetIssue,
+    PublicAssetValidationReport,
+    explain_public_asset_validation,
+    load_public_asset_validation,
+    validate_public_assets,
+    write_public_asset_validation,
+)
 from codetrials.market.report_gallery import (
     REPORT_GALLERY_SAMPLES,
     GallerySample,
@@ -148,6 +156,8 @@ __all__ = [
     "OutreachSequence",
     "OutreachSequenceMessage",
     "PipelineLead",
+    "PublicAssetIssue",
+    "PublicAssetValidationReport",
     "ReportGallery",
     "SalesCallNotes",
     "SalesCallScore",
@@ -164,6 +174,7 @@ __all__ = [
     "doctor",
     "events_to_jsonl",
     "explain_positioning",
+    "explain_public_asset_validation",
     "export_positioning",
     "generate_demo_site",
     "generate_outreach_sequence",
@@ -176,6 +187,7 @@ __all__ = [
     "load_demo_request",
     "load_pipeline",
     "load_positioning",
+    "load_public_asset_validation",
     "market_analytics_schema",
     "market_base",
     "market_latest",
@@ -212,6 +224,7 @@ __all__ = [
     "validate_pilot_conversion_text",
     "validate_pipeline",
     "validate_pipeline_summary_text",
+    "validate_public_assets",
     "validate_report_gallery",
     "validate_sales_call_text",
     "write_call_plan",
@@ -229,4 +242,5 @@ __all__ = [
     "write_pipeline",
     "write_pipeline_summary",
     "write_positioning_json",
+    "write_public_asset_validation",
 ]
