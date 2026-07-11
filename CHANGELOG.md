@@ -61,6 +61,10 @@ readiness assets without rebuilding the underlying security systems.
   checklist covering landing page, demo site, sample reports, docs, demo request, pipeline,
   sales-call, pilot-conversion, public-asset-validation, and clearly manual demo-video/outreach-list
   gates.
+- Added `codetrials market report --format html|markdown` for founder/operator-readable market
+  readiness reports across positioning, landing page, demo site, report gallery, pipeline,
+  sales-call, pilot-conversion, analytics, public-asset validation, launch checklist, next steps,
+  and limitations with source-free privacy validation.
 
 ### Design Partner Launch Kit (v3.0)
 

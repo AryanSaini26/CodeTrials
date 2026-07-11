@@ -37735,6 +37735,31 @@ def market_clean(
         console.print("Pass --confirm --no-dry-run to delete.")
 
 
+@market_app.command("report")
+def market_report(
+    out: Annotated[Path, typer.Option("--out", help="Output report path.")] = Path(
+        "market-report.html"
+    ),
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Report format: html or markdown."),
+    ] = "html",
+    source: Annotated[
+        Path,
+        typer.Option("--from", help="Market latest artifact directory."),
+    ] = Path(".codetrials/market/latest"),
+) -> None:
+    """Generate a source-free founder/operator market readiness report."""
+    from codetrials.market.report import write_market_report
+
+    try:
+        path = write_market_report(out, source, format_name)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot write market report[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote Public Launch Surface market readiness report to {path}.")
+
+
 @market_config_app.command("init")
 def market_config_init(
     out: Annotated[
