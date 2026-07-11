@@ -531,6 +531,7 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_launch_api(app, root)
     _register_launch_routes(app, root)
+    _register_market_routes(app, root)
     return app
 
 
@@ -3407,6 +3408,242 @@ def _register_launch_routes(app: FastAPI, root: Path) -> None:
 
     @_both("/launch/readiness")
     def launch_readiness() -> HTMLResponse:
+        return _detail_page("readiness")
+
+
+def _market_page(title: str, body: str) -> HTMLResponse:
+    import html as _html
+
+    return HTMLResponse(
+        f"<!doctype html><html><head><meta charset='utf-8'><title>{_html.escape(title)}"
+        " - CodeTrials Public Launch Surface</title></head><body>"
+        f"<h1>{_html.escape(title)}</h1>{body}"
+        "<p><a href='/app/market'>&larr; Public Launch Surface</a></p></body></html>"
+    )
+
+
+def _register_market_routes(app: FastAPI, root: Path) -> None:
+    """Public Launch Surface dashboard routes (source-free inline HTML)."""
+
+    import html as _html
+    from collections import Counter
+    from collections.abc import Callable
+    from typing import TypeVar
+
+    from codetrials.market.pipeline import load_pipeline
+    from codetrials.market.report import build_market_report
+
+    _F = TypeVar("_F", bound=Callable[..., HTMLResponse])
+    latest = root / ".codetrials" / "market" / "latest"
+    artifacts: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
+        (
+            "positioning",
+            "Positioning",
+            ("positioning.json",),
+            "Review narrow assessment positioning and buyer-fit language.",
+        ),
+        (
+            "site",
+            "Site",
+            ("landing-page.md", "landing-page.html"),
+            "Review landing page readiness and run public-asset validation.",
+        ),
+        (
+            "demo",
+            "Demo",
+            ("demo-request-schema.json",),
+            "Confirm demo request schema and demo microsite readiness.",
+        ),
+        (
+            "reports",
+            "Reports",
+            ("reports",),
+            "Review sample report-gallery readiness and missing-report warnings.",
+        ),
+        (
+            "pipeline",
+            "Pipeline",
+            ("pipeline.json",),
+            "Review category-only founder-led pipeline summary.",
+        ),
+        (
+            "sales-calls",
+            "Sales calls",
+            ("discovery-call-plan.md", "call-notes-template.md"),
+            "Prepare discovery call plan, notes template, and follow-up workflow.",
+        ),
+        (
+            "launch-checklist",
+            "Launch checklist",
+            ("public-launch-checklist.md",),
+            "Work through public launch checks and manual review gates.",
+        ),
+        (
+            "readiness",
+            "Readiness",
+            ("market-report.html",),
+            "Review aggregate market readiness and next-step guidance.",
+        ),
+    )
+
+    def _both(path: str) -> Callable[[_F], _F]:
+        def decorator(func: _F) -> _F:
+            app.get(f"/app{path}", response_class=HTMLResponse)(func)
+            app.get(path, response_class=HTMLResponse)(func)
+            return func
+
+        return decorator
+
+    def _artifact_status(relatives: tuple[str, ...]) -> str:
+        present = sum(1 for relative in relatives if _artifact_present(latest / relative))
+        if present == len(relatives):
+            return "present"
+        if present:
+            return "partial"
+        return "missing"
+
+    def _artifact_present(path: Path) -> bool:
+        if path.is_dir():
+            return any(path.iterdir())
+        return path.is_file()
+
+    def _privacy_note() -> str:
+        return (
+            "<p><em>Privacy boundary: this dashboard shows source-free artifact presence, "
+            "readiness buckets, and category counts only. It never renders artifact contents, "
+            "private identifiers, repositories, raw notes, prompts, logs, diffs, or credential "
+            "values.</em></p>"
+        )
+
+    def _card(
+        slug: str,
+        label: str,
+        relatives: tuple[str, ...],
+        next_action: str,
+    ) -> str:
+        status = _artifact_status(relatives)
+        artifact_text = ", ".join(relatives)
+        return (
+            "<article style='border:1px solid #e2e8f0;border-radius:8px;padding:12px;"
+            "margin:12px 0'>"
+            f"<h2><a href='/app/market/{_html.escape(slug)}'>{_html.escape(label)}</a></h2>"
+            f"<p>Status: <strong>{_html.escape(status)}</strong></p>"
+            f"<p>Artifact category: <code>{_html.escape(artifact_text)}</code></p>"
+            f"<p>Next action: {_html.escape(next_action)}</p>"
+            "</article>"
+        )
+
+    def _pipeline_summary() -> str:
+        try:
+            pipeline = load_pipeline(latest / "pipeline.json")
+        except ValueError:
+            return "<p>Pipeline summary: unavailable until a valid pipeline exists.</p>"
+        by_stage = Counter(lead.stage for lead in pipeline.leads)
+        by_persona = Counter(lead.persona_category for lead in pipeline.leads)
+        stage_items = "".join(
+            f"<li>{_html.escape(stage)}: {count}</li>"
+            for stage, count in sorted(by_stage.items())
+        )
+        persona_items = "".join(
+            f"<li>{_html.escape(persona)}: {count}</li>"
+            for persona, count in sorted(by_persona.items())
+        )
+        if not stage_items:
+            stage_items = "<li>none: 0</li>"
+        if not persona_items:
+            persona_items = "<li>none: 0</li>"
+        return (
+            "<h2>Pipeline summary</h2>"
+            f"<p>Total source-free leads: {len(pipeline.leads)}</p>"
+            "<h3>By stage</h3>"
+            f"<ul>{stage_items}</ul>"
+            "<h3>By persona</h3>"
+            f"<ul>{persona_items}</ul>"
+        )
+
+    def _launch_checklist_summary() -> str:
+        status = _artifact_status(("public-launch-checklist.md",))
+        return (
+            "<h2>Launch checklist</h2>"
+            f"<p>Status: {_html.escape(status)}.</p>"
+            "<p>Manual gates include demo-video review, outreach-list review, and final public "
+            "asset review before launch.</p>"
+        )
+
+    def _detail_page(slug: str) -> HTMLResponse:
+        for item_slug, label, relatives, next_action in artifacts:
+            if item_slug == slug:
+                artifact_text = ", ".join(relatives)
+                body = (
+                    f"{_privacy_note()}"
+                    "<ul>"
+                    f"<li>Area: {_html.escape(label)}</li>"
+                    f"<li>Status: {_html.escape(_artifact_status(relatives))}</li>"
+                    f"<li>Artifact category: <code>{_html.escape(artifact_text)}</code></li>"
+                    f"<li>Recommended next action: {_html.escape(next_action)}</li>"
+                    "</ul>"
+                )
+                if slug == "pipeline":
+                    body += _pipeline_summary()
+                if slug == "launch-checklist":
+                    body += _launch_checklist_summary()
+                if slug == "readiness":
+                    report = build_market_report(latest)
+                    body += (
+                        "<h2>Aggregate readiness</h2>"
+                        "<ul>"
+                        f"<li>Bucket: {_html.escape(report.readiness)}</li>"
+                        f"<li>Ready sections: {report.present_sections}/"
+                        f"{report.total_sections}</li>"
+                        "</ul>"
+                    )
+                return _market_page(label, body)
+        raise HTTPException(status_code=404, detail="Market area not found")
+
+    @_both("/market")
+    def market_index() -> HTMLResponse:
+        report = build_market_report(latest)
+        cards = "".join(_card(*artifact) for artifact in artifacts)
+        workspace_status = "present" if latest.exists() else "missing"
+        body = (
+            "<p>Source-free local dashboard for the CodeTrials Public Launch Surface.</p>"
+            f"<p>Workspace: {_html.escape(workspace_status)}</p>"
+            f"<p>Readiness: {_html.escape(report.readiness)}; ready sections: "
+            f"{report.present_sections}/{report.total_sections}.</p>"
+            f"{_privacy_note()}{_pipeline_summary()}{_launch_checklist_summary()}{cards}"
+        )
+        return _market_page("CodeTrials Public Launch Surface", body)
+
+    @_both("/market/positioning")
+    def market_positioning() -> HTMLResponse:
+        return _detail_page("positioning")
+
+    @_both("/market/site")
+    def market_site() -> HTMLResponse:
+        return _detail_page("site")
+
+    @_both("/market/demo")
+    def market_demo() -> HTMLResponse:
+        return _detail_page("demo")
+
+    @_both("/market/reports")
+    def market_reports() -> HTMLResponse:
+        return _detail_page("reports")
+
+    @_both("/market/pipeline")
+    def market_pipeline() -> HTMLResponse:
+        return _detail_page("pipeline")
+
+    @_both("/market/sales-calls")
+    def market_sales_calls() -> HTMLResponse:
+        return _detail_page("sales-calls")
+
+    @_both("/market/launch-checklist")
+    def market_launch_checklist() -> HTMLResponse:
+        return _detail_page("launch-checklist")
+
+    @_both("/market/readiness")
+    def market_readiness() -> HTMLResponse:
         return _detail_page("readiness")
 
 

@@ -65,6 +65,9 @@ readiness assets without rebuilding the underlying security systems.
   readiness reports across positioning, landing page, demo site, report gallery, pipeline,
   sales-call, pilot-conversion, analytics, public-asset validation, launch checklist, next steps,
   and limitations with source-free privacy validation.
+- Added Public Launch Surface dashboard routes under `/app/market`, covering positioning, site,
+  demo, reports, pipeline, sales calls, launch checklist, and readiness with source-free status
+  cards, category-only pipeline summaries, checklist visibility, and no artifact-body rendering.
 
 ### Design Partner Launch Kit (v3.0)
 
