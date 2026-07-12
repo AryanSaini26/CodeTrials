@@ -33,6 +33,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added `codetrials live ci github-actions generate|validate|explain` for observe-only,
   comment-only, check-required, and strict-gate pilot workflows with dry-run publishing, artifact
   upload, safe permissions, and no embedded tokens.
+- Added live pilot health/doctor reporting plus source-free `codetrials live pilot package|report`
+  handoff artifacts for GitHub App setup, CI workflow review, assurance previews, proof samples, and
+  troubleshooting.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

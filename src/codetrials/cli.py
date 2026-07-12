@@ -387,6 +387,7 @@ live_checks_app = typer.Typer(help="Preview and dry-run GitHub checks for live a
 live_pr_comment_app = typer.Typer(help="Preview and dry-run GitHub PR comments for live assurance.")
 live_ci_app = typer.Typer(help="Generate and validate live CI bridge templates.")
 live_ci_github_actions_app = typer.Typer(help="Generate live GitHub Actions assurance workflows.")
+live_pilot_app = typer.Typer(help="Package source-free live pilot artifacts.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40244,6 +40245,7 @@ live_app.add_typer(live_checks_app, name="checks")
 live_app.add_typer(live_pr_comment_app, name="pr-comment")
 live_ci_app.add_typer(live_ci_github_actions_app, name="github-actions")
 live_app.add_typer(live_ci_app, name="ci")
+live_app.add_typer(live_pilot_app, name="pilot")
 
 
 def _live_repo() -> Path:
@@ -40301,25 +40303,54 @@ def live_status() -> None:
 @live_app.command("doctor")
 def live_doctor(
     out: Annotated[Path | None, typer.Option("--out")] = None,
+    github: Annotated[bool, typer.Option("--github")] = False,
+    frontend: Annotated[bool, typer.Option("--frontend")] = False,
+    ci: Annotated[bool, typer.Option("--ci")] = False,
+    all_checks: Annotated[bool, typer.Option("--all")] = False,
 ) -> None:
     """Diagnose the live pilot workspace."""
-    from codetrials.live.store import doctor
+    from codetrials.live.health import build_health_report
 
-    result = doctor(_live_repo())
+    requested = {"core"}
+    if github:
+        requested.add("github")
+    if frontend:
+        requested.add("frontend")
+    if ci:
+        requested.add("ci")
+    scopes = None if all_checks or not (github or frontend or ci) else requested
+    result = build_health_report(_live_repo(), scopes=scopes)
     table = Table(title="Live Pilot Bridge doctor")
-    for column in ("Check", "Required", "Present", "Detail"):
+    for column in ("Check", "Scope", "Severity", "Status", "Detail"):
         table.add_column(column)
     for check in cast("list[dict[str, object]]", result["checks"]):
         table.add_row(
             str(check["name"]),
-            "yes" if check["required"] else "no",
-            "yes" if check["present"] else "no",
+            str(check["scope"]),
+            str(check["severity"]),
+            str(check["status"]),
             str(check["detail"]),
         )
     console.print(table)
     console.print(f"[bold]state: {result['state']}[/bold]")
     if out is not None:
         _live_out(out, json.dumps(result, indent=2) + "\n", "live doctor report")
+
+
+@live_app.command("health")
+def live_health(
+    out: Annotated[Path, typer.Option("--out")] = Path("live-health.json"),
+) -> None:
+    """Write a source-free live pilot health report."""
+    from codetrials.live.health import build_health_report, write_json
+    from codetrials.live.store import save_latest
+
+    report = build_health_report(_live_repo())
+    write_json(out, report)
+    save_latest(_live_repo(), "live-health.json", report)
+    console.print(
+        f"Live health {report['state']} "
+        f"(blocking={report['blocking_count']}, advisory={report['advisory_count']}).")
 
 
 @live_app.command("clean")
@@ -40913,6 +40944,43 @@ def live_ci_github_actions_explain(
         console.print(f"Wrote live CI workflow explanation to {out}.")
     else:
         console.print(text)
+
+
+@live_pilot_app.command("package")
+def live_pilot_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("live-pilot-package"),
+) -> None:
+    """Generate a source-free live pilot handoff package."""
+    from codetrials.live.pilot_package import build_pilot_package
+    from codetrials.live.store import save_latest
+
+    try:
+        manifest = build_pilot_package(_live_repo(), out)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot build live pilot package[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    save_latest(_live_repo(), "live-pilot-package-manifest.json", manifest)
+    console.print(
+        f"Live pilot package ready at {out} "
+        f"({manifest['artifact_count']} artifact(s)).")
+
+
+@live_pilot_app.command("report")
+def live_pilot_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("live-pilot-report.html"),
+) -> None:
+    """Generate a standalone source-free live pilot report."""
+    from codetrials.live.pilot_package import render_pilot_report, write_report
+    from codetrials.live.store import save_latest
+
+    try:
+        report = render_pilot_report(_live_repo())
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot build live pilot report[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_report(out, report)
+    save_latest(_live_repo(), "live-pilot-report.html", report)
+    console.print(f"Wrote live pilot report to {out}.")
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------

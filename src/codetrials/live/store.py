@@ -34,6 +34,7 @@ LATEST_FILES: tuple[str, ...] = (
     "codetrials-assurance.yml",
     "live-health.json",
     "live-pilot-report.html",
+    "live-pilot-package-manifest.json",
 )
 
 RECORD_KINDS: tuple[str, ...] = (
