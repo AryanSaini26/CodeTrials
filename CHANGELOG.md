@@ -44,6 +44,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added the deterministic `codetrials live-benchmark` suite with 14 source-free scenarios covering
   live approvals, review/block decisions, webhook rejection, preview privacy, and CI template
   validation plus JSON/HTML benchmark outputs.
+- Hardened live public artifact handling with recursive raw-payload rejection, forbidden substring
+  and fake-claim checks, secret environment value rejection, confirm-gate/default dry-run coverage,
+  and managed output path containment helpers.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

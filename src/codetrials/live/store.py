@@ -11,6 +11,8 @@ import json
 import shutil
 from pathlib import Path
 
+from codetrials.live.privacy import assert_live_public_artifact
+
 LATEST_FILES: tuple[str, ...] = (
     "live-config.yaml",
     "github-config.yaml",
@@ -73,6 +75,7 @@ def is_initialized(repo_root: Path) -> bool:
 
 
 def save_latest(repo_root: Path, name: str, payload: object) -> Path:
+    assert_live_public_artifact(payload, source=name)
     latest_dir(repo_root).mkdir(parents=True, exist_ok=True)
     path = latest_dir(repo_root) / name
     if name.endswith((".yaml", ".yml", ".md", ".html", ".jsonl")) and isinstance(payload, str):
