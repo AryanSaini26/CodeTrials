@@ -18,6 +18,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added least-privilege `codetrials live github app` manifest profiles, permission explanations,
   and local GitHub config init/validate/doctor commands that store environment variable names only
   and never private key material, webhook secret values, source, diffs, prompts, or logs.
+- Added source-free `codetrials live webhook` fixture/request verification, local-only receiver
+  scaffold status/stop commands, delivery deduplication, and fixture replay into early normalized
+  live events without persisting raw bodies, secrets, repo names, URLs, identities, or diffs.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

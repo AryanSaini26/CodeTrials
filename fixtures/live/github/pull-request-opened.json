@@ -1,0 +1,12 @@
+{
+  "body": "{\"action\":\"opened\",\"changed_files\":2,\"installation\":{\"id\":1001},\"pull_request\":{\"id\":3003},\"repository\":{\"id\":2002,\"private\":true},\"sender\":{\"type\":\"Bot\"}}",
+  "delivery_id": "live-delivery-1001",
+  "event": "pull_request",
+  "headers": {
+    "X-GitHub-Delivery": "live-delivery-1001",
+    "X-GitHub-Event": "pull_request",
+    "X-Hub-Signature-256": "sha256=726ec38ae2915ba33717730c5e0fde00e6b053d999d2d011f3f8c0d59ecc95c0"
+  },
+  "secret": "codetrials-live-fixture-secret",
+  "signature": "sha256=726ec38ae2915ba33717730c5e0fde00e6b053d999d2d011f3f8c0d59ecc95c0"
+}

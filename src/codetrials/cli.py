@@ -379,6 +379,7 @@ live_github_app = typer.Typer(help="GitHub App and local GitHub config helpers f
 live_github_app_app = typer.Typer(help="Generate and validate GitHub App manifests.")
 live_github_permissions_app = typer.Typer(help="Explain least-privilege GitHub App permissions.")
 live_github_config_app = typer.Typer(help="Initialize, validate, and diagnose GitHub config.")
+live_webhook_app = typer.Typer(help="Verify, replay, and scaffold local live GitHub webhooks.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40228,6 +40229,7 @@ live_github_app.add_typer(live_github_app_app, name="app")
 live_github_app.add_typer(live_github_permissions_app, name="permissions")
 live_github_app.add_typer(live_github_config_app, name="config")
 live_app.add_typer(live_github_app, name="github")
+live_app.add_typer(live_webhook_app, name="webhook")
 
 
 def _live_repo() -> Path:
@@ -40503,6 +40505,152 @@ def live_github_config_doctor(
     save_latest(_live_repo(), "live-health.json", result)
     if out is not None:
         _live_out(out, json.dumps(result, indent=2) + "\n", "GitHub config doctor")
+
+
+def _live_webhook_state_path() -> Path:
+    from codetrials.live.store import latest_dir
+
+    local = Path("webhook-state.json")
+    return local if local.is_file() else latest_dir(_live_repo()) / "webhook-state.json"
+
+
+def _live_webhook_dedup_path() -> Path:
+    from codetrials.live.store import base_dir
+
+    return base_dir(_live_repo()) / "webhooks" / "delivery-dedup.json"
+
+
+@live_webhook_app.command("verify-fixture")
+def live_webhook_verify_fixture(
+    from_fixture: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("webhook-verification.json"),
+) -> None:
+    """Verify a signed GitHub webhook fixture without persisting body or secret."""
+    from codetrials.live.store import save_latest
+    from codetrials.live.webhook import verify_fixture
+
+    try:
+        result = verify_fixture(from_fixture, dedup_state_path=_live_webhook_dedup_path())
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot verify live webhook fixture[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_live_repo(), "webhook-verification.json", result)
+    if result["signature_status"] != "valid":
+        error_console.print("[bold red]Webhook signature invalid.[/bold red]")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Webhook fixture verified.[/green] Wrote {out}.")
+
+
+@live_webhook_app.command("verify")
+def live_webhook_verify(
+    headers: Annotated[Path, typer.Option("--headers")],
+    body: Annotated[Path, typer.Option("--body")],
+    out: Annotated[Path, typer.Option("--out")] = Path("webhook-verification.json"),
+) -> None:
+    """Verify a GitHub webhook request captured as headers/body files."""
+    from codetrials.live.store import save_latest
+    from codetrials.live.webhook import verify_files
+
+    try:
+        result = verify_files(headers_path=headers, body_path=body,
+                              dedup_state_path=_live_webhook_dedup_path())
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot verify live webhook request[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_live_repo(), "webhook-verification.json", result)
+    if result["signature_status"] != "valid":
+        error_console.print("[bold red]Webhook signature invalid or missing.[/bold red]")
+        raise typer.Exit(code=1)
+    console.print(f"[green]Webhook request verified.[/green] Wrote {out}.")
+
+
+@live_webhook_app.command("serve")
+def live_webhook_serve(
+    host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port")] = 8765,
+    out: Annotated[Path, typer.Option("--out")] = Path("webhook-state.json"),
+) -> None:
+    """Create a local-only webhook receiver scaffold state."""
+    from codetrials.live.store import save_latest
+    from codetrials.live.webhook import start_receiver
+
+    try:
+        state = start_receiver(out, host=host, port=port)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot start live webhook receiver[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    save_latest(_live_repo(), "webhook-state.json", state.to_dict())
+    console.print(f"Live webhook receiver scaffold {state.status}: {state.endpoint}")
+    console.print(
+        "[dim]Local-only scaffold; no external network listener is opened in tests.[/dim]"
+    )
+
+
+@live_webhook_app.command("status")
+def live_webhook_status() -> None:
+    """Show local live webhook receiver state."""
+    from codetrials.live.webhook import load_state
+
+    path = _live_webhook_state_path()
+    if not path.is_file():
+        console.print("Live webhook receiver is not started.")
+        raise typer.Exit(code=0)
+    try:
+        state = load_state(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot read live webhook status[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    table = Table(title="Live webhook receiver")
+    for column in ("Status", "Endpoint", "Local only", "External calls"):
+        table.add_column(column)
+    table.add_row(
+        state.status,
+        state.endpoint,
+        "yes" if state.local_only else "no",
+        "yes" if state.external_calls else "no",
+    )
+    console.print(table)
+
+
+@live_webhook_app.command("stop")
+def live_webhook_stop(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Stop the local live webhook receiver scaffold; confirm-gated."""
+    from codetrials.live.store import save_latest
+    from codetrials.live.webhook import stop_receiver
+
+    try:
+        state = stop_receiver(_live_webhook_state_path(), confirm=confirm)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot stop live webhook receiver[/bold red]\n{error}")
+        raise typer.Exit(code=2 if "--confirm" in str(error) else 1) from error
+    save_latest(_live_repo(), "webhook-state.json", state.to_dict())
+    console.print(f"Live webhook receiver {state.status}.")
+
+
+@live_webhook_app.command("replay-fixture")
+def live_webhook_replay_fixture(
+    from_fixture: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("normalized-event.json"),
+) -> None:
+    """Replay a GitHub webhook fixture into a source-free normalized live event."""
+    from codetrials.live.store import save_latest
+    from codetrials.live.webhook import replay_fixture
+
+    try:
+        normalized = replay_fixture(from_fixture)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot replay live webhook fixture[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(normalized, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_live_repo(), "normalized-event.json", normalized)
+    console.print(f"Replayed live webhook fixture to {out}.")
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------
