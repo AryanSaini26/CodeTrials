@@ -371,6 +371,10 @@ change_app = typer.Typer(
 change_benchmark_app = typer.Typer(help="Change assurance deterministic benchmark suite.")
 change_feed_app = typer.Typer(help="Generate aggregate-only Trust and Intelligence feeds.")
 v3_3_app = typer.Typer(help="v3.3 readiness (Agentic Change Control + Evidence Graph).")
+# --- Live GitHub + CI Pilot Bridge (v3.4) -----------------------------------
+live_app = typer.Typer(
+    help="Live GitHub + CI Pilot Bridge: run source-free change assurance in GitHub/CI pilots.")
+live_config_app = typer.Typer(help="Initialize, validate, and show live pilot config.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1059,6 +1063,7 @@ app.add_typer(v3_2_app, name="v3.2")
 app.add_typer(change_app, name="change")
 app.add_typer(change_benchmark_app, name="change-benchmark")
 app.add_typer(v3_3_app, name="v3.3")
+app.add_typer(live_app, name="live")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -40210,6 +40215,156 @@ def v3_3_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------
+
+live_app.add_typer(live_config_app, name="config")
+
+
+def _live_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run live command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _live_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@live_app.command("init")
+def live_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Live GitHub + CI Pilot Bridge workspace."""
+    from codetrials.live.store import RECORD_KINDS, init_layout, latest_dir
+
+    repo_root = _live_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Live Pilot workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        if out.name == "latest" or out.suffix == "":
+            out.mkdir(parents=True, exist_ok=True)
+            console.print(f"Wrote live latest directory to {out}.")
+        else:
+            _live_out(out, str(latest_dir(repo_root)) + "\n", "live path")
+
+
+@live_app.command("status")
+def live_status() -> None:
+    """Summarize live pilot workspace artifacts."""
+    from codetrials.live.store import is_initialized, status_summary
+
+    repo_root = _live_repo()
+    if not is_initialized(repo_root):
+        console.print("Live Pilot Bridge not initialized. Run `live init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Live Pilot Bridge status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@live_app.command("doctor")
+def live_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the live pilot workspace."""
+    from codetrials.live.store import doctor
+
+    result = doctor(_live_repo())
+    table = Table(title="Live Pilot Bridge doctor")
+    for column in ("Check", "Required", "Present", "Detail"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            "yes" if check["required"] else "no",
+            "yes" if check["present"] else "no",
+            str(check["detail"]),
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _live_out(out, json.dumps(result, indent=2) + "\n", "live doctor report")
+
+
+@live_app.command("clean")
+def live_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Live Pilot Bridge storage (dry-run by default; confirm required)."""
+    from codetrials.live.store import clean
+
+    do_confirm = confirm and not dry_run
+    targets = clean(_live_repo(), confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@live_config_app.command("init")
+def live_config_init(
+    out: Annotated[Path, typer.Option("--out")] = Path("live-config.yaml"),
+) -> None:
+    """Write the default source-free live pilot config."""
+    from codetrials.live.config import render_config, write_default_config
+
+    config = write_default_config(out)
+    text = render_config(config)
+    repo_root = _live_repo()
+    from codetrials.live.store import save_latest
+
+    save_latest(repo_root, "live-config.yaml", text)
+    console.print(f"Wrote live config to {out}.")
+    console.print("[dim]default_publish_mode: dry_run · allow_live_publish: false[/dim]")
+
+
+@live_config_app.command("validate")
+def live_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free live pilot config."""
+    from codetrials.live.config import load_config
+
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]Live config invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]Live config valid.[/green] mode={config.mode}, "
+        f"publish={config.default_publish_mode}, live_publish={config.allow_live_publish}")
+
+
+@live_config_app.command("show")
+def live_config_show(
+    path: Annotated[Path | None, typer.Option("--from")] = None,
+) -> None:
+    """Show the active live pilot config without secrets."""
+    from codetrials.live.config import load_config, render_config
+    from codetrials.live.store import latest_dir
+
+    source = path or (latest_dir(_live_repo()) / "live-config.yaml")
+    try:
+        config = load_config(source)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot show live config[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(render_config(config))
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------

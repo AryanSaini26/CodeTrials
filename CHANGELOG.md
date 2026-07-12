@@ -12,6 +12,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
   GitHub App/webhook, proof/privacy, and frontend source-free systems.
 - Documented the dry-run-by-default and `--confirm`-required boundary for any future live GitHub
   check/comment publishing.
+- Added the initial `src/codetrials/live/` package, managed `.codetrials/live/` storage layout,
+  `codetrials live init/status/doctor/clean`, and strict source-free `codetrials live config`
+  init/validate/show commands with live publishing disabled by default.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 
