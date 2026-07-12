@@ -40533,3 +40533,57 @@ def change_policy_validate(path: Annotated[Path, typer.Argument()]) -> None:
     else:
         error_console.print(f"[bold red]Policy invalid[/bold red]: {', '.join(errors)}")
         raise typer.Exit(code=1)
+
+
+# --- Change evidence bundle (v3.3) ------------------------------------------
+
+change_evidence_app = typer.Typer(help="Agentic change evidence bundle.")
+change_app.add_typer(change_evidence_app, name="evidence")
+
+_CHANGE_BUNDLE_INPUTS: tuple[str, ...] = (
+    "change-record.json", "scanner-evidence.json", "agentic-context.json",
+    "coactive-change-risk.json", "change-policy-decision.json")
+
+
+@change_evidence_app.command("build")
+def change_evidence_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the change evidence bundle from the latest artifacts."""
+    from codetrials.change.evidence import build_bundle
+
+    repo_root = _change_repo()
+    artifacts: dict[str, object] = {}
+    for name in _CHANGE_BUNDLE_INPUTS:
+        value = _change_read_json_optional(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    bundle = build_bundle(artifacts)
+    _change_save(repo_root, "change-evidence-bundle.json", bundle)
+    console.print(
+        f"Built evidence bundle: recommendation {bundle['recommendation']}, "
+        f"{len(cast('list[Any]', bundle['warnings']))} warning(s).")
+    if out is not None:
+        _change_out(out, json.dumps(bundle, indent=2) + "\n", "evidence bundle")
+
+
+@change_evidence_app.command("validate")
+def change_evidence_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a change evidence bundle."""
+    from codetrials.change.evidence import validate_bundle
+
+    result = validate_bundle(_change_read_json(path))
+    if result["valid"]:
+        console.print("[green]Evidence bundle valid.[/green]")
+    else:
+        error_console.print(
+            f"[bold red]Evidence bundle invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@change_evidence_app.command("explain")
+def change_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a change evidence bundle."""
+    from codetrials.change.evidence import explain_bundle
+
+    console.print(explain_bundle(_change_read_json(path)))
