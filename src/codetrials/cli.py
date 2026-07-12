@@ -364,6 +364,12 @@ console_app = typer.Typer(
 console_benchmark_app = typer.Typer(help="Console deterministic benchmark suite.")
 v2_9_app = typer.Typer(help="v2.9 readiness (Unified Console).")
 v3_2_app = typer.Typer(help="v3.2 readiness (Product Experience + Threat Demo Lab).")
+# --- Agentic Change Assurance (v3.3) ----------------------------------------
+change_app = typer.Typer(
+    help="Agentic Change Assurance: prove whether an AI-agent-authored change is trustworthy "
+    "(complements scanners; never replaces them).")
+change_benchmark_app = typer.Typer(help="Change assurance deterministic benchmark suite.")
+v3_3_app = typer.Typer(help="v3.3 readiness (Agentic Change Control + Evidence Graph).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1049,6 +1055,9 @@ app.add_typer(console_app, name="console")
 app.add_typer(console_benchmark_app, name="console-benchmark")
 app.add_typer(v2_9_app, name="v2.9")
 app.add_typer(v3_2_app, name="v3.2")
+app.add_typer(change_app, name="change")
+app.add_typer(change_benchmark_app, name="change-benchmark")
+app.add_typer(v3_3_app, name="v3.3")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -40163,3 +40172,117 @@ def v3_2_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Agentic Change Assurance (v3.3) commands -------------------------------
+
+
+def _change_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run change command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _change_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@change_app.command("init")
+def change_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Agentic Change Assurance workspace."""
+    from codetrials.change.store import RECORD_KINDS, init_layout
+
+    repo_root = _change_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Change Assurance workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None and not out.is_dir():
+        _change_out(out, str(base) + "\n", "change path")
+
+
+@change_app.command("status")
+def change_status() -> None:
+    """Summarize change record, scanner evidence, context, policy, and proof state."""
+    from codetrials.change.store import is_initialized, status_summary
+
+    repo_root = _change_repo()
+    if not is_initialized(repo_root):
+        console.print("Change Assurance not initialized. Run `change init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Change Assurance status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@change_app.command("doctor")
+def change_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the change workspace and report readiness state."""
+    from codetrials.change.store import doctor
+
+    repo_root = _change_repo()
+    result = doctor(repo_root)
+    table = Table(title="Change Assurance doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _change_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@change_app.command("clean")
+def change_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Change Assurance storage (dry-run by default; confirm required to delete)."""
+    from codetrials.change.store import clean
+
+    repo_root = _change_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@change_app.command("reasons")
+def change_reasons() -> None:
+    """Show change states, recommendation states, scanner categories, and reason codes."""
+    from codetrials.change.reasons import (
+        CHANGE_REASON_CODES,
+        CHANGE_STATES,
+        RECOMMENDATION_STATES,
+        SCANNER_CATEGORIES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(CHANGE_STATES)}")
+    console.print(f"[bold]Recommendations:[/bold] {', '.join(RECOMMENDATION_STATES)}")
+    console.print(f"[bold]Scanners:[/bold] {', '.join(SCANNER_CATEGORIES)}")
+    table = Table(title="Change reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason_code in CHANGE_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
+    console.print(table)
