@@ -41,6 +41,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added source-free local `/api/live/v1/*` endpoints plus Python and TypeScript Live SDK clients
   for webhook normalization, assurance runs, check/comment previews, health/readiness, and CI
   workflow generation without making live GitHub calls in tests.
+- Added the deterministic `codetrials live-benchmark` suite with 14 source-free scenarios covering
+  live approvals, review/block decisions, webhook rejection, preview privacy, and CI template
+  validation plus JSON/HTML benchmark outputs.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

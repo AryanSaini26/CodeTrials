@@ -374,6 +374,7 @@ v3_3_app = typer.Typer(help="v3.3 readiness (Agentic Change Control + Evidence G
 # --- Live GitHub + CI Pilot Bridge (v3.4) -----------------------------------
 live_app = typer.Typer(
     help="Live GitHub + CI Pilot Bridge: run source-free change assurance in GitHub/CI pilots.")
+live_benchmark_app = typer.Typer(help="Live GitHub + CI Pilot deterministic benchmark suite.")
 live_config_app = typer.Typer(help="Initialize, validate, and show live pilot config.")
 live_github_app = typer.Typer(help="GitHub App and local GitHub config helpers for live pilots.")
 live_github_app_app = typer.Typer(help="Generate and validate GitHub App manifests.")
@@ -1077,6 +1078,7 @@ app.add_typer(change_app, name="change")
 app.add_typer(change_benchmark_app, name="change-benchmark")
 app.add_typer(v3_3_app, name="v3.3")
 app.add_typer(live_app, name="live")
+app.add_typer(live_benchmark_app, name="live-benchmark")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -40981,6 +40983,79 @@ def live_pilot_report(
     write_report(out, report)
     save_latest(_live_repo(), "live-pilot-report.html", report)
     console.print(f"Wrote live pilot report to {out}.")
+
+
+# --- Live benchmark suite ----------------------------------------------------
+
+
+@live_benchmark_app.command("list")
+def live_benchmark_list() -> None:
+    """List deterministic live benchmark scenarios."""
+    from codetrials.live.benchmark_suite import BENCHMARK_SCENARIOS
+
+    console.print("\n".join(BENCHMARK_SCENARIOS))
+
+
+@live_benchmark_app.command("run")
+def live_benchmark_run(
+    scenario: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path, typer.Option("--out")] = Path(".codetrials/live-benchmarks/latest"),
+) -> None:
+    """Run deterministic live benchmark scenarios and write source-free results."""
+    from codetrials.live.benchmark_suite import run_live_benchmark, write_benchmark_run
+
+    cases = run_live_benchmark(scenario)
+    if not cases:
+        error_console.print(f"[bold red]Unknown live benchmark scenario[/bold red] {scenario}")
+        raise typer.Exit(code=2)
+    table = Table(title="Live benchmark")
+    table.add_column("Scenario")
+    table.add_column("Result")
+    table.add_column("Expected")
+    table.add_column("Observed")
+    for case in cases:
+        table.add_row(
+            case.scenario,
+            "match" if case.matched else "MISS",
+            case.expected,
+            case.observed,
+        )
+    console.print(table)
+    target = write_benchmark_run(out, cases)
+    matched = sum(1 for case in cases if case.matched)
+    console.print(f"[bold]{matched}/{len(cases)} matched[/bold]. Wrote {target}.")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@live_benchmark_app.command("report")
+def live_benchmark_report(
+    identifier: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path, typer.Option("--out")] = Path("live-benchmark.html"),
+) -> None:
+    """Render a source-free live benchmark HTML report."""
+    from codetrials.live.benchmark_suite import (
+        benchmark_report_html,
+        load_benchmark_run,
+        run_live_benchmark,
+    )
+
+    try:
+        if identifier == "latest":
+            path = Path.cwd() / ".codetrials/live-benchmarks/latest/live-benchmark-results.json"
+            cases = load_benchmark_run(path) if path.is_file() else run_live_benchmark("all")
+        else:
+            path = Path(identifier)
+            cases = load_benchmark_run(path) if path.is_file() else run_live_benchmark(identifier)
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot build live benchmark report[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if not cases:
+        error_console.print(f"[bold red]Unknown live benchmark identifier[/bold red] {identifier}")
+        raise typer.Exit(code=2)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(benchmark_report_html(cases), encoding="utf-8")
+    console.print(f"Wrote live benchmark report to {out}.")
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------
