@@ -33,7 +33,7 @@ test.describe("source-free + no fake claims on every route", () => {
 });
 
 test("product pages carry a source-free / demo label", async ({ page }) => {
-  for (const route of ["/demo", "/console", "/reports", "/proof"]) {
+  for (const route of ["/demo", "/change", "/change/evidence", "/console", "/reports", "/proof"]) {
     await page.goto(route);
     const text = ((await page.locator("body").innerText()) || "").toLowerCase();
     expect(text, route).toContain("local_demo");

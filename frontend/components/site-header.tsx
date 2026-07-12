@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const NAV = [
+  { href: "/change", label: "Change" },
   { href: "/demo", label: "Demo" },
   { href: "/console", label: "Console" },
   { href: "/reports", label: "Reports" },
