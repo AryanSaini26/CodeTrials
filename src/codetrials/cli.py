@@ -40396,3 +40396,44 @@ def change_scanner_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.change.scanner import explain_evidence
 
     console.print(explain_evidence(_change_read_json(path)))
+
+
+# --- Change agentic context linker (v3.3) -----------------------------------
+
+change_context_app = typer.Typer(help="Agentic context linker.")
+change_app.add_typer(change_context_app, name="context")
+
+
+@change_context_app.command("link")
+def change_context_link(
+    from_dir: Annotated[Path, typer.Option("--from")] = Path(".codetrials"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Link the change to existing Sensor/Gateway/ADR/Trust/Red Team artifacts."""
+    from codetrials.change.context import link_from_base
+
+    repo_root = _change_repo()
+    record = _change_read_json_optional(repo_root, "change-record.json")
+    change_hash = str(record.get("change_hash", "")) if record else ""
+    context = link_from_base(from_dir, change_hash=change_hash)
+    _change_save(repo_root, "agentic-context.json", context)
+    console.print(
+        f"Linked {context['linked_area_count']} area(s); "
+        f"{len(cast('list[Any]', context['warnings']))} warning(s).")
+    if out is not None:
+        _change_out(out, json.dumps(context, indent=2) + "\n", "agentic context")
+
+
+def _change_read_json_optional(repo_root: Path, name: str) -> "dict[str, Any] | None":
+    from codetrials.change.store import load_latest
+
+    raw = load_latest(repo_root, name)
+    return cast("dict[str, Any]", raw) if isinstance(raw, dict) else None
+
+
+@change_context_app.command("explain")
+def change_context_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain the agentic context."""
+    from codetrials.change.context import explain_context
+
+    console.print(explain_context(_change_read_json(path)))
