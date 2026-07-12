@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
 
-from codetrials.change.common import find_forbidden_keys, hash_obj, sha
+from codetrials.change.common import find_forbidden_keys, sha
 from codetrials.integrations.github_app.webhooks import verify_signature
 from codetrials.risk import scan_and_redact
 
@@ -48,10 +48,6 @@ class WebhookReceiverState:
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
-
-
-def _json_hash(value: object) -> str:
-    return hash_obj(value)
 
 
 def _source_free_assert(payload: Mapping[str, object], *, source: str) -> None:
@@ -265,112 +261,6 @@ def stop_receiver(path: Path, *, confirm: bool = False) -> WebhookReceiverState:
 
 def replay_fixture(path: Path) -> dict[str, object]:
     """Replay a fixture into an early source-free normalized live event."""
-    fixture = _read_json(path)
-    payload = _fixture_payload(fixture)
-    headers = cast("dict[str, object]", fixture.get("headers", {})) if isinstance(
-        fixture.get("headers"), dict) else {}
-    event = str(fixture.get("event") or _headers_lower(headers).get("x-github-event") or
-                payload.get("event_type") or "unknown")
-    action = str(payload.get("action", fixture.get("action", "unknown")))
-    delivery = str(fixture.get("delivery_id") or _headers_lower(headers).get("x-github-delivery") or
-                   payload.get("delivery_id") or _json_hash(payload))
-    normalized: dict[str, object] = {
-        "schema_version": "3.4",
-        "generated_at": _now(),
-        "state": "webhook_normalized",
-        "label": "pilot_candidate",
-        "delivery_hash": sha(delivery),
-        "event_category": _event_category(event),
-        "action_category": action if action else "unknown",
-        "installation_hash": _nested_hash(payload, ("installation", "id")),
-        "repository_hash": _nested_hash(payload, ("repository", "id")),
-        "pr_hash": _nested_hash(payload, ("pull_request", "id")),
-        "sender_category": _sender_category(payload),
-        "agent_signal_bucket": _agent_signal(payload),
-        "ci_status_bucket": _ci_status(payload, event),
-        "review_status_bucket": _review_status(payload, event),
-        "changed_surface_bucket": _changed_surface(payload),
-        "comment_presence_bucket": "present" if event == "issue_comment" else "absent",
-        "linked_artifact_hashes": [_json_hash(payload)],
-        "reason_codes": _reason_codes("valid", replay=True),
-    }
-    _source_free_assert(normalized, source="normalized-event.json")
-    return normalized
+    from codetrials.live.events import normalize_fixture
 
-
-def _fixture_payload(fixture: dict[str, object]) -> dict[str, object]:
-    payload = fixture.get("payload")
-    if isinstance(payload, dict):
-        return cast("dict[str, object]", payload)
-    body = fixture.get("body")
-    if isinstance(body, str):
-        try:
-            parsed = json.loads(body)
-        except json.JSONDecodeError:
-            return {}
-        if isinstance(parsed, dict):
-            return cast("dict[str, object]", parsed)
-    return fixture
-
-
-def _nested_hash(payload: dict[str, object], keys: tuple[str, str]) -> str:
-    current = payload.get(keys[0])
-    if isinstance(current, dict):
-        value = cast("dict[str, object]", current).get(keys[1])
-        if value is not None:
-            return sha(str(value))
-    return "unknown"
-
-
-def _sender_category(payload: dict[str, object]) -> str:
-    sender = payload.get("sender")
-    if isinstance(sender, dict):
-        sender_type = str(cast("dict[str, object]", sender).get("type", "unknown")).lower()
-        if sender_type == "bot":
-            return "bot"
-        if sender_type == "user":
-            return "human"
-    return "unknown"
-
-
-def _agent_signal(payload: dict[str, object]) -> str:
-    if bool(payload.get("agent_authored")):
-        return "agent_authored"
-    if _sender_category(payload) == "bot":
-        return "bot_signal"
-    return "unknown"
-
-
-def _ci_status(payload: dict[str, object], event: str) -> str:
-    if event not in {"check_suite", "check_run", "workflow_run"}:
-        return "not_applicable"
-    conclusion = str(payload.get("conclusion") or payload.get("status") or "unknown").lower()
-    if conclusion in {"success", "completed"}:
-        return "passed"
-    if conclusion in {"failure", "timed_out", "cancelled"}:
-        return "failed"
-    return "unknown"
-
-
-def _review_status(payload: dict[str, object], event: str) -> str:
-    if event != "pull_request_review":
-        return "not_applicable"
-    review = payload.get("review")
-    if isinstance(review, dict):
-        return str(cast("dict[str, object]", review).get("state", "unknown")).lower()
-    return "unknown"
-
-
-def _changed_surface(payload: dict[str, object]) -> str:
-    changed = payload.get("changed_files")
-    try:
-        count = int(str(changed)) if changed is not None else 0
-    except (TypeError, ValueError):
-        count = 0
-    if count == 0:
-        return "unknown"
-    if count <= 3:
-        return "small"
-    if count <= 12:
-        return "medium"
-    return "large"
+    return normalize_fixture(path)

@@ -380,6 +380,7 @@ live_github_app_app = typer.Typer(help="Generate and validate GitHub App manifes
 live_github_permissions_app = typer.Typer(help="Explain least-privilege GitHub App permissions.")
 live_github_config_app = typer.Typer(help="Initialize, validate, and diagnose GitHub config.")
 live_webhook_app = typer.Typer(help="Verify, replay, and scaffold local live GitHub webhooks.")
+live_change_record_app = typer.Typer(help="Convert normalized live events into v3.3 records.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40230,6 +40231,7 @@ live_github_app.add_typer(live_github_permissions_app, name="permissions")
 live_github_app.add_typer(live_github_config_app, name="config")
 live_app.add_typer(live_github_app, name="github")
 live_app.add_typer(live_webhook_app, name="webhook")
+live_app.add_typer(live_change_record_app, name="change-record")
 
 
 def _live_repo() -> Path:
@@ -40651,6 +40653,29 @@ def live_webhook_replay_fixture(
     out.write_text(json.dumps(normalized, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     save_latest(_live_repo(), "normalized-event.json", normalized)
     console.print(f"Replayed live webhook fixture to {out}.")
+
+
+@live_change_record_app.command("from-event")
+def live_change_record_from_event(
+    event: Annotated[Path, typer.Option("--event")],
+    out: Annotated[Path, typer.Option("--out")] = Path("change-record.json"),
+) -> None:
+    """Convert a normalized live event into a v3.3-compatible change record."""
+    from codetrials.live.change_adapter import (
+        change_record_from_event,
+        load_normalized_event,
+        write_change_record,
+    )
+    from codetrials.live.store import save_latest
+
+    try:
+        record = change_record_from_event(load_normalized_event(event))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot create live change record[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_change_record(out, record)
+    save_latest(_live_repo(), "change-record.json", record)
+    console.print(f"Wrote live change record to {out}.")
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------

@@ -21,6 +21,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added source-free `codetrials live webhook` fixture/request verification, local-only receiver
   scaffold status/stop commands, delivery deduplication, and fixture replay into early normalized
   live events without persisting raw bodies, secrets, repo names, URLs, identities, or diffs.
+- Added live GitHub event normalization for pull request, review, check, workflow, push, and comment
+  events plus `codetrials live change-record from-event`, adapting normalized source-free live
+  events into validated v3.3 Agentic Change Assurance records.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 
