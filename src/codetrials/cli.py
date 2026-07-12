@@ -40587,3 +40587,53 @@ def change_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.change.evidence import explain_bundle
 
     console.print(explain_bundle(_change_read_json(path)))
+
+
+# --- Change SLSA-inspired provenance (v3.3) ---------------------------------
+
+change_provenance_app = typer.Typer(help="SLSA-inspired agentic change provenance.")
+change_app.add_typer(change_provenance_app, name="provenance")
+
+
+@change_provenance_app.command("export")
+def change_provenance_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export an SLSA-inspired (not certified) agentic change provenance document."""
+    from codetrials.change.provenance import export_provenance
+
+    repo_root = _change_repo()
+    artifacts: dict[str, object] = {}
+    for name in ("change-record.json", "change-policy-decision.json",
+                 "change-evidence-bundle.json", "scanner-evidence.json"):
+        value = _change_read_json_optional(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    provenance = export_provenance(artifacts)
+    _change_save(repo_root, "agentic-change-provenance.json", provenance)
+    console.print(
+        f"Exported SLSA-inspired provenance (decision {provenance['policy_decision']}); "
+        "not SLSA-certified.")
+    if out is not None:
+        _change_out(out, json.dumps(provenance, indent=2) + "\n", "provenance export")
+
+
+@change_provenance_app.command("validate")
+def change_provenance_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a provenance export."""
+    from codetrials.change.provenance import validate_provenance
+
+    result = validate_provenance(_change_read_json(path))
+    if result["valid"]:
+        console.print("[green]Provenance valid[/green] (SLSA-inspired, not certified).")
+    else:
+        error_console.print(f"[bold red]Provenance invalid[/bold red]: {result.get('errors')}")
+        raise typer.Exit(code=1)
+
+
+@change_provenance_app.command("explain")
+def change_provenance_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a provenance export."""
+    from codetrials.change.provenance import explain_provenance
+
+    console.print(explain_provenance(_change_read_json(path)))
