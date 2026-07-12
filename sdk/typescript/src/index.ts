@@ -141,3 +141,6 @@ export * from "./market.js";
 
 // CodeTrials Agentic Change Assurance SDK exports.
 export * from "./change.js";
+
+// CodeTrials Live GitHub + CI Pilot Bridge SDK exports.
+export * from "./live.js";

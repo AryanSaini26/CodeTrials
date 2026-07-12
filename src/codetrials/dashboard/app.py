@@ -538,6 +538,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     from codetrials.change.api import register_change_api
 
     register_change_api(app, root)
+    from codetrials.live.api import register_live_api
+
+    register_live_api(app, root)
     return app
 
 

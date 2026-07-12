@@ -38,6 +38,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
   troubleshooting.
 - Added source-free `/live` frontend pages for GitHub App setup, webhook normalization, CI bridge,
   live runs, readiness, preview cards, run graph, and pilot next-action rail.
+- Added source-free local `/api/live/v1/*` endpoints plus Python and TypeScript Live SDK clients
+  for webhook normalization, assurance runs, check/comment previews, health/readiness, and CI
+  workflow generation without making live GitHub calls in tests.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 
