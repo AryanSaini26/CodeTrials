@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Product Experience + Threat Demo Lab (v3.2)
+
+CodeTrials adds a premium, source-free **product frontend** — a separate Next.js app under
+`frontend/` that makes the existing backend understandable, impressive, and demoable. The
+Python/FastAPI backend is unchanged and remains the source of truth; the frontend consumes existing
+APIs and bundled source-free demo artifacts only.
+
+- New Next.js App Router app (TypeScript + Tailwind + shadcn-style ui + Motion + React Flow +
+  Playwright) with 13 routes: `/` landing, `/demo` (+ `risky-agent-session`, `mcp-tool-risk`),
+  `/console` (+ `setup`, `sessions`, `incidents`, `trust`, `evidence`), `/reports`, `/proof`,
+  `/docs/start-here`.
+- Signature visual: the CodeTrials Evidence Graph (Agent → Tool → Permission → Decision → Incident →
+  Trust Gap → Proof) rendered in React Flow with click-to-inspect; an 8-step interactive threat
+  timeline; a polished console (left nav, source-free status bar, recommended-action rail); a sample
+  reports gallery; and a proof viewer with a live tamper demo.
+- Dark graphite design system, source-free UI guard (`lib/privacy.ts`) and fake-claim guard, seven
+  `docs/design/*` docs, and CLAUDE.md frontend rules. Vitest component/privacy tests + Playwright
+  route/privacy/screenshot QA at desktop/laptop/tablet/mobile breakpoints.
+- New `codetrials v3.2 readiness` command verifies the frontend app, routes, components, design
+  docs, and guards. Local-first, source-free; no source code, prompts, logs, diffs, repo names,
+  URLs, secrets, or fake customer/revenue/production/compliance claims.
+
 ### Public Launch Surface (v3.1)
 
 CodeTrials is adding a public launch and founder-led-sales layer for the AI Coding Agent Security

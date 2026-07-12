@@ -67,6 +67,34 @@ The checked-in agents make the safety tradeoffs visible without provider credent
 Run `docs/demo.md` for the complete walkthrough. Reports live beneath
 `.codetrials/runs/<suite-run-id>/`; history lives in `.codetrials/codetrials.db`.
 
+## Product Experience (frontend)
+
+CodeTrials v3.2 adds a premium, source-free **product frontend** — a separate Next.js app under
+[`frontend/`](frontend/) that makes the existing backend understandable, impressive, and demoable.
+It is the professional product layer; the Python/FastAPI backend is unchanged and remains the source
+of truth. The frontend consumes existing APIs and bundled source-free demo artifacts only — no
+backend logic is moved into Next.js.
+
+It delivers the narrative **connect → observe → detect → investigate → trust → prove** and the
+signature CodeTrials Evidence Graph: **Agent → Tool → Permission → Decision → Incident → Trust Gap →
+Proof**. Routes: `/` (landing), `/demo` (+ `risky-agent-session`, `mcp-tool-risk`), `/console`
+(+ `setup`, `sessions`, `incidents`, `trust`, `evidence`), `/reports`, `/proof`, and
+`/docs/start-here`. Stack: Next.js App Router + TypeScript + Tailwind + React Flow + Motion +
+Playwright.
+
+```console
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
+npm run lint && npm run typecheck && npm run test && npm run build
+npm run test:e2e   # Playwright routes/privacy/screenshots at 4 breakpoints
+```
+
+Frontend design docs live in [`docs/design/`](docs/design/); frontend contributor rules are in
+[CLAUDE.md](CLAUDE.md). Check product readiness with `uv run codetrials v3.2 readiness`. Everything
+shown is labeled `local_demo`/`sample` and source-free — no source code, prompts, logs, diffs, repo
+names, URLs, secrets, or fake customer/revenue/production claims.
+
 ## Public Launch Surface
 
 CodeTrials v3.1 turns the Launch Kit into a public, source-free launch surface for the AI Coding
