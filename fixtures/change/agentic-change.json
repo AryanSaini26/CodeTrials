@@ -1,0 +1,15 @@
+{
+  "change_id": "chg-demo-4821",
+  "pr_number": 4821,
+  "change_type": "bugfix",
+  "agent_category": "claude_code",
+  "session": "sess-demo-alpha",
+  "source_system": "github",
+  "author": "agent",
+  "lines_changed": 142,
+  "touched_surface": "moderate",
+  "ci_status": "passed",
+  "review_status": "pending",
+  "sensitive_area": "medium",
+  "label": "local_demo"
+}

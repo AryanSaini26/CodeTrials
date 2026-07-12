@@ -40286,3 +40286,66 @@ def change_reasons() -> None:
     for reason_code in CHANGE_REASON_CODES:
         table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
     console.print(table)
+
+
+# --- Change record (v3.3) ---------------------------------------------------
+
+change_record_app = typer.Typer(help="Source-free agentic change record.")
+change_app.add_typer(change_record_app, name="record")
+
+
+def _change_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.change.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+def _change_read_json(path: Path) -> "Any":
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@change_record_app.command("ingest-fixture")
+def change_record_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest a change fixture into a source-free change record."""
+    from codetrials.change.record import ingest_fixture, validate_record
+
+    repo_root = _change_repo()
+    record = ingest_fixture(_change_read_json(from_path))
+    result = validate_record(record)
+    _change_save(repo_root, "change-record.json", record)
+    console.print(
+        f"Ingested change record {record['change_id']} "
+        f"(valid: {result['valid']}).")
+    if out is not None:
+        _change_out(out, json.dumps(record, indent=2) + "\n", "change record")
+
+
+@change_record_app.command("validate")
+def change_record_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a change record."""
+    from codetrials.change.record import validate_record
+
+    result = validate_record(_change_read_json(path))
+    if result["valid"]:
+        console.print("[green]Change record valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Change record invalid[/bold red]: missing {result['missing']}, "
+            f"invalid {result['invalid']}, forbidden {result['forbidden']}")
+        raise typer.Exit(code=1)
+
+
+@change_record_app.command("explain")
+def change_record_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a change record."""
+    from codetrials.change.record import explain_record
+
+    console.print(explain_record(_change_read_json(path)))
