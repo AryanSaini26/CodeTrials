@@ -375,6 +375,10 @@ v3_3_app = typer.Typer(help="v3.3 readiness (Agentic Change Control + Evidence G
 live_app = typer.Typer(
     help="Live GitHub + CI Pilot Bridge: run source-free change assurance in GitHub/CI pilots.")
 live_config_app = typer.Typer(help="Initialize, validate, and show live pilot config.")
+live_github_app = typer.Typer(help="GitHub App and local GitHub config helpers for live pilots.")
+live_github_app_app = typer.Typer(help="Generate and validate GitHub App manifests.")
+live_github_permissions_app = typer.Typer(help="Explain least-privilege GitHub App permissions.")
+live_github_config_app = typer.Typer(help="Initialize, validate, and diagnose GitHub config.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40220,6 +40224,10 @@ def v3_3_readiness_command(
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------
 
 live_app.add_typer(live_config_app, name="config")
+live_github_app.add_typer(live_github_app_app, name="app")
+live_github_app.add_typer(live_github_permissions_app, name="permissions")
+live_github_app.add_typer(live_github_config_app, name="config")
+live_app.add_typer(live_github_app, name="github")
 
 
 def _live_repo() -> Path:
@@ -40365,6 +40373,136 @@ def live_config_show(
         error_console.print(f"[bold red]Cannot show live config[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(render_config(config))
+
+
+@live_github_app_app.command("manifest")
+def live_github_manifest(
+    profile: Annotated[str, typer.Option("--profile")] = "observe-only",
+    out: Annotated[Path, typer.Option("--out")] = Path("github-app-manifest.json"),
+) -> None:
+    """Generate a least-privilege source-free GitHub App manifest."""
+    from codetrials.live.github_app import build_manifest, profile_names, validate_manifest
+    from codetrials.live.store import save_latest
+
+    if profile not in profile_names():
+        error_console.print(
+            f"[bold red]Unknown GitHub App profile[/bold red]: {profile}. "
+            f"Choose one of: {', '.join(profile_names())}")
+        raise typer.Exit(code=2)
+    manifest = build_manifest(cast("Any", profile))
+    errors = validate_manifest(manifest)
+    if errors:
+        error_console.print(f"[bold red]Generated manifest invalid[/bold red]: {errors}")
+        raise typer.Exit(code=1)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_live_repo(), "github-app-manifest.json", manifest)
+    console.print(f"Wrote GitHub App manifest ({profile}) to {out}.")
+
+
+@live_github_app_app.command("validate")
+def live_github_manifest_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a live GitHub App manifest."""
+    from codetrials.live.github_app import validate_manifest
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        error_console.print(f"[bold red]Manifest invalid JSON[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if not isinstance(payload, dict):
+        error_console.print("[bold red]Manifest must be a JSON object[/bold red]")
+        raise typer.Exit(code=1)
+    errors = validate_manifest(cast("dict[str, object]", payload))
+    if errors:
+        error_console.print("[bold red]GitHub App manifest invalid[/bold red]")
+        for error in errors:
+            error_console.print(f"- {error}")
+        raise typer.Exit(code=1)
+    console.print("[green]GitHub App manifest valid.[/green]")
+
+
+@live_github_permissions_app.command("explain")
+def live_github_permissions_explain(
+    profile: Annotated[str, typer.Option("--profile")] = "observe-only",
+    out: Annotated[Path, typer.Option("--out")] = Path("github-permissions.md"),
+) -> None:
+    """Explain why each GitHub App permission is needed."""
+    from codetrials.live.github_app import profile_names, render_permissions
+    from codetrials.live.store import save_latest
+
+    if profile not in profile_names():
+        error_console.print(
+            f"[bold red]Unknown GitHub App profile[/bold red]: {profile}. "
+            f"Choose one of: {', '.join(profile_names())}")
+        raise typer.Exit(code=2)
+    text = render_permissions(cast("Any", profile))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    save_latest(_live_repo(), "github-permissions.md", text)
+    console.print(f"Wrote GitHub permission explanation ({profile}) to {out}.")
+
+
+@live_github_config_app.command("init")
+def live_github_config_init(
+    out: Annotated[Path, typer.Option("--out")] = Path("github-config.yaml"),
+) -> None:
+    """Write the default local GitHub App config (env names only; no secrets)."""
+    from codetrials.live.github_config import render_config, write_default_config
+    from codetrials.live.store import save_latest
+
+    config = write_default_config(out)
+    save_latest(_live_repo(), "github-config.yaml", render_config(config))
+    console.print(f"Wrote GitHub config to {out}.")
+    console.print("[dim]Secret values stay in environment variables and are never stored.[/dim]")
+
+
+@live_github_config_app.command("validate")
+def live_github_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate local GitHub App config without reading secret values."""
+    from codetrials.live.github_config import load_config
+
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]GitHub config invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]GitHub config valid.[/green] publish_mode={config.publish_mode}; "
+        "secrets are referenced by env name only.")
+
+
+@live_github_config_app.command("doctor")
+def live_github_config_doctor(
+    path: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose GitHub App env-var setup without printing secret values."""
+    from codetrials.live.github_config import doctor, load_config
+    from codetrials.live.store import latest_dir, save_latest
+
+    source = path or (latest_dir(_live_repo()) / "github-config.yaml")
+    try:
+        config = load_config(source)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot diagnose GitHub config[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    result = doctor(config)
+    table = Table(title="Live GitHub config doctor")
+    for column in ("Check", "Required", "Present", "Detail"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            "yes" if check["required"] else "no",
+            "yes" if check["present"] else "no",
+            str(check["detail"]),
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    save_latest(_live_repo(), "live-health.json", result)
+    if out is not None:
+        _live_out(out, json.dumps(result, indent=2) + "\n", "GitHub config doctor")
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------

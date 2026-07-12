@@ -15,6 +15,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added the initial `src/codetrials/live/` package, managed `.codetrials/live/` storage layout,
   `codetrials live init/status/doctor/clean`, and strict source-free `codetrials live config`
   init/validate/show commands with live publishing disabled by default.
+- Added least-privilege `codetrials live github app` manifest profiles, permission explanations,
+  and local GitHub config init/validate/doctor commands that store environment variable names only
+  and never private key material, webhook secret values, source, diffs, prompts, or logs.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 
