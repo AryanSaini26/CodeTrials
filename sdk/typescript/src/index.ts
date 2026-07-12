@@ -138,3 +138,6 @@ export * from "./launch.js";
 
 // CodeTrials Public Launch Surface SDK exports.
 export * from "./market.js";
+
+// CodeTrials Agentic Change Assurance SDK exports.
+export * from "./change.js";
