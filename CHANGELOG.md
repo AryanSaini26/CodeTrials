@@ -24,6 +24,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added live GitHub event normalization for pull request, review, check, workflow, push, and comment
   events plus `codetrials live change-record from-event`, adapting normalized source-free live
   events into validated v3.3 Agentic Change Assurance records.
+- Added source-free live scanner status ingestion and `codetrials live assurance run|explain`,
+  reusing v3.3 change policy, evidence bundle, and proof modules to produce approve/review/block/
+  insufficient live assurance runs from normalized GitHub events.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

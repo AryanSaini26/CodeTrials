@@ -381,6 +381,8 @@ live_github_permissions_app = typer.Typer(help="Explain least-privilege GitHub A
 live_github_config_app = typer.Typer(help="Initialize, validate, and diagnose GitHub config.")
 live_webhook_app = typer.Typer(help="Verify, replay, and scaffold local live GitHub webhooks.")
 live_change_record_app = typer.Typer(help="Convert normalized live events into v3.3 records.")
+live_assurance_app = typer.Typer(help="Run v3.3 Agentic Change Assurance from live events.")
+live_scanner_app = typer.Typer(help="Ingest source-free scanner status for live assurance.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40232,6 +40234,8 @@ live_github_app.add_typer(live_github_config_app, name="config")
 live_app.add_typer(live_github_app, name="github")
 live_app.add_typer(live_webhook_app, name="webhook")
 live_app.add_typer(live_change_record_app, name="change-record")
+live_app.add_typer(live_assurance_app, name="assurance")
+live_app.add_typer(live_scanner_app, name="scanner")
 
 
 def _live_repo() -> Path:
@@ -40676,6 +40680,91 @@ def live_change_record_from_event(
     write_change_record(out, record)
     save_latest(_live_repo(), "change-record.json", record)
     console.print(f"Wrote live change record to {out}.")
+
+
+@live_scanner_app.command("ingest-artifact")
+def live_scanner_ingest_artifact(
+    from_artifact: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("scanner-evidence.json"),
+) -> None:
+    """Ingest source-free scanner status from a fixture or CI artifact summary."""
+    from codetrials.live.scanner import ingest_scanner_artifact, load_scanner_artifact, write_json
+    from codetrials.live.store import save_latest
+
+    try:
+        evidence = ingest_scanner_artifact(load_scanner_artifact(from_artifact))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot ingest live scanner artifact[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_json(out, evidence)
+    save_latest(_live_repo(), "scanner-evidence.json", evidence)
+    console.print(f"Wrote live scanner evidence to {out}.")
+
+
+@live_scanner_app.command("status")
+def live_scanner_status(
+    out: Annotated[Path, typer.Option("--out")] = Path("live-scanner-status.json"),
+) -> None:
+    """Summarize the latest live scanner evidence honestly."""
+    from codetrials.live.scanner import summarize_scanner_status, write_json
+    from codetrials.live.store import load_latest, save_latest
+
+    evidence = load_latest(_live_repo(), "scanner-evidence.json")
+    active = cast("dict[str, object] | None", evidence) if isinstance(evidence, dict) else None
+    summary = summarize_scanner_status(active)
+    write_json(out, summary)
+    save_latest(_live_repo(), "live-scanner-status.json", summary)
+    console.print(
+        f"Live scanner status: {summary['overall_status_bucket']} "
+        f"({summary['scanner_count']} scanner(s)).")
+
+
+@live_assurance_app.command("run")
+def live_assurance_run(
+    event: Annotated[Path, typer.Option("--event")],
+    out: Annotated[Path, typer.Option("--out")] = Path("assurance-run.json"),
+    scanner: Annotated[Path | None, typer.Option("--scanner")] = None,
+) -> None:
+    """Run v3.3 Agentic Change Assurance from a normalized live event."""
+    from codetrials.live.assurance import run_assurance, write_assurance
+    from codetrials.live.store import save_latest
+
+    try:
+        result = run_assurance(event_path=event, scanner_path=scanner)
+    except ValueError as error:
+        failure = {
+            "schema_version": "3.4",
+            "state": "assurance_run_failed",
+            "label": "pilot_candidate",
+            "reason_codes": ["LIVE_ASSURANCE_RUN_FAILED"],
+            "error": str(error),
+        }
+        save_latest(_live_repo(), "assurance-run.json", failure)
+        error_console.print(f"[bold red]Live assurance failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_assurance(out, result)
+    save_latest(_live_repo(), "assurance-run.json", result)
+    for name, artifact in cast("dict[str, object]", result["artifacts"]).items():
+        save_latest(_live_repo(), name, artifact)
+    console.print(
+        f"Live assurance {result['recommendation']} ({result['decision_state']}). "
+        f"Wrote {out}.")
+
+
+@live_assurance_app.command("explain")
+def live_assurance_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a live assurance run in concise source-free language."""
+    from codetrials.live.assurance import explain_assurance
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        error_console.print(f"[bold red]Cannot explain live assurance[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if not isinstance(payload, dict):
+        error_console.print("[bold red]Live assurance run must be a JSON object[/bold red]")
+        raise typer.Exit(code=1)
+    console.print(explain_assurance(cast("dict[str, object]", payload)))
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------
