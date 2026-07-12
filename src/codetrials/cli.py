@@ -40697,3 +40697,50 @@ def change_proof_bundle_latest(
     out.parent.mkdir(parents=True, exist_ok=True)
     bundle_proof(proof, out)
     console.print(f"Wrote change proof bundle to {out}.")
+
+
+# --- Change GitHub PR comment + check (v3.3) --------------------------------
+
+
+def _change_github_summary(repo_root: Path) -> "dict[str, Any]":
+    from codetrials.change.github_artifacts import build_summary
+
+    artifacts: dict[str, object] = {}
+    for name in ("change-policy-decision.json", "scanner-evidence.json", "agentic-context.json",
+                 "coactive-change-risk.json", "change-assurance-proof.json", "change-record.json"):
+        value = _change_read_json_optional(repo_root, name)
+        if value is not None:
+            artifacts[name] = value
+    return cast("dict[str, Any]", build_summary(artifacts))
+
+
+change_prcomment_app = typer.Typer(help="Change PR comment.")
+change_check_app = typer.Typer(help="Change check run.")
+change_app.add_typer(change_prcomment_app, name="pr-comment")
+change_app.add_typer(change_check_app, name="check")
+
+
+@change_prcomment_app.command("latest")
+def change_pr_comment(
+    out: Annotated[Path, typer.Option("--out")] = Path("change-pr-comment.md"),
+) -> None:
+    """Render a change assurance PR comment."""
+    from codetrials.change.github_artifacts import render_pr_comment
+
+    repo_root = _change_repo()
+    text = render_pr_comment(_change_github_summary(repo_root))
+    _change_save(repo_root, "change-pr-comment.md", text)
+    _change_out(out, text, "PR comment")
+
+
+@change_check_app.command("latest")
+def change_check(
+    out: Annotated[Path, typer.Option("--out")] = Path("change-check.json"),
+) -> None:
+    """Render a change assurance check-run JSON."""
+    from codetrials.change.github_artifacts import render_check_run
+
+    repo_root = _change_repo()
+    check = render_check_run(_change_github_summary(repo_root))
+    _change_save(repo_root, "change-check.json", check)
+    _change_out(out, json.dumps(check, indent=2) + "\n", "check run")
