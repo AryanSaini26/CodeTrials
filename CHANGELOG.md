@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Agentic Change Control + Evidence Graph (v3.3)
+
+CodeTrials adds **Agentic Change Control + Evidence Graph**, a source-free assurance layer for
+AI-agent-authored changes. It complements Snyk, SonarQube, Semgrep, GitHub Code Scanning, CodeQL,
+Dependabot, and code review by ingesting scanner status as evidence rather than replacing scanners
+or storing source material.
+
+- Added the `src/codetrials/change/` backend package for source-free change records, external
+  scanner evidence, agentic context linking, co-active change risk, policy decisions, evidence
+  bundles, local-demo provenance, signed change assurance proofs, GitHub PR/check artifacts,
+  reports, deterministic fixtures, benchmark/demo-pack generation, API routes, SDK surfaces, and
+  aggregate-only Trust/Intelligence feeds.
+- Added `codetrials change ...` commands for local workspace initialization, status/doctor/clean,
+  record/scanner/context/conflict/policy/evidence/provenance/proof/report/GitHub artifact flows,
+  demo fixtures, demo packs, and `codetrials change feed trust|intelligence --out ...`.
+- Added frontend `/change`, `/change/evidence`, `/change/policy`, `/change/scanners`, and
+  `/change/conflicts` pages plus reusable Evidence Graph components that preserve the v3.2
+  source-free UI and `local_demo`/sample labeling.
+- Added architecture, scanner bridge, policy, privacy-boundary, proof-model, demo-script, and
+  readiness documentation that clearly positions CodeTrials as complement-not-replace assurance.
+- Added `codetrials v3.3 readiness`, producing source-free JSON, Markdown, and HTML readiness
+  reports under `.codetrials/readiness/` and checking v3.3 backend, CLI, API/SDK, frontend, docs,
+  feeds, tests, release-check coverage, and optional local command reminders.
+- All v3.3 artifacts remain source-free: no source code, raw diffs, prompts, completions, logs,
+  terminal output, repo names, URLs, secrets, contact identifiers, customer data, or fake customer/
+  revenue/production/compliance claims.
+
 ### Product Experience + Threat Demo Lab (v3.2)
 
 CodeTrials adds a premium, source-free **product frontend** — a separate Next.js app under
