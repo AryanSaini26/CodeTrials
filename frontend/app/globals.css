@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #070a0f;
+  color: #f4f7fb;
+  /* subtle security-grid background — no purple gradients, no glassmorphism */
+  background-image: linear-gradient(rgba(38, 50, 68, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(38, 50, 68, 0.18) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
