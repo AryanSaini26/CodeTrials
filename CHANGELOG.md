@@ -36,6 +36,8 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added live pilot health/doctor reporting plus source-free `codetrials live pilot package|report`
   handoff artifacts for GitHub App setup, CI workflow review, assurance previews, proof samples, and
   troubleshooting.
+- Added source-free `/live` frontend pages for GitHub App setup, webhook normalization, CI bridge,
+  live runs, readiness, preview cards, run graph, and pilot next-action rail.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

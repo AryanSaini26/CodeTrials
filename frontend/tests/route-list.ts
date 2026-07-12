@@ -20,4 +20,10 @@ export const ROUTES = [
   "/reports",
   "/proof",
   "/docs/start-here",
+  "/live",
+  "/live/github",
+  "/live/webhooks",
+  "/live/ci",
+  "/live/runs",
+  "/live/readiness",
 ];

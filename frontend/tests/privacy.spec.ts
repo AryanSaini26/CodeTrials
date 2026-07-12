@@ -42,6 +42,12 @@ test("product pages carry a source-free / demo label", async ({ page }) => {
     "/console",
     "/reports",
     "/proof",
+    "/live",
+    "/live/github",
+    "/live/webhooks",
+    "/live/ci",
+    "/live/runs",
+    "/live/readiness",
   ]) {
     await page.goto(route);
     const text = ((await page.locator("body").innerText()) || "").toLowerCase();
