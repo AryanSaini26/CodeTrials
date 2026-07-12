@@ -47,6 +47,8 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Hardened live public artifact handling with recursive raw-payload rejection, forbidden substring
   and fake-claim checks, secret environment value rejection, confirm-gate/default dry-run coverage,
   and managed output path containment helpers.
+- Added v3.4 Live GitHub + CI Pilot Bridge architecture, GitHub App flow, CI bridge, privacy,
+  permission, demo-script, and readiness documentation.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 
