@@ -3,6 +3,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
 from codetrials.change.benchmark_suite import (
     BENCHMARK_SCENARIOS,
     render_report,
@@ -10,6 +15,9 @@ from codetrials.change.benchmark_suite import (
 )
 from codetrials.change.common import find_forbidden_keys
 from codetrials.change.demo_fixture import DEMO_SCENARIOS, build_demo_fixture
+from codetrials.cli import app
+
+runner = CliRunner()
 
 
 def test_all_benchmarks_match() -> None:
@@ -18,6 +26,20 @@ def test_all_benchmarks_match() -> None:
     assert all(case.matched for case in cases), [c.scenario for c in cases if not c.matched]
     report = render_report(cases)
     assert "Source-free: True" in report
+
+
+def test_latest_benchmark_report_cli_alias(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "change-benchmark.html"
+
+    result = runner.invoke(app, ["change-benchmark", "report", "latest", "--out", str(out)])
+
+    assert result.exit_code == 0, result.stdout
+    assert out.is_file()
+    assert "Change assurance benchmark" in out.read_text(encoding="utf-8")
 
 
 def test_individual_benchmark() -> None:

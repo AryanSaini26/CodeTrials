@@ -40802,8 +40802,11 @@ def change_report(
     if artifacts.get("change-record.json") is not None:
         proof_valid = verify_proof(build_proof(artifacts))
     data = build_report_data(artifacts, proof_valid=proof_valid)
-    text = render_markdown(data) if fmt == "markdown" else render_html(data)
-    _change_save(repo_root, "change-assurance-report.html", render_html(data))
+    html_text = render_html(data)
+    markdown_text = render_markdown(data)
+    text = markdown_text if fmt == "markdown" else html_text
+    _change_save(repo_root, "change-assurance-report.html", html_text)
+    _change_save(repo_root, "change-assurance-report.md", markdown_text)
     _change_out(out, text, "change assurance report")
 
 
@@ -40844,6 +40847,16 @@ def change_feed_intelligence(
     from codetrials.change.feeds import build_intelligence_feed
 
     _change_write_feed(out, build_intelligence_feed(repo_root=_change_repo()), "Intelligence")
+
+
+@change_feed_app.command("console")
+def change_feed_console(
+    out: Annotated[Path, typer.Option("--out")] = Path("console-change-feed.json"),
+) -> None:
+    """Generate the aggregate-only Unified Console change assurance feed."""
+    from codetrials.change.feeds import build_console_feed
+
+    _change_write_feed(out, build_console_feed(repo_root=_change_repo()), "Console")
 
 
 # --- Change benchmark suite (v3.3) ------------------------------------------
@@ -40895,7 +40908,8 @@ def change_benchmark_report(
     """Render a change assurance benchmark HTML report."""
     from codetrials.change.benchmark_suite import render_report, run_benchmark
 
-    _change_out(out, render_report(run_benchmark(target)), "benchmark report")
+    resolved = "all" if target == "latest" else target
+    _change_out(out, render_report(run_benchmark(resolved)), "benchmark report")
 
 
 # --- Change demo fixtures + demo pack (v3.3) --------------------------------

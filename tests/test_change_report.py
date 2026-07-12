@@ -3,13 +3,24 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
 from codetrials.change.common import find_forbidden_keys
+from codetrials.change.demo_fixture import build_demo_fixture
 from codetrials.change.report import (
     REPORT_SECTIONS,
     build_report_data,
     render_html,
     render_markdown,
 )
+from codetrials.change.store import save_latest
+from codetrials.cli import app
+from tests.git_helpers import create_repository
+
+runner = CliRunner()
 
 
 def _artifacts() -> dict[str, object]:
@@ -58,3 +69,23 @@ def test_no_fake_claims() -> None:
     html = render_html(build_report_data(_artifacts())).lower()
     for banned in ("fortune 500", "trusted by", "guaranteed compliance", "in production at"):
         assert banned not in html
+
+
+def test_change_report_cli_persists_html_and_markdown(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = create_repository(tmp_path / "repo")
+    monkeypatch.chdir(root)
+    fixture = build_demo_fixture("clean-approved")
+    for name, payload in fixture["artifacts"].items():
+        save_latest(root, name, payload)
+    save_latest(root, "change-assurance-proof.json", fixture["proof"])
+
+    out = root / "report.md"
+    result = runner.invoke(app, ["change", "report", "--format", "markdown", "--out", str(out)])
+
+    assert result.exit_code == 0, result.stdout
+    assert out.is_file()
+    assert (root / ".codetrials" / "change" / "latest" / "change-assurance-report.html").is_file()
+    assert (root / ".codetrials" / "change" / "latest" / "change-assurance-report.md").is_file()

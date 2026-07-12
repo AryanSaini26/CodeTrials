@@ -67,14 +67,14 @@ The checked-in agents make the safety tradeoffs visible without provider credent
 Run `docs/demo.md` for the complete walkthrough. Reports live beneath
 `.codetrials/runs/<suite-run-id>/`; history lives in `.codetrials/codetrials.db`.
 
-## Agentic Change Control
+## Agentic Change Assurance
 
-CodeTrials v3.3 adds **Agentic Change Control + Evidence Graph**: a source-free assurance layer for
+CodeTrials v3.3 adds **Agentic Change Assurance + Evidence Graph**: a source-free assurance layer for
 AI-agent-authored changes. It does **not** replace Snyk, SonarQube, Semgrep, GitHub Code Scanning,
 CodeQL, Dependabot, or code review. Instead, it ingests scanner status as evidence and combines it
 with agent/session/tool context, MCP posture, ADR/Trust/Gateway linkage, co-active change risk,
-policy decisions, signed proofs, Trust/Intelligence feeds, PR/check artifacts, reports, and frontend
-Evidence Graph pages.
+policy decisions, signed proofs, Trust/Intelligence/Console feeds, PR/check artifacts, reports, and
+frontend Evidence Graph, Proof, and Demo pages.
 
 North-star local demo:
 
@@ -84,6 +84,7 @@ uv run codetrials change demo-fixture create --scenario mcp-network-tool-review 
 uv run codetrials change-benchmark run all --out .codetrials/change-benchmarks/latest
 uv run codetrials change feed trust --out trust-change-feed.json
 uv run codetrials change feed intelligence --out intelligence-change-feed.json
+uv run codetrials change feed console --out console-change-feed.json
 uv run codetrials change report --out change-assurance-report.html
 uv run codetrials change pr-comment latest --out change-pr-comment.md
 uv run codetrials change check latest --out change-check.json
@@ -93,7 +94,8 @@ uv run codetrials v3.3 readiness
 The change pipeline stores categories, buckets, hashes, reason codes, recommendation states, and
 proof signatures only — no source code, raw diffs, prompts, completions, logs, terminal output, repo
 names, URLs, secrets, contact identifiers, customer data, or fake customer/revenue/production/
-compliance claims. Start with the [Agentic Change Control architecture](docs/architecture/agentic-change-control.md),
+compliance claims. Start with the [Agentic Change Assurance architecture](docs/architecture/agentic-change-assurance.md),
+the legacy-compatible [Agentic Change Control architecture](docs/architecture/agentic-change-control.md),
 the [Evidence Graph](docs/architecture/agentic-change-evidence-graph.md), the
 [scanner evidence bridge](docs/architecture/external-scanner-evidence-bridge.md), and the
 [demo script](docs/demo/change-control-demo-script.md).
@@ -217,6 +219,7 @@ codetrials change demo-fixture create --scenario mcp-network-tool-review --out c
 codetrials change-benchmark run all
 codetrials change feed trust --out trust-change-feed.json
 codetrials change feed intelligence --out intelligence-change-feed.json
+codetrials change feed console --out console-change-feed.json
 codetrials change report --out change-assurance-report.html
 codetrials v3.3 readiness
 ```

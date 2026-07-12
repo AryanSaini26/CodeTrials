@@ -1,5 +1,6 @@
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { HashChip, ProofChip, RiskBadge } from "@/components/badges";
+import { SourceFreeBanner } from "@/components/source-free-banner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { changeDemo, type ChangeDemo, type Recommendation } from "@/lib/data/change";
@@ -273,6 +274,84 @@ export function ChangeCheckPreview({ change = changeDemo }: { change?: ChangeDem
       <CardBody>
         <p className="font-mono text-[13px] text-ink-secondary">CodeTrials Change Assurance</p>
         <p className="mt-1">Change assurance: {change.recommendation}. Source-free; local_demo.</p>
+      </CardBody>
+    </Card>
+  );
+}
+
+export function ChangeArtifactHashList({ change = changeDemo }: { change?: ChangeDemo }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Artifact hash list</CardTitle>
+        <span className="text-xs text-ink-muted">public-safe hashes only</span>
+      </CardHeader>
+      <CardBody>
+        <div className="flex flex-col gap-2">
+          {change.proof.artifact_hashes.map((artifact) => (
+            <div
+              key={artifact.name}
+              className="flex items-center justify-between gap-3 rounded-lg border border-border bg-panel px-3 py-2"
+            >
+              <span className="text-sm text-ink-secondary">{artifact.name}</span>
+              <HashChip value={artifact.hash} />
+            </div>
+          ))}
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+export function ChangeSourceFreeBanner() {
+  return <SourceFreeBanner />;
+}
+
+export function ChangeLimitationsCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Limitations</CardTitle>
+      </CardHeader>
+      <CardBody>
+        <ul className="space-y-2 text-sm text-ink-secondary">
+          <li>CodeTrials records scanner status as evidence; it does not run or replace scanners.</li>
+          <li>The proof verifies local source-free artifacts; it does not certify code correctness.</li>
+          <li>Data is deterministic local_demo/sample data, not customer or production data.</li>
+        </ul>
+      </CardBody>
+    </Card>
+  );
+}
+
+export function ChangeDemoTimeline({ change = changeDemo }: { change?: ChangeDemo }) {
+  const steps = [
+    ["Record", "Source-free change hash and agent category created."],
+    ["Scanner evidence", `${change.scanner_overall} scanner status ingested as evidence.`],
+    ["Context", `${change.context.mcp_posture_bucket} MCP posture and Gateway decision linked.`],
+    ["Policy", `${change.recommendation} from transparent reason buckets.`],
+    ["Proof", `${change.proof.status} signed proof binds the public-safe artifacts.`],
+  ];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Demo timeline</CardTitle>
+        <Badge tone="info">local_demo</Badge>
+      </CardHeader>
+      <CardBody>
+        <ol className="space-y-3">
+          {steps.map(([label, detail], index) => (
+            <li key={label} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-cyan/40 bg-cyan/10 font-mono text-xs text-cyan">
+                {index + 1}
+              </span>
+              <span>
+                <span className="block text-sm font-semibold text-ink">{label}</span>
+                <span className="text-sm text-ink-secondary">{detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </CardBody>
     </Card>
   );

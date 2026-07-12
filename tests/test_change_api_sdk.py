@@ -58,6 +58,7 @@ def _api_flow(client: TestClient) -> None:
         ("/api/change/v1/conflicts/analyze", {}),
         ("/api/change/v1/policy/evaluate", {}),
         ("/api/change/v1/evidence/build", {}),
+        ("/api/change/v1/provenance/export", {}),
     )
     for route, payload in endpoints:
         response = client.post(route, json=payload)
@@ -105,6 +106,7 @@ def test_change_api_auth_private_input_and_proof_verify(tmp_path: Path) -> None:
         ("/api/change/v1/conflicts/analyze", {}),
         ("/api/change/v1/policy/evaluate", {}),
         ("/api/change/v1/evidence/build", {}),
+        ("/api/change/v1/provenance/export", {}),
     ):
         assert client.post(route, json=payload, headers=headers).status_code == 200
 
@@ -142,6 +144,7 @@ def test_python_change_sdk_local_flow(tmp_path: Path) -> None:
     policy = client.evaluate_policy()
     assert policy["recommendation"] == "insufficient_evidence"
     assert client.build_evidence_bundle()["state"] == "change_requires_review"
+    assert client.export_provenance()["state"] == "change_requires_review"
     proof = client.generate_change_proof()
     assert client.verify_change_proof(proof)["valid"] is True
     assert client.generate_change_report()["state"] == "change_report_ready"
@@ -176,6 +179,7 @@ def test_python_change_sdk_remote_paths(monkeypatch: object) -> None:
     client.analyze_conflicts({"coactive_changes_present": False})
     client.evaluate_policy()
     client.build_evidence_bundle()
+    client.export_provenance()
     client.verify_change_proof({"proof_id": "ctchgpf_demo"})
     client.generate_change_report()
     client.get_recommendation()
@@ -190,6 +194,7 @@ def test_python_change_sdk_remote_paths(monkeypatch: object) -> None:
     ) in calls
     assert ("POST", "/api/change/v1/policy/evaluate", None) in calls
     assert ("POST", "/api/change/v1/evidence/build", None) in calls
+    assert ("POST", "/api/change/v1/provenance/export", None) in calls
     assert ("POST", "/api/change/v1/proof/verify", {"proof_id": "ctchgpf_demo"}) in calls
     assert ("GET", "/api/change/v1/report", None) in calls
     assert ("GET", "/api/change/v1/recommendation", None) in calls
@@ -204,6 +209,7 @@ def test_typescript_change_sdk_surface() -> None:
         "analyzeConflicts",
         "evaluatePolicy",
         "buildEvidenceBundle",
+        "exportProvenance",
         "verifyChangeProof",
         "generateChangeReport",
         "getRecommendation",

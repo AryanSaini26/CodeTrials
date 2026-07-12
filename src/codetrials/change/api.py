@@ -239,6 +239,24 @@ def register_change_api(app: FastAPI, repo_root: Path, *, token: str | None = No
             )
         )
 
+    @app.post("/api/change/v1/provenance/export")
+    async def change_api_provenance(
+        authorization: str | None = Header(default=None),
+    ) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.change.provenance import export_provenance
+
+        provenance = export_provenance(_load_artifacts())
+        return JSONResponse(
+            _artifact_response(
+                state=str(provenance["state"]),
+                artifact="agentic_change_provenance",
+                name="agentic-change-provenance.json",
+                payload=provenance,
+                extra={"policy_decision": provenance["policy_decision"]},
+            )
+        )
+
     @app.post("/api/change/v1/proof/verify")
     async def change_api_proof_verify(
         request: Request, authorization: str | None = Header(default=None)

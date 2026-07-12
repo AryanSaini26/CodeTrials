@@ -218,6 +218,21 @@ class ChangeClient:
         response["recommendation"] = bundle["recommendation"]
         return response
 
+    def export_provenance(self) -> dict[str, object]:
+        if self.base_url:
+            return self._post("/api/change/v1/provenance/export")
+        from codetrials.change.provenance import export_provenance
+
+        provenance = export_provenance(self._load_artifacts())
+        response = self._save(
+            "agentic-change-provenance.json",
+            provenance,
+            state=str(provenance["state"]),
+            artifact="agentic_change_provenance",
+        )
+        response["policy_decision"] = provenance["policy_decision"]
+        return response
+
     def generate_change_proof(self) -> dict[str, object]:
         from codetrials.change.proof import build_proof
         from codetrials.change.store import save_latest
@@ -246,12 +261,14 @@ class ChangeClient:
     def generate_change_report(self) -> dict[str, object]:
         if self.base_url:
             return self._get("/api/change/v1/report")
-        from codetrials.change.report import build_report_data, render_html
+        from codetrials.change.report import build_report_data, render_html, render_markdown
         from codetrials.change.store import save_latest
 
         data = build_report_data(self._load_artifacts(), proof_valid=None)
         html = render_html(data)
+        markdown = render_markdown(data)
         save_latest(self._root(), "change-assurance-report.html", html)
+        save_latest(self._root(), "change-assurance-report.md", markdown)
         return {
             "schema_version": "3.3",
             "state": "change_report_ready",

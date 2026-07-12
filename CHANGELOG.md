@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-### Agentic Change Control + Evidence Graph (v3.3)
+### Agentic Change Assurance + Evidence Graph (v3.3)
 
-CodeTrials adds **Agentic Change Control + Evidence Graph**, a source-free assurance layer for
+CodeTrials adds **Agentic Change Assurance + Evidence Graph**, a source-free assurance layer for
 AI-agent-authored changes. It complements Snyk, SonarQube, Semgrep, GitHub Code Scanning, CodeQL,
 Dependabot, and code review by ingesting scanner status as evidence rather than replacing scanners
 or storing source material.
@@ -13,15 +13,17 @@ or storing source material.
   scanner evidence, agentic context linking, co-active change risk, policy decisions, evidence
   bundles, local-demo provenance, signed change assurance proofs, GitHub PR/check artifacts,
   reports, deterministic fixtures, benchmark/demo-pack generation, API routes, SDK surfaces, and
-  aggregate-only Trust/Intelligence feeds.
+  aggregate-only Trust/Intelligence/Console feeds.
 - Added `codetrials change ...` commands for local workspace initialization, status/doctor/clean,
   record/scanner/context/conflict/policy/evidence/provenance/proof/report/GitHub artifact flows,
-  demo fixtures, demo packs, and `codetrials change feed trust|intelligence --out ...`.
-- Added frontend `/change`, `/change/evidence`, `/change/policy`, `/change/scanners`, and
-  `/change/conflicts` pages plus reusable Evidence Graph components that preserve the v3.2
-  source-free UI and `local_demo`/sample labeling.
+  demo fixtures, demo packs, and `codetrials change feed trust|intelligence|console --out ...`.
+- Added frontend `/change`, `/change/evidence`, `/change/policy`, `/change/scanners`,
+  `/change/conflicts`, `/change/proof`, and `/change/demo` pages plus reusable Evidence Graph,
+  proof, source-free banner, limitations, artifact hash, and demo timeline components that preserve
+  the v3.2 source-free UI and `local_demo`/sample labeling.
 - Added architecture, scanner bridge, policy, privacy-boundary, proof-model, demo-script, and
-  readiness documentation that clearly positions CodeTrials as complement-not-replace assurance.
+  readiness documentation that clearly positions CodeTrials as complement-not-replace assurance,
+  including Agentic Change Assurance aliases for the original Change Control docs.
 - Added `codetrials v3.3 readiness`, producing source-free JSON, Markdown, and HTML readiness
   reports under `.codetrials/readiness/` and checking v3.3 backend, CLI, API/SDK, frontend, docs,
   feeds, tests, release-check coverage, and optional local command reminders.

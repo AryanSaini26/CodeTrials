@@ -1,5 +1,5 @@
 # pyright: reportUnknownMemberType=false
-"""Batch 19: v3.3 Agentic Change Control readiness."""
+"""Batch 19: v3.3 Agentic Change Assurance readiness."""
 
 from __future__ import annotations
 
@@ -36,9 +36,10 @@ def test_v3_3_readiness_reports_written(tmp_path: Path) -> None:
     directory = write_readiness_reports(tmp_path, checks)
 
     for ext in ("json", "md", "html"):
+        assert (directory / f"v3.3-agentic-change-assurance-readiness.{ext}").is_file()
         assert (directory / f"v3.3-agentic-change-control-readiness.{ext}").is_file()
     payload = json.loads(
-        (directory / "v3.3-agentic-change-control-readiness.json").read_text(
+        (directory / "v3.3-agentic-change-assurance-readiness.json").read_text(
             encoding="utf-8"))
     assert payload["milestone"] == "v3.3"
     assert payload["summary"]["fail"] == 0
@@ -47,7 +48,7 @@ def test_v3_3_readiness_reports_written(tmp_path: Path) -> None:
 def test_v3_3_readiness_markdown_source_free() -> None:
     md = v3_3_readiness_markdown(v3_3_readiness(_REPO))
 
-    assert "Agentic Change Control" in md
+    assert "Agentic Change Assurance" in md
     assert "Required" in md
     assert "password" not in md.lower()
     assert "raw diff" not in md.lower()
@@ -73,4 +74,5 @@ def test_v3_3_readiness_cli_writes_reports(
     assert out.is_file()
     assert "CodeTrials v3.3 readiness" in result.stdout
     reports_dir = _REPO / ".codetrials" / "readiness"
+    assert (reports_dir / "v3.3-agentic-change-assurance-readiness.json").is_file()
     assert (reports_dir / "v3.3-agentic-change-control-readiness.json").is_file()

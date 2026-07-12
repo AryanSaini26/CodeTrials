@@ -1,9 +1,9 @@
-"""Aggregate-only Trust and Intelligence feeds for Agentic Change Assurance.
+"""Aggregate-only Trust, Intelligence, and Console feeds for Agentic Change Assurance.
 
 The feeds intentionally export buckets and artifact hashes only. They do not include raw source,
 diffs, prompts, completions, logs, file paths, repo names, URLs, people, emails, secrets, or
-customer data. This lets existing Trust/Intelligence surfaces learn from change assurance outcomes
-without absorbing private implementation details.
+customer data. This lets existing Trust/Intelligence/Console surfaces learn from change assurance
+outcomes without absorbing private implementation details.
 """
 
 from __future__ import annotations
@@ -193,6 +193,26 @@ def build_intelligence_feed(
     return feed
 
 
+def build_console_feed(
+    artifacts: dict[str, object] | None = None,
+    *,
+    repo_root: Path | None = None,
+) -> dict[str, object]:
+    """Build a Unified Console feed from latest local artifacts or supplied artifacts."""
+    loaded = load_change_artifacts(repo_root) if artifacts is None and repo_root is not None else (
+        artifacts or {})
+    feed = _base_feed(feed_type="console_change_assurance", artifacts=loaded)
+    buckets = cast("dict[str, str]", feed["aggregate_buckets"])
+    feed["console_signal"] = {
+        "surface": "agentic_change_assurance",
+        "summary_bucket": buckets["recommendation_bucket"],
+        "risk_bucket": buckets["coactive_conflict_bucket"],
+        "proof_status_bucket": buckets["proof_status_bucket"],
+        "evidence_freshness_bucket": buckets["evidence_freshness_bucket"],
+    }
+    return feed
+
+
 def validate_aggregate_feed(feed: dict[str, object]) -> dict[str, object]:
     """Validate that a feed contains only the expected aggregate projection and public-safe keys."""
     forbidden = find_forbidden_keys(feed)
@@ -227,6 +247,7 @@ __all__ = [
     "AGGREGATE_FIELDS",
     "CHANGE_FEED_ARTIFACTS",
     "build_aggregate_projection",
+    "build_console_feed",
     "build_intelligence_feed",
     "build_trust_feed",
     "load_change_artifacts",

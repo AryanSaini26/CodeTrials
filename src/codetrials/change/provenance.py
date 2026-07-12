@@ -69,6 +69,7 @@ def export_provenance(artifacts: dict[str, object]) -> dict[str, object]:
         },
         "policy_decision": recommendation,
         "proof_status": "pending",
+        "state": "change_requires_review",
     }
     provenance["artifact_hash"] = hash_obj(provenance)
     provenance["reason_code"] = (

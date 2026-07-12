@@ -11,6 +11,8 @@ const CHANGE_NAV = [
   { href: "/change/policy", label: "Policy" },
   { href: "/change/scanners", label: "Scanners" },
   { href: "/change/conflicts", label: "Conflicts" },
+  { href: "/change/proof", label: "Proof" },
+  { href: "/change/demo", label: "Demo" },
 ];
 
 export function ChangeShell({

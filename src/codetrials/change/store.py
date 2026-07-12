@@ -23,6 +23,7 @@ LATEST_FILES: tuple[str, ...] = (
     "agentic-change-provenance.json",
     "change-assurance-proof.json",
     "change-assurance-report.html",
+    "change-assurance-report.md",
     "change-pr-comment.md",
     "change-check.json",
 )
@@ -30,11 +31,15 @@ LATEST_FILES: tuple[str, ...] = (
 RECORD_KINDS: tuple[str, ...] = (
     "records",
     "scanners",
+    "scanner-evidence",
     "contexts",
+    "conflicts",
     "policies",
     "evidence",
     "proofs",
+    "reports",
     "demo-fixtures",
+    "demos",
 )
 
 

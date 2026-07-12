@@ -1,4 +1,4 @@
-"""v3.3 readiness for Agentic Change Control + Evidence Graph.
+"""v3.3 readiness for Agentic Change Assurance + Evidence Graph.
 
 The checklist verifies the v3.3 source-free change assurance surface: backend modules, CLI/API,
 frontend Evidence Graph pages, docs, tests, feeds, reports, and release checks. Heavy frontend
@@ -15,7 +15,8 @@ from pathlib import Path
 
 from codetrials.release.v1 import ReadinessCheck, readiness_summary
 
-REPORT_STEM = "v3.3-agentic-change-control-readiness"
+REPORT_STEM = "v3.3-agentic-change-assurance-readiness"
+LEGACY_REPORT_STEM = "v3.3-agentic-change-control-readiness"
 
 
 def _is_optional(check: ReadinessCheck) -> bool:
@@ -95,6 +96,8 @@ _CHANGE_FRONTEND: tuple[str, ...] = (
     "frontend/app/change/policy/page.tsx",
     "frontend/app/change/scanners/page.tsx",
     "frontend/app/change/conflicts/page.tsx",
+    "frontend/app/change/proof/page.tsx",
+    "frontend/app/change/demo/page.tsx",
     "frontend/components/change/change-evidence-graph.tsx",
     "frontend/components/change/change-shell.tsx",
     "frontend/components/change/hero.tsx",
@@ -105,6 +108,8 @@ _CHANGE_FRONTEND: tuple[str, ...] = (
 
 _CHANGE_DOCS: tuple[str, ...] = (
     "docs/engineering/v3.3-agentic-change-control-integration-map.md",
+    "docs/engineering/v3.3-agentic-change-assurance-integration-map.md",
+    "docs/architecture/agentic-change-assurance.md",
     "docs/architecture/agentic-change-control.md",
     "docs/architecture/agentic-change-evidence-graph.md",
     "docs/architecture/external-scanner-evidence-bridge.md",
@@ -114,6 +119,7 @@ _CHANGE_DOCS: tuple[str, ...] = (
     "docs/security/scanner-evidence-boundaries.md",
     "docs/demo/change-control-demo-script.md",
     "docs/engineering/v3.3-agentic-change-control-readiness.md",
+    "docs/engineering/v3.3-agentic-change-assurance-readiness.md",
 )
 
 
@@ -141,15 +147,16 @@ def v3_3_readiness(repo_root: Path) -> list[ReadinessCheck]:
         _contains_check(repo_root, "API routes", "src/codetrials/change/api.py",
                         ("/api/change/v1/record", "/api/change/v1/recommendation")),
         _contains_check(repo_root, "feed adapters", "src/codetrials/change/feeds.py",
-                        ("build_trust_feed", "build_intelligence_feed",
+                        ("build_trust_feed", "build_intelligence_feed", "build_console_feed",
                          "validate_aggregate_feed")),
         _contains_check(repo_root, "frontend change routes", "frontend/tests/route-list.ts",
                         ("/change", "/change/evidence", "/change/policy",
-                         "/change/scanners", "/change/conflicts")),
+                         "/change/scanners", "/change/conflicts", "/change/proof",
+                         "/change/demo")),
         _contains_check(repo_root, "README", "README.md",
-                        ("Agentic Change Control", "codetrials change", "v3.3 readiness")),
+                        ("Agentic Change Assurance", "codetrials change", "v3.3 readiness")),
         _contains_check(repo_root, "CHANGELOG", "CHANGELOG.md",
-                        ("Agentic Change Control", "v3.3")),
+                        ("Agentic Change Assurance", "v3.3")),
     ))
 
     checks.append(_release_check(repo_root))
@@ -186,7 +193,7 @@ def v3_3_readiness_summary(checks: list[ReadinessCheck]) -> dict[str, int]:
 def v3_3_readiness_markdown(checks: list[ReadinessCheck]) -> str:
     summary = v3_3_readiness_summary(checks)
     lines = [
-        "# CodeTrials v3.3 readiness (Agentic Change Control + Evidence Graph)",
+        "# CodeTrials v3.3 readiness (Agentic Change Assurance + Evidence Graph)",
         "",
         f"ok {summary['ok']} · warn {summary['warn']} · fail {summary['fail']}",
         "",
@@ -211,7 +218,7 @@ def write_readiness_reports(repo_root: Path, checks: list[ReadinessCheck]) -> Pa
     summary = v3_3_readiness_summary(checks)
     payload = {
         "milestone": "v3.3",
-        "name": "Agentic Change Control + Evidence Graph",
+        "name": "Agentic Change Assurance + Evidence Graph",
         "summary": summary,
         "checks": [
             {
@@ -235,13 +242,17 @@ def write_readiness_reports(repo_root: Path, checks: list[ReadinessCheck]) -> Pa
         for c in checks)
     (directory / f"{REPORT_STEM}.html").write_text(
         "<!doctype html><html><head><meta charset='utf-8'>"
-        "<title>v3.3 Agentic Change Control readiness</title></head><body>"
+        "<title>v3.3 Agentic Change Assurance readiness</title></head><body>"
         "<h1>CodeTrials v3.3 readiness</h1>"
-        "<p>Agentic Change Control + Evidence Graph</p>"
+        "<p>Agentic Change Assurance + Evidence Graph</p>"
         f"<p>ok {summary['ok']} · warn {summary['warn']} · fail {summary['fail']}</p>"
         "<table border='1' cellpadding='6'>"
         "<tr><th>Check</th><th>Status</th><th>Required</th><th>Detail</th></tr>"
         f"{rows}</table>"
         "<p><em>Public-safe readiness report generated from local file checks.</em></p>"
         "</body></html>\n", encoding="utf-8")
+    for ext in ("json", "md", "html"):
+        source = directory / f"{REPORT_STEM}.{ext}"
+        legacy = directory / f"{LEGACY_REPORT_STEM}.{ext}"
+        legacy.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
     return directory

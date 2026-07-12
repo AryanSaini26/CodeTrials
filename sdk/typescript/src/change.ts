@@ -73,6 +73,10 @@ export class ChangeClient {
     return this.post("/api/change/v1/evidence/build");
   }
 
+  exportProvenance(): Promise<Record<string, unknown>> {
+    return this.post("/api/change/v1/provenance/export");
+  }
+
   verifyChangeProof(proof: Record<string, unknown>): Promise<Record<string, unknown>> {
     return this.post("/api/change/v1/proof/verify", proof);
   }

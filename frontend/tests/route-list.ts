@@ -9,6 +9,8 @@ export const ROUTES = [
   "/change/policy",
   "/change/scanners",
   "/change/conflicts",
+  "/change/proof",
+  "/change/demo",
   "/console",
   "/console/setup",
   "/console/sessions",

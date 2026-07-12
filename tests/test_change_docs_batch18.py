@@ -8,6 +8,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 DOCS: tuple[Path, ...] = (
     Path("docs/architecture/agentic-change-control.md"),
+    Path("docs/architecture/agentic-change-assurance.md"),
     Path("docs/architecture/agentic-change-evidence-graph.md"),
     Path("docs/architecture/external-scanner-evidence-bridge.md"),
     Path("docs/architecture/change-policy-engine.md"),
@@ -16,6 +17,8 @@ DOCS: tuple[Path, ...] = (
     Path("docs/security/scanner-evidence-boundaries.md"),
     Path("docs/demo/change-control-demo-script.md"),
     Path("docs/engineering/v3.3-agentic-change-control-readiness.md"),
+    Path("docs/engineering/v3.3-agentic-change-assurance-integration-map.md"),
+    Path("docs/engineering/v3.3-agentic-change-assurance-readiness.md"),
 )
 
 

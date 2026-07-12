@@ -13,6 +13,7 @@ from typing import cast
 
 from codetrials.change.demo_fixture import build_demo_fixture
 from codetrials.change.github_artifacts import build_summary, render_check_run, render_pr_comment
+from codetrials.change.report import build_report_data, render_markdown
 
 DEMO_FILES: tuple[str, ...] = (
     "README.md",
@@ -25,6 +26,7 @@ DEMO_FILES: tuple[str, ...] = (
     "agentic-change-provenance.json",
     "change-assurance-proof.json",
     "change-assurance-report.html",
+    "change-assurance-report.md",
     "change-pr-comment.md",
     "change-check.json",
     "demo-script-3min.md",
@@ -55,6 +57,9 @@ def generate_demo_pack(scenario: str, out_dir: Path) -> Path:
     report = artifacts.get("change-assurance-report.html")
     _write(out_dir / "change-assurance-report.html",
            report if isinstance(report, str) else "<html></html>")
+    report_data = build_report_data(
+        {**artifacts, "change-assurance-proof.json": fixture["proof"]}, proof_valid=True)
+    _write(out_dir / "change-assurance-report.md", render_markdown(report_data))
 
     summary = build_summary({**artifacts, "change-assurance-proof.json": fixture["proof"]})
     _write(out_dir / "change-pr-comment.md", render_pr_comment(summary))
