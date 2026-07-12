@@ -40470,3 +40470,66 @@ def change_conflicts_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.change.conflicts import explain_conflicts
 
     console.print(explain_conflicts(_change_read_json(path)))
+
+
+# --- Change policy engine (v3.3) --------------------------------------------
+
+change_policy_app = typer.Typer(help="Agentic change assurance policy engine.")
+change_app.add_typer(change_policy_app, name="policy")
+
+
+@change_policy_app.command("evaluate")
+def change_policy_evaluate(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate the assurance policy over the latest change artifacts."""
+    from codetrials.change.policy import evaluate_policy
+
+    repo_root = _change_repo()
+    record = _change_read_json_optional(repo_root, "change-record.json")
+    scanner = _change_read_json_optional(repo_root, "scanner-evidence.json")
+    context = _change_read_json_optional(repo_root, "agentic-context.json")
+    conflicts = _change_read_json_optional(repo_root, "coactive-change-risk.json")
+    result = evaluate_policy(record, scanner, context, conflicts)
+    _change_save(repo_root, "change-policy-decision.json", result)
+    console.print(
+        f"Policy recommendation: [bold]{result['recommendation']}[/bold] "
+        f"({result['decision_state']}).")
+    if out is not None:
+        _change_out(out, json.dumps(result, indent=2) + "\n", "policy decision")
+
+
+@change_policy_app.command("explain")
+def change_policy_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a policy decision."""
+    from codetrials.change.policy import explain_policy
+
+    console.print(explain_policy(_change_read_json(path)))
+
+
+@change_policy_app.command("template")
+def change_policy_template(
+    out: Annotated[Path, typer.Option("--out")] = Path("change-policy.yaml"),
+) -> None:
+    """Generate the default change assurance policy template."""
+    from codetrials.change.policy import default_template
+
+    _change_out(out, default_template(), "policy template")
+
+
+@change_policy_app.command("validate")
+def change_policy_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a change assurance policy."""
+    from codetrials.change.policy import validate_template
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_template(text)
+    if ok:
+        console.print("[green]Policy valid.[/green]")
+    else:
+        error_console.print(f"[bold red]Policy invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
