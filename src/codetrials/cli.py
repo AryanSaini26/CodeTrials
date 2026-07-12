@@ -40349,3 +40349,50 @@ def change_record_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.change.record import explain_record
 
     console.print(explain_record(_change_read_json(path)))
+
+
+# --- Change scanner evidence bridge (v3.3) ----------------------------------
+
+change_scanner_app = typer.Typer(help="External scanner evidence bridge.")
+change_app.add_typer(change_scanner_app, name="scanner")
+
+
+@change_scanner_app.command("ingest-fixture")
+def change_scanner_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest scanner status as source-free evidence (never runs scanners)."""
+    from codetrials.change.scanner import ingest_fixture
+
+    repo_root = _change_repo()
+    evidence = ingest_fixture(_change_read_json(from_path))
+    _change_save(repo_root, "scanner-evidence.json", evidence)
+    console.print(
+        f"Ingested {evidence['scanner_count']} scanner(s); overall "
+        f"{evidence['overall_status_bucket']}.")
+    if out is not None:
+        _change_out(out, json.dumps(evidence, indent=2) + "\n", "scanner evidence")
+
+
+@change_scanner_app.command("validate")
+def change_scanner_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate scanner evidence."""
+    from codetrials.change.scanner import validate_evidence
+
+    result = validate_evidence(_change_read_json(path))
+    if result["valid"]:
+        console.print("[green]Scanner evidence valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Scanner evidence invalid[/bold red] "
+            f"(forbidden {result['forbidden']}).")
+        raise typer.Exit(code=1)
+
+
+@change_scanner_app.command("explain")
+def change_scanner_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain scanner evidence."""
+    from codetrials.change.scanner import explain_evidence
+
+    console.print(explain_evidence(_change_read_json(path)))

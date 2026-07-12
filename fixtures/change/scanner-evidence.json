@@ -1,0 +1,9 @@
+{
+  "scanners": [
+    {"scanner": "snyk", "status": "passed", "issue_count": 0, "highest_severity": "none", "freshness": "fresh", "scope": "full", "blocking": "advisory"},
+    {"scanner": "sonarqube", "status": "warning", "issue_count": 5, "highest_severity": "medium", "freshness": "current", "scope": "incremental", "blocking": "advisory"},
+    {"scanner": "semgrep", "status": "passed", "issue_count": 2, "highest_severity": "low", "freshness": "fresh", "scope": "full", "blocking": "advisory"},
+    {"scanner": "github_code_scanning", "status": "passed", "issue_count": 0, "highest_severity": "none", "freshness": "fresh", "scope": "full", "blocking": "blocking"},
+    {"scanner": "dependabot", "status": "passed", "issue_count": 1, "highest_severity": "low", "freshness": "current", "scope": "full", "blocking": "advisory"}
+  ]
+}
