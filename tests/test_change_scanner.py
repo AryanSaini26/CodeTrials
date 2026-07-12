@@ -46,7 +46,8 @@ def test_missing_scanner_evidence_is_honest() -> None:
 
 def test_critical_scanner_status() -> None:
     evidence = ingest_fixture([
-        {"scanner": "codeql", "status": "failed", "issue_count": 12, "highest_severity": "critical"},
+        {"scanner": "codeql", "status": "failed", "issue_count": 12,
+         "highest_severity": "critical"},
     ])
     assert evidence["overall_status_bucket"] == "failed"
     assert evidence["highest_severity_bucket"] == "critical"

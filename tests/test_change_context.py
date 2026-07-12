@@ -21,7 +21,8 @@ def _full_area_files() -> dict[str, dict[str, object]]:
                               "permission_category": "network_access"}})
         for _ in range(2))
     return {
-        "sensor": {"sensor-event-store.jsonl": store, "mcp-auth-check.json": {"risk_bucket": "high"},
+        "sensor": {"sensor-event-store.jsonl": store,
+                   "mcp-auth-check.json": {"risk_bucket": "high"},
                    "sensor-proof.json": _signed({"proof_id": "ctsensorpf_1"})},
         "gateway": {"call-decision.json": {"decision_category": "approval_required"},
                     "gateway-proof.json": _signed({"proof_id": "ctgwpf_1"})},
