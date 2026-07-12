@@ -385,6 +385,8 @@ live_assurance_app = typer.Typer(help="Run v3.3 Agentic Change Assurance from li
 live_scanner_app = typer.Typer(help="Ingest source-free scanner status for live assurance.")
 live_checks_app = typer.Typer(help="Preview and dry-run GitHub checks for live assurance.")
 live_pr_comment_app = typer.Typer(help="Preview and dry-run GitHub PR comments for live assurance.")
+live_ci_app = typer.Typer(help="Generate and validate live CI bridge templates.")
+live_ci_github_actions_app = typer.Typer(help="Generate live GitHub Actions assurance workflows.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40240,6 +40242,8 @@ live_app.add_typer(live_assurance_app, name="assurance")
 live_app.add_typer(live_scanner_app, name="scanner")
 live_app.add_typer(live_checks_app, name="checks")
 live_app.add_typer(live_pr_comment_app, name="pr-comment")
+live_ci_app.add_typer(live_ci_github_actions_app, name="github-actions")
+live_app.add_typer(live_ci_app, name="ci")
 
 
 def _live_repo() -> Path:
@@ -40855,6 +40859,60 @@ def live_pr_comment_publish(
     console.print(f"Live PR comment publish state: {result['state']}. Wrote {out}.")
     if result["state"] == "pr_comment_publish_confirm_required":
         raise typer.Exit(code=2)
+
+
+@live_ci_github_actions_app.command("generate")
+def live_ci_github_actions_generate(
+    mode: Annotated[str, typer.Option("--mode")] = "observe-only",
+    out: Annotated[Path, typer.Option("--out")] = Path("codetrials-assurance.yml"),
+) -> None:
+    """Generate a source-free GitHub Actions live assurance workflow."""
+    from codetrials.live.ci import render_github_actions_workflow, write_workflow
+    from codetrials.live.store import save_latest
+
+    try:
+        workflow = render_github_actions_workflow(cast("Any", mode))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot generate live CI workflow[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    write_workflow(out, workflow)
+    save_latest(_live_repo(), "codetrials-assurance.yml", workflow)
+    console.print(f"Wrote live GitHub Actions workflow ({mode}) to {out}.")
+
+
+@live_ci_github_actions_app.command("validate")
+def live_ci_github_actions_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free live GitHub Actions workflow."""
+    from codetrials.live.ci import validate_github_actions_workflow
+
+    try:
+        result = validate_github_actions_workflow(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Live CI workflow invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]Live CI workflow valid.[/green] mode={result['mode']} "
+        f"state={result['state']}")
+
+
+@live_ci_github_actions_app.command("explain")
+def live_ci_github_actions_explain(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Explain a live GitHub Actions workflow without private data."""
+    from codetrials.live.ci import explain_github_actions_workflow, write_text
+
+    try:
+        text = explain_github_actions_workflow(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        error_console.print(f"[bold red]Cannot explain live CI workflow[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    if out is not None:
+        write_text(out, text)
+        console.print(f"Wrote live CI workflow explanation to {out}.")
+    else:
+        console.print(text)
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------
