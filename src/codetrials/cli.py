@@ -40637,3 +40637,63 @@ def change_provenance_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.change.provenance import explain_provenance
 
     console.print(explain_provenance(_change_read_json(path)))
+
+
+# --- Change assurance proof (v3.3) ------------------------------------------
+
+change_proof_app = typer.Typer(help="Change assurance proof.")
+change_proof_bundle_app = typer.Typer(help="Change proof bundle.")
+change_proof_app.add_typer(change_proof_bundle_app, name="bundle")
+change_app.add_typer(change_proof_app, name="proof")
+
+
+@change_proof_app.command("latest")
+def change_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a signed change assurance proof from the latest artifacts."""
+    from codetrials.change.proof import build_proof, load_artifacts
+
+    repo_root = _change_repo()
+    proof = build_proof(load_artifacts(repo_root))
+    _change_save(repo_root, "change-assurance-proof.json", proof.to_dict())
+    console.print(
+        f"Generated change proof {proof.proof_id} "
+        f"(recommendation {proof.recommendation}).")
+    if out is not None:
+        _change_out(out, json.dumps(proof.to_dict(), indent=2) + "\n", "change proof")
+
+
+@change_proof_app.command("verify")
+def change_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a change assurance proof signature."""
+    from codetrials.change.proof import proof_from_dict, verify_proof
+
+    proof = proof_from_dict(_change_read_json(path))
+    if verify_proof(proof):
+        console.print("[green]Change assurance proof signature is valid.[/green]")
+    else:
+        error_console.print("[bold red]Change assurance proof signature is INVALID.[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@change_proof_app.command("explain")
+def change_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a change assurance proof."""
+    from codetrials.change.proof import explain_proof, proof_from_dict
+
+    console.print(explain_proof(proof_from_dict(_change_read_json(path))))
+
+
+@change_proof_bundle_app.command("latest")
+def change_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path("change-proof-bundle.zip"),
+) -> None:
+    """Bundle the latest change proof into a zip."""
+    from codetrials.change.proof import build_proof, bundle_proof, load_artifacts
+
+    repo_root = _change_repo()
+    proof = build_proof(load_artifacts(repo_root))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bundle_proof(proof, out)
+    console.print(f"Wrote change proof bundle to {out}.")
