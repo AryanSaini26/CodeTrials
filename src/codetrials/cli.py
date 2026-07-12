@@ -40819,3 +40819,54 @@ def change_benchmark_report(
     from codetrials.change.benchmark_suite import render_report, run_benchmark
 
     _change_out(out, render_report(run_benchmark(target)), "benchmark report")
+
+
+# --- Change demo fixtures + demo pack (v3.3) --------------------------------
+
+change_demo_fixture_app = typer.Typer(help="Change assurance deterministic demo fixtures.")
+change_app.add_typer(change_demo_fixture_app, name="demo-fixture")
+
+
+@change_demo_fixture_app.command("create")
+def change_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "agentic-change-assurance",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a deterministic change assurance demo fixture."""
+    from codetrials.change.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Built demo fixture '{scenario}': recommendation {fixture['recommendation']}, "
+        f"proof valid {fixture['proof_valid']}.")
+    if out is not None:
+        _change_out(out, json.dumps(fixture, indent=2, default=str) + "\n", "demo fixture")
+
+
+@change_demo_fixture_app.command("list")
+def change_demo_fixture_list() -> None:
+    """List change demo fixture scenarios."""
+    from codetrials.change.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
+
+
+@change_app.command("demo-pack")
+def change_demo_pack(
+    scenario: Annotated[str, typer.Option("--scenario")] = "agentic-change-assurance",
+    out: Annotated[Path, typer.Option("--out")] = Path("change-demo/"),
+) -> None:
+    """Generate a polished change assurance demo pack."""
+    from codetrials.change.demo_pack import generate_demo_pack
+
+    try:
+        directory = generate_demo_pack(scenario, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Generated change demo pack in {directory}.")
