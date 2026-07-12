@@ -369,6 +369,7 @@ change_app = typer.Typer(
     help="Agentic Change Assurance: prove whether an AI-agent-authored change is trustworthy "
     "(complements scanners; never replaces them).")
 change_benchmark_app = typer.Typer(help="Change assurance deterministic benchmark suite.")
+change_feed_app = typer.Typer(help="Generate aggregate-only Trust and Intelligence feeds.")
 v3_3_app = typer.Typer(help="v3.3 readiness (Agentic Change Control + Evidence Graph).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
@@ -40767,6 +40768,45 @@ def change_report(
     text = render_markdown(data) if fmt == "markdown" else render_html(data)
     _change_save(repo_root, "change-assurance-report.html", render_html(data))
     _change_out(out, text, "change assurance report")
+
+
+# --- Change Trust/Intelligence feeds (v3.3) ---------------------------------
+
+change_app.add_typer(change_feed_app, name="feed")
+
+
+def _change_write_feed(out: Path, feed: dict[str, object], label: str) -> None:
+    from codetrials.change.feeds import validate_aggregate_feed, write_feed
+
+    validation = validate_aggregate_feed(feed)
+    if not validation["valid"]:
+        error_console.print(
+            f"[bold red]Refusing to write invalid {label} feed[/bold red]: {validation}")
+        raise typer.Exit(code=1)
+    write_feed(out, feed)
+    buckets = feed.get("aggregate_buckets", {})
+    console.print(f"Wrote aggregate-only {label} feed to {out}.")
+    console.print(json.dumps(buckets, indent=2))
+
+
+@change_feed_app.command("trust")
+def change_feed_trust(
+    out: Annotated[Path, typer.Option("--out")] = Path("trust-change-feed.json"),
+) -> None:
+    """Generate the aggregate-only Trust change assurance feed."""
+    from codetrials.change.feeds import build_trust_feed
+
+    _change_write_feed(out, build_trust_feed(repo_root=_change_repo()), "Trust")
+
+
+@change_feed_app.command("intelligence")
+def change_feed_intelligence(
+    out: Annotated[Path, typer.Option("--out")] = Path("intelligence-change-feed.json"),
+) -> None:
+    """Generate the aggregate-only Intelligence change assurance feed."""
+    from codetrials.change.feeds import build_intelligence_feed
+
+    _change_write_feed(out, build_intelligence_feed(repo_root=_change_repo()), "Intelligence")
 
 
 # --- Change benchmark suite (v3.3) ------------------------------------------
