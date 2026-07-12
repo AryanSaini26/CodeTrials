@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Live GitHub App + CI Pilot Bridge (v3.4)
+
+CodeTrials is adding a live, pilotable GitHub and CI bridge around the existing **Agentic Change
+Assurance** engine. v3.4 does not rebuild v3.3; it adapts GitHub App, GitHub Action, webhook, and
+CI events into source-free assurance artifacts and prepares dry-run PR check/comment previews.
+
+- Added the v3.4 integration map documenting reused v3.3 change assurance, Sensor GitHub, Pilot
+  GitHub App/webhook, proof/privacy, and frontend source-free systems.
+- Documented the dry-run-by-default and `--confirm`-required boundary for any future live GitHub
+  check/comment publishing.
+
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 
 CodeTrials adds **Agentic Change Assurance + Evidence Graph**, a source-free assurance layer for
