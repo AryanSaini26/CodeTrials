@@ -40744,3 +40744,26 @@ def change_check(
     check = render_check_run(_change_github_summary(repo_root))
     _change_save(repo_root, "change-check.json", check)
     _change_out(out, json.dumps(check, indent=2) + "\n", "check run")
+
+
+# --- Change assurance report (v3.3) -----------------------------------------
+
+
+@change_app.command("report")
+def change_report(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path, typer.Option("--out")] = Path("change-assurance-report.html"),
+) -> None:
+    """Generate a change assurance report (HTML or Markdown)."""
+    from codetrials.change.proof import build_proof, load_artifacts, verify_proof
+    from codetrials.change.report import build_report_data, render_html, render_markdown
+
+    repo_root = _change_repo()
+    artifacts = load_artifacts(repo_root)
+    proof_valid: bool | None = None
+    if artifacts.get("change-record.json") is not None:
+        proof_valid = verify_proof(build_proof(artifacts))
+    data = build_report_data(artifacts, proof_valid=proof_valid)
+    text = render_markdown(data) if fmt == "markdown" else render_html(data)
+    _change_save(repo_root, "change-assurance-report.html", render_html(data))
+    _change_out(out, text, "change assurance report")
