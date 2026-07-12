@@ -27,6 +27,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
 - Added source-free live scanner status ingestion and `codetrials live assurance run|explain`,
   reusing v3.3 change policy, evidence bundle, and proof modules to produce approve/review/block/
   insufficient live assurance runs from normalized GitHub events.
+- Added source-free GitHub check and PR comment previews plus dry-run/confirm-gated publish
+  scaffolds that map live assurance recommendations to GitHub conclusions without making live
+  network calls in tests.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

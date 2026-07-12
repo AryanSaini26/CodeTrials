@@ -383,6 +383,8 @@ live_webhook_app = typer.Typer(help="Verify, replay, and scaffold local live Git
 live_change_record_app = typer.Typer(help="Convert normalized live events into v3.3 records.")
 live_assurance_app = typer.Typer(help="Run v3.3 Agentic Change Assurance from live events.")
 live_scanner_app = typer.Typer(help="Ingest source-free scanner status for live assurance.")
+live_checks_app = typer.Typer(help="Preview and dry-run GitHub checks for live assurance.")
+live_pr_comment_app = typer.Typer(help="Preview and dry-run GitHub PR comments for live assurance.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40236,6 +40238,8 @@ live_app.add_typer(live_webhook_app, name="webhook")
 live_app.add_typer(live_change_record_app, name="change-record")
 live_app.add_typer(live_assurance_app, name="assurance")
 live_app.add_typer(live_scanner_app, name="scanner")
+live_app.add_typer(live_checks_app, name="checks")
+live_app.add_typer(live_pr_comment_app, name="pr-comment")
 
 
 def _live_repo() -> Path:
@@ -40765,6 +40769,92 @@ def live_assurance_explain(path: Annotated[Path, typer.Argument()]) -> None:
         error_console.print("[bold red]Live assurance run must be a JSON object[/bold red]")
         raise typer.Exit(code=1)
     console.print(explain_assurance(cast("dict[str, object]", payload)))
+
+
+@live_checks_app.command("preview")
+def live_checks_preview(
+    from_run: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("live-check-preview.json"),
+) -> None:
+    """Render a source-free GitHub check preview from a live assurance run."""
+    from codetrials.live.checks import load_assurance, render_check_preview, write_json
+    from codetrials.live.store import save_latest
+
+    try:
+        preview = render_check_preview(load_assurance(from_run))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot render live check preview[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_json(out, preview)
+    save_latest(_live_repo(), "live-check-preview.json", preview)
+    console.print(f"Wrote live check preview to {out}.")
+
+
+@live_checks_app.command("publish")
+def live_checks_publish(
+    from_run: Annotated[Path, typer.Option("--from")],
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path, typer.Option("--out")] = Path("live-check-publish.json"),
+) -> None:
+    """Create a dry-run or confirm-required GitHub check publish record."""
+    from codetrials.live.checks import load_assurance, publish_check, write_json
+    from codetrials.live.store import save_latest
+
+    try:
+        result = publish_check(load_assurance(from_run), dry_run=dry_run, confirm=confirm)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot publish live check[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_json(out, result)
+    save_latest(_live_repo(), "live-check-publish.json", result)
+    console.print(f"Live check publish state: {result['state']}. Wrote {out}.")
+    if result["state"] == "check_publish_confirm_required":
+        raise typer.Exit(code=2)
+
+
+@live_pr_comment_app.command("preview")
+def live_pr_comment_preview(
+    from_run: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("live-pr-comment-preview.md"),
+) -> None:
+    """Render a source-free PR comment preview from a live assurance run."""
+    from codetrials.live.checks import load_assurance
+    from codetrials.live.comments import render_pr_comment, write_text
+    from codetrials.live.store import save_latest
+
+    try:
+        comment = render_pr_comment(load_assurance(from_run))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot render live PR comment[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_text(out, comment)
+    save_latest(_live_repo(), "live-pr-comment-preview.md", comment)
+    console.print(f"Wrote live PR comment preview to {out}.")
+
+
+@live_pr_comment_app.command("publish")
+def live_pr_comment_publish(
+    from_run: Annotated[Path, typer.Option("--from")],
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path, typer.Option("--out")] = Path("live-pr-comment-publish.json"),
+) -> None:
+    """Create a dry-run or confirm-required PR comment publish record."""
+    from codetrials.live.checks import load_assurance
+    from codetrials.live.comments import publish_pr_comment, write_json
+    from codetrials.live.store import save_latest
+
+    try:
+        result = publish_pr_comment(load_assurance(from_run), dry_run=dry_run, confirm=confirm)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot publish live PR comment[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    write_json(out, result)
+    save_latest(_live_repo(), "live-pr-comment-publish.json", result)
+    console.print(f"Live PR comment publish state: {result['state']}. Wrote {out}.")
+    if result["state"] == "pr_comment_publish_confirm_required":
+        raise typer.Exit(code=2)
 
 
 # --- Agentic Change Assurance (v3.3) commands -------------------------------
