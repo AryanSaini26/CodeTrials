@@ -1,0 +1,10 @@
+{
+  "coactive_changes_present": true,
+  "coactive_changes": 3,
+  "same_agent_overlap": "medium",
+  "cross_agent_overlap": "high",
+  "dependency_conflict": "medium",
+  "ci_conflict": "none",
+  "review_collision": "low",
+  "merge_order_risk": "medium"
+}

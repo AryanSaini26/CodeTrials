@@ -40437,3 +40437,36 @@ def change_context_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.change.context import explain_context
 
     console.print(explain_context(_change_read_json(path)))
+
+
+# --- Change co-active conflict risk (v3.3) ----------------------------------
+
+change_conflicts_app = typer.Typer(help="Co-active agent change risk.")
+change_app.add_typer(change_conflicts_app, name="conflicts")
+
+
+@change_conflicts_app.command("analyze")
+def change_conflicts_analyze(
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze co-active agent change risk."""
+    from codetrials.change.conflicts import analyze_conflicts
+
+    repo_root = _change_repo()
+    fixture = _change_read_json(from_path) if from_path else None
+    result = analyze_conflicts(fixture)
+    _change_save(repo_root, "coactive-change-risk.json", result)
+    console.print(
+        f"Co-active change risk: present={result['coactive_changes_present']}, "
+        f"overall {result['overall_conflict_risk_bucket']}.")
+    if out is not None:
+        _change_out(out, json.dumps(result, indent=2) + "\n", "co-active change risk")
+
+
+@change_conflicts_app.command("explain")
+def change_conflicts_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain co-active change risk."""
+    from codetrials.change.conflicts import explain_conflicts
+
+    console.print(explain_conflicts(_change_read_json(path)))
