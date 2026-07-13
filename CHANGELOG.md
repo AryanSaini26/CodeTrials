@@ -49,6 +49,9 @@ CI events into source-free assurance artifacts and prepares dry-run PR check/com
   and managed output path containment helpers.
 - Added v3.4 Live GitHub + CI Pilot Bridge architecture, GitHub App flow, CI bridge, privacy,
   permission, demo-script, and readiness documentation.
+- Added `codetrials v3.4 readiness`, producing source-free JSON, Markdown, and HTML readiness
+  reports for live modules, CLI/API/SDK/frontend/docs coverage, deterministic benchmarks, privacy
+  checks, release checks, and optional local command gates.
 
 ### Agentic Change Assurance + Evidence Graph (v3.3)
 

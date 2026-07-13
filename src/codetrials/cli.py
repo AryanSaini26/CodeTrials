@@ -389,6 +389,7 @@ live_pr_comment_app = typer.Typer(help="Preview and dry-run GitHub PR comments f
 live_ci_app = typer.Typer(help="Generate and validate live CI bridge templates.")
 live_ci_github_actions_app = typer.Typer(help="Generate live GitHub Actions assurance workflows.")
 live_pilot_app = typer.Typer(help="Package source-free live pilot artifacts.")
+v3_4_app = typer.Typer(help="v3.4 readiness (Live GitHub App + CI Pilot Bridge).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1079,6 +1080,7 @@ app.add_typer(change_benchmark_app, name="change-benchmark")
 app.add_typer(v3_3_app, name="v3.3")
 app.add_typer(live_app, name="live")
 app.add_typer(live_benchmark_app, name="live-benchmark")
+app.add_typer(v3_4_app, name="v3.4")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -40219,6 +40221,43 @@ def v3_3_readiness_command(
         out.write_text(v3_3_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v3.3 readiness to {out}.")
     table = Table(title="CodeTrials v3.3 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- v3.4 readiness (Live GitHub App + CI Pilot Bridge) ---------------------
+
+
+@v3_4_app.command("readiness")
+def v3_4_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v3.4 readiness checklist (Live GitHub App + CI Pilot Bridge)."""
+    from codetrials.release.v3_4 import (
+        v3_4_readiness,
+        v3_4_readiness_markdown,
+        v3_4_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v3_4_readiness(repo_root)
+    summary = v3_4_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v3_4_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v3.4 readiness to {out}.")
+    table = Table(title="CodeTrials v3.4 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

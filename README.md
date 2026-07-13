@@ -100,6 +100,41 @@ the [Evidence Graph](docs/architecture/agentic-change-evidence-graph.md), the
 [scanner evidence bridge](docs/architecture/external-scanner-evidence-bridge.md), and the
 [demo script](docs/demo/change-control-demo-script.md).
 
+## Live GitHub App + CI Pilot Bridge
+
+CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without
+creating a second assurance engine. The live bridge generates least-privilege GitHub App manifests,
+validates local GitHub config with environment-variable references only, verifies/replays webhook
+fixtures, normalizes GitHub/CI events into source-free change records, runs Agentic Change
+Assurance, renders check/PR-comment previews, generates GitHub Actions workflows, packages pilot
+handoff artifacts, and serves local API/SDK/frontend surfaces.
+
+North-star local pilot path:
+
+```console
+uv run codetrials live init --out .codetrials/live/latest
+uv run codetrials live github app manifest --profile observe-only --out .codetrials/live/latest/github-app-manifest.json
+uv run codetrials live github app validate .codetrials/live/latest/github-app-manifest.json
+uv run codetrials live github config init --out .codetrials/live/latest/github-config.yaml
+uv run codetrials live webhook replay-fixture --from fixtures/live/github/pull-request-opened.json --out .codetrials/live/latest/normalized-event.json
+uv run codetrials live assurance run --event .codetrials/live/latest/normalized-event.json --out .codetrials/live/latest/assurance-run.json
+uv run codetrials live checks preview --from .codetrials/live/latest/assurance-run.json --out .codetrials/live/latest/live-check-preview.json
+uv run codetrials live pr-comment preview --from .codetrials/live/latest/assurance-run.json --out .codetrials/live/latest/live-pr-comment-preview.md
+uv run codetrials live ci github-actions generate --mode comment-only --out .codetrials/live/latest/codetrials-assurance.yml
+uv run codetrials live pilot package --out live-pilot-package/
+uv run codetrials live-benchmark run all
+uv run codetrials v3.4 readiness
+```
+
+Live publishing is dry-run by default and future external GitHub actions require explicit
+`--confirm`. Tests use fixtures/mocks only, raw payloads are never persisted, and public artifacts
+avoid source, diffs, prompts, logs, credentials, repo identifiers, customer data, and compliance/
+revenue claims. Start with the [live bridge architecture](docs/architecture/live-github-ci-pilot-bridge.md),
+the [GitHub App flow](docs/architecture/github-app-live-flow.md), the
+[CI assurance bridge](docs/architecture/ci-assurance-bridge.md), the
+[privacy boundaries](docs/security/live-github-privacy-boundaries.md), and the
+[demo script](docs/demo/live-pilot-demo-script.md).
+
 ## Product Experience (frontend)
 
 CodeTrials v3.2 adds a premium, source-free **product frontend** — a separate Next.js app under
