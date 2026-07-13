@@ -394,6 +394,8 @@ v3_4_app = typer.Typer(help="v3.4 readiness (Live GitHub App + CI Pilot Bridge).
 mcp_trust_app = typer.Typer(
     help="MCP Trust Fabric: inventory and assess source-free MCP/tool posture.")
 mcp_trust_config_app = typer.Typer(help="Initialize, validate, and show MCP Trust config.")
+mcp_trust_inventory_app = typer.Typer(
+    help="Ingest, normalize, validate, and explain source-free MCP inventories.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40279,6 +40281,7 @@ def v3_4_readiness_command(
 # --- MCP Trust Fabric + Tool Posture Scanner (v3.5) commands ----------------
 
 mcp_trust_app.add_typer(mcp_trust_config_app, name="config")
+mcp_trust_app.add_typer(mcp_trust_inventory_app, name="inventory")
 
 
 def _mcp_trust_repo() -> Path:
@@ -40423,6 +40426,124 @@ def mcp_trust_config_show(
         error_console.print(f"[bold red]Cannot show MCP Trust config[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(render_config(config))
+
+
+@mcp_trust_inventory_app.command("ingest-fixture")
+def mcp_trust_inventory_ingest_fixture(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-inventory.json"),
+) -> None:
+    """Ingest a raw MCP fixture into a source-free inventory artifact."""
+    from codetrials.mcp_trust.inventory import ingest_fixture
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = ingest_fixture(from_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP inventory ingest failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-inventory.json", payload)
+    console.print(
+        f"[green]Ingested MCP inventory.[/green] tools={len(artifact.tool_hashes)}, "
+        f"server={artifact.server_category}, transport={artifact.transport_category}"
+    )
+    console.print(f"[dim]Wrote source-free inventory to {out}.[/dim]")
+
+
+@mcp_trust_inventory_app.command("normalize")
+def mcp_trust_inventory_normalize(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("normalized-mcp-inventory.json"),
+) -> None:
+    """Normalize a raw fixture or source-free MCP inventory JSON."""
+    from codetrials.mcp_trust.inventory import normalize_file
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = normalize_file(from_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP inventory normalize failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "normalized-mcp-inventory.json", payload)
+    console.print(
+        f"[green]Normalized MCP inventory.[/green] tools={len(artifact.tool_hashes)}, "
+        f"hash={artifact.artifact_hash[:12]}"
+    )
+
+
+@mcp_trust_inventory_app.command("validate")
+def mcp_trust_inventory_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a normalized source-free MCP inventory JSON."""
+    from codetrials.mcp_trust.inventory import validate_inventory_file
+
+    try:
+        artifact = validate_inventory_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP inventory invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP inventory valid.[/green] label={artifact.label}, "
+        f"tools={len(artifact.tool_hashes)}"
+    )
+
+
+@mcp_trust_inventory_app.command("explain")
+def mcp_trust_inventory_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP inventory without raw server/tool material."""
+    from codetrials.mcp_trust.inventory import explain_inventory, normalize_file
+
+    try:
+        explanation = explain_inventory(normalize_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP inventory[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    table = Table(title="MCP inventory")
+    table.add_column("Field")
+    table.add_column("Value")
+    for key, value in explanation.items():
+        table.add_row(str(key), json.dumps(value) if isinstance(value, list) else str(value))
+    console.print(table)
+
+
+@mcp_trust_inventory_app.command("discover-local")
+def mcp_trust_inventory_discover_local(
+    action: Annotated[str | None, typer.Argument()] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Plan local-only MCP discovery; dry-run by default and confirm-gated."""
+    from codetrials.mcp_trust.inventory import discovery_explanation, local_discovery_scaffold
+    from codetrials.mcp_trust.privacy import assert_mcp_public_artifact
+    from codetrials.mcp_trust.store import save_latest
+
+    if action is not None and action != "explain":
+        error_console.print("[bold red]Unknown discover-local action[/bold red]\nUse `explain`.")
+        raise typer.Exit(code=2)
+    if action == "explain":
+        payload = discovery_explanation()
+        assert_mcp_public_artifact(payload, source="mcp-local-discovery-explain.json")
+        console.print(json.dumps(payload, indent=2, sort_keys=True))
+        return
+
+    confirmed = confirm and not dry_run
+    payload = local_discovery_scaffold(confirm=confirmed)
+    assert_mcp_public_artifact(payload, source="mcp-local-discovery.json")
+    if confirmed:
+        save_latest(_mcp_trust_repo(), "mcp-local-discovery.json", payload)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    mode = "confirmed local scaffold" if confirmed else "dry run"
+    console.print(f"[green]MCP local discovery {mode}.[/green]")
+    console.print("[dim]No external network scanning; public artifacts stay source-free.[/dim]")
+    console.print(json.dumps(payload, indent=2, sort_keys=True))
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------

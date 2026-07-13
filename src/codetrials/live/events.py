@@ -45,7 +45,7 @@ RAW_PRIVATE_KEYS: frozenset[str] = frozenset({
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 def read_fixture(path: Path) -> dict[str, object]:

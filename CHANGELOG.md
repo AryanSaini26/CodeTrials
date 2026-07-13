@@ -16,6 +16,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
   layout, `codetrials mcp-trust init/status/doctor/clean`, and strict source-free
   `codetrials mcp-trust config init/validate/show` commands with live discovery and live
   assessments disabled by default.
+- Added source-free MCP inventory ingestion/normalization/validation/explanation plus the
+  confirm-gated local discovery scaffold through `codetrials mcp-trust inventory ...`, persisting
+  only hashes, buckets, counts, and reason codes while rejecting raw server/tool material.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

@@ -10,6 +10,7 @@ from codetrials.mcp_trust.privacy import assert_mcp_public_artifact
 
 LATEST_FILES: tuple[str, ...] = (
     "mcp-trust-config.yaml",
+    "mcp-local-discovery.json",
     "mcp-inventory.json",
     "normalized-mcp-inventory.json",
     "mcp-auth-posture.json",

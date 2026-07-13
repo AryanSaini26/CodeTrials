@@ -1,0 +1,41 @@
+{
+  "label": "fixture github collaboration server",
+  "server": {
+    "name": "github-mcp-private.example.internal",
+    "url": "https://github-mcp-private.example.internal/mcp",
+    "category": "code-hosting",
+    "transport": "http",
+    "auth": {
+      "type": "oauth"
+    },
+    "attestation": "declared",
+    "permissions": ["pull-request-write", "issue-read"],
+    "credential_scopes": ["repo-write", "issues-read"],
+    "metadata": {
+      "vendor": "fixture-only"
+    }
+  },
+  "tools": [
+    {
+      "name": "create_pull_request",
+      "category": "repository-write",
+      "description": "Create a pull request in a private repository.",
+      "parameters": {
+        "title": "string",
+        "branch": "string"
+      },
+      "permissions": ["pull-request-write"],
+      "credential_scopes": ["repo-write"]
+    },
+    {
+      "name": "list_issues",
+      "category": "repository-read",
+      "description": "List issue metadata.",
+      "parameters": {
+        "state": "string"
+      },
+      "permissions": ["issue-read"],
+      "credential_scopes": ["issues-read"]
+    }
+  ]
+}
