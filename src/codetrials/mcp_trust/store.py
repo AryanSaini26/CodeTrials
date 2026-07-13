@@ -31,6 +31,8 @@ LATEST_FILES: tuple[str, ...] = (
     "gateway-mcp-feed.json",
     "change-mcp-feed.json",
     "trust-mcp-feed.json",
+    "live-mcp-feed.json",
+    "adr-mcp-feed.json",
 )
 
 RECORD_KINDS: tuple[str, ...] = (

@@ -410,6 +410,7 @@ mcp_trust_proof_bundle_app = typer.Typer(help="Create MCP Trust proof bundles.")
 mcp_trust_proof_app.add_typer(mcp_trust_proof_bundle_app, name="bundle")
 mcp_trust_pr_comment_app = typer.Typer(help="Render source-free MCP Trust PR comments.")
 mcp_trust_check_app = typer.Typer(help="Render source-free MCP Trust check artifacts.")
+mcp_trust_feed_app = typer.Typer(help="Export MCP Trust feeds for existing CodeTrials systems.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40308,6 +40309,7 @@ mcp_trust_app.add_typer(mcp_trust_evidence_app, name="evidence")
 mcp_trust_app.add_typer(mcp_trust_proof_app, name="proof")
 mcp_trust_app.add_typer(mcp_trust_pr_comment_app, name="pr-comment")
 mcp_trust_app.add_typer(mcp_trust_check_app, name="check")
+mcp_trust_app.add_typer(mcp_trust_feed_app, name="feed")
 
 
 def _mcp_trust_repo() -> Path:
@@ -41199,6 +41201,64 @@ def mcp_trust_check_latest(
         f"[green]MCP Trust check ready.[/green] conclusion={artifact.conclusion}, "
         f"policy={artifact.policy_decision}"
     )
+
+
+def _mcp_trust_write_feed(target: str, out: Path) -> None:
+    from codetrials.mcp_trust.feed import build_feed
+    from codetrials.mcp_trust.store import save_latest
+
+    if target not in {"gateway", "change", "trust", "live", "adr"}:
+        error_console.print("[bold red]Unknown MCP Trust feed target[/bold red]")
+        raise typer.Exit(code=2)
+    artifact = build_feed(_mcp_trust_repo(), cast("Any", target))
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), f"{target}-mcp-feed.json", payload)
+    console.print(
+        f"[green]MCP Trust {target} feed ready.[/green] "
+        f"policy={artifact.policy_decision_bucket}, proof={artifact.proof_status_bucket}"
+    )
+
+
+@mcp_trust_feed_app.command("gateway")
+def mcp_trust_feed_gateway(
+    out: Annotated[Path, typer.Option("--out")] = Path("gateway-mcp-feed.json"),
+) -> None:
+    """Export a Gateway-compatible source-free MCP Trust feed."""
+    _mcp_trust_write_feed("gateway", out)
+
+
+@mcp_trust_feed_app.command("change")
+def mcp_trust_feed_change(
+    out: Annotated[Path, typer.Option("--out")] = Path("change-mcp-feed.json"),
+) -> None:
+    """Export a Change Assurance source-free MCP Trust feed."""
+    _mcp_trust_write_feed("change", out)
+
+
+@mcp_trust_feed_app.command("trust")
+def mcp_trust_feed_trust(
+    out: Annotated[Path, typer.Option("--out")] = Path("trust-mcp-feed.json"),
+) -> None:
+    """Export a Trust Center source-free MCP Trust feed."""
+    _mcp_trust_write_feed("trust", out)
+
+
+@mcp_trust_feed_app.command("live")
+def mcp_trust_feed_live(
+    out: Annotated[Path, typer.Option("--out")] = Path("live-mcp-feed.json"),
+) -> None:
+    """Export a Live GitHub/CI source-free MCP Trust feed."""
+    _mcp_trust_write_feed("live", out)
+
+
+@mcp_trust_feed_app.command("adr")
+def mcp_trust_feed_adr(
+    out: Annotated[Path, typer.Option("--out")] = Path("adr-mcp-feed.json"),
+) -> None:
+    """Export an ADR source-free MCP Trust feed."""
+    _mcp_trust_write_feed("adr", out)
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------

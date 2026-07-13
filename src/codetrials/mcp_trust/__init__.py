@@ -14,6 +14,7 @@ from codetrials.mcp_trust.auth import (
 from codetrials.mcp_trust.bom import McpBomArtifact, build_bom
 from codetrials.mcp_trust.config import McpTrustConfig, default_config, parse_config, render_config
 from codetrials.mcp_trust.evidence import McpTrustEvidenceBundle, build_evidence_bundle
+from codetrials.mcp_trust.feed import McpTrustFeedArtifact, build_feed
 from codetrials.mcp_trust.inventory import McpInventoryArtifact, ingest_fixture, normalize_file
 from codetrials.mcp_trust.permissions import ToolPermissionRiskArtifact, analyze_permissions
 from codetrials.mcp_trust.policy import (
@@ -46,6 +47,7 @@ __all__ = [
     "McpTrustCheckArtifact",
     "McpTrustConfig",
     "McpTrustEvidenceBundle",
+    "McpTrustFeedArtifact",
     "McpTrustPolicy",
     "McpTrustProofArtifact",
     "McpTrustReportModel",
@@ -58,6 +60,7 @@ __all__ = [
     "build_bom",
     "build_check_artifact",
     "build_evidence_bundle",
+    "build_feed",
     "build_proof",
     "build_report_model",
     "compare_drift",

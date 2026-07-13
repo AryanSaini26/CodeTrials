@@ -36,6 +36,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added source-free MCP Trust HTML/Markdown reports plus `pr-comment latest` and `check latest`
   artifacts for PR-facing summaries, next actions, policy decisions, proof status, and CI-style
   conclusions.
+- Added `codetrials mcp-trust feed gateway|change|trust|live|adr` adapters so existing Gateway,
+  Change Assurance, Trust Center, Live GitHub/CI, and ADR workflows can consume source-free MCP
+  posture buckets, proof status, artifact hashes, and reason codes.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
