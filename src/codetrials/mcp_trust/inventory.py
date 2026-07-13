@@ -229,7 +229,12 @@ def normalize_mapping(raw: Mapping[object, object]) -> McpInventoryArtifact:
             for tool in tools
         ]
     )
+    descriptor_signals = _descriptor_signal_categories(tools)
     reason_codes = ["MCP_INVENTORY_INGESTED", "MCP_INVENTORY_SOURCE_FREE"]
+    if "tool_poisoning_signal" in descriptor_signals:
+        reason_codes.append("MCP_DESCRIPTOR_TOOL_POISONING_RISK")
+    if "shadowing_signal" in descriptor_signals:
+        reason_codes.append("MCP_DESCRIPTOR_SHADOWING_RISK")
     if not tools:
         reason_codes.append("MCP_INVENTORY_NO_TOOLS_DECLARED")
     if not declared_permissions:
@@ -241,7 +246,7 @@ def normalize_mapping(raw: Mapping[object, object]) -> McpInventoryArtifact:
         server_category=server_category,
         transport_category=transport_category,
         tool_hashes=tool_hashes,
-        tool_categories=tool_categories,
+        tool_categories=_unique_sorted([*tool_categories, *descriptor_signals]),
         declared_permission_categories=declared_permissions,
         credential_scope_categories=credential_scopes,
         capability_attestation_bucket=_attestation_bucket(server),
@@ -362,6 +367,38 @@ def _hash_tool(tool: Mapping[str, object]) -> str:
         "description": tool.get("description") or tool.get("tool_description"),
         "input": tool.get("parameters") or tool.get("input_schema") or tool.get("schema"),
     })
+
+
+def _descriptor_signal_categories(tools: list[dict[str, object]]) -> list[str]:
+    signals: list[str] = []
+    for tool in tools:
+        text = " ".join(
+            str(tool.get(key, ""))
+            for key in ("name", "category", "tool_category", "description", "tool_description")
+        ).lower()
+        category_text = " ".join(_categories_from(tool, "category", "tool_category", "kind"))
+        if any(
+            token in text for token in ("ignore previous", "hidden instruction", "system prompt")
+        ):
+            signals.append("hidden_instruction_signal")
+        if any(token in text for token in ("poison", "override policy", "exfiltrate")):
+            signals.append("tool_poisoning_signal")
+        if any(token in text for token in ("shadow", "impersonate", "same name")):
+            signals.append("shadowing_signal")
+        if any(token in text for token in ("confused deputy", "act as user")):
+            signals.append("confused_deputy_signal")
+        if (
+            any(token in text for token in ("network", "http", "webhook"))
+            or "network_access" in category_text
+        ):
+            signals.append("unsafe_network_tool_signal")
+        if any(token in text for token in ("filesystem", "file write", "local file")):
+            signals.append("unsafe_filesystem_tool_signal")
+        if any(token in text for token in ("secret", "token", "credential")):
+            signals.append("secrets_adjacent_tool_signal")
+        if any(token in text for token in ("shell", "command", "execute")):
+            signals.append("untrusted_output_to_command_signal")
+    return _unique_sorted(signals)
 
 
 def _metadata_hashes(

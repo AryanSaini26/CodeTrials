@@ -398,6 +398,8 @@ mcp_trust_inventory_app = typer.Typer(
     help="Ingest, normalize, validate, and explain source-free MCP inventories.")
 mcp_trust_auth_app = typer.Typer(help="Assess source-free MCP auth posture.")
 mcp_trust_oauth_app = typer.Typer(help="Assess source-free MCP OAuth posture.")
+mcp_trust_descriptors_app = typer.Typer(help="Scan source-free MCP tool descriptor risk.")
+mcp_trust_drift_app = typer.Typer(help="Compare source-free MCP inventory drift and rug-pull risk.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40286,6 +40288,8 @@ mcp_trust_app.add_typer(mcp_trust_config_app, name="config")
 mcp_trust_app.add_typer(mcp_trust_inventory_app, name="inventory")
 mcp_trust_app.add_typer(mcp_trust_auth_app, name="auth")
 mcp_trust_app.add_typer(mcp_trust_oauth_app, name="oauth")
+mcp_trust_app.add_typer(mcp_trust_descriptors_app, name="descriptors")
+mcp_trust_app.add_typer(mcp_trust_drift_app, name="drift")
 
 
 def _mcp_trust_repo() -> Path:
@@ -40652,6 +40656,109 @@ def mcp_trust_oauth_explain(path: Annotated[Path, typer.Argument()]) -> None:
         explanation = explain_oauth(validate_oauth_file(path))
     except ValueError as error:
         error_console.print(f"[bold red]Cannot explain MCP OAuth posture[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_descriptors_app.command("scan")
+def mcp_trust_descriptors_scan(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("tool-descriptor-risk.json"),
+) -> None:
+    """Scan source-free MCP tool descriptor risk."""
+    from codetrials.mcp_trust.risk import scan_descriptors
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = scan_descriptors(from_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP descriptor scan failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "tool-descriptor-risk.json", payload)
+    console.print(
+        f"[green]MCP descriptor risk ready.[/green] "
+        f"risk={artifact.descriptor_risk_bucket}, categories={len(artifact.risk_categories)}"
+    )
+
+
+@mcp_trust_descriptors_app.command("validate")
+def mcp_trust_descriptors_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP descriptor risk artifact."""
+    from codetrials.mcp_trust.risk import validate_descriptor_file
+
+    try:
+        artifact = validate_descriptor_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP descriptor risk invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP descriptor risk valid.[/green] risk={artifact.descriptor_risk_bucket}"
+    )
+
+
+@mcp_trust_descriptors_app.command("explain")
+def mcp_trust_descriptors_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP descriptor risk artifact."""
+    from codetrials.mcp_trust.risk import explain_descriptor, validate_descriptor_file
+
+    try:
+        explanation = explain_descriptor(validate_descriptor_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP descriptor risk[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_drift_app.command("compare")
+def mcp_trust_drift_compare(
+    baseline: Annotated[Path, typer.Option("--baseline")],
+    current: Annotated[Path, typer.Option("--current")],
+    out: Annotated[Path, typer.Option("--out")] = Path("tool-drift-risk.json"),
+) -> None:
+    """Compare two source-free MCP inventories for drift and rug-pull risk."""
+    from codetrials.mcp_trust.risk import compare_drift
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = compare_drift(baseline, current)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP drift compare failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "tool-drift-risk.json", payload)
+    console.print(
+        f"[green]MCP drift risk ready.[/green] rug_pull={artifact.rug_pull_risk_bucket}, "
+        f"permissions={artifact.permission_delta_bucket}"
+    )
+
+
+@mcp_trust_drift_app.command("validate")
+def mcp_trust_drift_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP drift risk artifact."""
+    from codetrials.mcp_trust.risk import validate_drift_file
+
+    try:
+        artifact = validate_drift_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP drift risk invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]MCP drift risk valid.[/green] rug_pull={artifact.rug_pull_risk_bucket}")
+
+
+@mcp_trust_drift_app.command("explain")
+def mcp_trust_drift_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP drift risk artifact."""
+    from codetrials.mcp_trust.risk import explain_drift, validate_drift_file
+
+    try:
+        explanation = explain_drift(validate_drift_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP drift risk[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(json.dumps(explanation, indent=2, sort_keys=True))
 

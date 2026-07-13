@@ -22,6 +22,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added `codetrials mcp-trust auth` and `codetrials mcp-trust oauth` assessment, validation, and
   explanation commands for source-free auth/OAuth posture buckets including missing auth, dynamic
   client registration risk, missing resource indicators, redirect scope risk, and delegated auth risk.
+- Added `codetrials mcp-trust descriptors` and `codetrials mcp-trust drift` risk artifacts for
+  source-free tool descriptor signals, metadata/capability drift, permission expansion, new/removed
+  tools, and rug-pull risk classification.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

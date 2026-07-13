@@ -22,7 +22,18 @@ def test_mcp_trust_help_lists_core_commands() -> None:
     result = runner.invoke(app, ["mcp-trust", "--help"])
 
     assert result.exit_code == 0
-    for command in ("init", "status", "doctor", "clean", "config", "inventory", "auth", "oauth"):
+    for command in (
+        "init",
+        "status",
+        "doctor",
+        "clean",
+        "config",
+        "inventory",
+        "auth",
+        "oauth",
+        "descriptors",
+        "drift",
+    ):
         assert command in result.stdout
 
 
