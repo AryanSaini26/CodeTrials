@@ -412,6 +412,7 @@ mcp_trust_pr_comment_app = typer.Typer(help="Render source-free MCP Trust PR com
 mcp_trust_check_app = typer.Typer(help="Render source-free MCP Trust check artifacts.")
 mcp_trust_feed_app = typer.Typer(help="Export MCP Trust feeds for existing CodeTrials systems.")
 mcp_trust_benchmark_app = typer.Typer(help="Run deterministic MCP Trust benchmark scenarios.")
+mcp_trust_demo_app = typer.Typer(help="Generate source-free MCP Trust demo fixtures and packs.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40312,6 +40313,7 @@ mcp_trust_app.add_typer(mcp_trust_pr_comment_app, name="pr-comment")
 mcp_trust_app.add_typer(mcp_trust_check_app, name="check")
 mcp_trust_app.add_typer(mcp_trust_feed_app, name="feed")
 mcp_trust_app.add_typer(mcp_trust_benchmark_app, name="benchmark")
+mcp_trust_app.add_typer(mcp_trust_demo_app, name="demo")
 
 
 def _mcp_trust_repo() -> Path:
@@ -41347,6 +41349,52 @@ def mcp_trust_benchmark_report(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(benchmark_report_html(cases), encoding="utf-8")
     console.print(f"Wrote MCP Trust benchmark report to {out}.")
+
+
+@mcp_trust_demo_app.command("list")
+def mcp_trust_demo_list() -> None:
+    """List deterministic MCP Trust demo scenarios."""
+    from codetrials.mcp_trust.demo_pack import DEMO_SCENARIOS
+
+    console.print("\n".join(DEMO_SCENARIOS))
+
+
+@mcp_trust_demo_app.command("fixture")
+def mcp_trust_demo_fixture(
+    scenario: Annotated[str, typer.Argument()] = "trusted-local-github",
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-demo-fixture.json"),
+) -> None:
+    """Write a source-free MCP Trust demo fixture summary."""
+    from codetrials.mcp_trust.demo_pack import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot build MCP Trust demo fixture[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    payload = fixture.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    console.print(
+        f"Wrote MCP Trust demo fixture to {out} "
+        f"({payload['policy_decision']}, proof_valid={payload['proof_valid']})."
+    )
+
+
+@mcp_trust_demo_app.command("pack")
+def mcp_trust_demo_pack(
+    scenario: Annotated[str, typer.Argument()] = "trusted-local-github",
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-demo"),
+) -> None:
+    """Generate a source-free MCP Trust demo pack."""
+    from codetrials.mcp_trust.demo_pack import generate_demo_pack
+
+    try:
+        target = generate_demo_pack(scenario, out)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot generate MCP Trust demo pack[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote MCP Trust demo pack to {target}.")
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------

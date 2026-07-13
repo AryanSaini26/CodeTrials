@@ -43,6 +43,7 @@ def test_mcp_trust_help_lists_core_commands() -> None:
         "check",
         "feed",
         "benchmark",
+        "demo",
     ):
         assert command in result.stdout
 
