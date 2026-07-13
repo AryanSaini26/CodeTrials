@@ -144,3 +144,6 @@ export * from "./change.js";
 
 // CodeTrials Live GitHub + CI Pilot Bridge SDK exports.
 export * from "./live.js";
+
+// CodeTrials MCP Trust Fabric SDK exports.
+export * from "./mcp-trust.js";

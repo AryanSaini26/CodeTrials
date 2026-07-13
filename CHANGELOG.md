@@ -42,6 +42,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added source-free `/mcp-trust` dashboard pages for MCP inventory, auth/OAuth, descriptor/drift/
   permission risk, attestation, policy, MCP-BOM, evidence/proof, reports, and downstream feeds with
   traversal-safe latest-artifact links.
+- Added source-free `/api/mcp-trust/v1/*` endpoints plus Python and TypeScript MCP Trust SDK
+  clients for health, report, latest-artifact lookup, downstream feed generation, and proof
+  verification.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
