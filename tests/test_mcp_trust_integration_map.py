@@ -72,10 +72,13 @@ def test_mcp_trust_duplicate_risks_and_north_star_path() -> None:
         "codetrials mcp-trust descriptors scan",
         "codetrials mcp-trust drift compare",
         "codetrials mcp-trust permissions analyze",
+        "codetrials mcp-trust attest generate-fixture",
         "codetrials mcp-trust policy evaluate",
         "codetrials mcp-trust mcp-bom build",
         "codetrials mcp-trust proof verify",
-        "codetrials mcp-trust-benchmark run all",
+        "codetrials mcp-trust privacy check",
+        "codetrials mcp-trust demo pack",
+        "codetrials mcp-trust benchmark run all",
         "codetrials v3.5 readiness",
     ):
         assert command in text

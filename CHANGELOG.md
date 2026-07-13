@@ -53,6 +53,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added MCP Trust privacy hardening with `codetrials mcp-trust privacy check`, managed
   `mcp-trust-privacy-check.json`, symlink/path containment checks, structural JSON private-key
   detection, source-free violation categories, and documented MCP Trust privacy boundaries.
+- Added MCP Trust documentation polish: README quick path, architecture flow/artifact map,
+  source-free demo script, corrected integration-map commands, and links across privacy, dashboard,
+  benchmark, demo-pack, API/SDK, report, proof, and feed surfaces.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

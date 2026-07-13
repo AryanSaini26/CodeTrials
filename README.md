@@ -100,6 +100,43 @@ the [Evidence Graph](docs/architecture/agentic-change-evidence-graph.md), the
 [scanner evidence bridge](docs/architecture/external-scanner-evidence-bridge.md), and the
 [demo script](docs/demo/change-control-demo-script.md).
 
+## MCP Trust Fabric + Tool Posture Scanner
+
+CodeTrials v3.5 adds a source-free trust and posture layer for MCP servers and agent tools. It
+normalizes MCP inventories, evaluates auth/OAuth posture, descriptor drift, permission/data-flow
+risk, capability attestations, trust policies, MCP-BOMs, signed proofs, reports, PR/check artifacts,
+downstream feeds, dashboard/API/SDK surfaces, deterministic benchmarks, demo packs, and privacy
+checks.
+
+North-star local demo:
+
+```console
+uv run codetrials mcp-trust init --out .codetrials/mcp-trust/latest
+uv run codetrials mcp-trust inventory ingest-fixture --from fixtures/mcp_trust/servers/source-free-sample.json --out .codetrials/mcp-trust/latest/mcp-inventory.json
+uv run codetrials mcp-trust inventory normalize --from .codetrials/mcp-trust/latest/mcp-inventory.json --out .codetrials/mcp-trust/latest/normalized-mcp-inventory.json
+uv run codetrials mcp-trust auth assess --from .codetrials/mcp-trust/latest/normalized-mcp-inventory.json --out .codetrials/mcp-trust/latest/mcp-auth-posture.json
+uv run codetrials mcp-trust oauth assess --from .codetrials/mcp-trust/latest/normalized-mcp-inventory.json --out .codetrials/mcp-trust/latest/mcp-oauth-posture.json
+uv run codetrials mcp-trust descriptors scan --from .codetrials/mcp-trust/latest/normalized-mcp-inventory.json --out .codetrials/mcp-trust/latest/tool-descriptor-risk.json
+uv run codetrials mcp-trust permissions analyze --from .codetrials/mcp-trust/latest/normalized-mcp-inventory.json --out .codetrials/mcp-trust/latest/tool-permission-risk.json
+uv run codetrials mcp-trust attest generate-fixture --out .codetrials/mcp-trust/latest/capability-attestation.json
+uv run codetrials mcp-trust policy evaluate --out .codetrials/mcp-trust/latest/mcp-policy-decision.json
+uv run codetrials mcp-trust mcp-bom build --out .codetrials/mcp-trust/latest/mcp-bom.json
+uv run codetrials mcp-trust evidence build --out .codetrials/mcp-trust/latest/mcp-trust-evidence-bundle.json
+uv run codetrials mcp-trust proof latest --out .codetrials/mcp-trust/latest/mcp-trust-proof.json
+uv run codetrials mcp-trust report --out mcp-trust-report.html
+uv run codetrials mcp-trust privacy check --target .codetrials/mcp-trust/latest
+uv run codetrials mcp-trust demo pack trusted-local-github --out mcp-trust-demo/
+uv run codetrials mcp-trust benchmark run all
+```
+
+MCP Trust is local-first and fixture-first. It does not perform unauthorized live MCP scanning,
+does not proxy or sandbox live MCP calls, and does not claim certification. Public artifacts contain
+hashes, buckets, categories, counts, reason codes, signatures, labels, and limitations only. Start
+with the [MCP Trust architecture](docs/architecture/mcp-trust-fabric.md), the
+[privacy boundaries](docs/security/mcp-trust-privacy-boundaries.md), the
+[integration map](docs/engineering/v3.5-mcp-trust-integration-map.md), and the
+[demo script](docs/demo/mcp-trust-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without
