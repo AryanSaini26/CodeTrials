@@ -30,6 +30,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added `codetrials mcp-trust policy` and `codetrials mcp-trust mcp-bom` commands for
   source-free trust policy decisions and MCP-BOMs spanning inventory, auth, OAuth, descriptor,
   drift, permission, attestation, and policy evidence hashes.
+- Added `codetrials mcp-trust evidence` and `codetrials mcp-trust proof` commands for source-free
+  evidence bundle hashing, signed MCP Trust proofs, current-artifact verification, and proof-bundle
+  zip generation.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

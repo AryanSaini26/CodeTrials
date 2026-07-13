@@ -404,6 +404,10 @@ mcp_trust_permissions_app = typer.Typer(help="Analyze source-free MCP permission
 mcp_trust_attest_app = typer.Typer(help="Generate and verify source-free MCP attestations.")
 mcp_trust_policy_app = typer.Typer(help="Evaluate source-free MCP trust policies.")
 mcp_trust_bom_app = typer.Typer(help="Build and validate source-free MCP-BOM artifacts.")
+mcp_trust_evidence_app = typer.Typer(help="Build and validate source-free MCP Trust evidence.")
+mcp_trust_proof_app = typer.Typer(help="Sign, verify, and bundle MCP Trust proofs.")
+mcp_trust_proof_bundle_app = typer.Typer(help="Create MCP Trust proof bundles.")
+mcp_trust_proof_app.add_typer(mcp_trust_proof_bundle_app, name="bundle")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40298,6 +40302,8 @@ mcp_trust_app.add_typer(mcp_trust_permissions_app, name="permissions")
 mcp_trust_app.add_typer(mcp_trust_attest_app, name="attest")
 mcp_trust_app.add_typer(mcp_trust_policy_app, name="policy")
 mcp_trust_app.add_typer(mcp_trust_bom_app, name="mcp-bom")
+mcp_trust_app.add_typer(mcp_trust_evidence_app, name="evidence")
+mcp_trust_app.add_typer(mcp_trust_proof_app, name="proof")
 
 
 def _mcp_trust_repo() -> Path:
@@ -41017,6 +41023,119 @@ def mcp_trust_bom_explain(path: Annotated[Path, typer.Argument()]) -> None:
         error_console.print(f"[bold red]Cannot explain MCP-BOM[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_evidence_app.command("build")
+def mcp_trust_evidence_build(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-evidence-bundle.json"),
+) -> None:
+    """Build a source-free MCP Trust evidence bundle from latest artifacts."""
+    from codetrials.mcp_trust.evidence import build_evidence_bundle
+    from codetrials.mcp_trust.store import save_latest
+
+    artifact = build_evidence_bundle(_mcp_trust_repo())
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-trust-evidence-bundle.json", payload)
+    console.print(
+        f"[green]MCP Trust evidence bundle ready.[/green] "
+        f"status={artifact.evidence_status}, required={len(artifact.required_artifact_hashes)}"
+    )
+
+
+@mcp_trust_evidence_app.command("validate")
+def mcp_trust_evidence_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP Trust evidence bundle."""
+    from codetrials.mcp_trust.evidence import validate_evidence_file
+
+    try:
+        artifact = validate_evidence_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP Trust evidence invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]MCP Trust evidence valid.[/green] status={artifact.evidence_status}")
+
+
+@mcp_trust_evidence_app.command("explain")
+def mcp_trust_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP Trust evidence bundle."""
+    from codetrials.mcp_trust.evidence import explain_evidence, validate_evidence_file
+
+    try:
+        explanation = explain_evidence(validate_evidence_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP Trust evidence[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_proof_app.command("latest")
+def mcp_trust_proof_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-proof.json"),
+) -> None:
+    """Generate a signed MCP Trust proof over the latest evidence bundle."""
+    from codetrials.mcp_trust.proof import build_proof
+    from codetrials.mcp_trust.store import save_latest
+
+    artifact = build_proof(_mcp_trust_repo())
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-trust-proof.json", payload)
+    console.print(
+        f"[green]MCP Trust proof ready.[/green] "
+        f"status={artifact.proof_status}, covered={len(artifact.covered_artifact_hashes)}"
+    )
+    if artifact.proof_status != "mcp_proof_valid":
+        raise typer.Exit(code=1)
+
+
+@mcp_trust_proof_app.command("verify")
+def mcp_trust_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an MCP Trust proof signature and current latest-artifact hashes."""
+    from codetrials.mcp_trust.proof import verify_proof_file
+
+    try:
+        verified = verify_proof_file(path, repo_root=_mcp_trust_repo())
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP Trust proof invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "[green]MCP Trust proof verified.[/green]"
+        if verified
+        else "[red]MCP Trust proof not verified.[/red]"
+    )
+    if not verified:
+        raise typer.Exit(code=1)
+
+
+@mcp_trust_proof_app.command("explain")
+def mcp_trust_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP Trust proof."""
+    from codetrials.mcp_trust.proof import explain_proof, validate_proof_file
+
+    try:
+        explanation = explain_proof(validate_proof_file(path), repo_root=_mcp_trust_repo())
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP Trust proof[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_proof_bundle_app.command("latest")
+def mcp_trust_proof_bundle_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-proof-bundle.zip"),
+) -> None:
+    """Create a zip bundle of the latest source-free MCP Trust proof artifacts."""
+    from codetrials.mcp_trust.proof import write_proof_bundle
+
+    try:
+        target = write_proof_bundle(_mcp_trust_repo(), out)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot write MCP Trust proof bundle[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]MCP Trust proof bundle ready.[/green] Wrote {target}.")
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------

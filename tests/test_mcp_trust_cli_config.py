@@ -37,6 +37,8 @@ def test_mcp_trust_help_lists_core_commands() -> None:
         "attest",
         "policy",
         "mcp-bom",
+        "evidence",
+        "proof",
     ):
         assert command in result.stdout
 
