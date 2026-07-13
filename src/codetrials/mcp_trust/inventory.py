@@ -413,9 +413,14 @@ def _attestation_bucket(server: Mapping[str, object]) -> str:
 def _auth_bucket(server: Mapping[str, object]) -> str:
     value = _first_present(server, "auth_declared_bucket", "auth", "authentication")
     if isinstance(value, Mapping):
+        value_map = {str(k): v for k, v in cast("Mapping[object, object]", value).items()}
+        if _category(value_map.get("type"), default="") == "oauth":
+            return "oauth_required"
         return "auth_required"
     token = _category(value, default="auth_unknown")
-    if token in {"true", "yes", "required", "oauth"}:
+    if token == "oauth":
+        return "oauth_required"
+    if token in {"true", "yes", "required"}:
         return "auth_required"
     if token in {"false", "no", "none", "public"}:
         return "auth_not_declared"

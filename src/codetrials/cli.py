@@ -396,6 +396,8 @@ mcp_trust_app = typer.Typer(
 mcp_trust_config_app = typer.Typer(help="Initialize, validate, and show MCP Trust config.")
 mcp_trust_inventory_app = typer.Typer(
     help="Ingest, normalize, validate, and explain source-free MCP inventories.")
+mcp_trust_auth_app = typer.Typer(help="Assess source-free MCP auth posture.")
+mcp_trust_oauth_app = typer.Typer(help="Assess source-free MCP OAuth posture.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40282,6 +40284,8 @@ def v3_4_readiness_command(
 
 mcp_trust_app.add_typer(mcp_trust_config_app, name="config")
 mcp_trust_app.add_typer(mcp_trust_inventory_app, name="inventory")
+mcp_trust_app.add_typer(mcp_trust_auth_app, name="auth")
+mcp_trust_app.add_typer(mcp_trust_oauth_app, name="oauth")
 
 
 def _mcp_trust_repo() -> Path:
@@ -40544,6 +40548,112 @@ def mcp_trust_inventory_discover_local(
     console.print(f"[green]MCP local discovery {mode}.[/green]")
     console.print("[dim]No external network scanning; public artifacts stay source-free.[/dim]")
     console.print(json.dumps(payload, indent=2, sort_keys=True))
+
+
+@mcp_trust_auth_app.command("assess")
+def mcp_trust_auth_assess(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-auth-posture.json"),
+) -> None:
+    """Assess source-free MCP auth posture from normalized inventory evidence."""
+    from codetrials.mcp_trust.auth import assess_auth
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = assess_auth(from_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP auth assessment failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-auth-posture.json", payload)
+    console.print(
+        f"[green]MCP auth posture ready.[/green] "
+        f"posture={artifact.auth_posture_bucket}, risk={artifact.risk_bucket}"
+    )
+
+
+@mcp_trust_auth_app.command("validate")
+def mcp_trust_auth_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP auth posture artifact."""
+    from codetrials.mcp_trust.auth import validate_auth_file
+
+    try:
+        artifact = validate_auth_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP auth posture invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP auth posture valid.[/green] "
+        f"posture={artifact.auth_posture_bucket}, risk={artifact.risk_bucket}"
+    )
+
+
+@mcp_trust_auth_app.command("explain")
+def mcp_trust_auth_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP auth posture artifact."""
+    from codetrials.mcp_trust.auth import explain_auth, validate_auth_file
+
+    try:
+        explanation = explain_auth(validate_auth_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP auth posture[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_oauth_app.command("assess")
+def mcp_trust_oauth_assess(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-oauth-posture.json"),
+) -> None:
+    """Assess source-free MCP OAuth posture from normalized inventory evidence."""
+    from codetrials.mcp_trust.auth import assess_oauth
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = assess_oauth(from_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP OAuth assessment failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-oauth-posture.json", payload)
+    console.print(
+        f"[green]MCP OAuth posture ready.[/green] "
+        f"posture={artifact.oauth_posture_bucket}, risk={artifact.risk_bucket}"
+    )
+
+
+@mcp_trust_oauth_app.command("validate")
+def mcp_trust_oauth_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP OAuth posture artifact."""
+    from codetrials.mcp_trust.auth import validate_oauth_file
+
+    try:
+        artifact = validate_oauth_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP OAuth posture invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP OAuth posture valid.[/green] "
+        f"posture={artifact.oauth_posture_bucket}, risk={artifact.risk_bucket}"
+    )
+
+
+@mcp_trust_oauth_app.command("explain")
+def mcp_trust_oauth_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP OAuth posture artifact."""
+    from codetrials.mcp_trust.auth import explain_oauth, validate_oauth_file
+
+    try:
+        explanation = explain_oauth(validate_oauth_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP OAuth posture[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------

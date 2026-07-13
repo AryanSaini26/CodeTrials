@@ -19,6 +19,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added source-free MCP inventory ingestion/normalization/validation/explanation plus the
   confirm-gated local discovery scaffold through `codetrials mcp-trust inventory ...`, persisting
   only hashes, buckets, counts, and reason codes while rejecting raw server/tool material.
+- Added `codetrials mcp-trust auth` and `codetrials mcp-trust oauth` assessment, validation, and
+  explanation commands for source-free auth/OAuth posture buckets including missing auth, dynamic
+  client registration risk, missing resource indicators, redirect scope risk, and delegated auth risk.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
