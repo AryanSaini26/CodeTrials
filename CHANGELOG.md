@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### MCP Trust Fabric + Tool Posture Scanner (v3.5)
+
+CodeTrials is adding a source-free trust and posture layer for MCP servers and agent tools. v3.5
+does not rebuild Gateway, Sensor, Context Firewall, Skillchain, ADR, Trust, Change Assurance, Live
+GitHub/CI, proof, privacy, or frontend systems; it composes their existing evidence into MCP trust
+inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
+
+- Added the v3.5 integration map documenting reused Gateway/Sensor/Context/Skillchain/ADR/Trust/
+  Change/Live/proof/privacy/frontend systems, duplicate-risk areas, the source-free MCP privacy
+  model, no-unauthorized-live-scanning boundary, and north-star MCP trust demo path.
+
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
 CodeTrials is adding a live, pilotable GitHub and CI bridge around the existing **Agentic Change
