@@ -400,6 +400,8 @@ mcp_trust_auth_app = typer.Typer(help="Assess source-free MCP auth posture.")
 mcp_trust_oauth_app = typer.Typer(help="Assess source-free MCP OAuth posture.")
 mcp_trust_descriptors_app = typer.Typer(help="Scan source-free MCP tool descriptor risk.")
 mcp_trust_drift_app = typer.Typer(help="Compare source-free MCP inventory drift and rug-pull risk.")
+mcp_trust_permissions_app = typer.Typer(help="Analyze source-free MCP permission/data-flow risk.")
+mcp_trust_attest_app = typer.Typer(help="Generate and verify source-free MCP attestations.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40290,6 +40292,8 @@ mcp_trust_app.add_typer(mcp_trust_auth_app, name="auth")
 mcp_trust_app.add_typer(mcp_trust_oauth_app, name="oauth")
 mcp_trust_app.add_typer(mcp_trust_descriptors_app, name="descriptors")
 mcp_trust_app.add_typer(mcp_trust_drift_app, name="drift")
+mcp_trust_app.add_typer(mcp_trust_permissions_app, name="permissions")
+mcp_trust_app.add_typer(mcp_trust_attest_app, name="attest")
 
 
 def _mcp_trust_repo() -> Path:
@@ -40759,6 +40763,138 @@ def mcp_trust_drift_explain(path: Annotated[Path, typer.Argument()]) -> None:
         explanation = explain_drift(validate_drift_file(path))
     except ValueError as error:
         error_console.print(f"[bold red]Cannot explain MCP drift risk[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_permissions_app.command("analyze")
+def mcp_trust_permissions_analyze(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")] = Path("tool-permission-risk.json"),
+) -> None:
+    """Analyze source-free MCP permission and data-flow risk."""
+    from codetrials.mcp_trust.permissions import analyze_permissions
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        artifact = analyze_permissions(from_path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP permission analysis failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "tool-permission-risk.json", payload)
+    console.print(
+        f"[green]MCP permission risk ready.[/green] "
+        f"risk={artifact.permission_risk_bucket}, categories={len(artifact.risk_categories)}"
+    )
+
+
+@mcp_trust_permissions_app.command("validate")
+def mcp_trust_permissions_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP permission risk artifact."""
+    from codetrials.mcp_trust.permissions import validate_permission_file
+
+    try:
+        artifact = validate_permission_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP permission risk invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP permission risk valid.[/green] risk={artifact.permission_risk_bucket}"
+    )
+
+
+@mcp_trust_permissions_app.command("explain")
+def mcp_trust_permissions_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP permission risk artifact."""
+    from codetrials.mcp_trust.permissions import explain_permission, validate_permission_file
+
+    try:
+        explanation = explain_permission(validate_permission_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP permission risk[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_attest_app.command("generate-fixture")
+def mcp_trust_attest_generate_fixture(
+    out: Annotated[Path, typer.Option("--out")] = Path("capability-attestation.json"),
+    status: Annotated[str, typer.Option("--status")] = "attested",
+    freshness: Annotated[str, typer.Option("--freshness")] = "fresh",
+) -> None:
+    """Generate a source-free local-demo capability attestation fixture."""
+    from codetrials.mcp_trust.attestation import generate_fixture_attestation
+    from codetrials.mcp_trust.store import save_latest
+
+    if status not in {"attested", "missing", "stale", "invalid"}:
+        error_console.print("[bold red]Invalid attestation status[/bold red]")
+        raise typer.Exit(code=2)
+    if freshness not in {"fresh", "stale", "unknown"}:
+        error_console.print("[bold red]Invalid attestation freshness[/bold red]")
+        raise typer.Exit(code=2)
+    artifact = generate_fixture_attestation(
+        status=cast("Any", status),
+        freshness=cast("Any", freshness),
+    )
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "capability-attestation.json", payload)
+    console.print(
+        f"[green]MCP capability attestation fixture ready.[/green] "
+        f"status={artifact.attestation_status_bucket}, signature={artifact.signature_status_bucket}"
+    )
+
+
+@mcp_trust_attest_app.command("validate")
+def mcp_trust_attest_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP capability attestation artifact."""
+    from codetrials.mcp_trust.attestation import validate_attestation_file
+
+    try:
+        artifact = validate_attestation_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP capability attestation invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP capability attestation valid.[/green] "
+        f"status={artifact.attestation_status_bucket}"
+    )
+
+
+@mcp_trust_attest_app.command("verify")
+def mcp_trust_attest_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a source-free MCP capability attestation signature and status."""
+    from codetrials.mcp_trust.attestation import verify_attestation_file
+
+    try:
+        verified = verify_attestation_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP capability attestation invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        "[green]MCP capability attestation verified.[/green]"
+        if verified
+        else "[red]MCP capability attestation not verified.[/red]"
+    )
+    if not verified:
+        raise typer.Exit(code=1)
+
+
+@mcp_trust_attest_app.command("explain")
+def mcp_trust_attest_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP capability attestation artifact."""
+    from codetrials.mcp_trust.attestation import explain_attestation, validate_attestation_file
+
+    try:
+        explanation = explain_attestation(validate_attestation_file(path))
+    except ValueError as error:
+        error_console.print(
+            f"[bold red]Cannot explain MCP capability attestation[/bold red]\n{error}"
+        )
         raise typer.Exit(code=1) from error
     console.print(json.dumps(explanation, indent=2, sort_keys=True))
 

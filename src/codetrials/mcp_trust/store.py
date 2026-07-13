@@ -18,6 +18,7 @@ LATEST_FILES: tuple[str, ...] = (
     "tool-descriptor-risk.json",
     "tool-drift-risk.json",
     "tool-permission-risk.json",
+    "capability-attestation.json",
     "mcp-trust-policy.yaml",
     "mcp-policy-decision.json",
     "mcp-bom.json",

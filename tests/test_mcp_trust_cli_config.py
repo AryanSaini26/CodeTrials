@@ -33,6 +33,8 @@ def test_mcp_trust_help_lists_core_commands() -> None:
         "oauth",
         "descriptors",
         "drift",
+        "permissions",
+        "attest",
     ):
         assert command in result.stdout
 
