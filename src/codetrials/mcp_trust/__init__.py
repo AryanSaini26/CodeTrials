@@ -23,6 +23,12 @@ from codetrials.mcp_trust.policy import (
     evaluate_policy,
 )
 from codetrials.mcp_trust.proof import McpTrustProofArtifact, build_proof, verify_proof
+from codetrials.mcp_trust.report import (
+    McpTrustCheckArtifact,
+    McpTrustReportModel,
+    build_check_artifact,
+    build_report_model,
+)
 from codetrials.mcp_trust.risk import (
     ToolDescriptorRiskArtifact,
     ToolDriftRiskArtifact,
@@ -37,10 +43,12 @@ __all__ = [
     "McpInventoryArtifact",
     "McpOAuthPostureArtifact",
     "McpPolicyDecisionArtifact",
+    "McpTrustCheckArtifact",
     "McpTrustConfig",
     "McpTrustEvidenceBundle",
     "McpTrustPolicy",
     "McpTrustProofArtifact",
+    "McpTrustReportModel",
     "ToolDescriptorRiskArtifact",
     "ToolDriftRiskArtifact",
     "ToolPermissionRiskArtifact",
@@ -48,8 +56,10 @@ __all__ = [
     "assess_auth",
     "assess_oauth",
     "build_bom",
+    "build_check_artifact",
     "build_evidence_bundle",
     "build_proof",
+    "build_report_model",
     "compare_drift",
     "default_config",
     "default_policy",

@@ -26,6 +26,8 @@ LATEST_FILES: tuple[str, ...] = (
     "mcp-trust-proof.json",
     "mcp-trust-report.html",
     "mcp-trust-report.md",
+    "mcp-trust-pr-comment.md",
+    "mcp-trust-check.json",
     "gateway-mcp-feed.json",
     "change-mcp-feed.json",
     "trust-mcp-feed.json",

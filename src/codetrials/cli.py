@@ -408,6 +408,8 @@ mcp_trust_evidence_app = typer.Typer(help="Build and validate source-free MCP Tr
 mcp_trust_proof_app = typer.Typer(help="Sign, verify, and bundle MCP Trust proofs.")
 mcp_trust_proof_bundle_app = typer.Typer(help="Create MCP Trust proof bundles.")
 mcp_trust_proof_app.add_typer(mcp_trust_proof_bundle_app, name="bundle")
+mcp_trust_pr_comment_app = typer.Typer(help="Render source-free MCP Trust PR comments.")
+mcp_trust_check_app = typer.Typer(help="Render source-free MCP Trust check artifacts.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40304,6 +40306,8 @@ mcp_trust_app.add_typer(mcp_trust_policy_app, name="policy")
 mcp_trust_app.add_typer(mcp_trust_bom_app, name="mcp-bom")
 mcp_trust_app.add_typer(mcp_trust_evidence_app, name="evidence")
 mcp_trust_app.add_typer(mcp_trust_proof_app, name="proof")
+mcp_trust_app.add_typer(mcp_trust_pr_comment_app, name="pr-comment")
+mcp_trust_app.add_typer(mcp_trust_check_app, name="check")
 
 
 def _mcp_trust_repo() -> Path:
@@ -41136,6 +41140,65 @@ def mcp_trust_proof_bundle_latest(
         error_console.print(f"[bold red]Cannot write MCP Trust proof bundle[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(f"[green]MCP Trust proof bundle ready.[/green] Wrote {target}.")
+
+
+@mcp_trust_app.command("report")
+def mcp_trust_report(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-report.html"),
+    format_: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Render a source-free MCP Trust report as HTML or Markdown."""
+    from codetrials.mcp_trust.report import (
+        build_report_model,
+        render_html_report,
+        render_markdown_report,
+    )
+    from codetrials.mcp_trust.store import save_latest
+
+    report = build_report_model(_mcp_trust_repo())
+    if format_ not in {"html", "markdown"}:
+        error_console.print("[bold red]Invalid report format[/bold red]\nUse html or markdown.")
+        raise typer.Exit(code=2)
+    text = render_markdown_report(report) if format_ == "markdown" else render_html_report(report)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    latest_name = "mcp-trust-report.md" if format_ == "markdown" else "mcp-trust-report.html"
+    save_latest(_mcp_trust_repo(), latest_name, text)
+    console.print(f"[green]MCP Trust report ready.[/green] Wrote {out}.")
+
+
+@mcp_trust_pr_comment_app.command("latest")
+def mcp_trust_pr_comment_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-pr-comment.md"),
+) -> None:
+    """Render a PR-ready source-free MCP Trust Markdown comment."""
+    from codetrials.mcp_trust.report import build_pr_comment
+    from codetrials.mcp_trust.store import save_latest
+
+    text = build_pr_comment(_mcp_trust_repo())
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-trust-pr-comment.md", text)
+    console.print(f"[green]MCP Trust PR comment ready.[/green] Wrote {out}.")
+
+
+@mcp_trust_check_app.command("latest")
+def mcp_trust_check_latest(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-check.json"),
+) -> None:
+    """Render a source-free MCP Trust check JSON artifact."""
+    from codetrials.mcp_trust.report import build_check_artifact
+    from codetrials.mcp_trust.store import save_latest
+
+    artifact = build_check_artifact(_mcp_trust_repo())
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-trust-check.json", payload)
+    console.print(
+        f"[green]MCP Trust check ready.[/green] conclusion={artifact.conclusion}, "
+        f"policy={artifact.policy_decision}"
+    )
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------

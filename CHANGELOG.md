@@ -33,6 +33,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added `codetrials mcp-trust evidence` and `codetrials mcp-trust proof` commands for source-free
   evidence bundle hashing, signed MCP Trust proofs, current-artifact verification, and proof-bundle
   zip generation.
+- Added source-free MCP Trust HTML/Markdown reports plus `pr-comment latest` and `check latest`
+  artifacts for PR-facing summaries, next actions, policy decisions, proof status, and CI-style
+  conclusions.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
