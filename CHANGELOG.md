@@ -12,6 +12,10 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added the v3.5 integration map documenting reused Gateway/Sensor/Context/Skillchain/ADR/Trust/
   Change/Live/proof/privacy/frontend systems, duplicate-risk areas, the source-free MCP privacy
   model, no-unauthorized-live-scanning boundary, and north-star MCP trust demo path.
+- Added the initial `src/codetrials/mcp_trust/` package, managed `.codetrials/mcp-trust/` storage
+  layout, `codetrials mcp-trust init/status/doctor/clean`, and strict source-free
+  `codetrials mcp-trust config init/validate/show` commands with live discovery and live
+  assessments disabled by default.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

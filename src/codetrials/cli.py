@@ -390,6 +390,10 @@ live_ci_app = typer.Typer(help="Generate and validate live CI bridge templates."
 live_ci_github_actions_app = typer.Typer(help="Generate live GitHub Actions assurance workflows.")
 live_pilot_app = typer.Typer(help="Package source-free live pilot artifacts.")
 v3_4_app = typer.Typer(help="v3.4 readiness (Live GitHub App + CI Pilot Bridge).")
+# --- MCP Trust Fabric + Tool Posture Scanner (v3.5) -------------------------
+mcp_trust_app = typer.Typer(
+    help="MCP Trust Fabric: inventory and assess source-free MCP/tool posture.")
+mcp_trust_config_app = typer.Typer(help="Initialize, validate, and show MCP Trust config.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1081,6 +1085,7 @@ app.add_typer(v3_3_app, name="v3.3")
 app.add_typer(live_app, name="live")
 app.add_typer(live_benchmark_app, name="live-benchmark")
 app.add_typer(v3_4_app, name="v3.4")
+app.add_typer(mcp_trust_app, name="mcp-trust")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -40269,6 +40274,155 @@ def v3_4_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- MCP Trust Fabric + Tool Posture Scanner (v3.5) commands ----------------
+
+mcp_trust_app.add_typer(mcp_trust_config_app, name="config")
+
+
+def _mcp_trust_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run MCP Trust command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _mcp_trust_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@mcp_trust_app.command("init")
+def mcp_trust_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local MCP Trust workspace."""
+    from codetrials.mcp_trust.store import RECORD_KINDS, init_layout, latest_dir
+
+    repo_root = _mcp_trust_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized MCP Trust workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None:
+        if out.name == "latest" or out.suffix == "":
+            out.mkdir(parents=True, exist_ok=True)
+            console.print(f"Wrote MCP Trust latest directory to {out}.")
+        else:
+            _mcp_trust_out(out, str(latest_dir(repo_root)) + "\n", "MCP Trust path")
+
+
+@mcp_trust_app.command("status")
+def mcp_trust_status() -> None:
+    """Summarize MCP Trust workspace artifacts."""
+    from codetrials.mcp_trust.store import is_initialized, status_summary
+
+    repo_root = _mcp_trust_repo()
+    if not is_initialized(repo_root):
+        console.print("MCP Trust not initialized. Run `mcp-trust init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="MCP Trust status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@mcp_trust_app.command("doctor")
+def mcp_trust_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the MCP Trust workspace."""
+    from codetrials.mcp_trust.store import doctor
+
+    result = doctor(_mcp_trust_repo())
+    table = Table(title="MCP Trust doctor")
+    for column in ("Check", "Required", "Present", "Detail"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(
+            str(check["name"]),
+            str(check["required"]),
+            str(check["present"]),
+            str(check["detail"]),
+        )
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _mcp_trust_out(out, json.dumps(result, indent=2) + "\n", "MCP Trust doctor report")
+
+
+@mcp_trust_app.command("clean")
+def mcp_trust_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+) -> None:
+    """Remove MCP Trust storage (dry-run by default; confirm required)."""
+    from codetrials.mcp_trust.store import clean
+
+    do_confirm = confirm and not dry_run
+    targets = clean(_mcp_trust_repo(), confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm to delete managed MCP Trust storage.")
+
+
+@mcp_trust_config_app.command("init")
+def mcp_trust_config_init(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-config.yaml"),
+) -> None:
+    """Write the default source-free MCP Trust config."""
+    from codetrials.mcp_trust.config import render_config, write_default_config
+    from codetrials.mcp_trust.store import save_latest
+
+    config = write_default_config(out)
+    text = render_config(config)
+    save_latest(_mcp_trust_repo(), "mcp-trust-config.yaml", text)
+    console.print(f"Wrote MCP Trust config to {out}.")
+    console.print("[dim]default_live_mode: dry_run · live discovery/assessments: false[/dim]")
+
+
+@mcp_trust_config_app.command("validate")
+def mcp_trust_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP Trust config."""
+    from codetrials.mcp_trust.config import load_config
+
+    try:
+        config = load_config(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP Trust config invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP Trust config valid.[/green] mode={config.mode}, "
+        f"live={config.default_live_mode}, raw_descriptions="
+        f"{config.descriptors.store_raw_descriptions}")
+
+
+@mcp_trust_config_app.command("show")
+def mcp_trust_config_show(
+    path: Annotated[Path | None, typer.Option("--from")] = None,
+) -> None:
+    """Show the active MCP Trust config without raw MCP content."""
+    from codetrials.mcp_trust.config import load_config, render_config
+    from codetrials.mcp_trust.store import latest_dir
+
+    source = path or (latest_dir(_mcp_trust_repo()) / "mcp-trust-config.yaml")
+    try:
+        config = load_config(source)
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot show MCP Trust config[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(render_config(config))
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------
