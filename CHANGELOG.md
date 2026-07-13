@@ -45,6 +45,8 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added source-free `/api/mcp-trust/v1/*` endpoints plus Python and TypeScript MCP Trust SDK
   clients for health, report, latest-artifact lookup, downstream feed generation, and proof
   verification.
+- Added `codetrials mcp-trust benchmark list|run|report` with deterministic source-free scenarios
+  for trusted, blocked, approval-required, insufficient-evidence, proof, feed, and report outcomes.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
