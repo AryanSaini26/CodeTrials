@@ -1,0 +1,13 @@
+{% extends "layout.html" %}{% block title %}{{ section.label }} · MCP Trust · CodeTrials{% endblock %}
+{% block content %}<h1>{{ section.label }}</h1>
+<p><a href="/mcp-trust">&larr; MCP Trust Fabric</a></p>
+<table><thead><tr><th>Artifact</th><th>Status</th><th>Download</th></tr></thead><tbody>
+{% for artifact in section.artifacts %}<tr>
+<td><code>{{ artifact.name }}</code></td>
+<td><span class="badge">{{ "present" if artifact.present else "missing" }}</span></td>
+<td>{% if artifact.present %}<a href="{{ artifact.href }}">Open artifact</a>{% else %}&mdash;{% endif %}</td>
+</tr>
+<tr><td colspan="3"><pre>{{ artifact.preview }}</pre></td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}

@@ -39,6 +39,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added `codetrials mcp-trust feed gateway|change|trust|live|adr` adapters so existing Gateway,
   Change Assurance, Trust Center, Live GitHub/CI, and ADR workflows can consume source-free MCP
   posture buckets, proof status, artifact hashes, and reason codes.
+- Added source-free `/mcp-trust` dashboard pages for MCP inventory, auth/OAuth, descriptor/drift/
+  permission risk, attestation, policy, MCP-BOM, evidence/proof, reports, and downstream feeds with
+  traversal-safe latest-artifact links.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

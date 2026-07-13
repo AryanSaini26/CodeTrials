@@ -541,6 +541,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     from codetrials.live.api import register_live_api
 
     register_live_api(app, root)
+    from codetrials.mcp_trust.dashboard import register_mcp_trust_dashboard
+
+    register_mcp_trust_dashboard(app, root)
     return app
 
 
