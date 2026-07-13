@@ -44,6 +44,7 @@ def test_mcp_trust_help_lists_core_commands() -> None:
         "feed",
         "benchmark",
         "demo",
+        "privacy",
     ):
         assert command in result.stdout
 

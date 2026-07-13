@@ -50,6 +50,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added `codetrials mcp-trust demo list|fixture|pack` with deterministic source-free demo fixtures
   and a polished local demo pack containing reports, proofs, feeds, PR/check artifacts, benchmark
   evidence, scripts, architecture notes, and local-demo/privacy limitations.
+- Added MCP Trust privacy hardening with `codetrials mcp-trust privacy check`, managed
+  `mcp-trust-privacy-check.json`, symlink/path containment checks, structural JSON private-key
+  detection, source-free violation categories, and documented MCP Trust privacy boundaries.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

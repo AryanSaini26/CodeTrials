@@ -33,6 +33,7 @@ LATEST_FILES: tuple[str, ...] = (
     "trust-mcp-feed.json",
     "live-mcp-feed.json",
     "adr-mcp-feed.json",
+    "mcp-trust-privacy-check.json",
 )
 
 RECORD_KINDS: tuple[str, ...] = (
@@ -48,6 +49,7 @@ RECORD_KINDS: tuple[str, ...] = (
     "proofs",
     "reports",
     "feeds",
+    "privacy",
     "demos",
     "benchmarks",
 )

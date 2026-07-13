@@ -413,6 +413,7 @@ mcp_trust_check_app = typer.Typer(help="Render source-free MCP Trust check artif
 mcp_trust_feed_app = typer.Typer(help="Export MCP Trust feeds for existing CodeTrials systems.")
 mcp_trust_benchmark_app = typer.Typer(help="Run deterministic MCP Trust benchmark scenarios.")
 mcp_trust_demo_app = typer.Typer(help="Generate source-free MCP Trust demo fixtures and packs.")
+mcp_trust_privacy_app = typer.Typer(help="Check MCP Trust source-free privacy boundaries.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40314,6 +40315,7 @@ mcp_trust_app.add_typer(mcp_trust_check_app, name="check")
 mcp_trust_app.add_typer(mcp_trust_feed_app, name="feed")
 mcp_trust_app.add_typer(mcp_trust_benchmark_app, name="benchmark")
 mcp_trust_app.add_typer(mcp_trust_demo_app, name="demo")
+mcp_trust_app.add_typer(mcp_trust_privacy_app, name="privacy")
 
 
 def _mcp_trust_repo() -> Path:
@@ -41395,6 +41397,34 @@ def mcp_trust_demo_pack(
         error_console.print(f"[bold red]Cannot generate MCP Trust demo pack[/bold red]\n{error}")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote MCP Trust demo pack to {target}.")
+
+
+@mcp_trust_privacy_app.command("check")
+def mcp_trust_privacy_check(
+    target: Annotated[
+        Path | None,
+        typer.Option("--target", help="Artifact tree to scan; defaults to MCP Trust latest."),
+    ] = None,
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-privacy-check.json"),
+) -> None:
+    """Scan MCP Trust artifacts for source-free/privacy boundary violations."""
+    from codetrials.mcp_trust.privacy import check_public_artifact_tree
+    from codetrials.mcp_trust.store import latest_dir, save_latest
+
+    repo_root = _mcp_trust_repo()
+    scan_target = target or latest_dir(repo_root)
+    check = check_public_artifact_tree(scan_target, label="local")
+    payload = check.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(repo_root, "mcp-trust-privacy-check.json", payload)
+    console.print(
+        f"MCP Trust privacy check {payload['status']}: "
+        f"{payload['files_checked']} files, {payload['violation_count']} violation(s). "
+        f"Wrote {out}."
+    )
+    if check.status != "passed":
+        raise typer.Exit(code=1)
 
 
 # --- Live GitHub + CI Pilot Bridge (v3.4) commands --------------------------
