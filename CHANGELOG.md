@@ -27,6 +27,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
   tools, and rug-pull risk classification.
 - Added `codetrials mcp-trust permissions` and `codetrials mcp-trust attest` commands for
   category-only permission/data-flow risk and signed source-free capability attestation fixtures.
+- Added `codetrials mcp-trust policy` and `codetrials mcp-trust mcp-bom` commands for
+  source-free trust policy decisions and MCP-BOMs spanning inventory, auth, OAuth, descriptor,
+  drift, permission, attestation, and policy evidence hashes.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 

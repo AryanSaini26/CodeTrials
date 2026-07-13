@@ -11,9 +11,16 @@ from codetrials.mcp_trust.auth import (
     assess_auth,
     assess_oauth,
 )
+from codetrials.mcp_trust.bom import McpBomArtifact, build_bom
 from codetrials.mcp_trust.config import McpTrustConfig, default_config, parse_config, render_config
 from codetrials.mcp_trust.inventory import McpInventoryArtifact, ingest_fixture, normalize_file
 from codetrials.mcp_trust.permissions import ToolPermissionRiskArtifact, analyze_permissions
+from codetrials.mcp_trust.policy import (
+    McpPolicyDecisionArtifact,
+    McpTrustPolicy,
+    default_policy,
+    evaluate_policy,
+)
 from codetrials.mcp_trust.risk import (
     ToolDescriptorRiskArtifact,
     ToolDriftRiskArtifact,
@@ -24,17 +31,23 @@ from codetrials.mcp_trust.risk import (
 __all__ = [
     "CapabilityAttestationArtifact",
     "McpAuthPostureArtifact",
+    "McpBomArtifact",
     "McpInventoryArtifact",
     "McpOAuthPostureArtifact",
+    "McpPolicyDecisionArtifact",
     "McpTrustConfig",
+    "McpTrustPolicy",
     "ToolDescriptorRiskArtifact",
     "ToolDriftRiskArtifact",
     "ToolPermissionRiskArtifact",
     "analyze_permissions",
     "assess_auth",
     "assess_oauth",
+    "build_bom",
     "compare_drift",
     "default_config",
+    "default_policy",
+    "evaluate_policy",
     "generate_fixture_attestation",
     "ingest_fixture",
     "normalize_file",

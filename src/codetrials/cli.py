@@ -402,6 +402,8 @@ mcp_trust_descriptors_app = typer.Typer(help="Scan source-free MCP tool descript
 mcp_trust_drift_app = typer.Typer(help="Compare source-free MCP inventory drift and rug-pull risk.")
 mcp_trust_permissions_app = typer.Typer(help="Analyze source-free MCP permission/data-flow risk.")
 mcp_trust_attest_app = typer.Typer(help="Generate and verify source-free MCP attestations.")
+mcp_trust_policy_app = typer.Typer(help="Evaluate source-free MCP trust policies.")
+mcp_trust_bom_app = typer.Typer(help="Build and validate source-free MCP-BOM artifacts.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -40294,6 +40296,8 @@ mcp_trust_app.add_typer(mcp_trust_descriptors_app, name="descriptors")
 mcp_trust_app.add_typer(mcp_trust_drift_app, name="drift")
 mcp_trust_app.add_typer(mcp_trust_permissions_app, name="permissions")
 mcp_trust_app.add_typer(mcp_trust_attest_app, name="attest")
+mcp_trust_app.add_typer(mcp_trust_policy_app, name="policy")
+mcp_trust_app.add_typer(mcp_trust_bom_app, name="mcp-bom")
 
 
 def _mcp_trust_repo() -> Path:
@@ -40895,6 +40899,122 @@ def mcp_trust_attest_explain(path: Annotated[Path, typer.Argument()]) -> None:
         error_console.print(
             f"[bold red]Cannot explain MCP capability attestation[/bold red]\n{error}"
         )
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_policy_app.command("template")
+def mcp_trust_policy_template(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-trust-policy.yaml"),
+) -> None:
+    """Write the default source-free MCP trust policy template."""
+    from codetrials.mcp_trust.policy import render_policy
+    from codetrials.mcp_trust.store import save_latest
+
+    text = render_policy()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-trust-policy.yaml", text)
+    console.print(f"[green]MCP trust policy template ready.[/green] Wrote {out}.")
+
+
+@mcp_trust_policy_app.command("validate")
+def mcp_trust_policy_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP trust policy YAML file."""
+    from codetrials.mcp_trust.policy import load_policy_file
+
+    try:
+        policy = load_policy_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP trust policy invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"[green]MCP trust policy valid.[/green] name={policy.name}, "
+        f"default={policy.default_decision}"
+    )
+
+
+@mcp_trust_policy_app.command("evaluate")
+def mcp_trust_policy_evaluate(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-policy-decision.json"),
+    policy_path: Annotated[Path | None, typer.Option("--policy")] = None,
+) -> None:
+    """Evaluate latest MCP Trust evidence against the active source-free policy."""
+    from codetrials.mcp_trust.policy import evaluate_policy, load_policy_file
+    from codetrials.mcp_trust.store import save_latest
+
+    try:
+        policy = load_policy_file(policy_path) if policy_path is not None else None
+        artifact = evaluate_policy(_mcp_trust_repo(), policy=policy)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP policy evaluation failed[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-policy-decision.json", payload)
+    console.print(
+        f"[green]MCP policy decision ready.[/green] "
+        f"decision={artifact.policy_decision}, risk={artifact.risk_bucket}"
+    )
+    if artifact.policy_decision in {"mcp_block", "mcp_invalid"}:
+        raise typer.Exit(code=1)
+
+
+@mcp_trust_policy_app.command("explain")
+def mcp_trust_policy_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP policy decision artifact."""
+    from codetrials.mcp_trust.policy import explain_decision, validate_decision_file
+
+    try:
+        explanation = explain_decision(validate_decision_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP policy decision[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(json.dumps(explanation, indent=2, sort_keys=True))
+
+
+@mcp_trust_bom_app.command("build")
+def mcp_trust_bom_build(
+    out: Annotated[Path, typer.Option("--out")] = Path("mcp-bom.json"),
+) -> None:
+    """Build a source-free MCP-BOM from latest MCP Trust evidence."""
+    from codetrials.mcp_trust.bom import build_bom
+    from codetrials.mcp_trust.store import save_latest
+
+    artifact = build_bom(_mcp_trust_repo())
+    payload = artifact.to_public_dict()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    save_latest(_mcp_trust_repo(), "mcp-bom.json", payload)
+    console.print(
+        f"[green]MCP-BOM ready.[/green] status={artifact.bom_status}, "
+        f"tools={len(artifact.tool_hashes)}"
+    )
+
+
+@mcp_trust_bom_app.command("validate")
+def mcp_trust_bom_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free MCP-BOM artifact."""
+    from codetrials.mcp_trust.bom import validate_bom_file
+
+    try:
+        artifact = validate_bom_file(path)
+    except ValueError as error:
+        error_console.print(f"[bold red]MCP-BOM invalid[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"[green]MCP-BOM valid.[/green] status={artifact.bom_status}")
+
+
+@mcp_trust_bom_app.command("explain")
+def mcp_trust_bom_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a source-free MCP-BOM artifact."""
+    from codetrials.mcp_trust.bom import explain_bom, validate_bom_file
+
+    try:
+        explanation = explain_bom(validate_bom_file(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Cannot explain MCP-BOM[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(json.dumps(explanation, indent=2, sort_keys=True))
 

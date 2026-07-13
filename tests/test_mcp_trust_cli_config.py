@@ -35,6 +35,8 @@ def test_mcp_trust_help_lists_core_commands() -> None:
         "drift",
         "permissions",
         "attest",
+        "policy",
+        "mcp-bom",
     ):
         assert command in result.stdout
 
