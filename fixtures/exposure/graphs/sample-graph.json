@@ -1,0 +1,33 @@
+{
+  "label": "local_demo",
+  "sources": ["identity", "mcp_trust", "change", "gateway", "adr", "trust"],
+  "nodes": [
+    { "id": "agent", "category": "agent_identity", "key": "agent-alpha", "risk_bucket": "medium" },
+    { "id": "deleg", "category": "delegation", "key": "del-alpha", "risk_bucket": "high" },
+    { "id": "env", "category": "authorization_envelope", "key": "env-alpha", "risk_bucket": "high" },
+    { "id": "cred", "category": "credential_scope", "key": "cred-broad", "risk_bucket": "high" },
+    { "id": "mcp", "category": "mcp_server", "key": "mcp-net", "risk_bucket": "medium" },
+    { "id": "tool", "category": "mcp_tool", "key": "tool-network", "risk_bucket": "high" },
+    { "id": "gh", "category": "github_scope", "key": "gh-write", "risk_bucket": "medium" },
+    { "id": "ci", "category": "ci_scope", "key": "ci-write", "risk_bucket": "medium" },
+    { "id": "change", "category": "agentic_change", "key": "change-1", "risk_bucket": "medium" },
+    { "id": "gw", "category": "gateway_decision", "key": "gw-1", "risk_bucket": "low" },
+    { "id": "adr", "category": "adr_incident", "key": "adr-none", "risk_bucket": "low" },
+    { "id": "trust", "category": "trust_gap", "key": "trust-gap-1", "risk_bucket": "medium" },
+    { "id": "proof", "category": "proof", "key": "proof-1", "risk_bucket": "low" }
+  ],
+  "edges": [
+    { "category": "delegated_to", "source": "deleg", "target": "agent", "status_bucket": "review_required" },
+    { "category": "authorized_for", "source": "agent", "target": "env", "status_bucket": "gated" },
+    { "category": "can_use_tool", "source": "env", "target": "tool", "status_bucket": "unblocked" },
+    { "category": "can_access_mcp", "source": "tool", "target": "mcp", "status_bucket": "unblocked" },
+    { "category": "authorized_for", "source": "env", "target": "cred", "status_bucket": "review_required" },
+    { "category": "can_write_github", "source": "env", "target": "gh", "status_bucket": "gated" },
+    { "category": "can_trigger_ci", "source": "env", "target": "ci", "status_bucket": "gated" },
+    { "category": "can_create_change", "source": "gh", "target": "change", "status_bucket": "review_required" },
+    { "category": "evaluated_by_gateway", "source": "change", "target": "gw", "status_bucket": "gated" },
+    { "category": "detected_by_adr", "source": "change", "target": "adr", "status_bucket": "unknown" },
+    { "category": "has_trust_gap", "source": "change", "target": "trust", "status_bucket": "review_required" },
+    { "category": "covered_by_proof", "source": "change", "target": "proof", "status_bucket": "unblocked" }
+  ]
+}

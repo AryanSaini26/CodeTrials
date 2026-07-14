@@ -44155,3 +44155,73 @@ def exposure_config_show() -> None:
     for key, value in settings.items():
         table.add_row(str(key), str(value))
     console.print(table)
+
+
+def _exposure_read_json(path: Path) -> "Any":
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+exposure_graph_app = typer.Typer(help="Source-free Agentic Exposure Graph.")
+exposure_app.add_typer(exposure_graph_app, name="graph")
+
+
+@exposure_graph_app.command("build")
+def exposure_graph_build(
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    from_fixture: Annotated[Path | None, typer.Option("--from-fixture")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the source-free exposure graph from available artifacts or a fixture."""
+    from codetrials.exposure.graph import build_from_fixture, build_from_repo
+
+    repo_root = _exposure_repo()
+    if from_fixture is not None:
+        graph = build_from_fixture(_exposure_read_json(from_fixture))
+    else:
+        graph = build_from_repo(from_path or repo_root)
+    _exposure_save(repo_root, "exposure-graph.json", graph)
+    console.print(
+        f"Built exposure graph: {graph['node_count']} node(s), {graph['edge_count']} edge(s) "
+        f"({graph['reason_code']}).")
+    if out is not None:
+        _exposure_out(out, json.dumps(graph, indent=2) + "\n", "exposure graph")
+
+
+@exposure_graph_app.command("validate")
+def exposure_graph_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an exposure graph."""
+    from codetrials.exposure.graph import validate_graph
+
+    result = validate_graph(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Exposure graph valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Exposure graph invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_graph_app.command("explain")
+def exposure_graph_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an exposure graph."""
+    from codetrials.exposure.graph import explain_graph
+
+    console.print(explain_graph(_exposure_read_json(path)))
+
+
+@exposure_graph_app.command("export-dot")
+def exposure_graph_export_dot(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export an exposure graph as a source-free Graphviz DOT graph."""
+    from codetrials.exposure.graph import to_dot
+
+    dot = to_dot(_exposure_read_json(path))
+    if out is not None:
+        _exposure_out(out, dot, "exposure graph DOT")
+    else:
+        console.print(dot)
