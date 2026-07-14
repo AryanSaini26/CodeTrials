@@ -44322,3 +44322,51 @@ def exposure_blast_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.exposure.simulate import explain_simulation
 
     console.print(explain_simulation(_exposure_read_json(path)))
+
+
+exposure_chokepoints_app = typer.Typer(help="Source-free control choke-point finder.")
+exposure_app.add_typer(exposure_chokepoints_app, name="chokepoints")
+
+
+@exposure_chokepoints_app.command("find")
+def exposure_chokepoints_find(
+    paths: Annotated[Path | None, typer.Option("--paths")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Find control choke points that reduce the most risky exposure paths (non-executing)."""
+    from codetrials.exposure.chokepoints import find_chokepoints
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    paths_data = (
+        _exposure_read_json(paths) if paths is not None
+        else load_latest(repo_root, "exposure-paths.json"))
+    result = find_chokepoints(paths_data)
+    _exposure_save(repo_root, "control-chokepoints.json", result)
+    console.print(
+        f"Found {result['chokepoint_count']} choke point(s); top "
+        f"{result['top_choke_point_category']}.")
+    if out is not None:
+        _exposure_out(out, json.dumps(result, indent=2) + "\n", "control chokepoints")
+
+
+@exposure_chokepoints_app.command("validate")
+def exposure_chokepoints_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a control chokepoints artifact."""
+    from codetrials.exposure.chokepoints import validate_chokepoints
+
+    result = validate_chokepoints(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Control chokepoints valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Control chokepoints invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_chokepoints_app.command("explain")
+def exposure_chokepoints_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a control chokepoints artifact."""
+    from codetrials.exposure.chokepoints import explain_chokepoints
+
+    console.print(explain_chokepoints(_exposure_read_json(path)))
