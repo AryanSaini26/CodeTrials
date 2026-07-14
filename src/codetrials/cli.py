@@ -43234,12 +43234,16 @@ identity_delegations_app = typer.Typer(help="Source-free delegation chain.")
 identity_authorization_app = typer.Typer(help="Agent authorization envelope.")
 identity_scope_app = typer.Typer(help="Source-free scope risk analysis.")
 identity_temporal_app = typer.Typer(help="Source-free temporal validity.")
+identity_access_app = typer.Typer(help="Source-free access review (dry-run).")
+identity_revocation_app = typer.Typer(help="Revocation plan (dry-run, confirm-gated).")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
 identity_app.add_typer(identity_authorization_app, name="authorization")
 identity_app.add_typer(identity_scope_app, name="scope")
 identity_app.add_typer(identity_temporal_app, name="temporal")
+identity_app.add_typer(identity_access_app, name="access-review")
+identity_app.add_typer(identity_revocation_app, name="revocation")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43499,3 +43503,76 @@ def identity_temporal_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.identity.temporal import explain_validity
 
     console.print(explain_validity(_identity_read_json(path)))
+
+
+@identity_access_app.command("generate")
+def identity_access_generate(
+    envelope: Annotated[Path, typer.Option("--envelope")],
+    scope: Annotated[Path, typer.Option("--scope")],
+    temporal: Annotated[Path, typer.Option("--temporal")],
+    claims: Annotated[Path | None, typer.Option("--claims")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free access review (dry-run; never grants or revokes)."""
+    from codetrials.identity.access_review import generate_review
+
+    repo_root = _identity_repo()
+    review = generate_review(
+        _identity_read_json(envelope), _identity_read_json(scope), _identity_read_json(temporal),
+        claims=_identity_read_json(claims) if claims is not None else None)
+    _identity_save(repo_root, "access-review.json", review)
+    console.print(
+        f"Access review (dry-run): {review['recommendation']}, "
+        f"overall risk {review['overall_risk_bucket']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(review, indent=2) + "\n", "access review")
+
+
+@identity_access_app.command("explain")
+def identity_access_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an access review."""
+    from codetrials.identity.access_review import explain_review
+
+    console.print(explain_review(_identity_read_json(path)))
+
+
+@identity_revocation_app.command("plan")
+def identity_revocation_plan(
+    review: Annotated[Path, typer.Option("--review")],
+    scope: Annotated[Path | None, typer.Option("--scope")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a dry-run, confirm-gated revocation plan. Never executes live access changes."""
+    from codetrials.identity.revocation import build_plan
+
+    repo_root = _identity_repo()
+    plan = build_plan(
+        _identity_read_json(review),
+        _identity_read_json(scope) if scope is not None else None)
+    _identity_save(repo_root, "revocation-plan.json", plan)
+    console.print(
+        f"Revocation plan (dry-run): {plan['action_count']} action(s); "
+        "confirm-gated, never executed live.")
+    if out is not None:
+        _identity_out(out, json.dumps(plan, indent=2) + "\n", "revocation plan")
+
+
+@identity_revocation_app.command("apply")
+def identity_revocation_apply(
+    path: Annotated[Path, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Attempt to apply a revocation plan — always refused as a dry-run (safe by default)."""
+    from codetrials.identity.revocation import apply_plan
+
+    result = apply_plan(_identity_read_json(path), confirmed=confirm, allow_live=False)
+    console.print(
+        f"[yellow]Revocation not executed[/yellow] (dry-run): {result['reason']}.")
+
+
+@identity_revocation_app.command("explain")
+def identity_revocation_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a revocation plan."""
+    from codetrials.identity.revocation import explain_plan
+
+    console.print(explain_plan(_identity_read_json(path)))
