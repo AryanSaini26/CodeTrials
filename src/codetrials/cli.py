@@ -45142,3 +45142,62 @@ def control_tower_config_show() -> None:
     for key, value in settings.items():
         table.add_row(str(key), str(value))
     console.print(table)
+
+
+def _control_tower_read_json(path: Path) -> "Any":
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+control_tower_snapshot_app = typer.Typer(help="Source-free posture snapshots.")
+control_tower_app.add_typer(control_tower_snapshot_app, name="snapshot")
+
+
+@control_tower_snapshot_app.command("create")
+def control_tower_snapshot_create(
+    from_path: Annotated[Path | None, typer.Option("--from")] = None,
+    period: Annotated[str, typer.Option("--period")] = "adhoc",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free posture snapshot from available source artifacts."""
+    from codetrials.control_tower.snapshot import build_from_repo
+    from codetrials.control_tower.store import load_latest, save_latest
+
+    repo_root = _control_tower_repo()
+    # Roll the previous snapshot forward before overwriting.
+    previous = load_latest(repo_root, "posture-snapshot.json")
+    snapshot = build_from_repo(from_path or repo_root, period=period)
+    if previous is not None:
+        save_latest(repo_root, "previous-snapshot.json", previous)
+    _control_tower_save(repo_root, "posture-snapshot.json", snapshot)
+    present_count = len(cast("list[object]", snapshot["source_categories_present"]))
+    console.print(
+        f"Created posture snapshot: {present_count} source(s) present, overall risk "
+        f"{snapshot['overall_risk_bucket']} ({snapshot['reason_code']}).")
+    if out is not None:
+        _control_tower_out(out, json.dumps(snapshot, indent=2) + "\n", "posture snapshot")
+
+
+@control_tower_snapshot_app.command("validate")
+def control_tower_snapshot_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a posture snapshot."""
+    from codetrials.control_tower.snapshot import validate_snapshot
+
+    result = validate_snapshot(_control_tower_read_json(path))
+    if result["valid"]:
+        console.print("[green]Posture snapshot valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Posture snapshot invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_snapshot_app.command("explain")
+def control_tower_snapshot_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a posture snapshot."""
+    from codetrials.control_tower.snapshot import explain_snapshot
+
+    console.print(explain_snapshot(_control_tower_read_json(path)))

@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "snapshot_period_bucket": "weekly",
+  "source_categories_present": [
+    "adr",
+    "change",
+    "exposure",
+    "gateway",
+    "identity",
+    "mcp_trust",
+    "trust"
+  ],
+  "source_categories_missing": [],
+  "artifact_hashes": {
+    "exposure": "ph_exp",
+    "identity": "ph_id",
+    "mcp_trust": "ph_mcp",
+    "change": "ph_chg",
+    "gateway": "ph_gw",
+    "adr": "ph_adr",
+    "trust": "ph_trust"
+  },
+  "proof_status_buckets": {
+    "exposure": "valid",
+    "identity": "valid",
+    "mcp_trust": "valid",
+    "change": "valid"
+  },
+  "exposure_bucket": "medium",
+  "identity_risk_bucket": "low",
+  "mcp_risk_bucket": "low",
+  "change_risk_bucket": "low",
+  "live_risk_bucket": "unknown",
+  "gateway_control_bucket": "full",
+  "adr_detection_bucket": "full",
+  "trust_gap_bucket": "low",
+  "evidence_freshness_bucket": "fresh",
+  "overall_risk_bucket": "medium",
+  "invalid_proof_sources": [],
+  "state": "control_tower_healthy",
+  "reason_code": "CONTROL_TOWER_SNAPSHOT_READY",
+  "snapshot_hash": "0e331e2b45a8b8d653af1a86267b0acc758b7874b737cbf27276d1c374e09227",
+  "snapshot_id": "ctsnap_7746236b99fd",
+  "artifact_hash": "3bf3203360a7d9b4399836a1cf41d6831c3c5bff9919792d6b343f532bfcfb7d"
+}
