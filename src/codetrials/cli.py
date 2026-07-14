@@ -45252,3 +45252,115 @@ def control_tower_drift_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.control_tower.drift import explain_drift
 
     console.print(explain_drift(_control_tower_read_json(path)))
+
+
+control_tower_controls_app = typer.Typer(help="Continuous control validation.")
+control_tower_slo_app = typer.Typer(help="Policy SLO evaluation.")
+control_tower_app.add_typer(control_tower_controls_app, name="controls")
+control_tower_app.add_typer(control_tower_slo_app, name="slo")
+
+
+@control_tower_controls_app.command("validate")
+def control_tower_controls_validate(
+    snapshot: Annotated[Path | None, typer.Option("--snapshot")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Validate continuous controls against the posture snapshot."""
+    from codetrials.control_tower.controls import validate_controls
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    snap = (
+        _control_tower_read_json(snapshot) if snapshot is not None
+        else load_latest(repo_root, "posture-snapshot.json"))
+    result = validate_controls(snap)
+    _control_tower_save(repo_root, "control-validation-status.json", result)
+    console.print(
+        f"Control validation: {result.get('passing_count', 0)} passing, "
+        f"{result.get('failing_count', 0)} failing ({result['reason_code']}).")
+    if out is not None:
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "control validation")
+
+
+@control_tower_controls_app.command("explain")
+def control_tower_controls_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a control validation status."""
+    from codetrials.control_tower.controls import explain_controls
+
+    console.print(explain_controls(_control_tower_read_json(path)))
+
+
+@control_tower_controls_app.command("catalog")
+def control_tower_controls_catalog(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the source-free control catalog."""
+    from codetrials.control_tower.controls import catalog
+
+    result = catalog()
+    console.print(f"Control catalog: {result['control_count']} control(s).")
+    if out is not None:
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "control catalog")
+
+
+@control_tower_slo_app.command("template")
+def control_tower_slo_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free policy-SLO template."""
+    from codetrials.control_tower.slo import default_template
+
+    text = default_template()
+    console.print("Generated policy-SLO template.")
+    if out is not None:
+        _control_tower_out(out, text, "policy SLO template")
+    else:
+        console.print(text)
+
+
+@control_tower_slo_app.command("validate")
+def control_tower_slo_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a policy-SLO file."""
+    from codetrials.control_tower.slo import validate_slo_policy
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_slo_policy(text)
+    if ok:
+        console.print("[green]Policy SLO valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Policy SLO invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_slo_app.command("evaluate")
+def control_tower_slo_evaluate(
+    snapshot: Annotated[Path | None, typer.Option("--snapshot")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate policy SLOs against the posture snapshot."""
+    from codetrials.control_tower.slo import evaluate_slos
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    snap = (
+        _control_tower_read_json(snapshot) if snapshot is not None
+        else load_latest(repo_root, "posture-snapshot.json"))
+    result = evaluate_slos(snap)
+    _control_tower_save(repo_root, "policy-slo-status.json", result)
+    console.print(
+        f"Policy SLOs: {result.get('met_count', 0)} met, {result.get('breached_count', 0)} "
+        f"breached ({result['reason_code']}).")
+    if out is not None:
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "policy SLO status")
+
+
+@control_tower_slo_app.command("explain")
+def control_tower_slo_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a policy SLO status."""
+    from codetrials.control_tower.slo import explain_slos
+
+    console.print(explain_slos(_control_tower_read_json(path)))
