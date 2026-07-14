@@ -44709,3 +44709,93 @@ def exposure_check(
     console.print(f"Exposure check: {check['conclusion']} ({check['overall_exposure_bucket']}).")
     if out is not None:
         _exposure_out(out, json.dumps(check, indent=2) + "\n", "exposure check")
+
+
+exposure_feed_app = typer.Typer(help="Exposure feeds into existing CodeTrials systems.")
+exposure_app.add_typer(exposure_feed_app, name="feed")
+
+
+def _exposure_build_feed(repo_root: Path, target: str, label: str) -> "dict[str, object]":
+    from codetrials.exposure.feeds import build_feed
+    from codetrials.exposure.store import load_latest
+
+    def _dict(name: str) -> "dict[str, object] | None":
+        payload = load_latest(repo_root, name)
+        return cast("dict[str, object]", payload) if isinstance(payload, dict) else None
+
+    return build_feed(
+        target,
+        graph=_dict("exposure-graph.json"),
+        paths=_dict("exposure-paths.json"),
+        blast_radius=_dict("blast-radius-simulation.json"),
+        chokepoints=_dict("control-chokepoints.json"),
+        remediation=_dict("exposure-remediation-plan.json"),
+        scorecard=_dict("exposure-scorecard.json"),
+        proof=_dict("agentic-exposure-proof.json"),
+        label=label)
+
+
+@exposure_feed_app.command("gateway")
+def exposure_feed_gateway(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Gateway exposure feed."""
+    _exposure_feed_out("gateway", out)
+
+
+@exposure_feed_app.command("mcp-trust")
+def exposure_feed_mcp_trust(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free MCP Trust exposure feed."""
+    _exposure_feed_out("mcp-trust", out)
+
+
+@exposure_feed_app.command("identity")
+def exposure_feed_identity(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Identity exposure feed."""
+    _exposure_feed_out("identity", out)
+
+
+@exposure_feed_app.command("change")
+def exposure_feed_change(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Change exposure feed."""
+    _exposure_feed_out("change", out)
+
+
+@exposure_feed_app.command("live")
+def exposure_feed_live(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Live exposure feed."""
+    _exposure_feed_out("live", out)
+
+
+@exposure_feed_app.command("trust")
+def exposure_feed_trust(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Trust exposure feed."""
+    _exposure_feed_out("trust", out)
+
+
+@exposure_feed_app.command("adr")
+def exposure_feed_adr(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free ADR exposure feed."""
+    _exposure_feed_out("adr", out)
+
+
+@exposure_feed_app.command("agentops")
+def exposure_feed_agentops(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free AgentOps exposure feed."""
+    _exposure_feed_out("agentops", out)
+
+
+@exposure_feed_app.command("workgraph")
+def exposure_feed_workgraph(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free WorkGraph exposure feed."""
+    _exposure_feed_out("workgraph", out)
+
+
+def _exposure_feed_out(target: str, out: "Path | None") -> None:
+    from codetrials.exposure.feeds import feed_filename
+
+    repo_root = _exposure_repo()
+    feed = _exposure_build_feed(repo_root, target, "local_demo")
+    _exposure_save(repo_root, feed_filename(str(feed["feed_target"])), feed)
+    console.print(
+        f"Exposure feed -> {feed['feed_target']}: overall {feed['overall_exposure_bucket']}.")
+    if out is not None:
+        _exposure_out(out, json.dumps(feed, indent=2) + "\n", "exposure feed")
