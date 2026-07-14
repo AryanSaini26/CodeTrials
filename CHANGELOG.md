@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Agentic Exposure Management (v3.7)
+
+CodeTrials adds a source-free exposure graph and blast-radius simulator across AI coding agents,
+delegated authority, MCP tools, GitHub/CI permissions, changes, Gateway decisions, ADR incidents,
+and Trust evidence. It answers what an agent can reach, what damage it could cause, which controls
+stop it, what to fix first, and proves the answer. It is not a cloud attack-path management clone or
+an IAM/SSO/PAM product and does not replace Wiz, Orca, Prisma Cloud, Okta, Microsoft Entra,
+HashiCorp Vault, Delinea, or CyberArk — it complements them. It never scans real clouds, identity
+providers, or networks; simulations are safe and non-exploitative; remediation is dry-run and
+confirm-gated.
+
+- Added the source-free exposure graph (14 node / 13 edge categories) built from 13 adapters over
+  existing Identity/MCP Trust/Change/Live/Gateway/ADR/Trust artifacts, plus bounded-depth exposure
+  path enumeration.
+- Added the safe, deterministic, non-exploitative blast-radius simulator (ten scenarios), the
+  control choke-point finder (ranked by bucketed impact), and the counterfactual policy simulator
+  (before/after blast radius, no live policy applied).
+- Added the 11-dimension exposure scorecard (buckets, never exact scores), a dry-run, confirm-gated
+  remediation planner that never changes real systems, a source-free evidence bundle, and an
+  HMAC-signed agentic exposure proof verified generically.
+- Added executive report/PR-comment/CI-check artifacts, read-only feeds into Gateway, MCP Trust,
+  Identity, Change, Live, Trust, ADR, AgentOps, and WorkGraph, the `/api/exposure/v1/*` API, the
+  `codetrials_exposure` (Python) and `ExposureClient` (TypeScript) SDKs, and the Next.js `/exposure`
+  frontend area with an interactive Exposure Graph.
+- Added a deterministic exposure benchmark suite, demo fixtures and demo pack, source-free privacy
+  hardening (`codetrials exposure privacy-check`) rejecting raw labels, cloud/IAM identifiers, and
+  fake claims, the v3.7 readiness checklist (`codetrials v3.7 readiness`), and architecture,
+  privacy, remediation, integration-map, and demo docs.
+
 ### Agent Identity & Authorization Fabric (v3.6)
 
 CodeTrials adds the source-free authorization evidence layer for AI coding agents: it answers whether

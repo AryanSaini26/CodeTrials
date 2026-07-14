@@ -170,6 +170,42 @@ Start with the [Agent Identity Fabric architecture](docs/architecture/agent-iden
 [integration map](docs/engineering/v3.6-agent-identity-integration-map.md), and the
 [demo script](docs/demo/agent-identity-demo-script.md).
 
+## Agentic Exposure Management
+
+CodeTrials v3.7 adds a source-free exposure graph and blast-radius simulator for AI coding agents. It
+answers: *what can this AI coding agent reach, what damage could it cause, which controls stop it,
+what should we fix first, and can we prove the answer?* It is not a cloud attack-path management
+clone or an IAM/SSO/PAM product, and it does not replace Wiz, Orca, Prisma Cloud, Okta, Microsoft
+Entra, HashiCorp Vault, Delinea, or CyberArk — it complements them. It never scans real cloud
+accounts, identity providers, or networks; simulations are safe and non-exploitative; remediation is
+dry-run and confirm-gated.
+
+North-star local demo:
+
+```console
+uv run codetrials exposure init --out .codetrials/exposure/latest
+uv run codetrials exposure graph build --from .codetrials --out .codetrials/exposure/latest/exposure-graph.json
+uv run codetrials exposure paths enumerate --out .codetrials/exposure/latest/exposure-paths.json
+uv run codetrials exposure blast-radius simulate --scenario compromised-agent --out .codetrials/exposure/latest/blast-radius-simulation.json
+uv run codetrials exposure chokepoints find --out .codetrials/exposure/latest/control-chokepoints.json
+uv run codetrials exposure policy-simulator run --policy fixtures/exposure/policies/reduce-mcp-network-scope.yaml --out .codetrials/exposure/latest/counterfactual-policy-result.json
+uv run codetrials exposure scorecard build --out .codetrials/exposure/latest/exposure-scorecard.json
+uv run codetrials exposure remediation plan --out .codetrials/exposure/latest/exposure-remediation-plan.json
+uv run codetrials exposure evidence build --out .codetrials/exposure/latest/exposure-evidence-bundle.json
+uv run codetrials exposure proof latest --out .codetrials/exposure/latest/agentic-exposure-proof.json
+uv run codetrials exposure proof verify .codetrials/exposure/latest/agentic-exposure-proof.json
+uv run codetrials exposure report --out agentic-exposure-report.html
+uv run codetrials exposure demo-pack --out exposure-demo/
+uv run codetrials exposure-benchmark run all
+```
+
+Start with the [Agentic Exposure Management architecture](docs/architecture/agentic-exposure-management.md),
+the [exposure graph](docs/architecture/agentic-exposure-graph.md), the
+[blast-radius simulator](docs/architecture/blast-radius-simulator.md), the
+[privacy boundaries](docs/security/exposure-privacy-boundaries.md), the
+[integration map](docs/engineering/v3.7-agentic-exposure-integration-map.md), and the
+[demo script](docs/demo/agentic-exposure-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without
