@@ -137,6 +137,39 @@ with the [MCP Trust architecture](docs/architecture/mcp-trust-fabric.md), the
 [integration map](docs/engineering/v3.5-mcp-trust-integration-map.md), and the
 [demo script](docs/demo/mcp-trust-demo-script.md).
 
+## Agent Identity & Authorization Fabric
+
+CodeTrials v3.6 adds the source-free authorization evidence layer for AI coding agents. It answers
+one question and proves the answer: *was this AI coding agent authorized to perform this task with
+these tools and permissions at this time, and can we prove why?* It is not an IAM/SSO/PAM provider
+and does not replace Okta, Microsoft Entra, HashiCorp Vault, Delinea, CyberArk, or cloud IAM — it
+complements them. It never grants or revokes real access; access review and revocation are dry-run
+and confirm-gated.
+
+North-star local demo:
+
+```console
+uv run codetrials identity init
+uv run codetrials identity agents ingest-fixture --from fixtures/identity/agents/sample-agents.json --out .codetrials/identity/latest/agent-registry.json
+uv run codetrials identity claims ingest-fixture --from fixtures/identity/claims/identity-claims.json --out .codetrials/identity/latest/identity-claims.json
+uv run codetrials identity delegations ingest-fixture --from fixtures/identity/delegations/sample-delegations.json --out .codetrials/identity/latest/delegation-chain.json
+uv run codetrials identity authorization build --registry .codetrials/identity/latest/agent-registry.json --chain .codetrials/identity/latest/delegation-chain.json --scopes fixtures/identity/authorizations/sample-scopes.json --out .codetrials/identity/latest/authorization-envelope.json
+uv run codetrials identity scope analyze .codetrials/identity/latest/authorization-envelope.json --out .codetrials/identity/latest/scope-risk.json
+uv run codetrials identity temporal check .codetrials/identity/latest/authorization-envelope.json --registry .codetrials/identity/latest/agent-registry.json --chain .codetrials/identity/latest/delegation-chain.json --out .codetrials/identity/latest/temporal-validity.json
+uv run codetrials identity policy evaluate --envelope .codetrials/identity/latest/authorization-envelope.json --scope .codetrials/identity/latest/scope-risk.json --temporal .codetrials/identity/latest/temporal-validity.json --out .codetrials/identity/latest/identity-policy-decision.json
+uv run codetrials identity evidence bundle --out .codetrials/identity/latest/identity-evidence-bundle.json
+uv run codetrials identity proof build --out .codetrials/identity/latest/identity-authorization-proof.json
+uv run codetrials identity report build --format html --out identity-authorization-report.html
+uv run codetrials identity privacy-check .codetrials/identity/latest
+uv run codetrials identity demo pack --out-dir identity-demo/
+uv run codetrials identity-benchmark run
+```
+
+Start with the [Agent Identity Fabric architecture](docs/architecture/agent-identity-fabric.md), the
+[privacy boundaries](docs/security/agent-identity-privacy-boundaries.md), the
+[integration map](docs/engineering/v3.6-agent-identity-integration-map.md), and the
+[demo script](docs/demo/agent-identity-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without

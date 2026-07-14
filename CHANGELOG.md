@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Agent Identity & Authorization Fabric (v3.6)
+
+CodeTrials adds the source-free authorization evidence layer for AI coding agents: it answers whether
+an agent was authorized to perform a task with these tools and permissions at this time, and proves
+why. It is not an IAM/SSO/PAM provider and does not replace Okta, Microsoft Entra, HashiCorp Vault,
+Delinea, CyberArk, or cloud IAM — it complements them. It never grants or auto-revokes real access;
+access review and revocation are dry-run and confirm-gated.
+
+- Added the source-free agent identity registry, identity claims, delegation chain (with DOT export),
+  and the agent authorization envelope, plus scope-risk and temporal-validity analysis.
+- Added the identity policy engine (allow/approve/deny/revoke/insufficient recommendations with
+  default/strict/lenient profiles), dry-run access review, and confirm-gated revocation planning that
+  never executes a live access change.
+- Added the identity evidence bundle and an HMAC-signed authorization proof verified generically, the
+  executive report/PR-comment/CI-check artifacts, and read-only feeds into Gateway, MCP Trust,
+  Change, Live, Trust, ADR, AgentOps, and WorkGraph.
+- Added the `/api/identity/v1/*` API, the `codetrials_identity` Python SDK, and the Next.js
+  `/identity` frontend area with an interactive Identity Graph.
+- Added a deterministic identity benchmark suite, demo fixtures and demo pack, and source-free
+  privacy hardening (`codetrials identity privacy-check`) rejecting raw identity fields, secret-like
+  values, and unsupported public claims.
+- Added the v3.6 readiness checklist (`codetrials v3.6 readiness`), architecture, privacy-boundary,
+  integration-map, and demo docs.
+
 ### MCP Trust Fabric + Tool Posture Scanner (v3.5)
 
 CodeTrials is adding a source-free trust and posture layer for MCP servers and agent tools. v3.5
