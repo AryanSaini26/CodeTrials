@@ -44273,3 +44273,52 @@ def exposure_paths_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.exposure.paths import explain_paths
 
     console.print(explain_paths(_exposure_read_json(path)))
+
+
+exposure_blast_app = typer.Typer(help="Safe, deterministic blast-radius simulation.")
+exposure_app.add_typer(exposure_blast_app, name="blast-radius")
+
+
+@exposure_blast_app.command("simulate")
+def exposure_blast_simulate(
+    scenario: Annotated[str, typer.Option("--scenario")] = "compromised-agent",
+    graph: Annotated[Path | None, typer.Option("--graph")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a safe, deterministic blast-radius simulation for a scenario (no live systems)."""
+    from codetrials.exposure.simulate import simulate
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    graph_data = (
+        _exposure_read_json(graph) if graph is not None
+        else load_latest(repo_root, "exposure-graph.json"))
+    result = simulate(scenario, graph_data)
+    _exposure_save(repo_root, "blast-radius-simulation.json", result)
+    console.print(
+        f"Blast-radius [{scenario}]: {result.get('blast_radius_bucket', 'unknown')} "
+        f"({result['reason_code']}).")
+    if out is not None:
+        _exposure_out(out, json.dumps(result, indent=2) + "\n", "blast-radius simulation")
+
+
+@exposure_blast_app.command("validate")
+def exposure_blast_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a blast-radius simulation."""
+    from codetrials.exposure.simulate import validate_simulation
+
+    result = validate_simulation(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Blast-radius simulation valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Blast-radius simulation invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_blast_app.command("explain")
+def exposure_blast_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a blast-radius simulation."""
+    from codetrials.exposure.simulate import explain_simulation
+
+    console.print(explain_simulation(_exposure_read_json(path)))
