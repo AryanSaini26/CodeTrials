@@ -43239,6 +43239,7 @@ identity_revocation_app = typer.Typer(help="Revocation plan (dry-run, confirm-ga
 identity_policy_app = typer.Typer(help="Identity authorization policy engine.")
 identity_evidence_app = typer.Typer(help="Source-free identity evidence bundle.")
 identity_proof_app = typer.Typer(help="Signed identity authorization proof.")
+identity_report_app = typer.Typer(help="Identity authorization reports and GitHub artifacts.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
@@ -43250,6 +43251,7 @@ identity_app.add_typer(identity_revocation_app, name="revocation")
 identity_app.add_typer(identity_policy_app, name="policy")
 identity_app.add_typer(identity_evidence_app, name="evidence")
 identity_app.add_typer(identity_proof_app, name="proof")
+identity_app.add_typer(identity_report_app, name="report")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43711,3 +43713,73 @@ def identity_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
 
     report = explain_proof(_identity_read_json(path))
     console.print(json.dumps(report, indent=2))
+
+
+def _identity_load_report(repo_root: Path, label: str) -> "dict[str, object]":
+    from codetrials.identity.reports import SUMMARY_ARTIFACTS, build_report
+    from codetrials.identity.store import load_latest
+
+    artifacts: dict[str, object] = {}
+    for key, name in SUMMARY_ARTIFACTS.items():
+        payload = load_latest(repo_root, name)
+        if isinstance(payload, dict):
+            artifacts[key] = cast("dict[str, object]", payload)
+    return build_report(artifacts, label=label)
+
+
+@identity_report_app.command("build")
+def identity_report_build(
+    fmt: Annotated[str, typer.Option("--format")] = "markdown",
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free identity authorization report (markdown, html, or json)."""
+    from codetrials.identity.reports import render_html, render_markdown
+
+    repo_root = _identity_repo()
+    report = _identity_load_report(repo_root, label)
+    _identity_save(repo_root, "identity-authorization-report.md", render_markdown(report))
+    _identity_save(repo_root, "identity-authorization-report.html", render_html(report))
+    if fmt == "html":
+        rendered = render_html(report)
+    elif fmt == "json":
+        rendered = json.dumps(report, indent=2) + "\n"
+    else:
+        rendered = render_markdown(report)
+    console.print(
+        f"Report: {report['report_status']}, recommendation {report['recommendation']}.")
+    if out is not None:
+        _identity_out(out, rendered, "identity report")
+
+
+@identity_report_app.command("pr-comment")
+def identity_report_pr_comment(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free PR comment summarizing the identity authorization."""
+    from codetrials.identity.reports import build_pr_comment
+
+    repo_root = _identity_repo()
+    comment = build_pr_comment(_identity_load_report(repo_root, label))
+    _identity_save(repo_root, "identity-pr-comment.md", comment)
+    if out is not None:
+        _identity_out(out, comment, "identity PR comment")
+    else:
+        console.print(comment)
+
+
+@identity_report_app.command("check")
+def identity_report_check(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free CI check artifact for the identity authorization."""
+    from codetrials.identity.reports import build_check
+
+    repo_root = _identity_repo()
+    check = build_check(_identity_load_report(repo_root, label))
+    _identity_save(repo_root, "identity-check.json", check)
+    console.print(f"Check: {check['conclusion']} ({check['recommendation']}).")
+    if out is not None:
+        _identity_out(out, json.dumps(check, indent=2) + "\n", "identity check")
