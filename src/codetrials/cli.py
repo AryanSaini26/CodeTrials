@@ -422,6 +422,13 @@ identity_app = typer.Typer(
     "never replaces it).")
 identity_benchmark_app = typer.Typer(help="Agent identity deterministic benchmark suite.")
 v3_6_app = typer.Typer(help="v3.6 readiness (Agent Identity & Authorization Fabric).")
+# --- Agentic Exposure Management (v3.7) --------------------------------------
+exposure_app = typer.Typer(
+    help="Agentic Exposure Management: build a source-free exposure graph and simulate blast "
+    "radius across agents, delegated authority, MCP tools, GitHub/CI, changes, and controls "
+    "(complements exposure/IAM tooling; never scans real cloud or networks).")
+exposure_benchmark_app = typer.Typer(help="Agentic exposure deterministic benchmark suite.")
+v3_7_app = typer.Typer(help="v3.7 readiness (Agentic Exposure Graph + Blast Radius Simulator).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1118,6 +1125,9 @@ app.add_typer(v3_5_app, name="v3.5")
 app.add_typer(identity_app, name="identity")
 app.add_typer(identity_benchmark_app, name="identity-benchmark")
 app.add_typer(v3_6_app, name="v3.6")
+app.add_typer(exposure_app, name="exposure")
+app.add_typer(exposure_benchmark_app, name="exposure-benchmark")
+app.add_typer(v3_7_app, name="v3.7")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -43972,3 +43982,176 @@ def v3_6_readiness_command(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Agentic Exposure Management (v3.7) commands ----------------------------
+
+
+def _exposure_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run exposure command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _exposure_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _exposure_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.exposure.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+exposure_config_app = typer.Typer(help="Exposure configuration.")
+exposure_app.add_typer(exposure_config_app, name="config")
+
+
+@exposure_app.command("init")
+def exposure_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Agentic Exposure Management workspace."""
+    from codetrials.exposure.store import RECORD_KINDS, init_layout
+
+    repo_root = _exposure_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Agentic Exposure workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None and not out.is_dir():
+        _exposure_out(out, str(base) + "\n", "exposure path")
+
+
+@exposure_app.command("status")
+def exposure_status() -> None:
+    """Summarize exposure graph, simulation, chokepoint, scorecard, and proof state."""
+    from codetrials.exposure.store import is_initialized, status_summary
+
+    repo_root = _exposure_repo()
+    if not is_initialized(repo_root):
+        console.print("Agentic Exposure Management not initialized. Run `exposure init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Agentic Exposure status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@exposure_app.command("doctor")
+def exposure_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the exposure workspace and report readiness state."""
+    from codetrials.exposure.store import doctor
+
+    repo_root = _exposure_repo()
+    result = doctor(repo_root)
+    table = Table(title="Agentic Exposure doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _exposure_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@exposure_app.command("clean")
+def exposure_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove exposure storage (dry-run by default; confirm required to delete)."""
+    from codetrials.exposure.store import clean
+
+    repo_root = _exposure_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@exposure_app.command("reasons")
+def exposure_reasons() -> None:
+    """Show exposure decision states, buckets, and reason codes."""
+    from codetrials.exposure.reasons import (
+        BLAST_RADIUS_BUCKETS,
+        EXPOSURE_REASON_CODES,
+        EXPOSURE_STATES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(EXPOSURE_STATES)}")
+    console.print(f"[bold]Blast-radius buckets:[/bold] {', '.join(BLAST_RADIUS_BUCKETS)}")
+    table = Table(title="Exposure reason codes")
+    for column in ("Code", "Severity", "Default state"):
+        table.add_column(column)
+    for reason_code in EXPOSURE_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_state)
+    console.print(table)
+
+
+@exposure_config_app.command("init")
+def exposure_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free exposure config."""
+    from codetrials.exposure.config import default_config
+
+    repo_root = _exposure_repo()
+    text = default_config()
+    _exposure_save(repo_root, "exposure-config.yaml", text)
+    console.print("Generated exposure config.")
+    if out is not None:
+        _exposure_out(out, text, "exposure config")
+
+
+@exposure_config_app.command("validate")
+def exposure_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an exposure config."""
+    from codetrials.exposure.config import validate_config
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_config(text)
+    if ok:
+        console.print("[green]Exposure config valid[/green] (source-free, live-safe).")
+    else:
+        error_console.print(f"[bold red]Exposure config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@exposure_config_app.command("show")
+def exposure_config_show() -> None:
+    """Show the current exposure config settings."""
+    from codetrials.exposure.config import parse_config
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    raw = load_latest(repo_root, "exposure-config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    table = Table(title="Exposure config")
+    table.add_column("Setting")
+    table.add_column("Value")
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
