@@ -1,0 +1,7 @@
+# CodeTrials exposure counterfactual policy simulation (source-free demo)
+version: "1.0"
+scenario: compromised-agent
+policy_changes:
+  - require_approval_for_mcp_network_tools
+  - block_tools_without_auth
+  - require_valid_identity_envelope

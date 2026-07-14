@@ -44370,3 +44370,77 @@ def exposure_chokepoints_explain(path: Annotated[Path, typer.Argument()]) -> Non
     from codetrials.exposure.chokepoints import explain_chokepoints
 
     console.print(explain_chokepoints(_exposure_read_json(path)))
+
+
+exposure_policy_sim_app = typer.Typer(help="Source-free counterfactual policy simulator.")
+exposure_app.add_typer(exposure_policy_sim_app, name="policy-simulator")
+
+
+@exposure_policy_sim_app.command("template")
+def exposure_policy_sim_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free policy-simulation template."""
+    from codetrials.exposure.policy_sim import default_template
+
+    text = default_template()
+    console.print("Generated exposure policy-simulation template.")
+    if out is not None:
+        _exposure_out(out, text, "policy simulation template")
+    else:
+        console.print(text)
+
+
+@exposure_policy_sim_app.command("validate")
+def exposure_policy_sim_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a policy-simulation file."""
+    from codetrials.exposure.policy_sim import validate_policy
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_policy(text)
+    if ok:
+        console.print("[green]Policy simulation valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Policy simulation invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@exposure_policy_sim_app.command("run")
+def exposure_policy_sim_run(
+    policy: Annotated[Path, typer.Option("--policy")],
+    graph: Annotated[Path | None, typer.Option("--graph")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a counterfactual policy simulation (no live policy applied)."""
+    from codetrials.exposure.policy_sim import parse_policy, run_policy_simulation
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    try:
+        policy_data = parse_policy(policy.read_text(encoding="utf-8"))
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    graph_data = (
+        _exposure_read_json(graph) if graph is not None
+        else load_latest(repo_root, "exposure-graph.json"))
+    result = run_policy_simulation(policy_data, graph_data)
+    _exposure_save(repo_root, "counterfactual-policy-result.json", result)
+    console.print(
+        f"Policy simulation: {result.get('before_blast_radius_bucket', 'unknown')} -> "
+        f"{result.get('after_blast_radius_bucket', 'unknown')} "
+        f"({result.get('direction', 'unknown')}).")
+    if out is not None:
+        _exposure_out(out, json.dumps(result, indent=2) + "\n", "policy simulation result")
+
+
+@exposure_policy_sim_app.command("explain")
+def exposure_policy_sim_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a counterfactual policy simulation result."""
+    from codetrials.exposure.policy_sim import explain_policy_result
+
+    console.print(explain_policy_result(_exposure_read_json(path)))
