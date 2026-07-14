@@ -43232,10 +43232,14 @@ identity_agents_app = typer.Typer(help="Source-free agent identity registry.")
 identity_claims_app = typer.Typer(help="Source-free identity claims.")
 identity_delegations_app = typer.Typer(help="Source-free delegation chain.")
 identity_authorization_app = typer.Typer(help="Agent authorization envelope.")
+identity_scope_app = typer.Typer(help="Source-free scope risk analysis.")
+identity_temporal_app = typer.Typer(help="Source-free temporal validity.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
 identity_app.add_typer(identity_authorization_app, name="authorization")
+identity_app.add_typer(identity_scope_app, name="scope")
+identity_app.add_typer(identity_temporal_app, name="temporal")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43440,3 +43444,58 @@ def identity_authorization_explain(path: Annotated[Path, typer.Argument()]) -> N
     from codetrials.identity.authorization import explain_envelope
 
     console.print(explain_envelope(_identity_read_json(path)))
+
+
+@identity_scope_app.command("analyze")
+def identity_scope_analyze(
+    envelope: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Analyze an authorization envelope for source-free scope risks."""
+    from codetrials.identity.scopes import analyze_scope
+
+    repo_root = _identity_repo()
+    analysis = analyze_scope(_identity_read_json(envelope))
+    _identity_save(repo_root, "scope-risk.json", analysis)
+    console.print(
+        f"Scope risk: {analysis['finding_count']} finding(s), worst "
+        f"{analysis['worst_risk_bucket']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(analysis, indent=2) + "\n", "scope risk")
+
+
+@identity_scope_app.command("explain")
+def identity_scope_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a scope risk analysis."""
+    from codetrials.identity.scopes import explain_scope
+
+    console.print(explain_scope(_identity_read_json(path)))
+
+
+@identity_temporal_app.command("check")
+def identity_temporal_check(
+    envelope: Annotated[Path, typer.Argument()],
+    registry: Annotated[Path | None, typer.Option("--registry")] = None,
+    chain: Annotated[Path | None, typer.Option("--chain")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check temporal validity of an authorization envelope."""
+    from codetrials.identity.temporal import check_validity
+
+    repo_root = _identity_repo()
+    report = check_validity(
+        _identity_read_json(envelope),
+        _identity_read_json(registry) if registry is not None else None,
+        _identity_read_json(chain) if chain is not None else None)
+    _identity_save(repo_root, "temporal-validity.json", report)
+    console.print(f"Temporal validity: {report['validity_bucket']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(report, indent=2) + "\n", "temporal validity")
+
+
+@identity_temporal_app.command("explain")
+def identity_temporal_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a temporal validity report."""
+    from codetrials.identity.temporal import explain_validity
+
+    console.print(explain_validity(_identity_read_json(path)))
