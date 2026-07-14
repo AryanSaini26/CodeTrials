@@ -43241,6 +43241,7 @@ identity_evidence_app = typer.Typer(help="Source-free identity evidence bundle."
 identity_proof_app = typer.Typer(help="Signed identity authorization proof.")
 identity_report_app = typer.Typer(help="Identity authorization reports and GitHub artifacts.")
 identity_feed_app = typer.Typer(help="Identity feeds into existing CodeTrials systems.")
+identity_demo_app = typer.Typer(help="Identity authorization demo fixtures and demo pack.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
@@ -43254,6 +43255,7 @@ identity_app.add_typer(identity_evidence_app, name="evidence")
 identity_app.add_typer(identity_proof_app, name="proof")
 identity_app.add_typer(identity_report_app, name="report")
 identity_app.add_typer(identity_feed_app, name="feed")
+identity_app.add_typer(identity_demo_app, name="demo")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43870,3 +43872,67 @@ def identity_benchmark_list() -> None:
 
     for scenario in BENCHMARK_SCENARIOS:
         console.print(scenario)
+
+
+@identity_demo_app.command("build")
+def identity_demo_build(
+    scenario: Annotated[str, typer.Option("--scenario")] = "clean-authorized",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a deterministic identity authorization demo fixture for a scenario."""
+    from codetrials.identity.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Demo [{scenario}]: {fixture['recommendation']} "
+        f"(check {fixture['check_conclusion']}, proof_valid {fixture['proof_valid']}).")
+    if out is not None:
+        _identity_out(out, json.dumps(fixture, indent=2) + "\n", "identity demo fixture")
+
+
+@identity_demo_app.command("pack")
+def identity_demo_pack(
+    out_dir: Annotated[Path, typer.Option("--out-dir")],
+    scenario: Annotated[str, typer.Option("--scenario")] = "clean-authorized",
+) -> None:
+    """Write the source-free identity demo artifacts for a scenario to a directory."""
+    from codetrials.identity.demo_fixture import write_demo_pack
+
+    try:
+        written = write_demo_pack(out_dir, scenario=scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {len(written)} source-free demo artifact(s) to {out_dir}.")
+
+
+@identity_demo_app.command("list")
+def identity_demo_list() -> None:
+    """List the identity demo scenarios."""
+    from codetrials.identity.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
+
+
+@identity_app.command("privacy-check")
+def identity_privacy_check(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Scan an identity artifact tree for source-free privacy violations."""
+    from codetrials.identity.privacy import check_public_artifact_tree
+
+    check = check_public_artifact_tree(path)
+    payload = check.to_public_dict()
+    console.print(
+        f"Privacy check: {payload['status']} — {payload['files_checked']} file(s), "
+        f"{payload['violation_count']} violation(s).")
+    if out is not None:
+        _identity_out(out, json.dumps(payload, indent=2) + "\n", "identity privacy check")
+    if payload["status"] != "passed":
+        raise typer.Exit(code=1)
