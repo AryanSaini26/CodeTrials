@@ -80,6 +80,21 @@ def _next_actions(recommendation: str, proof_status: str, missing: list[str]) ->
     return actions
 
 
+def build_report_from_store(repo_root: object, *, label: str = "local_demo") -> dict[str, object]:
+    """Load stored latest identity artifacts and build the authorization report."""
+    from pathlib import Path
+
+    from codetrials.identity.store import load_latest
+
+    root = repo_root if isinstance(repo_root, Path) else Path(str(repo_root))
+    artifacts: dict[str, object] = {}
+    for key, name in SUMMARY_ARTIFACTS.items():
+        payload = load_latest(root, name)
+        if isinstance(payload, dict):
+            artifacts[key] = cast("dict[str, object]", payload)
+    return build_report(artifacts, label=label)
+
+
 def build_report(artifacts: dict[str, object], *, label: str = "local_demo") -> dict[str, object]:
     """Build a source-free identity authorization report from a key -> artifact mapping."""
     missing = [key for key in REQUIRED_KEYS if not isinstance(artifacts.get(key), dict)]
