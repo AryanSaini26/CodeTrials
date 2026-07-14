@@ -44444,3 +44444,107 @@ def exposure_policy_sim_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.exposure.policy_sim import explain_policy_result
 
     console.print(explain_policy_result(_exposure_read_json(path)))
+
+
+exposure_scorecard_app = typer.Typer(help="Source-free exposure scorecard.")
+exposure_remediation_app = typer.Typer(help="Dry-run, confirm-gated exposure remediation plan.")
+exposure_app.add_typer(exposure_scorecard_app, name="scorecard")
+exposure_app.add_typer(exposure_remediation_app, name="remediation")
+
+
+@exposure_scorecard_app.command("build")
+def exposure_scorecard_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the source-free exposure scorecard from stored graph and analyses."""
+    from codetrials.exposure.scorecard import build_scorecard
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    scorecard = build_scorecard(
+        load_latest(repo_root, "exposure-graph.json"),
+        paths=load_latest(repo_root, "exposure-paths.json"),
+        blast_radius=load_latest(repo_root, "blast-radius-simulation.json"))
+    _exposure_save(repo_root, "exposure-scorecard.json", scorecard)
+    console.print(
+        f"Exposure scorecard: overall {scorecard['overall_exposure_bucket']}.")
+    if out is not None:
+        _exposure_out(out, json.dumps(scorecard, indent=2) + "\n", "exposure scorecard")
+
+
+@exposure_scorecard_app.command("validate")
+def exposure_scorecard_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an exposure scorecard."""
+    from codetrials.exposure.scorecard import validate_scorecard
+
+    result = validate_scorecard(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Exposure scorecard valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Exposure scorecard invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_scorecard_app.command("explain")
+def exposure_scorecard_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an exposure scorecard."""
+    from codetrials.exposure.scorecard import explain_scorecard
+
+    console.print(explain_scorecard(_exposure_read_json(path)))
+
+
+@exposure_remediation_app.command("plan")
+def exposure_remediation_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a dry-run, confirm-gated remediation plan. Never executes live changes."""
+    from codetrials.exposure.remediation import build_plan
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    plan = build_plan(
+        load_latest(repo_root, "control-chokepoints.json"),
+        load_latest(repo_root, "exposure-scorecard.json"),
+        load_latest(repo_root, "blast-radius-simulation.json"))
+    _exposure_save(repo_root, "exposure-remediation-plan.json", plan)
+    console.print(
+        f"Remediation plan (dry-run): {plan['action_count']} action(s); "
+        "confirm-gated, never executed live.")
+    if out is not None:
+        _exposure_out(out, json.dumps(plan, indent=2) + "\n", "remediation plan")
+
+
+@exposure_remediation_app.command("validate")
+def exposure_remediation_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a remediation plan."""
+    from codetrials.exposure.remediation import validate_plan
+
+    result = validate_plan(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Remediation plan valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Remediation plan invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_remediation_app.command("explain")
+def exposure_remediation_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a remediation plan."""
+    from codetrials.exposure.remediation import explain_plan
+
+    console.print(explain_plan(_exposure_read_json(path)))
+
+
+@exposure_remediation_app.command("apply")
+def exposure_remediation_apply(
+    path: Annotated[Path, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Attempt to apply a remediation plan — always refused as a dry-run (safe by default)."""
+    from codetrials.exposure.remediation import apply_plan
+
+    result = apply_plan(_exposure_read_json(path), confirmed=confirm, allow_live=False)
+    console.print(
+        f"[yellow]Remediation not executed[/yellow] (dry-run): {result['reason']}.")
