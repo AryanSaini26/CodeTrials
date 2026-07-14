@@ -415,6 +415,13 @@ mcp_trust_benchmark_app = typer.Typer(help="Run deterministic MCP Trust benchmar
 mcp_trust_demo_app = typer.Typer(help="Generate source-free MCP Trust demo fixtures and packs.")
 mcp_trust_privacy_app = typer.Typer(help="Check MCP Trust source-free privacy boundaries.")
 v3_5_app = typer.Typer(help="v3.5 readiness (MCP Trust Fabric + Tool Posture Scanner).")
+# --- Agent Identity & Authorization Fabric (v3.6) ---------------------------
+identity_app = typer.Typer(
+    help="Agent Identity & Authorization Fabric: prove whether an AI coding agent and its "
+    "delegated authority were valid, scoped, fresh, reviewable, and revocable (complements IAM; "
+    "never replaces it).")
+identity_benchmark_app = typer.Typer(help="Agent identity deterministic benchmark suite.")
+v3_6_app = typer.Typer(help="v3.6 readiness (Agent Identity & Authorization Fabric).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1108,6 +1115,9 @@ app.add_typer(live_benchmark_app, name="live-benchmark")
 app.add_typer(v3_4_app, name="v3.4")
 app.add_typer(mcp_trust_app, name="mcp-trust")
 app.add_typer(v3_5_app, name="v3.5")
+app.add_typer(identity_app, name="identity")
+app.add_typer(identity_benchmark_app, name="identity-benchmark")
+app.add_typer(v3_6_app, name="v3.6")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -43041,3 +43051,176 @@ def change_demo_pack(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=2) from error
     console.print(f"Generated change demo pack in {directory}.")
+
+
+# --- Agent Identity & Authorization Fabric (v3.6) commands ------------------
+
+
+def _identity_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run identity command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _identity_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _identity_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.identity.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+identity_config_app = typer.Typer(help="Identity configuration.")
+identity_app.add_typer(identity_config_app, name="config")
+
+
+@identity_app.command("init")
+def identity_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Agent Identity Fabric workspace."""
+    from codetrials.identity.store import RECORD_KINDS, init_layout
+
+    repo_root = _identity_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Agent Identity workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None and not out.is_dir():
+        _identity_out(out, str(base) + "\n", "identity path")
+
+
+@identity_app.command("status")
+def identity_status() -> None:
+    """Summarize registry, delegation, envelope, policy, and proof state."""
+    from codetrials.identity.store import is_initialized, status_summary
+
+    repo_root = _identity_repo()
+    if not is_initialized(repo_root):
+        console.print("Agent Identity Fabric not initialized. Run `identity init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Agent Identity status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@identity_app.command("doctor")
+def identity_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the identity workspace and report readiness state."""
+    from codetrials.identity.store import doctor
+
+    repo_root = _identity_repo()
+    result = doctor(repo_root)
+    table = Table(title="Agent Identity doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _identity_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@identity_app.command("clean")
+def identity_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove identity storage (dry-run by default; confirm required to delete)."""
+    from codetrials.identity.store import clean
+
+    repo_root = _identity_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@identity_app.command("reasons")
+def identity_reasons() -> None:
+    """Show identity states, recommendation states, and reason codes."""
+    from codetrials.identity.reasons import (
+        IDENTITY_REASON_CODES,
+        IDENTITY_STATES,
+        RECOMMENDATION_STATES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(IDENTITY_STATES)}")
+    console.print(f"[bold]Recommendations:[/bold] {', '.join(RECOMMENDATION_STATES)}")
+    table = Table(title="Identity reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason_code in IDENTITY_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
+    console.print(table)
+
+
+@identity_config_app.command("init")
+def identity_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free identity config."""
+    from codetrials.identity.config import default_config
+
+    repo_root = _identity_repo()
+    text = default_config()
+    _identity_save(repo_root, "identity-config.yaml", text)
+    console.print("Generated identity config.")
+    if out is not None:
+        _identity_out(out, text, "identity config")
+
+
+@identity_config_app.command("validate")
+def identity_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an identity config."""
+    from codetrials.identity.config import validate_config
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_config(text)
+    if ok:
+        console.print("[green]Identity config valid[/green] (source-free, live-safe).")
+    else:
+        error_console.print(f"[bold red]Identity config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@identity_config_app.command("show")
+def identity_config_show() -> None:
+    """Show the current identity config settings."""
+    from codetrials.identity.config import parse_config
+    from codetrials.identity.store import load_latest
+
+    repo_root = _identity_repo()
+    raw = load_latest(repo_root, "identity-config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    table = Table(title="Identity config")
+    table.add_column("Setting")
+    table.add_column("Value")
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
