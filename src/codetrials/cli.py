@@ -45201,3 +45201,54 @@ def control_tower_snapshot_explain(path: Annotated[Path, typer.Argument()]) -> N
     from codetrials.control_tower.snapshot import explain_snapshot
 
     console.print(explain_snapshot(_control_tower_read_json(path)))
+
+
+control_tower_drift_app = typer.Typer(help="Source-free risk drift detection.")
+control_tower_app.add_typer(control_tower_drift_app, name="drift")
+
+
+@control_tower_drift_app.command("compare")
+def control_tower_drift_compare(
+    previous: Annotated[Path | None, typer.Option("--previous")] = None,
+    current: Annotated[Path | None, typer.Option("--current")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compare two posture snapshots and detect source-free risk drift."""
+    from codetrials.control_tower.drift import compare
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    current_data = (
+        _control_tower_read_json(current) if current is not None
+        else load_latest(repo_root, "posture-snapshot.json"))
+    previous_data = (
+        _control_tower_read_json(previous) if previous is not None
+        else load_latest(repo_root, "previous-snapshot.json"))
+    result = compare(previous_data, current_data)
+    _control_tower_save(repo_root, "risk-drift.json", result)
+    console.print(
+        f"Risk drift: {result.get('drift_count', 0)} finding(s), worst severity "
+        f"{result.get('worst_drift_severity_bucket', 'none')} ({result['reason_code']}).")
+    if out is not None:
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "risk drift")
+
+
+@control_tower_drift_app.command("validate")
+def control_tower_drift_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a risk-drift artifact."""
+    from codetrials.control_tower.drift import validate_drift
+
+    result = validate_drift(_control_tower_read_json(path))
+    if result["valid"]:
+        console.print("[green]Risk drift valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Risk drift invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_drift_app.command("explain")
+def control_tower_drift_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a risk-drift artifact."""
+    from codetrials.control_tower.drift import explain_drift
+
+    console.print(explain_drift(_control_tower_read_json(path)))
