@@ -43838,3 +43838,35 @@ def identity_feed_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.identity.feeds import explain_feed
 
     console.print(explain_feed(_identity_read_json(path)))
+
+
+@identity_benchmark_app.command("run")
+def identity_benchmark_run(
+    target: Annotated[str, typer.Option("--target")] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic agent identity authorization benchmark suite."""
+    from codetrials.identity.benchmark_suite import render_report, run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    for case in cases:
+        mark = "[green]match[/green]" if case.matched else "[bold red]MISS[/bold red]"
+        console.print(f"{mark} {case.scenario}: expected {case.expected}, observed {case.observed}")
+    console.print(f"\n{matched}/{len(cases)} scenarios matched.")
+    if out is not None:
+        _identity_out(out, render_report(cases), "identity benchmark report")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@identity_benchmark_app.command("list")
+def identity_benchmark_list() -> None:
+    """List the identity benchmark scenarios."""
+    from codetrials.identity.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
