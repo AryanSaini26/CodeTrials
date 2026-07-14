@@ -1,0 +1,8 @@
+{
+  "label": "local_demo",
+  "agents": [
+    {"agent_id": "agent-alpha-001", "agent_category": "claude_code", "provider": "anthropic", "runtime": "ci", "owner": "platform_team", "supervision": "semi_supervised", "persistence": "session", "credential_scope": "write_limited", "last_seen": "fresh", "attestation": "attested", "sessions": ["sess-a1", "sess-a2"], "artifacts": ["art-1"]},
+    {"agent_id": "agent-beta-002", "agent_category": "codex", "provider": "openai", "runtime": "cli", "owner": "individual_engineer", "supervision": "autonomous", "persistence": "persistent", "credential_scope": "admin_like", "last_seen": "stale", "attestation": "unattested", "sessions": ["sess-b1"], "artifacts": []},
+    {"agent_id": "agent-gamma-003", "agent_category": "internal", "provider": "internal", "runtime": "service", "owner": "shared_service", "supervision": "supervised", "persistence": "ephemeral", "credential_scope": "read_only", "last_seen": "recent", "attestation": "self_declared", "sessions": [], "artifacts": []}
+  ]
+}

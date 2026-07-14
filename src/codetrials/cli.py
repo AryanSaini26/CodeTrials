@@ -43224,3 +43224,114 @@ def identity_config_show() -> None:
     for key, value in settings.items():
         table.add_row(str(key), str(value))
     console.print(table)
+
+
+# --- Identity agent registry + claims (v3.6) --------------------------------
+
+identity_agents_app = typer.Typer(help="Source-free agent identity registry.")
+identity_claims_app = typer.Typer(help="Source-free identity claims.")
+identity_app.add_typer(identity_agents_app, name="agents")
+identity_app.add_typer(identity_claims_app, name="claims")
+
+
+def _identity_read_json(path: Path) -> "Any":
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@identity_agents_app.command("ingest-fixture")
+def identity_agents_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest an agent registry fixture into source-free form."""
+    from codetrials.identity.agents import ingest_fixture
+
+    repo_root = _identity_repo()
+    registry = ingest_fixture(_identity_read_json(from_path))
+    _identity_save(repo_root, "agent-registry.json", registry)
+    console.print(
+        f"Ingested {registry['agent_count']} agent(s); "
+        f"{registry['duplicate_count']} duplicate(s) dropped.")
+    if out is not None:
+        _identity_out(out, json.dumps(registry, indent=2) + "\n", "agent registry")
+
+
+@identity_agents_app.command("normalize")
+def identity_agents_normalize(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize an ingested agent registry."""
+    from codetrials.identity.agents import normalize
+
+    repo_root = _identity_repo()
+    registry = normalize(_identity_read_json(from_path))
+    _identity_save(repo_root, "normalized-agent-registry.json", registry)
+    console.print(f"Normalized {registry.get('agent_count', 0)} agent(s).")
+    if out is not None:
+        _identity_out(out, json.dumps(registry, indent=2) + "\n", "normalized agent registry")
+
+
+@identity_agents_app.command("validate")
+def identity_agents_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an agent registry."""
+    from codetrials.identity.agents import validate_registry
+
+    result = validate_registry(_identity_read_json(path))
+    if result["valid"]:
+        console.print("[green]Agent registry valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Agent registry invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@identity_agents_app.command("explain")
+def identity_agents_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an agent registry."""
+    from codetrials.identity.agents import explain_registry
+
+    console.print(explain_registry(_identity_read_json(path)))
+
+
+@identity_claims_app.command("ingest-fixture")
+def identity_claims_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest identity claims into source-free form."""
+    from codetrials.identity.claims import ingest_fixture
+
+    repo_root = _identity_repo()
+    claims = ingest_fixture(_identity_read_json(from_path))
+    _identity_save(repo_root, "identity-claims.json", claims)
+    console.print(
+        f"Ingested {claims['claim_count']} claim(s); "
+        f"{claims['risk_signal_count']} risk signal(s).")
+    if out is not None:
+        _identity_out(out, json.dumps(claims, indent=2) + "\n", "identity claims")
+
+
+@identity_claims_app.command("validate")
+def identity_claims_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate identity claims."""
+    from codetrials.identity.claims import validate_claims
+
+    result = validate_claims(_identity_read_json(path))
+    if result["valid"]:
+        console.print("[green]Identity claims valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Identity claims invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@identity_claims_app.command("explain")
+def identity_claims_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain identity claims."""
+    from codetrials.identity.claims import explain_claims
+
+    console.print(explain_claims(_identity_read_json(path)))

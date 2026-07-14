@@ -1,0 +1,6 @@
+{
+  "claims": [
+    {"claim_id": "claim-a1", "agent_id": "agent-alpha-001", "issuer": "identity_provider", "claim_type": "oidc", "freshness": "fresh", "confidence": "high", "attestation": "attested", "signature": "verified"},
+    {"claim_id": "claim-b1", "agent_id": "agent-beta-002", "issuer": "self", "claim_type": "self_declared", "freshness": "expired", "confidence": "low", "attestation": "unattested", "signature": "unsigned"}
+  ]
+}
