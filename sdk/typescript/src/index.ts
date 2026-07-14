@@ -147,3 +147,6 @@ export * from "./live.js";
 
 // CodeTrials MCP Trust Fabric SDK exports.
 export * from "./mcp-trust.js";
+
+// CodeTrials Agentic Exposure Management SDK exports.
+export * from "./exposure.js";
