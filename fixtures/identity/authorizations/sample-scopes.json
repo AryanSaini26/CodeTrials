@@ -1,0 +1,10 @@
+{
+  "task_scope": "moderate",
+  "tool_scope": "write_limited",
+  "mcp_scope": "read_only",
+  "github_scope": "write_limited",
+  "ci_scope": "read_only",
+  "data_scope": "read_only",
+  "time_window": "short",
+  "approval": "approved"
+}

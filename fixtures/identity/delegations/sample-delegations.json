@@ -1,0 +1,33 @@
+{
+  "label": "local_demo",
+  "delegations": [
+    {
+      "delegation_id": "del-a1",
+      "delegator": "human_owner",
+      "delegate_agent": "agent-alpha-001",
+      "task_scope": "narrow",
+      "depth": 1,
+      "delegation_type": "direct",
+      "approval": "approved"
+    },
+    {
+      "delegation_id": "del-b1",
+      "delegator": "parent_agent",
+      "delegate_agent": "agent-beta-002",
+      "parent_agent": "agent-alpha-001",
+      "task_scope": "broad",
+      "depth": 4,
+      "delegation_type": "recursive",
+      "approval": "missing"
+    },
+    {
+      "delegation_id": "del-g1",
+      "delegator": "ci_system",
+      "delegate_agent": "agent-gamma-003",
+      "task_scope": "moderate",
+      "depth": 2,
+      "delegation_type": "sub_delegation",
+      "approval": "pending"
+    }
+  ]
+}

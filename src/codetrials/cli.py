@@ -43230,8 +43230,12 @@ def identity_config_show() -> None:
 
 identity_agents_app = typer.Typer(help="Source-free agent identity registry.")
 identity_claims_app = typer.Typer(help="Source-free identity claims.")
+identity_delegations_app = typer.Typer(help="Source-free delegation chain.")
+identity_authorization_app = typer.Typer(help="Agent authorization envelope.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
+identity_app.add_typer(identity_delegations_app, name="delegations")
+identity_app.add_typer(identity_authorization_app, name="authorization")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43335,3 +43339,104 @@ def identity_claims_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.identity.claims import explain_claims
 
     console.print(explain_claims(_identity_read_json(path)))
+
+
+@identity_delegations_app.command("ingest-fixture")
+def identity_delegations_ingest(
+    from_path: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest a delegation chain fixture into source-free form."""
+    from codetrials.identity.delegations import ingest_fixture
+
+    repo_root = _identity_repo()
+    chain = ingest_fixture(_identity_read_json(from_path))
+    _identity_save(repo_root, "delegation-chain.json", chain)
+    console.print(
+        f"Ingested {chain['delegation_count']} delegation(s); "
+        f"{chain['recursive_risk_count']} recursive-risk, {chain['overbroad_count']} overbroad.")
+    if out is not None:
+        _identity_out(out, json.dumps(chain, indent=2) + "\n", "delegation chain")
+
+
+@identity_delegations_app.command("validate")
+def identity_delegations_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a delegation chain."""
+    from codetrials.identity.delegations import validate_chain
+
+    result = validate_chain(_identity_read_json(path))
+    if result["valid"]:
+        console.print("[green]Delegation chain valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Delegation chain invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@identity_delegations_app.command("graph")
+def identity_delegations_graph(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the delegation chain as a source-free Graphviz DOT graph."""
+    from codetrials.identity.delegations import to_dot
+
+    dot = to_dot(_identity_read_json(path))
+    if out is not None:
+        _identity_out(out, dot, "delegation graph")
+    else:
+        console.print(dot)
+
+
+@identity_delegations_app.command("explain")
+def identity_delegations_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a delegation chain."""
+    from codetrials.identity.delegations import explain_chain
+
+    console.print(explain_chain(_identity_read_json(path)))
+
+
+@identity_authorization_app.command("build")
+def identity_authorization_build(
+    registry: Annotated[Path, typer.Option("--registry")],
+    chain: Annotated[Path, typer.Option("--chain")],
+    scopes: Annotated[Path, typer.Option("--scopes")],
+    policy_profile: Annotated[str, typer.Option("--policy-profile")] = "default",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the agent authorization envelope from registry, delegation chain, and scopes."""
+    from codetrials.identity.authorization import build_envelope
+
+    repo_root = _identity_repo()
+    envelope = build_envelope(
+        _identity_read_json(registry), _identity_read_json(chain),
+        scopes=_identity_read_json(scopes), policy_profile=policy_profile)
+    _identity_save(repo_root, "authorization-envelope.json", envelope)
+    console.print(
+        f"Built authorization envelope: task {envelope['task_scope_bucket']}, "
+        f"time window {envelope['time_window_bucket']}, approval "
+        f"{envelope['approval_status_bucket']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(envelope, indent=2) + "\n", "authorization envelope")
+
+
+@identity_authorization_app.command("validate")
+def identity_authorization_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an authorization envelope."""
+    from codetrials.identity.authorization import validate_envelope
+
+    result = validate_envelope(_identity_read_json(path))
+    if result["valid"]:
+        console.print("[green]Authorization envelope valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Authorization envelope invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@identity_authorization_app.command("explain")
+def identity_authorization_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an authorization envelope."""
+    from codetrials.identity.authorization import explain_envelope
+
+    console.print(explain_envelope(_identity_read_json(path)))

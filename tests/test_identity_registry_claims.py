@@ -14,8 +14,10 @@ from codetrials.identity.agents import (
 )
 from codetrials.identity.claims import (
     explain_claims,
-    ingest_fixture as claims_ingest,
     validate_claims,
+)
+from codetrials.identity.claims import (
+    ingest_fixture as claims_ingest,
 )
 from codetrials.identity.common import find_forbidden_keys
 
