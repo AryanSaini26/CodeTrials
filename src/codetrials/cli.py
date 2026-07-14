@@ -43240,6 +43240,7 @@ identity_policy_app = typer.Typer(help="Identity authorization policy engine.")
 identity_evidence_app = typer.Typer(help="Source-free identity evidence bundle.")
 identity_proof_app = typer.Typer(help="Signed identity authorization proof.")
 identity_report_app = typer.Typer(help="Identity authorization reports and GitHub artifacts.")
+identity_feed_app = typer.Typer(help="Identity feeds into existing CodeTrials systems.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
@@ -43252,6 +43253,7 @@ identity_app.add_typer(identity_policy_app, name="policy")
 identity_app.add_typer(identity_evidence_app, name="evidence")
 identity_app.add_typer(identity_proof_app, name="proof")
 identity_app.add_typer(identity_report_app, name="report")
+identity_app.add_typer(identity_feed_app, name="feed")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43783,3 +43785,56 @@ def identity_report_check(
     console.print(f"Check: {check['conclusion']} ({check['recommendation']}).")
     if out is not None:
         _identity_out(out, json.dumps(check, indent=2) + "\n", "identity check")
+
+
+@identity_feed_app.command("build")
+def identity_feed_build(
+    target: Annotated[str, typer.Argument()],
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free identity feed for an existing system (gateway/mcp-trust/change/...)."""
+    from codetrials.identity.feeds import build_feed, feed_filename
+    from codetrials.identity.store import load_latest
+
+    repo_root = _identity_repo()
+
+    def _dict(name: str) -> "dict[str, object] | None":
+        payload = load_latest(repo_root, name)
+        return cast("dict[str, object]", payload) if isinstance(payload, dict) else None
+
+    feed = build_feed(
+        target,
+        policy=_dict("identity-policy-decision.json"),
+        scope=_dict("scope-risk.json"),
+        temporal=_dict("temporal-validity.json"),
+        proof=_dict("identity-authorization-proof.json"),
+        envelope=_dict("authorization-envelope.json"),
+        label=label)
+    _identity_save(repo_root, feed_filename(str(feed["feed_target"])), feed)
+    console.print(
+        f"Identity feed -> {feed['feed_target']}: {feed['recommendation_bucket']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(feed, indent=2) + "\n", "identity feed")
+
+
+@identity_feed_app.command("validate")
+def identity_feed_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an identity feed."""
+    from codetrials.identity.feeds import validate_feed
+
+    result = validate_feed(_identity_read_json(path))
+    if result["valid"]:
+        console.print("[green]Identity feed valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Identity feed invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@identity_feed_app.command("explain")
+def identity_feed_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an identity feed."""
+    from codetrials.identity.feeds import explain_feed
+
+    console.print(explain_feed(_identity_read_json(path)))
