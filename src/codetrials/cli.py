@@ -43237,6 +43237,8 @@ identity_temporal_app = typer.Typer(help="Source-free temporal validity.")
 identity_access_app = typer.Typer(help="Source-free access review (dry-run).")
 identity_revocation_app = typer.Typer(help="Revocation plan (dry-run, confirm-gated).")
 identity_policy_app = typer.Typer(help="Identity authorization policy engine.")
+identity_evidence_app = typer.Typer(help="Source-free identity evidence bundle.")
+identity_proof_app = typer.Typer(help="Signed identity authorization proof.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
@@ -43246,6 +43248,8 @@ identity_app.add_typer(identity_temporal_app, name="temporal")
 identity_app.add_typer(identity_access_app, name="access-review")
 identity_app.add_typer(identity_revocation_app, name="revocation")
 identity_app.add_typer(identity_policy_app, name="policy")
+identity_app.add_typer(identity_evidence_app, name="evidence")
+identity_app.add_typer(identity_proof_app, name="proof")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43601,7 +43605,7 @@ def identity_policy_evaluate(
         claims=_identity_read_json(claims) if claims is not None else None,
         chain=_identity_read_json(chain) if chain is not None else None,
         profile=profile)
-    _identity_save(repo_root, "policy-decision.json", decision)
+    _identity_save(repo_root, "identity-policy-decision.json", decision)
     console.print(
         f"Policy [{decision['policy_profile']}]: {decision['recommendation']} "
         f"({decision['decision_state']}), overall risk {decision['overall_risk_bucket']}.")
@@ -43615,3 +43619,95 @@ def identity_policy_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.identity.policy import explain_decision
 
     console.print(explain_decision(_identity_read_json(path)))
+
+
+@identity_evidence_app.command("bundle")
+def identity_evidence_bundle(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Assemble the identity evidence bundle from stored latest artifacts."""
+    from codetrials.identity.evidence import (
+        OPTIONAL_ARTIFACTS,
+        REQUIRED_ARTIFACTS,
+        build_bundle,
+    )
+    from codetrials.identity.store import load_latest
+
+    repo_root = _identity_repo()
+    artifacts: dict[str, object] = {}
+    for name in (*REQUIRED_ARTIFACTS, *OPTIONAL_ARTIFACTS):
+        payload = load_latest(repo_root, name)
+        if payload is not None:
+            artifacts[name] = payload
+    bundle = build_bundle(artifacts, label=label)
+    _identity_save(repo_root, "identity-evidence-bundle.json", bundle)
+    console.print(
+        f"Evidence bundle: {bundle['evidence_status']}, "
+        f"{bundle['covered_count']} artifact(s) covered.")
+    if out is not None:
+        _identity_out(out, json.dumps(bundle, indent=2) + "\n", "evidence bundle")
+
+
+@identity_evidence_app.command("validate")
+def identity_evidence_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an identity evidence bundle."""
+    from codetrials.identity.evidence import validate_bundle
+
+    result = validate_bundle(_identity_read_json(path))
+    if result["valid"]:
+        console.print("[green]Evidence bundle valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Evidence bundle invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@identity_evidence_app.command("explain")
+def identity_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an identity evidence bundle."""
+    from codetrials.identity.evidence import explain_bundle
+
+    console.print(explain_bundle(_identity_read_json(path)))
+
+
+@identity_proof_app.command("build")
+def identity_proof_build(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed identity authorization proof from the evidence bundle and decision."""
+    from codetrials.identity.proof import build_proof
+    from codetrials.identity.store import load_latest
+
+    repo_root = _identity_repo()
+    bundle = load_latest(repo_root, "identity-evidence-bundle.json")
+    decision = load_latest(repo_root, "identity-policy-decision.json")
+    bundle_dict = cast("dict[str, object]", bundle) if isinstance(bundle, dict) else None
+    decision_dict = cast("dict[str, object]", decision) if isinstance(decision, dict) else None
+    proof = build_proof(bundle_dict, decision_dict, label=label)
+    _identity_save(repo_root, "identity-authorization-proof.json", proof)
+    console.print(f"Identity proof: {proof['proof_status']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(proof, indent=2) + "\n", "authorization proof")
+
+
+@identity_proof_app.command("verify")
+def identity_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a signed identity authorization proof."""
+    from codetrials.identity.proof import verify_proof
+
+    if verify_proof(_identity_read_json(path)):
+        console.print("[green]Identity proof valid[/green] (signature verified).")
+    else:
+        error_console.print("[bold red]Identity proof invalid[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@identity_proof_app.command("explain")
+def identity_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a signed identity authorization proof."""
+    from codetrials.identity.proof import explain_proof
+
+    report = explain_proof(_identity_read_json(path))
+    console.print(json.dumps(report, indent=2))
