@@ -44854,3 +44854,52 @@ def exposure_benchmark_report(
         _exposure_out(out, html_report, "exposure benchmark report")
     else:
         console.print(html_report)
+
+
+exposure_demo_fixture_app = typer.Typer(help="Agentic exposure demo fixtures.")
+exposure_app.add_typer(exposure_demo_fixture_app, name="demo-fixture")
+
+
+@exposure_demo_fixture_app.command("list")
+def exposure_demo_fixture_list() -> None:
+    """List the agentic exposure demo scenarios."""
+    from codetrials.exposure.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
+
+
+@exposure_demo_fixture_app.command("create")
+def exposure_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "exposure-default",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a deterministic agentic exposure demo fixture for a scenario."""
+    from codetrials.exposure.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Demo [{scenario}]: overall {fixture['overall_exposure_bucket']}, blast "
+        f"{fixture['blast_radius_bucket']}, proof_valid {fixture['proof_valid']}.")
+    if out is not None:
+        _exposure_out(out, json.dumps(fixture, indent=2) + "\n", "exposure demo fixture")
+
+
+@exposure_app.command("demo-pack")
+def exposure_demo_pack(
+    out: Annotated[Path, typer.Option("--out")],
+    scenario: Annotated[str, typer.Option("--scenario")] = "exposure-default",
+) -> None:
+    """Write the source-free agentic exposure demo artifacts and scripts to a directory."""
+    from codetrials.exposure.demo_fixture import write_demo_pack
+
+    try:
+        written = write_demo_pack(out, scenario=scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {len(written)} source-free demo artifact(s) to {out}.")
