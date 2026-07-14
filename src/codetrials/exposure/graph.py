@@ -157,20 +157,10 @@ def build_from_repo(
     when no adapter produces evidence, the graph is honestly reported as source-missing rather than
     fabricated.
     """
+    from codetrials.exposure.adapters import collect
+
     collected_nodes, collected_edges, used_sources = collect(repo_root, sources=sources)
     return build_graph(collected_nodes, collected_edges, sources=used_sources, label=label)
-
-
-def collect(
-    repo_root: object, *, sources: list[str] | None = None,
-) -> tuple[list[dict[str, object]], list[dict[str, object]], list[str]]:
-    """Collect source-free nodes/edges from existing CodeTrials artifacts.
-
-    Phase 5 source adapters extend this. The default returns no evidence so a graph built from an
-    empty workspace is honestly source-missing.
-    """
-    _ = (repo_root, sources)
-    return [], [], []
 
 
 def validate_graph(graph: object) -> dict[str, object]:
