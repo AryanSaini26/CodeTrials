@@ -414,6 +414,7 @@ mcp_trust_feed_app = typer.Typer(help="Export MCP Trust feeds for existing CodeT
 mcp_trust_benchmark_app = typer.Typer(help="Run deterministic MCP Trust benchmark scenarios.")
 mcp_trust_demo_app = typer.Typer(help="Generate source-free MCP Trust demo fixtures and packs.")
 mcp_trust_privacy_app = typer.Typer(help="Check MCP Trust source-free privacy boundaries.")
+v3_5_app = typer.Typer(help="v3.5 readiness (MCP Trust Fabric + Tool Posture Scanner).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1106,6 +1107,7 @@ app.add_typer(live_app, name="live")
 app.add_typer(live_benchmark_app, name="live-benchmark")
 app.add_typer(v3_4_app, name="v3.4")
 app.add_typer(mcp_trust_app, name="mcp-trust")
+app.add_typer(v3_5_app, name="v3.5")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -40283,6 +40285,43 @@ def v3_4_readiness_command(
         out.write_text(v3_4_readiness_markdown(checks), encoding="utf-8")
         console.print(f"Wrote v3.4 readiness to {out}.")
     table = Table(title="CodeTrials v3.4 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- v3.5 readiness (MCP Trust Fabric + Tool Posture Scanner) ----------------
+
+
+@v3_5_app.command("readiness")
+def v3_5_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v3.5 readiness checklist (MCP Trust Fabric + Tool Posture Scanner)."""
+    from codetrials.release.v3_5 import (
+        v3_5_readiness,
+        v3_5_readiness_markdown,
+        v3_5_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v3_5_readiness(repo_root)
+    summary = v3_5_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v3_5_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v3.5 readiness to {out}.")
+    table = Table(title="CodeTrials v3.5 readiness")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

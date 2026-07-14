@@ -56,6 +56,9 @@ inventory, posture, policy, MCP-BOM, proof, report, feed, and heatmap surfaces.
 - Added MCP Trust documentation polish: README quick path, architecture flow/artifact map,
   source-free demo script, corrected integration-map commands, and links across privacy, dashboard,
   benchmark, demo-pack, API/SDK, report, proof, and feed surfaces.
+- Added `codetrials v3.5 readiness` with source-free JSON/Markdown/HTML readiness reports,
+  deterministic benchmark/demo/privacy checks, public-artifact guard verification, and v3.5
+  release-readiness documentation.
 
 ### Live GitHub App + CI Pilot Bridge (v3.4)
 
