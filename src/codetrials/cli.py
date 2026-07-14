@@ -44644,3 +44644,68 @@ def exposure_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.exposure.proof import explain_proof
 
     console.print(json.dumps(explain_proof(_exposure_read_json(path)), indent=2))
+
+
+def _exposure_load_report(repo_root: Path, label: str) -> "dict[str, object]":
+    from codetrials.exposure.reports import build_report_from_store
+
+    return build_report_from_store(repo_root, label=label)
+
+
+@exposure_app.command("report")
+def exposure_report(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free agentic exposure report (html, markdown, or json)."""
+    from codetrials.exposure.reports import render_html, render_markdown
+
+    repo_root = _exposure_repo()
+    report = _exposure_load_report(repo_root, label)
+    _exposure_save(repo_root, "agentic-exposure-report.md", render_markdown(report))
+    _exposure_save(repo_root, "agentic-exposure-report.html", render_html(report))
+    if fmt == "markdown":
+        rendered = render_markdown(report)
+    elif fmt == "json":
+        rendered = json.dumps(report, indent=2) + "\n"
+    else:
+        rendered = render_html(report)
+    console.print(
+        f"Exposure report: {report['report_status']}, overall "
+        f"{report['overall_exposure_bucket']}.")
+    if out is not None:
+        _exposure_out(out, rendered, "agentic exposure report")
+
+
+@exposure_app.command("pr-comment")
+def exposure_pr_comment(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free PR comment summarizing the agentic exposure result."""
+    from codetrials.exposure.reports import build_pr_comment
+
+    repo_root = _exposure_repo()
+    comment = build_pr_comment(_exposure_load_report(repo_root, label))
+    _exposure_save(repo_root, "exposure-pr-comment.md", comment)
+    if out is not None:
+        _exposure_out(out, comment, "exposure PR comment")
+    else:
+        console.print(comment)
+
+
+@exposure_app.command("check")
+def exposure_check(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free CI check artifact for the agentic exposure result."""
+    from codetrials.exposure.reports import build_check
+
+    repo_root = _exposure_repo()
+    check = build_check(_exposure_load_report(repo_root, label))
+    _exposure_save(repo_root, "exposure-check.json", check)
+    console.print(f"Exposure check: {check['conclusion']} ({check['overall_exposure_bucket']}).")
+    if out is not None:
+        _exposure_out(out, json.dumps(check, indent=2) + "\n", "exposure check")
