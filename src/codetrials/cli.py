@@ -44548,3 +44548,99 @@ def exposure_remediation_apply(
     result = apply_plan(_exposure_read_json(path), confirmed=confirm, allow_live=False)
     console.print(
         f"[yellow]Remediation not executed[/yellow] (dry-run): {result['reason']}.")
+
+
+exposure_evidence_app = typer.Typer(help="Source-free exposure evidence bundle.")
+exposure_proof_app = typer.Typer(help="Signed agentic exposure proof.")
+exposure_app.add_typer(exposure_evidence_app, name="evidence")
+exposure_app.add_typer(exposure_proof_app, name="proof")
+
+_EXPOSURE_BUNDLE_ARTIFACTS: tuple[str, ...] = (
+    "exposure-graph.json", "exposure-paths.json", "blast-radius-simulation.json",
+    "control-chokepoints.json", "counterfactual-policy-result.json", "exposure-scorecard.json",
+    "exposure-remediation-plan.json")
+
+
+@exposure_evidence_app.command("build")
+def exposure_evidence_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Assemble the exposure evidence bundle from stored latest artifacts."""
+    from codetrials.exposure.evidence import build_bundle
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    artifacts: dict[str, object] = {}
+    for name in _EXPOSURE_BUNDLE_ARTIFACTS:
+        payload = load_latest(repo_root, name)
+        if payload is not None:
+            artifacts[name] = payload
+    bundle = build_bundle(artifacts)
+    _exposure_save(repo_root, "exposure-evidence-bundle.json", bundle)
+    console.print(
+        f"Exposure evidence bundle: {bundle['evidence_status']}, "
+        f"{bundle['covered_count']} artifact(s) covered.")
+    if out is not None:
+        _exposure_out(out, json.dumps(bundle, indent=2) + "\n", "exposure evidence bundle")
+
+
+@exposure_evidence_app.command("validate")
+def exposure_evidence_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an exposure evidence bundle."""
+    from codetrials.exposure.evidence import validate_bundle
+
+    result = validate_bundle(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Exposure evidence bundle valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Exposure evidence bundle invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_evidence_app.command("explain")
+def exposure_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an exposure evidence bundle."""
+    from codetrials.exposure.evidence import explain_bundle
+
+    console.print(explain_bundle(_exposure_read_json(path)))
+
+
+@exposure_proof_app.command("latest")
+def exposure_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed exposure proof from the evidence bundle and scorecard."""
+    from codetrials.exposure.proof import build_proof
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    bundle = load_latest(repo_root, "exposure-evidence-bundle.json")
+    scorecard = load_latest(repo_root, "exposure-scorecard.json")
+    bundle_dict = cast("dict[str, object]", bundle) if isinstance(bundle, dict) else None
+    scorecard_dict = cast("dict[str, object]", scorecard) if isinstance(scorecard, dict) else None
+    proof = build_proof(bundle_dict, scorecard_dict)
+    _exposure_save(repo_root, "agentic-exposure-proof.json", proof)
+    console.print(f"Agentic exposure proof: {proof['proof_status']}.")
+    if out is not None:
+        _exposure_out(out, json.dumps(proof, indent=2) + "\n", "agentic exposure proof")
+
+
+@exposure_proof_app.command("verify")
+def exposure_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a signed agentic exposure proof."""
+    from codetrials.exposure.proof import verify_proof
+
+    if verify_proof(_exposure_read_json(path)):
+        console.print("[green]Agentic exposure proof valid[/green] (signature verified).")
+    else:
+        error_console.print("[bold red]Agentic exposure proof invalid[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@exposure_proof_app.command("explain")
+def exposure_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a signed agentic exposure proof."""
+    from codetrials.exposure.proof import explain_proof
+
+    console.print(json.dumps(explain_proof(_exposure_read_json(path)), indent=2))
