@@ -12,8 +12,8 @@ from codetrials.control_tower.drift import compare, explain_drift, validate_drif
 _FIX = Path(__file__).resolve().parents[1] / "fixtures" / "control_tower"
 
 
-def _snapshot(**buckets: str) -> dict[str, object]:
-    base = {
+def _snapshot(**buckets: object) -> dict[str, object]:
+    base: dict[str, object] = {
         "snapshot_hash": buckets.pop("hash", "h"),
         "source_categories_present": ["exposure", "identity", "mcp_trust", "change", "trust"],
         "exposure_bucket": "low", "identity_risk_bucket": "low", "mcp_risk_bucket": "low",

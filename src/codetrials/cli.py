@@ -45364,3 +45364,92 @@ def control_tower_slo_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.control_tower.slo import explain_slos
 
     console.print(explain_slos(_control_tower_read_json(path)))
+
+
+control_tower_trends_app = typer.Typer(help="Source-free posture trend tracking.")
+control_tower_triage_app = typer.Typer(help="Source-free triage prioritization.")
+control_tower_app.add_typer(control_tower_trends_app, name="trends")
+control_tower_app.add_typer(control_tower_triage_app, name="triage")
+
+
+@control_tower_trends_app.command("build")
+def control_tower_trends_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build source-free posture trends from the current and previous snapshots."""
+    from codetrials.control_tower.store import load_latest
+    from codetrials.control_tower.trends import build_trends
+
+    repo_root = _control_tower_repo()
+    result = build_trends(
+        load_latest(repo_root, "posture-snapshot.json"),
+        previous=load_latest(repo_root, "previous-snapshot.json"),
+        controls_current=load_latest(repo_root, "control-validation-status.json"))
+    _control_tower_save(repo_root, "posture-trends.json", result)
+    console.print(f"Posture trends: {result.get('risk_direction', 'risk_unchanged')}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "posture trends")
+
+
+@control_tower_trends_app.command("validate")
+def control_tower_trends_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate posture trends."""
+    from codetrials.control_tower.trends import validate_trends
+
+    result = validate_trends(_control_tower_read_json(path))
+    if result["valid"]:
+        console.print("[green]Posture trends valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Posture trends invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_trends_app.command("explain")
+def control_tower_trends_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain posture trends."""
+    from codetrials.control_tower.trends import explain_trends
+
+    console.print(explain_trends(_control_tower_read_json(path)))
+
+
+@control_tower_triage_app.command("prioritize")
+def control_tower_triage_prioritize(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Prioritize what to fix first from drift, controls, and SLO status."""
+    from codetrials.control_tower.store import load_latest
+    from codetrials.control_tower.triage import prioritize
+
+    repo_root = _control_tower_repo()
+    result = prioritize(
+        load_latest(repo_root, "risk-drift.json"),
+        load_latest(repo_root, "control-validation-status.json"),
+        load_latest(repo_root, "policy-slo-status.json"),
+        load_latest(repo_root, "posture-snapshot.json"))
+    _control_tower_save(repo_root, "triage-plan.json", result)
+    console.print(
+        f"Triage plan: {result.get('item_count', 0)} item(s), top priority "
+        f"{result.get('top_priority_bucket', 'low')}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "triage plan")
+
+
+@control_tower_triage_app.command("validate")
+def control_tower_triage_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a triage plan."""
+    from codetrials.control_tower.triage import validate_triage
+
+    result = validate_triage(_control_tower_read_json(path))
+    if result["valid"]:
+        console.print("[green]Triage plan valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Triage plan invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_triage_app.command("explain")
+def control_tower_triage_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a triage plan."""
+    from codetrials.control_tower.triage import explain_triage
+
+    console.print(explain_triage(_control_tower_read_json(path)))
