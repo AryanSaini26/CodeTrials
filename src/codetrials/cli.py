@@ -44903,3 +44903,22 @@ def exposure_demo_pack(
         error_console.print(f"[bold red]{error}[/bold red]")
         raise typer.Exit(code=2) from error
     console.print(f"Wrote {len(written)} source-free demo artifact(s) to {out}.")
+
+
+@exposure_app.command("privacy-check")
+def exposure_privacy_check(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Scan an exposure artifact tree for source-free privacy violations."""
+    from codetrials.exposure.privacy import check_public_artifact_tree
+
+    check = check_public_artifact_tree(path)
+    payload = check.to_public_dict()
+    console.print(
+        f"Privacy check: {payload['status']} — {payload['files_checked']} file(s), "
+        f"{payload['violation_count']} violation(s).")
+    if out is not None:
+        _exposure_out(out, json.dumps(payload, indent=2) + "\n", "exposure privacy check")
+    if payload["status"] != "passed":
+        raise typer.Exit(code=1)
