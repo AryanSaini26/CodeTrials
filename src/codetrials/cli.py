@@ -43236,6 +43236,7 @@ identity_scope_app = typer.Typer(help="Source-free scope risk analysis.")
 identity_temporal_app = typer.Typer(help="Source-free temporal validity.")
 identity_access_app = typer.Typer(help="Source-free access review (dry-run).")
 identity_revocation_app = typer.Typer(help="Revocation plan (dry-run, confirm-gated).")
+identity_policy_app = typer.Typer(help="Identity authorization policy engine.")
 identity_app.add_typer(identity_agents_app, name="agents")
 identity_app.add_typer(identity_claims_app, name="claims")
 identity_app.add_typer(identity_delegations_app, name="delegations")
@@ -43244,6 +43245,7 @@ identity_app.add_typer(identity_scope_app, name="scope")
 identity_app.add_typer(identity_temporal_app, name="temporal")
 identity_app.add_typer(identity_access_app, name="access-review")
 identity_app.add_typer(identity_revocation_app, name="revocation")
+identity_app.add_typer(identity_policy_app, name="policy")
 
 
 def _identity_read_json(path: Path) -> "Any":
@@ -43576,3 +43578,40 @@ def identity_revocation_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.identity.revocation import explain_plan
 
     console.print(explain_plan(_identity_read_json(path)))
+
+
+@identity_policy_app.command("evaluate")
+def identity_policy_evaluate(
+    envelope: Annotated[Path, typer.Option("--envelope")],
+    scope: Annotated[Path | None, typer.Option("--scope")] = None,
+    temporal: Annotated[Path | None, typer.Option("--temporal")] = None,
+    claims: Annotated[Path | None, typer.Option("--claims")] = None,
+    chain: Annotated[Path | None, typer.Option("--chain")] = None,
+    profile: Annotated[str, typer.Option("--profile")] = "default",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate the identity authorization decision from all prior artifacts."""
+    from codetrials.identity.policy import evaluate
+
+    repo_root = _identity_repo()
+    decision = evaluate(
+        _identity_read_json(envelope),
+        _identity_read_json(scope) if scope is not None else None,
+        _identity_read_json(temporal) if temporal is not None else None,
+        claims=_identity_read_json(claims) if claims is not None else None,
+        chain=_identity_read_json(chain) if chain is not None else None,
+        profile=profile)
+    _identity_save(repo_root, "policy-decision.json", decision)
+    console.print(
+        f"Policy [{decision['policy_profile']}]: {decision['recommendation']} "
+        f"({decision['decision_state']}), overall risk {decision['overall_risk_bucket']}.")
+    if out is not None:
+        _identity_out(out, json.dumps(decision, indent=2) + "\n", "policy decision")
+
+
+@identity_policy_app.command("explain")
+def identity_policy_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an identity policy decision."""
+    from codetrials.identity.policy import explain_decision
+
+    console.print(explain_decision(_identity_read_json(path)))
