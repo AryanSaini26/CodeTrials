@@ -44225,3 +44225,51 @@ def exposure_graph_export_dot(
         _exposure_out(out, dot, "exposure graph DOT")
     else:
         console.print(dot)
+
+
+exposure_paths_app = typer.Typer(help="Source-free exposure path enumeration.")
+exposure_app.add_typer(exposure_paths_app, name="paths")
+
+
+@exposure_paths_app.command("enumerate")
+def exposure_paths_enumerate(
+    graph: Annotated[Path | None, typer.Option("--graph")] = None,
+    max_depth: Annotated[str, typer.Option("--max-depth")] = "medium",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Enumerate source-free exposure paths through the graph with bounded depth."""
+    from codetrials.exposure.paths import enumerate_paths
+    from codetrials.exposure.store import load_latest
+
+    repo_root = _exposure_repo()
+    graph_data = (
+        _exposure_read_json(graph) if graph is not None
+        else load_latest(repo_root, "exposure-graph.json"))
+    result = enumerate_paths(graph_data, max_depth_bucket=max_depth)
+    _exposure_save(repo_root, "exposure-paths.json", result)
+    console.print(
+        f"Enumerated {result['path_count']} exposure path(s); worst risk "
+        f"{result['worst_path_risk_bucket']}.")
+    if out is not None:
+        _exposure_out(out, json.dumps(result, indent=2) + "\n", "exposure paths")
+
+
+@exposure_paths_app.command("validate")
+def exposure_paths_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an exposure paths artifact."""
+    from codetrials.exposure.paths import validate_paths
+
+    result = validate_paths(_exposure_read_json(path))
+    if result["valid"]:
+        console.print("[green]Exposure paths valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Exposure paths invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@exposure_paths_app.command("explain")
+def exposure_paths_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an exposure paths artifact."""
+    from codetrials.exposure.paths import explain_paths
+
+    console.print(explain_paths(_exposure_read_json(path)))
