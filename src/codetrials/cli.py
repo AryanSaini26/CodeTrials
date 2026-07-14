@@ -44799,3 +44799,58 @@ def _exposure_feed_out(target: str, out: "Path | None") -> None:
         f"Exposure feed -> {feed['feed_target']}: overall {feed['overall_exposure_bucket']}.")
     if out is not None:
         _exposure_out(out, json.dumps(feed, indent=2) + "\n", "exposure feed")
+
+
+# --- Agentic Exposure benchmark suite (v3.7) --------------------------------
+
+
+@exposure_benchmark_app.command("list")
+def exposure_benchmark_list() -> None:
+    """List the agentic exposure benchmark scenarios."""
+    from codetrials.exposure.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+
+
+@exposure_benchmark_app.command("run")
+def exposure_benchmark_run(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic agentic exposure benchmark suite."""
+    from codetrials.exposure.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    for case in cases:
+        mark = "[green]match[/green]" if case.matched else "[bold red]MISS[/bold red]"
+        console.print(f"{mark} {case.scenario}: expected {case.expected}, observed {case.observed}")
+    console.print(f"\n{matched}/{len(cases)} scenarios matched.")
+    if out is not None:
+        target_dir = out if out.is_dir() or out.suffix == "" else out.parent
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / "exposure-benchmark.json").write_text(
+            json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark results to {target_dir}.")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@exposure_benchmark_app.command("report")
+def exposure_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an agentic exposure benchmark HTML report."""
+    from codetrials.exposure.benchmark_suite import render_report, run_benchmark
+
+    cases = run_benchmark("all")
+    html_report = render_report(cases)
+    if out is not None:
+        _exposure_out(out, html_report, "exposure benchmark report")
+    else:
+        console.print(html_report)
