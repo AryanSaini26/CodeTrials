@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/live", label: "Live" },
   { href: "/change", label: "Change" },
+  { href: "/identity", label: "Identity" },
   { href: "/demo", label: "Demo" },
   { href: "/console", label: "Console" },
   { href: "/reports", label: "Reports" },
