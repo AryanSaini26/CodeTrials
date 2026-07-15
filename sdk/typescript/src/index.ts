@@ -153,3 +153,6 @@ export * from "./exposure.js";
 
 // CodeTrials Control Tower SDK exports.
 export * from "./control-tower.js";
+
+// CodeTrials Evidence Router SDK exports.
+export * from "./evidence-router.js";
