@@ -46873,7 +46873,7 @@ def _evidence_router_export(destination: str, profile: str, dry_run: bool, confi
     raw = load_latest(repo_root, "evidence-router-config.yaml")
     settings = parse_config(raw if isinstance(raw, str) else None)
     allow_live = bool(settings.get("allow_live_exports", False))
-    preview = load_latest(repo_root, _EVIDENCE_ROUTER_EXPORT_PREVIEW[destination]) or {}
+    preview: object = load_latest(repo_root, _EVIDENCE_ROUTER_EXPORT_PREVIEW[destination]) or {}
     do_confirm = confirm and not dry_run
     result = export(destination, profile, preview, confirm=do_confirm, allow_live=allow_live)
     console.print(
@@ -46884,7 +46884,7 @@ def _evidence_router_export(destination: str, profile: str, dry_run: bool, confi
                       "to attempt delivery. Live delivery is disabled by default.")
 
 
-def _evidence_router_export_command(destination: str, default_profile: str) -> object:
+def _evidence_router_export_command(destination: str, default_profile: str) -> Any:
     def command(
         profile: Annotated[str, typer.Option("--profile")] = default_profile,
         dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
