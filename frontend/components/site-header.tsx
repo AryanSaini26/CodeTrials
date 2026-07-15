@@ -8,6 +8,7 @@ const NAV = [
   { href: "/identity", label: "Identity" },
   { href: "/exposure", label: "Exposure" },
   { href: "/control-tower", label: "Control Tower" },
+  { href: "/integrations", label: "Integrations" },
   { href: "/demo", label: "Demo" },
   { href: "/console", label: "Console" },
   { href: "/reports", label: "Reports" },
