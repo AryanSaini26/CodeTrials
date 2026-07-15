@@ -45453,3 +45453,147 @@ def control_tower_triage_explain(path: Annotated[Path, typer.Argument()]) -> Non
     from codetrials.control_tower.triage import explain_triage
 
     console.print(explain_triage(_control_tower_read_json(path)))
+
+
+control_tower_remediation_app = typer.Typer(help="Dry-run, confirm-gated remediation mobilization.")
+control_tower_alerts_app = typer.Typer(help="Source-free alert previews and dry-run exports.")
+control_tower_tickets_app = typer.Typer(help="Source-free ticket previews and dry-run exports.")
+control_tower_app.add_typer(control_tower_remediation_app, name="remediation")
+control_tower_app.add_typer(control_tower_alerts_app, name="alerts")
+control_tower_app.add_typer(control_tower_tickets_app, name="tickets")
+
+
+@control_tower_remediation_app.command("mobilize")
+def control_tower_remediation_mobilize(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a dry-run mobilization plan mapping risk to owner categories and next actions."""
+    from codetrials.control_tower.mobilization import build_plan
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    plan = build_plan(load_latest(repo_root, "triage-plan.json"))
+    _control_tower_save(repo_root, "mobilization-plan.json", plan)
+    console.print(
+        f"Mobilization plan (dry-run): {plan['action_count']} action(s); "
+        "confirm-gated, never executed live.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(plan, indent=2) + "\n", "mobilization plan")
+
+
+@control_tower_remediation_app.command("validate")
+def control_tower_remediation_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a mobilization plan."""
+    from codetrials.control_tower.mobilization import validate_plan
+
+    result = validate_plan(_control_tower_read_json(path))
+    if result["valid"]:
+        console.print("[green]Mobilization plan valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Mobilization plan invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_remediation_app.command("explain")
+def control_tower_remediation_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a mobilization plan."""
+    from codetrials.control_tower.mobilization import explain_plan
+
+    console.print(explain_plan(_control_tower_read_json(path)))
+
+
+@control_tower_remediation_app.command("apply")
+def control_tower_remediation_apply(
+    path: Annotated[Path, typer.Argument()],
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Attempt to apply a mobilization plan — always refused as a dry-run (safe by default)."""
+    from codetrials.control_tower.mobilization import apply_plan
+
+    result = apply_plan(_control_tower_read_json(path), confirmed=confirm, allow_live=False)
+    console.print(
+        f"[yellow]Mobilization not executed[/yellow] (dry-run): {result['reason']}.")
+
+
+@control_tower_alerts_app.command("preview")
+def control_tower_alerts_preview(
+    profile: Annotated[str, typer.Option("--profile")] = "security-team",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free alert preview for an audience profile."""
+    from codetrials.control_tower.exports import build_alert_preview
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    preview = build_alert_preview(
+        profile,
+        snapshot=load_latest(repo_root, "posture-snapshot.json"),
+        drift=load_latest(repo_root, "risk-drift.json"),
+        slo=load_latest(repo_root, "policy-slo-status.json"),
+        triage=load_latest(repo_root, "triage-plan.json"))
+    _control_tower_save(repo_root, "alert-preview.json", preview)
+    console.print(
+        f"Alert preview [{preview['alert_profile']}]: severity {preview['severity_bucket']}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(preview, indent=2) + "\n", "alert preview")
+
+
+@control_tower_alerts_app.command("export")
+def control_tower_alerts_export(
+    profile: Annotated[str, typer.Option("--profile")] = "slack",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Prepare an alert export — dry-run and confirm-gated; never calls an external service."""
+    from codetrials.control_tower.exports import export
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    result = export(
+        "alert", profile, load_latest(repo_root, "alert-preview.json"),
+        confirmed=confirm and not dry_run, allow_live=False)
+    console.print(
+        f"[yellow]Alert not delivered[/yellow] (dry-run) via {result['export_profile']}: "
+        f"{result['reason']}.")
+
+
+@control_tower_tickets_app.command("preview")
+def control_tower_tickets_preview(
+    profile: Annotated[str, typer.Option("--profile")] = "engineering",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free ticket preview for an audience profile."""
+    from codetrials.control_tower.exports import build_ticket_preview
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    preview = build_ticket_preview(
+        profile,
+        snapshot=load_latest(repo_root, "posture-snapshot.json"),
+        triage=load_latest(repo_root, "triage-plan.json"),
+        mobilization=load_latest(repo_root, "mobilization-plan.json"))
+    _control_tower_save(repo_root, "ticket-preview.json", preview)
+    console.print(
+        f"Ticket preview [{preview['ticket_profile']}]: priority {preview['priority_bucket']}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(preview, indent=2) + "\n", "ticket preview")
+
+
+@control_tower_tickets_app.command("export")
+def control_tower_tickets_export(
+    profile: Annotated[str, typer.Option("--profile")] = "jira",
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Prepare a ticket export — dry-run and confirm-gated; never opens a real ticket."""
+    from codetrials.control_tower.exports import export
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    result = export(
+        "ticket", profile, load_latest(repo_root, "ticket-preview.json"),
+        confirmed=confirm and not dry_run, allow_live=False)
+    console.print(
+        f"[yellow]Ticket not opened[/yellow] (dry-run) via {result['export_profile']}: "
+        f"{result['reason']}.")
