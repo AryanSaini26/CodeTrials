@@ -45813,3 +45813,66 @@ def control_tower_proof_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.control_tower.proof import explain_proof
 
     console.print(json.dumps(explain_proof(_control_tower_read_json(path)), indent=2))
+
+
+def _control_tower_load_report(repo_root: Path, label: str) -> "dict[str, object]":
+    from codetrials.control_tower.reports import build_report_from_store
+
+    return build_report_from_store(repo_root, label=label)
+
+
+@control_tower_app.command("report")
+def control_tower_report(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free Control Tower report (html, markdown, or json)."""
+    from codetrials.control_tower.reports import render_html, render_markdown
+
+    repo_root = _control_tower_repo()
+    report = _control_tower_load_report(repo_root, label)
+    _control_tower_save(repo_root, "control-tower-report.md", render_markdown(report))
+    _control_tower_save(repo_root, "control-tower-report.html", render_html(report))
+    if fmt == "markdown":
+        rendered = render_markdown(report)
+    elif fmt == "json":
+        rendered = json.dumps(report, indent=2) + "\n"
+    else:
+        rendered = render_html(report)
+    console.print(f"Control Tower report: {report['report_status']}.")
+    if out is not None:
+        _control_tower_out(out, rendered, "control tower report")
+
+
+@control_tower_app.command("pr-comment")
+def control_tower_pr_comment(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free PR comment summarizing the Control Tower posture."""
+    from codetrials.control_tower.reports import build_pr_comment
+
+    repo_root = _control_tower_repo()
+    comment = build_pr_comment(_control_tower_load_report(repo_root, label))
+    _control_tower_save(repo_root, "control-tower-pr-comment.md", comment)
+    if out is not None:
+        _control_tower_out(out, comment, "control tower PR comment")
+    else:
+        console.print(comment)
+
+
+@control_tower_app.command("check")
+def control_tower_check(
+    label: Annotated[str, typer.Option("--label")] = "local_demo",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free CI check artifact for the Control Tower posture."""
+    from codetrials.control_tower.reports import build_check
+
+    repo_root = _control_tower_repo()
+    check = build_check(_control_tower_load_report(repo_root, label))
+    _control_tower_save(repo_root, "control-tower-check.json", check)
+    console.print(f"Control Tower check: {check['conclusion']}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(check, indent=2) + "\n", "control tower check")
