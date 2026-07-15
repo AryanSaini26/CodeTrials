@@ -47376,3 +47376,152 @@ def assessment_clean(
     else:
         console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
         console.print("Pass --confirm --no-dry-run to delete.")
+
+
+def _pilot_read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _pilot_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.pilot_appliance.store import PILOT_STORE
+
+    PILOT_STORE.init_layout(repo_root)
+    PILOT_STORE.save_latest(repo_root, name, payload)
+
+
+pilot_appliance_config_app = typer.Typer(help="Pilot appliance configuration.")
+pilot_appliance_app.add_typer(pilot_appliance_config_app, name="config")
+pilot_appliance_compose_app = typer.Typer(help="Docker Compose pilot package.")
+pilot_appliance_app.add_typer(pilot_appliance_compose_app, name="compose")
+pilot_appliance_env_app = typer.Typer(help="Pilot env and secret safety.")
+pilot_appliance_app.add_typer(pilot_appliance_env_app, name="env")
+
+
+@pilot_appliance_config_app.command("init")
+def pilot_appliance_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free pilot appliance config."""
+    from codetrials.pilot_appliance.config import default_config
+
+    repo_root = _pilot_repo()
+    text = default_config()
+    _pilot_save(repo_root, "pilot-appliance-config.yaml", text)
+    console.print("Generated pilot appliance config.")
+    if out is not None:
+        _pilot_out(out, text, "pilot appliance config")
+
+
+@pilot_appliance_config_app.command("validate")
+def pilot_appliance_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a pilot appliance config."""
+    from codetrials.pilot_appliance.config import validate_config
+
+    ok, errors = validate_config(_pilot_read_text(path))
+    if ok:
+        console.print("[green]Pilot appliance config valid[/green] (source-free, local-first).")
+    else:
+        error_console.print(f"[bold red]Config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@pilot_appliance_config_app.command("show")
+def pilot_appliance_config_show() -> None:
+    """Show the current pilot appliance config settings."""
+    from codetrials.pilot_appliance.config import parse_config
+    from codetrials.pilot_appliance.store import PILOT_STORE
+
+    repo_root = _pilot_repo()
+    raw = PILOT_STORE.load_latest(repo_root, "pilot-appliance-config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    table = Table(title="Pilot appliance config")
+    for column in ("Setting", "Value"):
+        table.add_column(column)
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@pilot_appliance_compose_app.command("generate")
+def pilot_appliance_compose_generate(
+    out: Annotated[Path, typer.Option("--out")] = Path("deploy/pilot/compose.yaml"),
+    local: Annotated[bool, typer.Option("--local")] = False,
+) -> None:
+    """Generate a self-hosted Docker Compose pilot package (no embedded secrets)."""
+    from codetrials.pilot_appliance.compose import generate_compose
+
+    text = generate_compose(local=local)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote Docker Compose pilot package to {out}.")
+
+
+@pilot_appliance_compose_app.command("validate")
+def pilot_appliance_compose_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a Docker Compose pilot package."""
+    from codetrials.pilot_appliance.compose import compose_validation_record, validate_compose
+
+    text = _pilot_read_text(path)
+    ok, errors = validate_compose(text)
+    repo_root = _pilot_repo()
+    _pilot_save(repo_root, "compose-validation.json", compose_validation_record(text))
+    if ok:
+        console.print("[green]Compose valid[/green] (no secrets, healthchecks, isolated network).")
+    else:
+        error_console.print(f"[bold red]Compose invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@pilot_appliance_compose_app.command("explain")
+def pilot_appliance_compose_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a Docker Compose pilot package."""
+    from codetrials.pilot_appliance.compose import explain_compose
+
+    console.print(explain_compose(_pilot_read_text(path)))
+
+
+@pilot_appliance_env_app.command("template")
+def pilot_appliance_env_template(
+    out: Annotated[Path, typer.Option("--out")] = Path("deploy/pilot/.env.example"),
+) -> None:
+    """Generate a source-free env template (names only, no secret values)."""
+    from codetrials.pilot_appliance.compose import env_template
+
+    text = env_template()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote env template to {out}.")
+
+
+@pilot_appliance_env_app.command("validate")
+def pilot_appliance_env_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an env template (names only; no secret values or URLs)."""
+    from codetrials.pilot_appliance.compose import env_validation_record, validate_env_template
+
+    text = _pilot_read_text(path)
+    ok, errors = validate_env_template(text)
+    repo_root = _pilot_repo()
+    _pilot_save(repo_root, "env-validation.json", env_validation_record(text))
+    if ok:
+        console.print("[green]Env template valid[/green] (names only, no secret values).")
+    else:
+        error_console.print(f"[bold red]Env template invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@pilot_appliance_env_app.command("doctor")
+def pilot_appliance_env_doctor(
+    path: Annotated[Path, typer.Argument()] = Path("deploy/pilot/.env.example"),
+) -> None:
+    """Report env template status without printing any secret values."""
+    from codetrials.pilot_appliance.compose import env_validation_record
+
+    text = _pilot_read_text(path) if path.is_file() else ""
+    record = env_validation_record(text)
+    console.print(json.dumps(record, indent=2))
+    if not record["valid"]:
+        raise typer.Exit(code=1)
