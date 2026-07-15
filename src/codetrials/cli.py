@@ -45933,3 +45933,57 @@ def control_tower_feed_live(out: Annotated[Path | None, typer.Option("--out")] =
 def control_tower_feed_launch(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
     """Build the source-free Launch Control Tower feed."""
     _control_tower_feed_out("launch", out)
+
+
+# --- Control Tower benchmark suite (v3.8) -----------------------------------
+
+
+@control_tower_benchmark_app.command("list")
+def control_tower_benchmark_list() -> None:
+    """List the Control Tower benchmark scenarios."""
+    from codetrials.control_tower.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(scenario)
+
+
+@control_tower_benchmark_app.command("run")
+def control_tower_benchmark_run(
+    target: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic Control Tower benchmark suite."""
+    from codetrials.control_tower.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(target)
+    if not cases:
+        error_console.print(f"[bold red]Unknown benchmark target[/bold red]: {target}")
+        raise typer.Exit(code=2)
+    matched = sum(1 for case in cases if case.matched)
+    for case in cases:
+        mark = "[green]match[/green]" if case.matched else "[bold red]MISS[/bold red]"
+        console.print(f"{mark} {case.scenario}: expected {case.expected}, observed {case.observed}")
+    console.print(f"\n{matched}/{len(cases)} scenarios matched.")
+    if out is not None:
+        target_dir = out if out.is_dir() or out.suffix == "" else out.parent
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / "control-tower-benchmark.json").write_text(
+            json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark results to {target_dir}.")
+    if matched != len(cases):
+        raise typer.Exit(code=1)
+
+
+@control_tower_benchmark_app.command("report")
+def control_tower_benchmark_report(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a Control Tower benchmark HTML report."""
+    from codetrials.control_tower.benchmark_suite import render_report, run_benchmark
+
+    html_report = render_report(run_benchmark("all"))
+    if out is not None:
+        _control_tower_out(out, html_report, "control tower benchmark report")
+    else:
+        console.print(html_report)
