@@ -48090,3 +48090,53 @@ def assessment_renewal_proposal(
     console.print("Generated continuous-monitoring renewal proposal.")
     if out is not None:
         _pilot_out(out, proposal, "renewal proposal")
+
+
+# --- Assessment benchmark suite (v4.0) --------------------------------------
+
+
+@assessment_benchmark_app.command("list")
+def assessment_benchmark_list() -> None:
+    """List assessment benchmark scenarios."""
+    from codetrials.pilot_appliance.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@assessment_benchmark_app.command("run")
+def assessment_benchmark_run(
+    selection: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic assessment benchmark suite."""
+    from codetrials.pilot_appliance.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(selection)
+    matched = sum(1 for case in cases if case.matched)
+    console.print(f"Assessment benchmark: matched {matched}/{len(cases)} scenarios.")
+    if out is not None:
+        target_dir = out if out.suffix == "" else out.parent
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / "assessment-benchmark.json").write_text(
+            json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark results to {target_dir}.")
+
+
+@assessment_benchmark_app.command("report")
+def assessment_benchmark_report(
+    selection: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an assessment benchmark report."""
+    from codetrials.pilot_appliance.benchmark_suite import render_report, run_benchmark
+
+    cases = run_benchmark("all")
+    fmt = "markdown" if out is not None and out.suffix == ".md" else "html"
+    document = render_report(cases, fmt=fmt)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(document, encoding="utf-8")
+        console.print(f"Wrote benchmark report to {out}.")
+    else:
+        console.print(document)
