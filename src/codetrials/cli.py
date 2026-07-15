@@ -46276,3 +46276,117 @@ def evidence_router_config_show() -> None:
     for key, value in settings.items():
         table.add_row(str(key), str(value))
     console.print(table)
+
+
+evidence_router_finding_app = typer.Typer(help="Ingest, normalize, validate, and explain findings.")
+evidence_router_app.add_typer(evidence_router_finding_app, name="finding")
+evidence_router_evidence_app = typer.Typer(help="Link, validate, and explain routing evidence.")
+evidence_router_app.add_typer(evidence_router_evidence_app, name="evidence")
+
+
+def _evidence_router_read_json(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read JSON[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@evidence_router_finding_app.command("ingest-fixture")
+def evidence_router_finding_ingest_fixture(
+    from_: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Ingest a source-free finding fixture."""
+    from codetrials.evidence_router.finding import ingest_fixture
+
+    repo_root = _evidence_router_repo()
+    finding = ingest_fixture(_evidence_router_read_json(from_))
+    _evidence_router_save(repo_root, "finding.json", finding)
+    console.print(f"Ingested finding [{finding['source_system_category']}].")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(finding, indent=2) + "\n", "finding")
+
+
+@evidence_router_finding_app.command("normalize")
+def evidence_router_finding_normalize(
+    from_: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize a finding into the canonical source-free model."""
+    from codetrials.evidence_router.finding import normalize_finding
+
+    repo_root = _evidence_router_repo()
+    finding = normalize_finding(_evidence_router_read_json(from_))
+    _evidence_router_save(repo_root, "normalized-finding.json", finding)
+    console.print(f"Normalized finding (hash {finding['finding_hash'][:12]}).")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(finding, indent=2) + "\n", "normalized finding")
+
+
+@evidence_router_finding_app.command("validate")
+def evidence_router_finding_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a normalized finding."""
+    from codetrials.evidence_router.finding import validate_finding
+
+    result = validate_finding(_evidence_router_read_json(path))
+    if result["valid"]:
+        console.print("[green]Finding valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Finding invalid[/bold red]: {', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_finding_app.command("explain")
+def evidence_router_finding_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a normalized finding in plain language."""
+    from codetrials.evidence_router.finding import explain_finding
+
+    console.print(explain_finding(_evidence_router_read_json(path)))
+
+
+@evidence_router_evidence_app.command("link")
+def evidence_router_evidence_link(
+    from_: Annotated[Path, typer.Option("--from")] = Path(".codetrials"),
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Link the latest finding to source-free evidence and proofs across CodeTrials."""
+    from codetrials.evidence_router.evidence import link_evidence
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    finding = load_latest(repo_root, "normalized-finding.json") or load_latest(
+        repo_root, "finding.json") or {}
+    # ``from_`` points at the .codetrials root to search; default to the repo root.
+    search_root = from_.parent if from_.name == ".codetrials" else repo_root
+    evidence = link_evidence(search_root, finding)
+    _evidence_router_save(repo_root, "routing-evidence.json", evidence)
+    console.print(
+        f"Linked {evidence['linked_count']}/{evidence['total_sources']} evidence sources "
+        f"(coverage {evidence['coverage_bucket']}).")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(evidence, indent=2) + "\n", "routing evidence")
+
+
+@evidence_router_evidence_app.command("validate")
+def evidence_router_evidence_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate routing evidence."""
+    from codetrials.evidence_router.evidence import validate_evidence
+
+    result = validate_evidence(_evidence_router_read_json(path))
+    if result["valid"]:
+        console.print("[green]Routing evidence valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Routing evidence invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_evidence_app.command("explain")
+def evidence_router_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain routing evidence in plain language."""
+    from codetrials.evidence_router.evidence import explain_evidence
+
+    console.print(explain_evidence(_evidence_router_read_json(path)))

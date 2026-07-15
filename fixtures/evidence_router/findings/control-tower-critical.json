@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "source_system_category": "control_tower",
+  "finding_category": "risk_drift",
+  "severity_bucket": "critical",
+  "priority_bucket": "critical",
+  "risk_bucket": "critical",
+  "control_category": "proof_before_merge",
+  "slo_category": "no_agentic_pr_without_proof",
+  "drift_category": "new_proof_failure",
+  "proof_status_bucket": "valid",
+  "artifact_hashes": ["c0ffee1234deadbeefc0ffee1234deadbeefc0ffee1234deadbeefc0ffee1234"],
+  "reason_codes": ["CONTROL_TOWER_DRIFT_CRITICAL"],
+  "limitations": ["finding_is_source_free_categories_and_buckets_only"]
+}

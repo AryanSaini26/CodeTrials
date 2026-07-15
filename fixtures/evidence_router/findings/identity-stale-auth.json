@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "source_system_category": "identity",
+  "finding_category": "stale_authorization",
+  "severity_bucket": "high",
+  "priority_bucket": "high",
+  "risk_bucket": "high",
+  "policy_decision_bucket": "requires_review",
+  "proof_status_bucket": "valid",
+  "artifact_hashes": ["1de0000000face0000face0000face0000face0000face0000face0000fac001"],
+  "reason_codes": ["IDENTITY_STALE_AUTHORIZATION"],
+  "limitations": ["finding_is_source_free_categories_and_buckets_only"]
+}

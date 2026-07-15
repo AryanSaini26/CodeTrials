@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "source_system_category": "exposure",
+  "finding_category": "critical_exposure_path",
+  "severity_bucket": "critical",
+  "priority_bucket": "high",
+  "risk_bucket": "critical",
+  "exposure_path_bucket": "unblocked",
+  "blast_radius_bucket": "wide",
+  "proof_status_bucket": "valid",
+  "artifact_hashes": ["a11ce0000face0000face0000face0000face0000face0000face0000face000"],
+  "reason_codes": ["EXPOSURE_CRITICAL_PATH"],
+  "limitations": ["finding_is_source_free_categories_and_buckets_only"]
+}

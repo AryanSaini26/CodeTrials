@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "source_system_category": "adr",
+  "finding_category": "adr_incident",
+  "severity_bucket": "critical",
+  "priority_bucket": "critical",
+  "risk_bucket": "critical",
+  "proof_status_bucket": "valid",
+  "artifact_hashes": ["4dc0000000face0000face0000face0000face0000face0000face0000fac004"],
+  "reason_codes": ["ADR_CRITICAL_INCIDENT"],
+  "limitations": ["finding_is_source_free_categories_and_buckets_only"]
+}

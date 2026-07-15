@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "source_system_category": "change",
+  "finding_category": "proof_failure",
+  "severity_bucket": "critical",
+  "priority_bucket": "critical",
+  "risk_bucket": "critical",
+  "control_category": "proof_before_merge",
+  "proof_status_bucket": "invalid",
+  "artifact_hashes": ["3ba0000000face0000face0000face0000face0000face0000face0000fac003"],
+  "reason_codes": ["CHANGE_PROOF_FAILURE"],
+  "limitations": ["finding_is_source_free_categories_and_buckets_only"]
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "label": "local_demo",
+  "source_system_category": "mcp_trust",
+  "finding_category": "untrusted_mcp_tool",
+  "severity_bucket": "high",
+  "priority_bucket": "high",
+  "risk_bucket": "high",
+  "control_category": "mcp_trusted_tools_only",
+  "proof_status_bucket": "valid",
+  "artifact_hashes": ["2cf0000000face0000face0000face0000face0000face0000face0000fac002"],
+  "reason_codes": ["MCP_TRUST_UNTRUSTED_TOOL"],
+  "limitations": ["finding_is_source_free_categories_and_buckets_only"]
+}
