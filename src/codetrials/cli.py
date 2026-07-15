@@ -46801,3 +46801,49 @@ def evidence_router_preview_github_pr_comment(
     console.print("Generated GitHub PR comment preview (markdown).")
     if out is not None:
         _evidence_router_out(out, comment, "github pr comment preview")
+
+
+evidence_router_export_proof_app = typer.Typer(help="Build, verify, and explain export proofs.")
+evidence_router_app.add_typer(evidence_router_export_proof_app, name="export-proof")
+
+
+@evidence_router_export_proof_app.command("latest")
+def evidence_router_export_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed export proof over the latest routing artifacts."""
+    from codetrials.evidence_router.export_proof import build_export_proof
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    proof = build_export_proof(
+        finding=load_latest(repo_root, "normalized-finding.json"),
+        evidence=load_latest(repo_root, "routing-evidence.json"),
+        decision=load_latest(repo_root, "routing-decision.json"),
+        normalized_event=load_latest(repo_root, "ocsf-event.json"),
+        preview=load_latest(repo_root, "slack-alert-preview.json"))
+    _evidence_router_save(repo_root, "export-proof.json", proof)
+    console.print(f"Built export proof: {proof['proof_status']}.")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(proof, indent=2) + "\n", "export proof")
+
+
+@evidence_router_export_proof_app.command("verify")
+def evidence_router_export_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an export proof."""
+    from codetrials.evidence_router.export_proof import verify_export_proof
+
+    ok = verify_export_proof(_evidence_router_read_json(path))
+    if ok:
+        console.print("[green]Export proof verified[/green].")
+    else:
+        error_console.print("[bold red]Export proof failed verification[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_export_proof_app.command("explain")
+def evidence_router_export_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an export proof."""
+    from codetrials.evidence_router.export_proof import explain_export_proof
+
+    console.print(json.dumps(explain_export_proof(_evidence_router_read_json(path)), indent=2))
