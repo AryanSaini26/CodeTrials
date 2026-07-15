@@ -45717,3 +45717,99 @@ def control_tower_run_once(
         f"top priority {result['top_priority_bucket']}.")
     if out is not None and not out.is_dir():
         _control_tower_out(out, json.dumps(result, indent=2) + "\n", "run summary")
+
+
+control_tower_evidence_app = typer.Typer(help="Source-free Control Tower evidence bundle.")
+control_tower_proof_app = typer.Typer(help="Signed continuous-monitoring proof.")
+control_tower_app.add_typer(control_tower_evidence_app, name="evidence")
+control_tower_app.add_typer(control_tower_proof_app, name="proof")
+
+_CONTROL_TOWER_BUNDLE_ARTIFACTS: tuple[str, ...] = (
+    "posture-snapshot.json", "risk-drift.json", "control-validation-status.json",
+    "policy-slo-status.json", "posture-trends.json", "triage-plan.json",
+    "mobilization-plan.json", "alert-preview.json", "ticket-preview.json")
+
+
+@control_tower_evidence_app.command("build")
+def control_tower_evidence_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Assemble the Control Tower evidence bundle from stored latest artifacts."""
+    from codetrials.control_tower.evidence import build_bundle
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    artifacts: dict[str, object] = {}
+    for name in _CONTROL_TOWER_BUNDLE_ARTIFACTS:
+        payload = load_latest(repo_root, name)
+        if payload is not None:
+            artifacts[name] = payload
+    bundle = build_bundle(artifacts)
+    _control_tower_save(repo_root, "control-tower-evidence-bundle.json", bundle)
+    console.print(
+        f"Evidence bundle: {bundle['evidence_status']}, {bundle['covered_count']} "
+        "artifact(s) covered.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(bundle, indent=2) + "\n", "evidence bundle")
+
+
+@control_tower_evidence_app.command("validate")
+def control_tower_evidence_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a Control Tower evidence bundle."""
+    from codetrials.control_tower.evidence import validate_bundle
+
+    result = validate_bundle(_control_tower_read_json(path))
+    if result["valid"]:
+        console.print("[green]Evidence bundle valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Evidence bundle invalid[/bold red]: {result['reason_code']}")
+        raise typer.Exit(code=1)
+
+
+@control_tower_evidence_app.command("explain")
+def control_tower_evidence_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a Control Tower evidence bundle."""
+    from codetrials.control_tower.evidence import explain_bundle
+
+    console.print(explain_bundle(_control_tower_read_json(path)))
+
+
+@control_tower_proof_app.command("latest")
+def control_tower_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed continuous-monitoring proof from the evidence bundle and snapshot."""
+    from codetrials.control_tower.proof import build_proof
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+    bundle = load_latest(repo_root, "control-tower-evidence-bundle.json")
+    snapshot = load_latest(repo_root, "posture-snapshot.json")
+    bundle_dict = cast("dict[str, object]", bundle) if isinstance(bundle, dict) else None
+    snapshot_dict = cast("dict[str, object]", snapshot) if isinstance(snapshot, dict) else None
+    proof = build_proof(bundle_dict, snapshot_dict)
+    _control_tower_save(repo_root, "control-tower-proof.json", proof)
+    console.print(f"Control Tower proof: {proof['proof_status']}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(proof, indent=2) + "\n", "control tower proof")
+
+
+@control_tower_proof_app.command("verify")
+def control_tower_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a signed continuous-monitoring proof."""
+    from codetrials.control_tower.proof import verify_proof
+
+    if verify_proof(_control_tower_read_json(path)):
+        console.print("[green]Control Tower proof valid[/green] (signature verified).")
+    else:
+        error_console.print("[bold red]Control Tower proof invalid[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@control_tower_proof_app.command("explain")
+def control_tower_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a signed continuous-monitoring proof."""
+    from codetrials.control_tower.proof import explain_proof
+
+    console.print(json.dumps(explain_proof(_control_tower_read_json(path)), indent=2))
