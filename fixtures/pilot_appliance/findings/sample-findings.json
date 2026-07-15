@@ -1,0 +1,26 @@
+[
+  {
+    "source_system_category": "control_tower",
+    "finding_category": "control_failure",
+    "severity_bucket": "high",
+    "risk_bucket": "high",
+    "proof_status_bucket": "valid",
+    "evidence_hashes": ["c0ffee1234deadbeefc0ffee1234deadbeefc0ffee1234deadbeefc0ffee1234"]
+  },
+  {
+    "source_system_category": "exposure",
+    "finding_category": "critical_exposure_path",
+    "severity_bucket": "critical",
+    "risk_bucket": "critical",
+    "proof_status_bucket": "valid",
+    "evidence_hashes": ["a11ce0000face0000face0000face0000face0000face0000face0000face000"]
+  },
+  {
+    "source_system_category": "change",
+    "finding_category": "proof_failure",
+    "severity_bucket": "critical",
+    "risk_bucket": "critical",
+    "proof_status_bucket": "invalid",
+    "evidence_hashes": ["3ba0000000face0000face0000face0000face0000face0000face0000fac003"]
+  }
+]

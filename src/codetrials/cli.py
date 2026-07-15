@@ -47775,3 +47775,80 @@ def assessment_run(
         f"({run['modules_ran']}/{run['module_count']} modules ran).")
     if out is not None:
         _pilot_out(out, json.dumps(run, indent=2) + "\n", "assessment run")
+
+
+assessment_findings_app = typer.Typer(help="Assessment findings collection and review.")
+assessment_app.add_typer(assessment_findings_app, name="findings")
+
+
+@assessment_findings_app.command("collect")
+def assessment_findings_collect(
+    from_: Annotated[Path | None, typer.Option("--from")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Collect and dedupe findings across the platform (source-free)."""
+    from codetrials.pilot_appliance.findings import collect_findings
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    repo_root = _assessment_repo()
+    run = latest_dict(ASSESSMENT_STORE, repo_root, "assessment-run.json")
+    extra = None
+    if from_ is not None:
+        loaded = _assessment_read_json(from_)
+        extra = cast("list[object]", loaded) if isinstance(loaded, list) else None
+    findings = collect_findings(repo_root, run=run, extra=extra)
+    _assessment_save(repo_root, "assessment-findings.json", findings)
+    console.print(f"Collected {findings['finding_count']} findings.")
+    if out is not None:
+        _pilot_out(out, json.dumps(findings, indent=2) + "\n", "assessment findings")
+
+
+@assessment_findings_app.command("review")
+def assessment_findings_review(
+    finding: Annotated[str | None, typer.Option("--finding")] = None,
+    status: Annotated[str | None, typer.Option("--status")] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a review state, or apply a review update (dry-run by default; confirm-gated)."""
+    from codetrials.pilot_appliance.review import build_review_state, update_review
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    repo_root = _assessment_repo()
+    findings = latest_dict(ASSESSMENT_STORE, repo_root, "assessment-findings.json")
+    state = latest_dict(ASSESSMENT_STORE, repo_root, "finding-review-state.json")
+    if state is None:
+        state = build_review_state(findings)
+        _assessment_save(repo_root, "finding-review-state.json", state)
+    if finding is not None and status is not None:
+        do_confirm = confirm and not dry_run
+        result = update_review(state, finding, status, confirm=do_confirm)
+        if do_confirm:
+            _assessment_save(repo_root, "finding-review-state.json", result["state"])
+        console.print(
+            f"Review update [{finding[:12]}] -> {status}: "
+            f"executed={result['executed']}, mode={result['mode']}.")
+        if not do_confirm:
+            console.print("[yellow]Dry run[/yellow] — pass --confirm --no-dry-run to apply.")
+        return
+    console.print(f"Review state: {state['review_count']} findings.")
+    if out is not None:
+        _pilot_out(out, json.dumps(state, indent=2) + "\n", "finding review state")
+
+
+@assessment_findings_app.command("review-summary")
+def assessment_findings_review_summary(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize the finding review state by status bucket."""
+    from codetrials.pilot_appliance.review import review_summary
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    repo_root = _assessment_repo()
+    state = latest_dict(ASSESSMENT_STORE, repo_root, "finding-review-state.json") or {}
+    summary = review_summary(state)
+    console.print(
+        f"Review summary: {summary['reviewed_count']}/{summary['review_count']} reviewed.")
+    if out is not None:
+        _pilot_out(out, json.dumps(summary, indent=2) + "\n", "review summary")
