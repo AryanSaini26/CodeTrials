@@ -45987,3 +45987,52 @@ def control_tower_benchmark_report(
         _control_tower_out(out, html_report, "control tower benchmark report")
     else:
         console.print(html_report)
+
+
+control_tower_demo_fixture_app = typer.Typer(help="Control Tower demo fixtures.")
+control_tower_app.add_typer(control_tower_demo_fixture_app, name="demo-fixture")
+
+
+@control_tower_demo_fixture_app.command("list")
+def control_tower_demo_fixture_list() -> None:
+    """List the Control Tower demo scenarios."""
+    from codetrials.control_tower.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(scenario)
+
+
+@control_tower_demo_fixture_app.command("create")
+def control_tower_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "control-tower-default",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a deterministic Control Tower demo fixture for a scenario."""
+    from codetrials.control_tower.demo_fixture import build_demo_fixture
+
+    try:
+        fixture = build_demo_fixture(scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(
+        f"Demo [{scenario}]: worst drift {fixture['worst_drift_severity_bucket']}, top priority "
+        f"{fixture['top_priority_bucket']}, proof_valid {fixture['proof_valid']}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(fixture, indent=2) + "\n", "control tower demo fixture")
+
+
+@control_tower_app.command("demo-pack")
+def control_tower_demo_pack(
+    out: Annotated[Path, typer.Option("--out")],
+    scenario: Annotated[str, typer.Option("--scenario")] = "control-tower-default",
+) -> None:
+    """Write the source-free Control Tower demo artifacts and scripts to a directory."""
+    from codetrials.control_tower.demo_fixture import write_demo_pack
+
+    try:
+        written = write_demo_pack(out, scenario=scenario)
+    except ValueError as error:
+        error_console.print(f"[bold red]{error}[/bold red]")
+        raise typer.Exit(code=2) from error
+    console.print(f"Wrote {len(written)} source-free demo artifact(s) to {out}.")
