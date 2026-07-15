@@ -47525,3 +47525,84 @@ def pilot_appliance_env_doctor(
     console.print(json.dumps(record, indent=2))
     if not record["valid"]:
         raise typer.Exit(code=1)
+
+
+def _pilot_lifecycle(action: str, dry_run: bool, confirm: bool) -> None:
+    from codetrials.pilot_appliance.lifecycle import lifecycle
+
+    do_confirm = confirm and not dry_run
+    result = lifecycle(action, confirm=do_confirm)
+    console.print(
+        f"Lifecycle [{action}]: {result['reason_code']} "
+        f"(executed={result['executed']}, mode={result['mode']}).")
+    if not do_confirm and action != "logs":
+        console.print("[yellow]Dry run[/yellow] — pass --confirm --no-dry-run to run it.")
+    console.print(f"[dim]{result['reason']}[/dim]")
+
+
+@pilot_appliance_app.command("start")
+def pilot_appliance_start(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Start the pilot appliance (dry-run by default; confirm-gated)."""
+    _pilot_lifecycle("start", dry_run, confirm)
+
+
+@pilot_appliance_app.command("stop")
+def pilot_appliance_stop(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Stop the pilot appliance (dry-run by default; confirm-gated)."""
+    _pilot_lifecycle("stop", dry_run, confirm)
+
+
+@pilot_appliance_app.command("logs")
+def pilot_appliance_logs(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Show the planned logs command (plan-only preview)."""
+    _pilot_lifecycle("logs", dry_run, False)
+
+
+@pilot_appliance_app.command("reset")
+def pilot_appliance_reset(
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Reset the pilot appliance (destructive; dry-run by default; confirm-gated)."""
+    _pilot_lifecycle("reset", dry_run, confirm)
+
+
+@pilot_appliance_app.command("health")
+def pilot_appliance_health(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free pilot appliance health report."""
+    from codetrials.pilot_appliance.health import build_health
+
+    repo_root = _pilot_repo()
+    report = build_health(repo_root)
+    _pilot_save(repo_root, "pilot-health.json", report)
+    console.print(
+        f"Pilot health: {report['state']} "
+        f"({report['blocking_failure_count']} blocking, "
+        f"{report['advisory_issue_count']} advisory).")
+    if out is not None:
+        _pilot_out(out, json.dumps(report, indent=2) + "\n", "pilot health")
+
+
+@pilot_appliance_app.command("fresh-clone-test")
+def pilot_appliance_fresh_clone_test(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free fresh-clone install test plan."""
+    from codetrials.pilot_appliance.health import build_fresh_clone_test
+
+    repo_root = _pilot_repo()
+    plan = build_fresh_clone_test(repo_root)
+    _pilot_save(repo_root, "fresh-clone-test.json", plan)
+    console.print(f"Fresh-clone test plan: {plan['state']}.")
+    if out is not None:
+        _pilot_out(out, json.dumps(plan, indent=2) + "\n", "fresh clone test")
