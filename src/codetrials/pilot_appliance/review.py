@@ -7,6 +7,7 @@ categories, and confidence buckets only — never raw notes or real identities.
 
 from __future__ import annotations
 
+import copy
 from typing import cast
 
 from codetrials.pilot_appliance.common import find_forbidden_keys, hash_obj
@@ -146,8 +147,4 @@ def _reviews(state: object) -> list[dict[str, object]]:
 def _copy_state(state: object) -> dict[str, object]:
     if not isinstance(state, dict):
         return {"reviews": []}
-    data = cast("dict[str, object]", state)
-    reviews: list[dict[str, object]] = [r.copy() for r in _reviews(state)]
-    copied = dict(data)
-    copied["reviews"] = reviews
-    return copied
+    return copy.deepcopy(cast("dict[str, object]", state))
