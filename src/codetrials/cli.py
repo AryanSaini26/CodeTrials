@@ -47963,3 +47963,59 @@ def assessment_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.pilot_appliance.proof import explain_proof
 
     console.print(json.dumps(explain_proof(_assessment_read_json(path)), indent=2))
+
+
+def _assessment_report_model(repo_root: Path) -> "dict[str, object]":
+    from codetrials.pilot_appliance.reports import build_report
+    from codetrials.pilot_appliance.scope import build_scope
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    raw_scope = ASSESSMENT_STORE.load_latest(repo_root, "assessment-scope.yaml")
+    scope = build_scope(raw_scope) if isinstance(raw_scope, str) else None
+    return build_report(
+        scope=scope,
+        connection_plan=latest_dict(ASSESSMENT_STORE, repo_root, "connection-plan.json"),
+        run=latest_dict(ASSESSMENT_STORE, repo_root, "assessment-run.json"),
+        findings=latest_dict(ASSESSMENT_STORE, repo_root, "assessment-findings.json"),
+        proof=latest_dict(ASSESSMENT_STORE, repo_root, "assessment-proof.json"))
+
+
+@assessment_app.command("report")
+def assessment_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate a buyer-ready source-free assessment report (HTML or Markdown)."""
+    from codetrials.pilot_appliance.reports import render_html, render_markdown
+
+    repo_root = _assessment_repo()
+    report = _assessment_report_model(repo_root)
+    _assessment_save(repo_root, "assessment-report.md", render_markdown(report))
+    _assessment_save(repo_root, "assessment-report.html", render_html(report))
+    console.print("Generated assessment report (HTML + Markdown).")
+    if out is not None:
+        text = render_markdown(report) if fmt == "markdown" else render_html(report)
+        _pilot_out(out, text, "assessment report")
+
+
+@assessment_app.command("executive-summary")
+def assessment_executive_summary(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate a buyer-ready executive summary (HTML or Markdown)."""
+    from codetrials.pilot_appliance.reports import (
+        build_executive_summary,
+        render_executive_html,
+        render_executive_markdown,
+    )
+
+    repo_root = _assessment_repo()
+    summary = build_executive_summary(_assessment_report_model(repo_root))
+    _assessment_save(repo_root, "executive-summary.md", render_executive_markdown(summary))
+    _assessment_save(repo_root, "executive-summary.html", render_executive_html(summary))
+    console.print("Generated executive summary (HTML + Markdown).")
+    if out is not None:
+        text = render_executive_markdown(summary) if fmt == "markdown" else render_executive_html(
+            summary)
+        _pilot_out(out, text, "executive summary")
