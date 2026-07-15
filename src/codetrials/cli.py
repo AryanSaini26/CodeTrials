@@ -444,6 +444,16 @@ evidence_router_app = typer.Typer(
     "ticketing system, and never sends real events by default).")
 evidence_router_benchmark_app = typer.Typer(help="Evidence Router deterministic benchmark suite.")
 v3_9_app = typer.Typer(help="v3.9 readiness (Enterprise Evidence Router).")
+# --- Paid Pilot Appliance + AI Agent Security Assessment (v4.0) --------------
+pilot_appliance_app = typer.Typer(
+    help="Paid Pilot Appliance: package CodeTrials as a self-hosted pilot (Docker Compose, env/"
+    "secret safety, fresh-clone install doctor, dry-run/confirm-gated lifecycle). Self-hosted.")
+assessment_app = typer.Typer(
+    help="AI Coding Agent Security Assessment: guided scope, connection planning, orchestrated "
+    "run, finding review, remediation roadmap, signed evidence/proof, buyer reports, security "
+    "package, pilot success metrics, and a continuous-monitoring renewal proposal.")
+assessment_benchmark_app = typer.Typer(help="Assessment deterministic benchmark suite.")
+v4_0_app = typer.Typer(help="v4.0 readiness (Paid Pilot Appliance + Assessment).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1149,6 +1159,10 @@ app.add_typer(v3_8_app, name="v3.8")
 app.add_typer(evidence_router_app, name="evidence-router")
 app.add_typer(evidence_router_benchmark_app, name="evidence-router-benchmark")
 app.add_typer(v3_9_app, name="v3.9")
+app.add_typer(pilot_appliance_app, name="pilot-appliance")
+app.add_typer(assessment_app, name="assessment")
+app.add_typer(assessment_benchmark_app, name="assessment-benchmark")
+app.add_typer(v4_0_app, name="v4.0")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -47169,3 +47183,196 @@ def v3_9_readiness_command(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Paid Pilot Appliance + Assessment (v4.0) commands ----------------------
+
+
+def _pilot_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run pilot-appliance command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _pilot_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@pilot_appliance_app.command("init")
+def pilot_appliance_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local pilot appliance workspace."""
+    from codetrials.pilot_appliance.store import PILOT_STORE
+
+    repo_root = _pilot_repo()
+    base = PILOT_STORE.init_layout(repo_root)
+    console.print(f"Initialized pilot appliance workspace at {base}.")
+    if out is not None and not out.is_dir():
+        _pilot_out(out, str(base) + "\n", "pilot appliance path")
+
+
+@pilot_appliance_app.command("status")
+def pilot_appliance_status() -> None:
+    """Summarize pilot appliance config, compose, env, and health state."""
+    from codetrials.pilot_appliance.store import PILOT_STORE
+
+    repo_root = _pilot_repo()
+    if not PILOT_STORE.is_initialized(repo_root):
+        console.print("Pilot appliance not initialized. Run `pilot-appliance init`.")
+        raise typer.Exit(code=0)
+    summary = PILOT_STORE.status_summary(repo_root)
+    table = Table(title="Pilot appliance status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@pilot_appliance_app.command("doctor")
+def pilot_appliance_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the pilot appliance workspace and report readiness state."""
+    from codetrials.pilot_appliance.store import pilot_doctor
+
+    repo_root = _pilot_repo()
+    result = pilot_doctor(repo_root)
+    table = Table(title="Pilot appliance doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _pilot_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@pilot_appliance_app.command("clean")
+def pilot_appliance_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove pilot appliance storage (dry-run by default; confirm required to delete)."""
+    from codetrials.pilot_appliance.store import PILOT_STORE
+
+    repo_root = _pilot_repo()
+    do_confirm = confirm and not dry_run
+    targets = PILOT_STORE.clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@pilot_appliance_app.command("reasons")
+def pilot_appliance_reasons() -> None:
+    """Show pilot/assessment decision states and reason codes."""
+    from codetrials.pilot_appliance.reasons import (
+        ASSESSMENT_STATES,
+        PILOT_REASON_CODES,
+        PILOT_STATES,
+    )
+
+    console.print(f"[bold]Pilot states:[/bold] {', '.join(PILOT_STATES)}")
+    console.print(f"[bold]Assessment states:[/bold] {', '.join(ASSESSMENT_STATES)}")
+    table = Table(title="Pilot/Assessment reason codes")
+    for column in ("Code", "Severity", "Default state"):
+        table.add_column(column)
+    for reason_code in PILOT_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_state)
+    console.print(table)
+
+
+def _assessment_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run assessment command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+@assessment_app.command("init")
+def assessment_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local assessment workspace."""
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    repo_root = _assessment_repo()
+    base = ASSESSMENT_STORE.init_layout(repo_root)
+    console.print(f"Initialized assessment workspace at {base}.")
+    if out is not None and not out.is_dir():
+        _pilot_out(out, str(base) + "\n", "assessment path")
+
+
+@assessment_app.command("status")
+def assessment_status() -> None:
+    """Summarize assessment scope, run, findings, review, and proof state."""
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    repo_root = _assessment_repo()
+    if not ASSESSMENT_STORE.is_initialized(repo_root):
+        console.print("Assessment not initialized. Run `assessment init`.")
+        raise typer.Exit(code=0)
+    summary = ASSESSMENT_STORE.status_summary(repo_root)
+    table = Table(title="Assessment status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@assessment_app.command("doctor")
+def assessment_doctor_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the assessment workspace and report readiness state."""
+    from codetrials.pilot_appliance.store import assessment_doctor
+
+    repo_root = _assessment_repo()
+    result = assessment_doctor(repo_root)
+    table = Table(title="Assessment doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _pilot_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@assessment_app.command("clean")
+def assessment_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove assessment storage (dry-run by default; confirm required to delete)."""
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    repo_root = _assessment_repo()
+    do_confirm = confirm and not dry_run
+    targets = ASSESSMENT_STORE.clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
