@@ -436,6 +436,14 @@ control_tower_app = typer.Typer(
     "time (complements CTEM/SIEM/SOAR; never a hosted SaaS, daemon, or ticketing system).")
 control_tower_benchmark_app = typer.Typer(help="Control Tower deterministic benchmark suite.")
 v3_8_app = typer.Typer(help="v3.8 readiness (Continuous Agentic Exposure — Control Tower).")
+# --- Enterprise Evidence Router + Security Workflow Integrations (v3.9) -------
+evidence_router_app = typer.Typer(
+    help="Enterprise Evidence Router: route source-free, proof-backed agentic risk findings into "
+    "SIEM/SOAR/ticketing/ChatOps/GitHub/incident-response workflows via OCSF/ECS normalization and "
+    "dry-run, confirm-gated destination previews (complements those tools; never a SIEM, SOAR, or "
+    "ticketing system, and never sends real events by default).")
+evidence_router_benchmark_app = typer.Typer(help="Evidence Router deterministic benchmark suite.")
+v3_9_app = typer.Typer(help="v3.9 readiness (Enterprise Evidence Router).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1138,6 +1146,9 @@ app.add_typer(v3_7_app, name="v3.7")
 app.add_typer(control_tower_app, name="control-tower")
 app.add_typer(control_tower_benchmark_app, name="control-tower-benchmark")
 app.add_typer(v3_8_app, name="v3.8")
+app.add_typer(evidence_router_app, name="evidence-router")
+app.add_typer(evidence_router_benchmark_app, name="evidence-router-benchmark")
+app.add_typer(v3_9_app, name="v3.9")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -46091,3 +46102,177 @@ def v3_8_readiness_command(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Enterprise Evidence Router (v3.9) commands ------------------------------
+
+
+def _evidence_router_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run evidence-router command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _evidence_router_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _evidence_router_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.evidence_router.store import init_layout, save_latest
+
+    init_layout(repo_root)
+    save_latest(repo_root, name, payload)
+
+
+evidence_router_config_app = typer.Typer(help="Evidence Router configuration.")
+evidence_router_app.add_typer(evidence_router_config_app, name="config")
+
+
+@evidence_router_app.command("init")
+def evidence_router_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Evidence Router workspace."""
+    from codetrials.evidence_router.store import RECORD_KINDS, init_layout
+
+    repo_root = _evidence_router_repo()
+    base = init_layout(repo_root)
+    console.print(f"Initialized Evidence Router workspace at {base}.")
+    console.print(f"[dim]Record kinds: {', '.join(RECORD_KINDS)}[/dim]")
+    if out is not None and not out.is_dir():
+        _evidence_router_out(out, str(base) + "\n", "evidence router path")
+
+
+@evidence_router_app.command("status")
+def evidence_router_status() -> None:
+    """Summarize finding, evidence, decision, preview, proof, and export state."""
+    from codetrials.evidence_router.store import is_initialized, status_summary
+
+    repo_root = _evidence_router_repo()
+    if not is_initialized(repo_root):
+        console.print("Evidence Router not initialized. Run `evidence-router init`.")
+        raise typer.Exit(code=0)
+    summary = status_summary(repo_root)
+    table = Table(title="Evidence Router status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@evidence_router_app.command("doctor")
+def evidence_router_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the Evidence Router workspace and report readiness state."""
+    from codetrials.evidence_router.store import doctor
+
+    repo_root = _evidence_router_repo()
+    result = doctor(repo_root)
+    table = Table(title="Evidence Router doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@evidence_router_app.command("clean")
+def evidence_router_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove Evidence Router storage (dry-run by default; confirm required to delete)."""
+    from codetrials.evidence_router.store import clean
+
+    repo_root = _evidence_router_repo()
+    do_confirm = confirm and not dry_run
+    targets = clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@evidence_router_app.command("reasons")
+def evidence_router_reasons() -> None:
+    """Show Evidence Router decision states, destination categories, and reason codes."""
+    from codetrials.evidence_router.reasons import (
+        DESTINATION_CATEGORIES,
+        ROUTER_REASON_CODES,
+        ROUTER_STATES,
+    )
+
+    console.print(f"[bold]States:[/bold] {', '.join(ROUTER_STATES)}")
+    console.print(f"[bold]Destination categories:[/bold] {', '.join(DESTINATION_CATEGORIES)}")
+    table = Table(title="Evidence Router reason codes")
+    for column in ("Code", "Severity", "Default state"):
+        table.add_column(column)
+    for reason_code in ROUTER_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_state)
+    console.print(table)
+
+
+@evidence_router_config_app.command("init")
+def evidence_router_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Evidence Router config."""
+    from codetrials.evidence_router.config import default_config
+
+    repo_root = _evidence_router_repo()
+    text = default_config()
+    _evidence_router_save(repo_root, "evidence-router-config.yaml", text)
+    console.print("Generated Evidence Router config.")
+    if out is not None:
+        _evidence_router_out(out, text, "evidence router config")
+
+
+@evidence_router_config_app.command("validate")
+def evidence_router_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an Evidence Router config."""
+    from codetrials.evidence_router.config import validate_config
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_config(text)
+    if ok:
+        console.print("[green]Evidence Router config valid[/green] (source-free, preview-first).")
+    else:
+        error_console.print(
+            f"[bold red]Evidence Router config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_config_app.command("show")
+def evidence_router_config_show() -> None:
+    """Show the current Evidence Router config settings."""
+    from codetrials.evidence_router.config import parse_config
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    raw = load_latest(repo_root, "evidence-router-config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    table = Table(title="Evidence Router config")
+    for column in ("Setting", "Value"):
+        table.add_column(column)
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
