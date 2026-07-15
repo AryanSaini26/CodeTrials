@@ -47852,3 +47852,25 @@ def assessment_findings_review_summary(
         f"Review summary: {summary['reviewed_count']}/{summary['review_count']} reviewed.")
     if out is not None:
         _pilot_out(out, json.dumps(summary, indent=2) + "\n", "review summary")
+
+
+assessment_remediation_app = typer.Typer(help="Assessment remediation roadmap.")
+assessment_app.add_typer(assessment_remediation_app, name="remediation")
+
+
+@assessment_remediation_app.command("roadmap")
+def assessment_remediation_roadmap(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a buyer-ready source-free remediation roadmap."""
+    from codetrials.pilot_appliance.remediation import build_roadmap, render_markdown
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    repo_root = _assessment_repo()
+    findings = latest_dict(ASSESSMENT_STORE, repo_root, "assessment-findings.json") or {}
+    roadmap = build_roadmap(findings)
+    markdown = render_markdown(roadmap)
+    _assessment_save(repo_root, "remediation-roadmap.md", markdown)
+    console.print("Generated remediation roadmap.")
+    if out is not None:
+        _pilot_out(out, markdown, "remediation roadmap")
