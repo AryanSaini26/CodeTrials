@@ -46902,3 +46902,130 @@ for _er_dest, _er_profile in (
 ):
     evidence_router_export_app.command(_er_dest, help=f"Export to {_er_dest} (dry-run/confirm).")(
         _evidence_router_export_command(_er_dest, _er_profile))
+
+
+def _evidence_router_build_bundle(repo_root: Path) -> dict[str, object]:
+    from codetrials.evidence_router.reports import build_bundle
+    from codetrials.evidence_router.store import load_latest
+
+    return build_bundle(
+        finding=load_latest(repo_root, "normalized-finding.json"),
+        evidence=load_latest(repo_root, "routing-evidence.json"),
+        decision=load_latest(repo_root, "routing-decision.json"),
+        ocsf_event=load_latest(repo_root, "ocsf-event.json"),
+        ecs_event=load_latest(repo_root, "ecs-event.json"),
+        export_proof=load_latest(repo_root, "export-proof.json"),
+        health=load_latest(repo_root, "integration-health.json"))
+
+
+@evidence_router_app.command("health")
+def evidence_router_health(
+    profile: Annotated[str, typer.Option("--profile")] = "slack-security",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free integration health report."""
+    from codetrials.evidence_router.health import build_health
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    raw_config = load_latest(repo_root, "evidence-router-config.yaml")
+    report = build_health(
+        config_text=raw_config if isinstance(raw_config, str) else None,
+        profile=profile,
+        finding=load_latest(repo_root, "normalized-finding.json"),
+        evidence=load_latest(repo_root, "routing-evidence.json"),
+        preview=load_latest(repo_root, "slack-alert-preview.json"),
+        export_proof=load_latest(repo_root, "export-proof.json"))
+    _evidence_router_save(repo_root, "integration-health.json", report)
+    console.print(
+        f"Integration health [{profile}]: {report['state']} "
+        f"({report['blocking_failure_count']} blocking, "
+        f"{report['advisory_issue_count']} advisory).")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(report, indent=2) + "\n", "integration health")
+
+
+@evidence_router_evidence_app.command("build")
+def evidence_router_evidence_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the source-free Evidence Router evidence bundle."""
+    repo_root = _evidence_router_repo()
+    bundle = _evidence_router_build_bundle(repo_root)
+    _evidence_router_save(repo_root, "evidence-router-bundle.json", bundle)
+    console.print(f"Built Evidence Router bundle: {bundle['evidence_status']}.")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(bundle, indent=2) + "\n", "evidence router bundle")
+
+
+@evidence_router_app.command("report")
+def evidence_router_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+) -> None:
+    """Generate a source-free Evidence Router report (HTML or Markdown)."""
+    from codetrials.evidence_router.reports import (
+        build_report,
+        render_html,
+        render_markdown,
+    )
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    bundle = load_latest(repo_root, "evidence-router-bundle.json")
+    if bundle is None:
+        bundle = _evidence_router_build_bundle(repo_root)
+    report = build_report(bundle)
+    _evidence_router_save(repo_root, "evidence-router-report.md", render_markdown(report))
+    _evidence_router_save(repo_root, "evidence-router-report.html", render_html(report))
+    console.print("Generated Evidence Router report (HTML + Markdown).")
+    if out is not None:
+        text = render_markdown(report) if fmt == "markdown" else render_html(report)
+        _evidence_router_out(out, text, "evidence router report")
+
+
+evidence_router_feed_app = typer.Typer(help="Feed routing outcomes into existing systems.")
+evidence_router_app.add_typer(evidence_router_feed_app, name="feed")
+
+
+def _evidence_router_feed(target: str, out: "Path | None") -> None:
+    from codetrials.evidence_router.feeds import build_feed, feed_filename
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    feed = build_feed(
+        target,
+        finding=load_latest(repo_root, "normalized-finding.json"),
+        decision=load_latest(repo_root, "routing-decision.json"),
+        evidence=load_latest(repo_root, "routing-evidence.json"),
+        export_proof=load_latest(repo_root, "export-proof.json"))
+    _evidence_router_save(repo_root, feed_filename(target), feed)
+    console.print(f"Generated {target} router feed.")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(feed, indent=2) + "\n", f"{target} router feed")
+
+
+@evidence_router_feed_app.command("trust")
+def evidence_router_feed_trust(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Feed routing outcomes into Trust Center."""
+    _evidence_router_feed("trust", out)
+
+
+@evidence_router_feed_app.command("control-tower")
+def evidence_router_feed_control_tower(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Feed routing outcomes into the Control Tower."""
+    _evidence_router_feed("control-tower", out)
+
+
+@evidence_router_feed_app.command("launch")
+def evidence_router_feed_launch(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Feed routing outcomes into Launch."""
+    _evidence_router_feed("launch", out)
+
+
+@evidence_router_feed_app.command("adr")
+def evidence_router_feed_adr(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Feed routing outcomes into ADR."""
+    _evidence_router_feed("adr", out)
