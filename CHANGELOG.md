@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Paid Pilot Appliance + AI Agent Security Assessment Workflow (v4.0)
+
+- Added the **Paid Pilot Appliance** (`codetrials pilot-appliance`) and **AI Coding Agent Security
+  Assessment** (`codetrials assessment`): CodeTrials is now a self-hosted, buyer-facing paid pilot a
+  real company can install, run, review, and buy. It packages the existing v3.x platform — it is
+  not a new detection engine.
+- The pilot appliance generates a self-hosted Docker Compose package (no embedded secrets, env
+  names only, healthchecks, isolated network, local artifact volume), validates env/secret safety,
+  provides a fresh-clone install doctor, and exposes dry-run/confirm-gated lifecycle commands
+  (`start`/`stop`/`logs`/`reset`) that never run Docker in tests.
+- The assessment workflow runs scope → connect → run → review → remediate → report → proof → renew:
+  a guided source-free scope, connection planning, an orchestrated run over the v3.x proof systems,
+  finding collection/review (dry-run/confirm-gated, note categories only), a 7/30/60-day remediation
+  roadmap, a signed evidence/proof package, buyer-ready report and executive summary, a security
+  review package, honest bucketed pilot success metrics, and a continuous-monitoring renewal
+  proposal.
+- Every public artifact is source-free (categories, buckets, hashes, reason codes, signatures only).
+  CodeTrials is not hosted SaaS, billing, multi-tenant cloud, SSO/RBAC, a scanner, or a compliance
+  framework pack, and makes no customer, revenue, production, compliance, certification, or ROI
+  claims.
+- Added the `/api/assessment/v1/*` API, the `codetrials_assessment` (Python) and `AssessmentClient`
+  (TypeScript) SDKs, the Next.js `/assessment` workflow (12 routes) with a workflow stepper, a
+  deterministic 13-scenario benchmark, a demo-pack generator, security/privacy hardening, and
+  `codetrials v4.0 readiness` with JSON/MD/HTML reports.
+
 ### Enterprise Evidence Router + Security Workflow Integrations (v3.9)
 
 - Added the **Enterprise Evidence Router** (`codetrials evidence-router`): it routes source-free,

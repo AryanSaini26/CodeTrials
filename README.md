@@ -274,6 +274,46 @@ the [routing pipeline](docs/architecture/evidence-routing-pipeline.md), the
 [integration map](docs/engineering/v3.9-evidence-router-integration-map.md), and the
 [demo script](docs/demo/evidence-router-demo-script.md).
 
+## Paid Pilot Appliance + AI Coding Agent Security Assessment
+
+CodeTrials v4.0 turns the platform into a self-hosted **paid pilot** a real company can install, run,
+review, and buy. The **Paid Pilot Appliance** (`codetrials pilot-appliance`) generates a self-hosted
+Docker Compose package (no embedded secrets, env names only, healthchecks, isolated network),
+validates env/secret safety, runs a fresh-clone install doctor, and exposes dry-run/confirm-gated
+lifecycle commands. The **AI Coding Agent Security Assessment** (`codetrials assessment`) runs scope
+→ connect → run → review → remediate → report → proof → renew over the existing v3.x proof systems.
+It is a source-free assessment product, not a new detection engine and not hosted SaaS: it never sees
+source code, prompts, logs, diffs, repo names, URLs, secrets, or identities, and it makes no
+customer, revenue, compliance, or ROI claims.
+
+North-star local demo:
+
+```console
+uv run codetrials pilot-appliance init --out .codetrials/pilot-appliance/latest
+uv run codetrials pilot-appliance compose generate --out deploy/pilot/compose.yaml
+uv run codetrials pilot-appliance health --out .codetrials/pilot-appliance/latest/pilot-health.json
+uv run codetrials assessment init --out .codetrials/assessment/latest
+uv run codetrials assessment scope init --out .codetrials/assessment/latest/assessment-scope.yaml
+uv run codetrials assessment connect plan --out .codetrials/assessment/latest/connection-plan.json
+uv run codetrials assessment run --out .codetrials/assessment/latest/assessment-run.json
+uv run codetrials assessment findings collect --out .codetrials/assessment/latest/assessment-findings.json
+uv run codetrials assessment remediation roadmap --out .codetrials/assessment/latest/remediation-roadmap.md
+uv run codetrials assessment proof latest --out .codetrials/assessment/latest/assessment-proof.json
+uv run codetrials assessment proof verify .codetrials/assessment/latest/assessment-proof.json
+uv run codetrials assessment report --out assessment-report.html
+uv run codetrials assessment security-review-package --out security-review-package/
+uv run codetrials assessment renewal-proposal --out continuous-monitoring-proposal.md
+uv run codetrials assessment demo-pack --out assessment-demo/
+```
+
+Start with the [Paid Pilot Appliance architecture](docs/architecture/paid-pilot-appliance.md),
+the [assessment workflow](docs/architecture/ai-agent-security-assessment-workflow.md), the
+[privacy boundaries](docs/security/pilot-appliance-privacy-boundaries.md), the
+[security review package model](docs/security/security-review-package-model.md), the
+[integration map](docs/engineering/v4.0-pilot-appliance-integration-map.md), the
+[assessment offer](docs/sales/ai-agent-security-assessment-offer.md), and the
+[demo script](docs/demo/paid-pilot-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without
