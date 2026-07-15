@@ -559,6 +559,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     from codetrials.evidence_router.api import register_evidence_router_api
 
     register_evidence_router_api(app, root)
+    from codetrials.pilot_appliance.api import register_assessment_api
+
+    register_assessment_api(app, root)
     return app
 
 
