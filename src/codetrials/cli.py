@@ -48140,3 +48140,56 @@ def assessment_benchmark_report(
         console.print(f"Wrote benchmark report to {out}.")
     else:
         console.print(document)
+
+
+assessment_demo_fixture_app = typer.Typer(help="Assessment demo fixtures.")
+assessment_app.add_typer(assessment_demo_fixture_app, name="demo-fixture")
+
+
+@assessment_demo_fixture_app.command("create")
+def assessment_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "assessment-default",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free assessment demo fixture."""
+    from codetrials.pilot_appliance.demo_fixture import build_demo_fixture
+
+    fixture = build_demo_fixture(scenario)
+    console.print(
+        f"Built demo fixture [{fixture['scenario']}]: proof_valid={fixture['proof_valid']}.")
+    if out is not None:
+        _pilot_out(out, json.dumps(fixture["bundle"], indent=2) + "\n", "demo fixture bundle")
+
+
+@assessment_demo_fixture_app.command("list")
+def assessment_demo_fixture_list() -> None:
+    """List assessment demo scenarios."""
+    from codetrials.pilot_appliance.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@assessment_app.command("demo-pack")
+def assessment_demo_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("assessment-demo"),
+    scenario: Annotated[str, typer.Option("--scenario")] = "assessment-default",
+) -> None:
+    """Generate a source-free assessment demo pack."""
+    from codetrials.pilot_appliance.demo_fixture import write_demo_pack
+
+    write_demo_pack(out, scenario=scenario)
+    console.print(f"Wrote assessment demo pack to {out}.")
+
+
+@assessment_app.command("privacy-check")
+def assessment_privacy_check(
+    root: Annotated[Path, typer.Argument()] = Path("assessment-demo"),
+) -> None:
+    """Scan an assessment artifact tree for source-free violations."""
+    from codetrials.pilot_appliance.privacy import check_public_artifact_tree
+
+    check = check_public_artifact_tree(root)
+    console.print(json.dumps(check.to_public_dict(), indent=2))
+    if check.status != "passed":
+        raise typer.Exit(code=1)
