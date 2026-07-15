@@ -46603,3 +46603,72 @@ def evidence_router_ecs_explain(path: Annotated[Path, typer.Argument()]) -> None
     from codetrials.evidence_router.normalize import explain_event
 
     console.print(explain_event(_evidence_router_read_json(path), kind="ecs"))
+
+
+evidence_router_preview_app = typer.Typer(help="Generate source-free destination previews.")
+evidence_router_app.add_typer(evidence_router_preview_app, name="preview")
+
+
+def _evidence_router_write_preview(
+    repo_root: Path, name: str, preview: "dict[str, object]", out: "Path | None", label: str,
+) -> None:
+    _evidence_router_save(repo_root, name, preview)
+    console.print(f"Generated {label} (payload hash {str(preview['payload_hash'])[:12]}).")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(preview, indent=2) + "\n", label)
+
+
+@evidence_router_preview_app.command("splunk")
+def evidence_router_preview_splunk(
+    profile: Annotated[str, typer.Option("--profile")] = "siem",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Splunk HEC-style preview."""
+    from codetrials.evidence_router.previews import preview_splunk
+
+    repo_root = _evidence_router_repo()
+    preview = preview_splunk(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "splunk-hec-preview.json", preview, out,
+                                   "splunk hec preview")
+
+
+@evidence_router_preview_app.command("elastic")
+def evidence_router_preview_elastic(
+    profile: Annotated[str, typer.Option("--profile")] = "siem",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Elastic ECS-style preview."""
+    from codetrials.evidence_router.previews import preview_elastic
+
+    repo_root = _evidence_router_repo()
+    preview = preview_elastic(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "elastic-event-preview.json", preview, out,
+                                   "elastic event preview")
+
+
+@evidence_router_preview_app.command("datadog")
+def evidence_router_preview_datadog(
+    profile: Annotated[str, typer.Option("--profile")] = "observability",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Datadog event-style preview."""
+    from codetrials.evidence_router.previews import preview_datadog
+
+    repo_root = _evidence_router_repo()
+    preview = preview_datadog(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "datadog-event-preview.json", preview, out,
+                                   "datadog event preview")
+
+
+@evidence_router_preview_app.command("webhook")
+def evidence_router_preview_webhook(
+    profile: Annotated[str, typer.Option("--profile")] = "generic",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free generic webhook-style preview."""
+    from codetrials.evidence_router.previews import preview_webhook
+
+    repo_root = _evidence_router_repo()
+    preview = preview_webhook(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "webhook-preview.json", preview, out,
+                                   "webhook preview")
