@@ -47606,3 +47606,149 @@ def pilot_appliance_fresh_clone_test(
     console.print(f"Fresh-clone test plan: {plan['state']}.")
     if out is not None:
         _pilot_out(out, json.dumps(plan, indent=2) + "\n", "fresh clone test")
+
+
+def _assessment_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    ASSESSMENT_STORE.init_layout(repo_root)
+    ASSESSMENT_STORE.save_latest(repo_root, name, payload)
+
+
+def _assessment_read_json(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read JSON[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+assessment_config_app = typer.Typer(help="Assessment configuration.")
+assessment_app.add_typer(assessment_config_app, name="config")
+assessment_scope_app = typer.Typer(help="Assessment scope.")
+assessment_app.add_typer(assessment_scope_app, name="scope")
+assessment_connect_app = typer.Typer(help="Assessment connection planning.")
+assessment_app.add_typer(assessment_connect_app, name="connect")
+
+
+@assessment_config_app.command("init")
+def assessment_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free assessment config."""
+    from codetrials.pilot_appliance.scope import default_config
+
+    repo_root = _assessment_repo()
+    text = default_config()
+    _assessment_save(repo_root, "assessment-config.yaml", text)
+    console.print("Generated assessment config.")
+    if out is not None:
+        _pilot_out(out, text, "assessment config")
+
+
+@assessment_config_app.command("validate")
+def assessment_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an assessment config."""
+    from codetrials.pilot_appliance.config import validate_config as _vc
+
+    text = _pilot_read_text(path)
+    # Reuse the appliance config validator shape loosely; assessment config is source-free yaml.
+    import yaml as _yaml
+
+    try:
+        data = _yaml.safe_load(text)
+    except _yaml.YAMLError as error:
+        error_console.print(f"[bold red]Config invalid[/bold red]: {error}")
+        raise typer.Exit(code=1) from error
+    if not isinstance(data, dict) or data.get("privacy_profile") not in ("source_free", "strict"):
+        error_console.print("[bold red]Config invalid[/bold red]: privacy_profile required")
+        raise typer.Exit(code=1)
+    _ = _vc
+    console.print("[green]Assessment config valid[/green] (source-free).")
+
+
+@assessment_scope_app.command("init")
+def assessment_scope_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free assessment scope."""
+    from codetrials.pilot_appliance.scope import default_scope
+
+    repo_root = _assessment_repo()
+    text = default_scope()
+    _assessment_save(repo_root, "assessment-scope.yaml", text)
+    console.print("Generated assessment scope.")
+    if out is not None:
+        _pilot_out(out, text, "assessment scope")
+
+
+@assessment_scope_app.command("validate")
+def assessment_scope_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an assessment scope."""
+    from codetrials.pilot_appliance.scope import validate_scope
+
+    result = validate_scope(_pilot_read_text(path))
+    if result["valid"]:
+        console.print("[green]Assessment scope valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Scope invalid[/bold red]: {', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@assessment_scope_app.command("explain")
+def assessment_scope_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an assessment scope in plain language."""
+    from codetrials.pilot_appliance.scope import explain_scope
+
+    console.print(explain_scope(_pilot_read_text(path)))
+
+
+@assessment_connect_app.command("plan")
+def assessment_connect_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free connection plan for enabled evidence sources."""
+    from codetrials.pilot_appliance.connect import build_connection_plan
+    from codetrials.pilot_appliance.scope import build_scope
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    repo_root = _assessment_repo()
+    raw_scope = ASSESSMENT_STORE.load_latest(repo_root, "assessment-scope.yaml")
+    scope = build_scope(raw_scope) if isinstance(raw_scope, str) else None
+    plan = build_connection_plan(repo_root, scope)
+    _assessment_save(repo_root, "connection-plan.json", plan)
+    console.print(
+        f"Connection plan: {plan['state']} "
+        f"({plan['required_missing_count']} required missing).")
+    if out is not None:
+        _pilot_out(out, json.dumps(plan, indent=2) + "\n", "connection plan")
+
+
+@assessment_connect_app.command("doctor")
+def assessment_connect_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose evidence connectors (blocking vs advisory)."""
+    from codetrials.pilot_appliance.connect import build_connection_doctor
+    from codetrials.pilot_appliance.scope import build_scope
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    repo_root = _assessment_repo()
+    raw_scope = ASSESSMENT_STORE.load_latest(repo_root, "assessment-scope.yaml")
+    scope = build_scope(raw_scope) if isinstance(raw_scope, str) else None
+    doctor = build_connection_doctor(repo_root, scope)
+    _assessment_save(repo_root, "connection-doctor.json", doctor)
+    console.print(
+        f"Connection doctor: {doctor['state']} "
+        f"({doctor['blocking_count']} blocking, {doctor['advisory_count']} advisory).")
+    if out is not None:
+        _pilot_out(out, json.dumps(doctor, indent=2) + "\n", "connection doctor")
+
+
+@assessment_connect_app.command("explain")
+def assessment_connect_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a connection plan in plain language."""
+    from codetrials.pilot_appliance.connect import explain_connection_plan
+
+    console.print(explain_connection_plan(_assessment_read_json(path)))

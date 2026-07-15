@@ -1,0 +1,29 @@
+# CodeTrials AI Coding Agent Security Assessment scope (source-free)
+version: "1.0"
+assessment_type: ai_coding_agent_security_assessment
+deployment_mode_bucket: local_self_hosted
+privacy_profile: source_free
+source_categories_enabled:
+  - github_app
+  - github_actions
+  - scanner_evidence
+  - mcp_inventory
+  - agent_identity
+  - control_tower
+  - exposure
+  - trust_center
+  - adr
+  - gateway
+  - evidence_router
+github_ci_scope_bucket: standard
+mcp_scope_bucket: standard
+identity_scope_bucket: standard
+change_scope_bucket: standard
+exposure_scope_bucket: standard
+control_tower_scope_bucket: standard
+evidence_router_scope_bucket: standard
+scanner_evidence_scope_bucket: standard
+success_criteria_buckets:
+  - critical_findings_reviewed
+  - proof_coverage_improved
+  - remediation_roadmap_delivered
