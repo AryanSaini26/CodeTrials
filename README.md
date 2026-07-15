@@ -206,6 +206,39 @@ the [exposure graph](docs/architecture/agentic-exposure-graph.md), the
 [integration map](docs/engineering/v3.7-agentic-exposure-integration-map.md), and the
 [demo script](docs/demo/agentic-exposure-demo-script.md).
 
+## Continuous Agentic Exposure Management — Control Tower
+
+CodeTrials v3.8 turns the one-time assessment/proof system into a continuous control loop for AI
+coding-agent risk. It answers: *what changed in our AI-agent risk posture since the last snapshot,
+what got worse, what controls failed, what needs approval or remediation, and can we prove it?* It is
+not a SIEM/SOAR or ticketing system, and it does not replace Splunk, Elastic, Datadog, Jira, Linear,
+PagerDuty, or Slack — it complements them. Monitoring is local and fixture-first; there is no
+background daemon, and alert/ticket exports and remediation are dry-run and confirm-gated.
+
+North-star local demo:
+
+```console
+uv run codetrials control-tower init --out .codetrials/control-tower/latest
+uv run codetrials control-tower run once
+uv run codetrials control-tower drift explain .codetrials/control-tower/latest/risk-drift.json
+uv run codetrials control-tower slo evaluate --out .codetrials/control-tower/latest/policy-slo-status.json
+uv run codetrials control-tower triage prioritize --out .codetrials/control-tower/latest/triage-plan.json
+uv run codetrials control-tower remediation mobilize --out .codetrials/control-tower/latest/mobilization-plan.json
+uv run codetrials control-tower digest weekly --out weekly-agentic-risk-digest.html
+uv run codetrials control-tower evidence build --out .codetrials/control-tower/latest/control-tower-evidence-bundle.json
+uv run codetrials control-tower proof latest --out .codetrials/control-tower/latest/control-tower-proof.json
+uv run codetrials control-tower proof verify .codetrials/control-tower/latest/control-tower-proof.json
+uv run codetrials control-tower demo-pack --out control-tower-demo/
+uv run codetrials control-tower-benchmark run all
+```
+
+Start with the [Continuous Agentic Exposure Management architecture](docs/architecture/continuous-agentic-exposure-management.md),
+the [snapshot engine](docs/architecture/control-tower-snapshot-engine.md), the
+[risk drift detector](docs/architecture/risk-drift-detector.md), the
+[privacy boundaries](docs/security/control-tower-privacy-boundaries.md), the
+[integration map](docs/engineering/v3.8-control-tower-integration-map.md), and the
+[demo script](docs/demo/control-tower-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without

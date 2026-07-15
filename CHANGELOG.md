@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Continuous Agentic Exposure Management — Control Tower (v3.8)
+
+CodeTrials turns the one-time assessment/proof system into a continuous control loop for AI
+coding-agent risk. It snapshots agentic exposure posture over time, detects risk drift, validates
+controls, tracks policy SLOs, prioritizes remediation, generates weekly/monthly digests, previews
+alert/ticket exports, and produces signed continuous evidence. It is not a SIEM/SOAR or ticketing
+system and does not replace Splunk, Elastic, Datadog, Jira, Linear, PagerDuty, or Slack — it
+complements them. There is no background daemon; alert/ticket exports and remediation are dry-run and
+confirm-gated.
+
+- Added source-free posture snapshots composing 13 CodeTrials systems (Exposure, Identity, MCP
+  Trust, Change, Live, Gateway, ADR, Trust, Sensor, Red Team, AgentOps, WorkGraph, Skillchain), and
+  a risk-drift detector that compares snapshots by hash into drift categories and severity buckets.
+- Added continuous control validation (15 controls), a policy SLO engine (10 SLOs, buckets only),
+  posture-trend and evidence-freshness tracking, and a triage prioritization engine with bucketed
+  priority and confidence.
+- Added a dry-run, confirm-gated remediation mobilization planner and source-free alert/ticket
+  export previews (9 profiles) that never open a real ticket, send an event, or call an external
+  service.
+- Added weekly risk digests and monthly control reports, source-free schedule + GitHub Actions
+  templates (no daemon) with a run-once orchestrator, a Control Tower evidence bundle, and an
+  HMAC-signed continuous-monitoring proof verified generically.
+- Added executive report/PR-comment/CI-check artifacts, read-only feeds into Trust, Exposure, ADR,
+  Live, and Launch, the `/api/control-tower/v1/*` API, the `codetrials_control_tower` (Python) and
+  `ControlTowerClient` (TypeScript) SDKs, and the Next.js `/control-tower` frontend area with an
+  interactive risk-drift timeline.
+- Added a deterministic Control Tower benchmark suite, demo fixtures and demo pack, source-free
+  privacy hardening (`codetrials control-tower privacy-check`) rejecting raw destinations, webhook
+  URLs, and SIEM/ticketing identifiers, the v3.8 readiness checklist (`codetrials v3.8 readiness`),
+  and architecture, privacy, export-boundary, integration-map, and demo docs.
+
 ### Agentic Exposure Management (v3.7)
 
 CodeTrials adds a source-free exposure graph and blast-radius simulator across AI coding agents,
