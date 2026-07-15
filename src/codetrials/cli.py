@@ -47753,3 +47753,25 @@ def assessment_connect_explain(path: Annotated[Path, typer.Argument()]) -> None:
     from codetrials.pilot_appliance.connect import explain_connection_plan
 
     console.print(explain_connection_plan(_assessment_read_json(path)))
+
+
+@assessment_app.command("run")
+def assessment_run(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Orchestrate the assessment over available v3.x module proofs (source-free)."""
+    from codetrials.pilot_appliance.run import run_assessment
+    from codetrials.pilot_appliance.scope import build_scope
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    repo_root = _assessment_repo()
+    raw_scope = ASSESSMENT_STORE.load_latest(repo_root, "assessment-scope.yaml")
+    scope = build_scope(raw_scope) if isinstance(raw_scope, str) else None
+    plan = latest_dict(ASSESSMENT_STORE, repo_root, "connection-plan.json")
+    run = run_assessment(repo_root, scope=scope, connection_plan=plan)
+    _assessment_save(repo_root, "assessment-run.json", run)
+    console.print(
+        f"Assessment run: {run['state']} "
+        f"({run['modules_ran']}/{run['module_count']} modules ran).")
+    if out is not None:
+        _pilot_out(out, json.dumps(run, indent=2) + "\n", "assessment run")
