@@ -47660,7 +47660,8 @@ def assessment_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
     except _yaml.YAMLError as error:
         error_console.print(f"[bold red]Config invalid[/bold red]: {error}")
         raise typer.Exit(code=1) from error
-    if not isinstance(data, dict) or data.get("privacy_profile") not in ("source_free", "strict"):
+    mapping = cast("dict[str, object]", data) if isinstance(data, dict) else {}
+    if mapping.get("privacy_profile") not in ("source_free", "strict"):
         error_console.print("[bold red]Config invalid[/bold red]: privacy_profile required")
         raise typer.Exit(code=1)
     _ = _vc

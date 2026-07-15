@@ -132,7 +132,7 @@ def validate_scope(raw: object) -> dict[str, object]:
 
 
 def explain_scope(raw: object) -> str:
-    scope = build_scope(raw) if isinstance(raw, dict) else build_scope(_load(raw))
+    scope = build_scope(_load(raw))
     enabled = cast("list[str]", scope.get("source_categories_enabled", []))
     return (
         f"Assessment scope [{scope.get('assessment_type')}]: "
