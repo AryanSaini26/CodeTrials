@@ -48019,3 +48019,14 @@ def assessment_executive_summary(
         text = render_executive_markdown(summary) if fmt == "markdown" else render_executive_html(
             summary)
         _pilot_out(out, text, "executive summary")
+
+
+@assessment_app.command("security-review-package")
+def assessment_security_review_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("security-review-package"),
+) -> None:
+    """Generate a source-free security review package for buyer approval."""
+    from codetrials.pilot_appliance.security_review import write_package
+
+    result = write_package(out)
+    console.print(f"Wrote security review package to {result}.")
