@@ -150,3 +150,6 @@ export * from "./mcp-trust.js";
 
 // CodeTrials Agentic Exposure Management SDK exports.
 export * from "./exposure.js";
+
+// CodeTrials Control Tower SDK exports.
+export * from "./control-tower.js";

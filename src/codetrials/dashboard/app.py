@@ -553,6 +553,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     from codetrials.exposure.api import register_exposure_api
 
     register_exposure_api(app, root)
+    from codetrials.control_tower.api import register_control_tower_api
+
+    register_control_tower_api(app, root)
     return app
 
 
