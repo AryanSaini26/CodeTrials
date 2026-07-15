@@ -46672,3 +46672,73 @@ def evidence_router_preview_webhook(
     preview = preview_webhook(_evidence_router_latest_finding(repo_root), profile=profile)
     _evidence_router_write_preview(repo_root, "webhook-preview.json", preview, out,
                                    "webhook preview")
+
+
+@evidence_router_preview_app.command("slack")
+def evidence_router_preview_slack(
+    profile: Annotated[str, typer.Option("--profile")] = "security-team",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Slack Block Kit-style alert preview."""
+    from codetrials.evidence_router.previews import preview_slack
+
+    repo_root = _evidence_router_repo()
+    preview = preview_slack(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "slack-alert-preview.json", preview, out,
+                                   "slack alert preview")
+
+
+@evidence_router_preview_app.command("chatops-generic")
+def evidence_router_preview_chatops_generic(
+    profile: Annotated[str, typer.Option("--profile")] = "security-team",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free generic ChatOps preview."""
+    from codetrials.evidence_router.previews import preview_chatops_generic
+
+    repo_root = _evidence_router_repo()
+    preview = preview_chatops_generic(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "chatops-preview.json", preview, out,
+                                   "chatops preview")
+
+
+@evidence_router_preview_app.command("jira")
+def evidence_router_preview_jira(
+    profile: Annotated[str, typer.Option("--profile")] = "engineering",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Jira ticket preview."""
+    from codetrials.evidence_router.previews import preview_jira
+
+    repo_root = _evidence_router_repo()
+    preview = preview_jira(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "jira-ticket-preview.json", preview, out,
+                                   "jira ticket preview")
+
+
+@evidence_router_preview_app.command("linear")
+def evidence_router_preview_linear(
+    profile: Annotated[str, typer.Option("--profile")] = "engineering",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free Linear ticket preview."""
+    from codetrials.evidence_router.previews import preview_linear
+
+    repo_root = _evidence_router_repo()
+    preview = preview_linear(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "linear-ticket-preview.json", preview, out,
+                                   "linear ticket preview")
+
+
+@evidence_router_preview_app.command("github-issue")
+def evidence_router_preview_github_issue(
+    profile: Annotated[str, typer.Option("--profile")] = "engineering",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free GitHub issue preview."""
+    from codetrials.evidence_router.previews import preview_github_issue
+
+    repo_root = _evidence_router_repo()
+    preview = preview_github_issue(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "github-issue-preview.json", preview, out,
+                                   "github issue preview")

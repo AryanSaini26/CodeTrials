@@ -137,6 +137,168 @@ def preview_webhook(finding: object, *, profile: str = "generic",
     return _finalize(preview, "ROUTER_WEBHOOK_PREVIEW_READY")
 
 
+# --- ChatOps previews (Phase 11) ---------------------------------------------
+
+def _summary_text(finding: object) -> str:
+    return (
+        f"Agentic risk finding [{_get(finding, 'source_system_category')}]: "
+        f"{_get(finding, 'finding_category')} at severity {_severity(finding)}.")
+
+
+def preview_slack(finding: object, *, profile: str = "security-team",
+                  label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free Slack Block Kit-style preview with a top-level text fallback."""
+    severity = _severity(finding)
+    summary = _summary_text(finding)
+    blocks: list[dict[str, object]] = [
+        {"type": "header", "text_category": "agentic_risk_alert"},
+        {"type": "context", "severity_bucket": severity,
+         "risk_bucket": _get(finding, "risk_bucket", "low")},
+        {"type": "section", "block_category": "finding_summary", "text_category": summary},
+        {"type": "section", "block_category": "why_it_matters",
+         "text_category": "an AI coding-agent risk changed and needs attention"},
+        {"type": "section", "block_category": "proof_status",
+         "proof_status_bucket": _get(finding, "proof_status_bucket")},
+        {"type": "section", "block_category": "recommended_next_action",
+         "text_category": "review the signed evidence bundle and export proof"},
+        {"type": "context", "block_category": "limitations",
+         "text_category": "source-free preview; categories and buckets only"},
+        {"type": "context", "block_category": "source_free_note",
+         "text_category": "no source, names, URLs, channels, or tokens"},
+    ]
+    preview: dict[str, object] = {
+        "label": label,
+        "destination_profile": profile,
+        "destination_category": "chatops",
+        "alert_category": "agentic_risk_alert",
+        "severity_bucket": severity,
+        "text": summary,  # top-level accessibility fallback (source-free)
+        "blocks": blocks,
+        "finding_hash": _get(finding, "finding_hash"),
+        "limitations": [
+            "slack_preview_is_source_free_no_channel_ids_user_ids_emails_or_webhook_urls",
+            "preview_only_not_a_live_send",
+        ],
+    }
+    return _finalize(preview, "ROUTER_SLACK_PREVIEW_READY")
+
+
+def preview_chatops_generic(finding: object, *, profile: str = "security-team",
+                            label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free generic ChatOps preview."""
+    preview: dict[str, object] = {
+        "label": label,
+        "destination_profile": profile,
+        "destination_category": "chatops",
+        "alert_category": "agentic_risk_alert",
+        "severity_bucket": _severity(finding),
+        "text": _summary_text(finding),
+        "proof_status_bucket": _get(finding, "proof_status_bucket"),
+        "finding_hash": _get(finding, "finding_hash"),
+        "limitations": [
+            "chatops_preview_is_source_free_no_channel_ids_or_webhook_urls",
+            "preview_only_not_a_live_send",
+        ],
+    }
+    return _finalize(preview, "ROUTER_SLACK_PREVIEW_READY")
+
+
+# --- Ticketing previews (Phase 12) -------------------------------------------
+
+_REMEDIATION_FOR: dict[str, str] = {
+    "risk_drift": "require_proof_before_merge",
+    "control_failure": "tighten_gateway_policy",
+    "slo_breach": "require_github_check",
+    "critical_exposure_path": "reduce_agent_scope",
+    "blast_radius_increase": "reduce_agent_scope",
+    "stale_authorization": "expire_authorization",
+    "orphaned_agent": "expire_authorization",
+    "overbroad_credential": "rotate_credential",
+    "untrusted_mcp_tool": "block_untrusted_tool",
+    "mcp_auth_regression": "require_mcp_auth",
+    "agentic_change_without_proof": "require_proof_before_merge",
+    "github_ci_scope_expansion": "require_github_check",
+    "scanner_evidence_missing": "require_github_check",
+    "adr_incident": "open_security_review",
+    "trust_gap": "refresh_trust_evidence",
+    "proof_failure": "open_security_review",
+}
+
+
+def _remediation_category(finding: object) -> str:
+    return _REMEDIATION_FOR.get(_get(finding, "finding_category"), "unknown")
+
+
+def _acceptance_criteria(finding: object) -> list[str]:
+    return [
+        "signed_evidence_bundle_present_and_verified",
+        f"finding_category_{_get(finding, 'finding_category')}_no_longer_reproduces",
+        "export_proof_verifies_after_remediation",
+    ]
+
+
+def _ticket_body(finding: object, *, profile: str, category: str) -> dict[str, object]:
+    return {
+        "label": _get(finding, "label", "local_demo"),
+        "destination_profile": profile,
+        "ticket_category": category,
+        "title_category": "agentic_risk_remediation",
+        "summary_category": _summary_text(finding),
+        "severity_bucket": _severity(finding),
+        "priority_bucket": _get(finding, "priority_bucket", "low"),
+        "affected_surface_bucket": _get(finding, "source_system_category"),
+        "evidence_hashes": _related_hashes(finding),
+        "proof_status_bucket": _get(finding, "proof_status_bucket"),
+        "recommended_remediation_category": _remediation_category(finding),
+        "acceptance_criteria": _acceptance_criteria(finding),
+        "finding_hash": _get(finding, "finding_hash"),
+        "limitations": [
+            "ticket_preview_is_source_free_no_project_keys_team_ids_repo_names_urls_or_users",
+            "preview_only_not_a_live_send",
+        ],
+    }
+
+
+def _related_hashes(finding: object) -> list[str]:
+    hashes: list[str] = []
+    if isinstance(finding, dict):
+        data = cast("dict[str, object]", finding)
+        fhash = data.get("finding_hash")
+        if fhash:
+            hashes.append(str(fhash))
+        artifact_hashes = data.get("artifact_hashes")
+        if isinstance(artifact_hashes, list):
+            hashes.extend(str(h) for h in cast("list[object]", artifact_hashes))
+    return hashes
+
+
+def preview_jira(finding: object, *, profile: str = "engineering",
+                 label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free Jira ticket preview (no project key, no URL)."""
+    preview = _ticket_body(finding, profile=profile, category="agentic_risk_remediation")
+    preview["destination_category"] = "ticketing"
+    preview["issue_type_category"] = "task"
+    return _finalize(preview, "ROUTER_JIRA_PREVIEW_READY")
+
+
+def preview_linear(finding: object, *, profile: str = "engineering",
+                   label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free Linear ticket preview (no team ID, no URL)."""
+    preview = _ticket_body(finding, profile=profile, category="agentic_risk_remediation")
+    preview["destination_category"] = "ticketing"
+    preview["priority_scale_bucket"] = _severity(finding)
+    return _finalize(preview, "ROUTER_LINEAR_PREVIEW_READY")
+
+
+def preview_github_issue(finding: object, *, profile: str = "engineering",
+                         label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free GitHub issue preview (no repo name, no URL)."""
+    preview = _ticket_body(finding, profile=profile, category="agentic_risk_remediation")
+    preview["destination_category"] = "github"
+    preview["label_categories"] = ["security", "agentic-risk", _severity(finding)]
+    return _finalize(preview, "ROUTER_GITHUB_PREVIEW_READY")
+
+
 # --- Preview validation / explanation ----------------------------------------
 
 def validate_preview(preview: object, *, reason_code: str = "") -> dict[str, object]:
