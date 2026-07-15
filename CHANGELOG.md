@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Enterprise Evidence Router + Security Workflow Integrations (v3.9)
+
+- Added the **Enterprise Evidence Router** (`codetrials evidence-router`): it routes source-free,
+  proof-backed agentic risk findings from Control Tower, Exposure, Identity, MCP Trust, Change,
+  Live GitHub/CI, Gateway, ADR, and Trust Center into SIEM, SOAR, ticketing, ChatOps, GitHub, and
+  incident-response workflows. The pipeline runs finding → evidence link → routing decision →
+  OCSF/ECS normalization → destination previews (Slack, Jira, Linear, GitHub, PagerDuty, Splunk,
+  Elastic, Datadog, generic webhook) → privacy validation → signed export proof.
+- CodeTrials is the source-free evidence router for AI coding-agent risk; it is **not** a SIEM,
+  SOAR, ticketing system, or ChatOps product and does not replace Splunk, Elastic, Datadog, Jira,
+  Linear, GitHub, PagerDuty, Slack, or Okta — it complements them.
+- Every public artifact is source-free (categories, buckets, hashes, reason codes, signatures only).
+  Live exports are **preview-first and dry-run/confirm-gated**, disabled by default, never call an
+  external service in tests (mocked transport only), and resolve secrets by env-variable **name**
+  only — never storing values or destination identifiers.
+- Added the `/api/evidence-router/v1/*` API, the `codetrials_evidence_router` (Python) and
+  `EvidenceRouterClient` (TypeScript) SDKs, and the Next.js `/integrations` Integration Center
+  (10 routes) with an interactive evidence-routing graph.
+- Added a deterministic 17-scenario benchmark suite, a demo-pack generator, security/privacy
+  hardening rejecting raw destinations, webhook URLs, tokens, and fake claims, and
+  `codetrials v3.9 readiness` with JSON/MD/HTML reports.
+
 ### Continuous Agentic Exposure Management — Control Tower (v3.8)
 
 CodeTrials turns the one-time assessment/proof system into a continuous control loop for AI

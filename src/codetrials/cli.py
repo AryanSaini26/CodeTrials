@@ -47133,3 +47133,39 @@ def evidence_router_privacy_check(
     console.print(json.dumps(check.to_public_dict(), indent=2))
     if check.status != "passed":
         raise typer.Exit(code=1)
+
+
+# --- v3.9 readiness (Enterprise Evidence Router) ----------------------------
+
+
+@v3_9_app.command("readiness")
+def v3_9_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v3.9 readiness checklist (Enterprise Evidence Router)."""
+    from codetrials.release.v3_9 import (
+        v3_9_readiness,
+        v3_9_readiness_markdown,
+        v3_9_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v3_9_readiness(repo_root)
+    summary = v3_9_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v3_9_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v3.9 readiness to {out}.")
+    table = Table(title="CodeTrials v3.9 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)

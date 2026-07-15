@@ -239,6 +239,41 @@ the [snapshot engine](docs/architecture/control-tower-snapshot-engine.md), the
 [integration map](docs/engineering/v3.8-control-tower-integration-map.md), and the
 [demo script](docs/demo/control-tower-demo-script.md).
 
+## Enterprise Evidence Router + Security Workflow Integrations
+
+CodeTrials v3.9 makes the platform operationally useful inside enterprise workflows. The **Enterprise
+Evidence Router** takes source-free, proof-backed agentic risk findings from Control Tower, Exposure,
+Identity, MCP Trust, Change, Live GitHub/CI, Gateway, ADR, and Trust Center; normalizes them into
+OCSF/ECS events; and previews destination-specific alerts, tickets, and events for SIEM, ticketing,
+ChatOps, GitHub, and incident-response tools. It is the source-free evidence router for AI
+coding-agent risk — **not** a SIEM, SOAR, or ticketing system, and it does not replace Splunk,
+Elastic, Datadog, Jira, Linear, GitHub, PagerDuty, or Slack; it complements them. Every export is
+preview-first and dry-run/confirm-gated, and no live external call is made in tests.
+
+North-star local demo:
+
+```console
+uv run codetrials evidence-router init --out .codetrials/evidence-router/latest
+uv run codetrials evidence-router finding ingest-fixture --from fixtures/evidence_router/findings/control-tower-critical.json --out .codetrials/evidence-router/latest/finding.json
+uv run codetrials evidence-router finding normalize --from .codetrials/evidence-router/latest/finding.json --out .codetrials/evidence-router/latest/normalized-finding.json
+uv run codetrials evidence-router evidence link --out .codetrials/evidence-router/latest/routing-evidence.json
+uv run codetrials evidence-router route decide --profile slack-security --out .codetrials/evidence-router/latest/routing-decision.json
+uv run codetrials evidence-router normalize ocsf --out .codetrials/evidence-router/latest/ocsf-event.json
+uv run codetrials evidence-router preview slack --profile security-team --out .codetrials/evidence-router/latest/slack-alert-preview.json
+uv run codetrials evidence-router export-proof latest --out .codetrials/evidence-router/latest/export-proof.json
+uv run codetrials evidence-router export-proof verify .codetrials/evidence-router/latest/export-proof.json
+uv run codetrials evidence-router demo-pack --out evidence-router-demo/
+uv run codetrials evidence-router-benchmark run all
+```
+
+Start with the [Enterprise Evidence Router architecture](docs/architecture/enterprise-evidence-router.md),
+the [routing pipeline](docs/architecture/evidence-routing-pipeline.md), the
+[OCSF/ECS export model](docs/architecture/ocsf-ecs-export-model.md), the
+[privacy boundaries](docs/security/evidence-router-privacy-boundaries.md), the
+[live export confirm gates](docs/security/live-export-confirm-gates.md), the
+[integration map](docs/engineering/v3.9-evidence-router-integration-map.md), and the
+[demo script](docs/demo/evidence-router-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without
