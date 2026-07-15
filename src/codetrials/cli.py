@@ -47874,3 +47874,92 @@ def assessment_remediation_roadmap(
     console.print("Generated remediation roadmap.")
     if out is not None:
         _pilot_out(out, markdown, "remediation roadmap")
+
+
+assessment_evidence_app = typer.Typer(help="Assessment evidence bundle and package.")
+assessment_app.add_typer(assessment_evidence_app, name="evidence")
+assessment_proof_app = typer.Typer(help="Assessment signed proof.")
+assessment_app.add_typer(assessment_proof_app, name="proof")
+
+
+def _assessment_bundle(repo_root: Path) -> "dict[str, object]":
+    from codetrials.pilot_appliance.proof import build_bundle
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE
+
+    artifacts: dict[str, object] = {}
+    for name in ("assessment-scope.yaml", "connection-plan.json", "assessment-run.json",
+                 "assessment-findings.json", "finding-review-state.json",
+                 "remediation-roadmap.md"):
+        payload = ASSESSMENT_STORE.load_latest(repo_root, name)
+        if payload is not None:
+            artifacts[name] = payload
+    return build_bundle(artifacts)
+
+
+@assessment_evidence_app.command("build")
+def assessment_evidence_build(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the source-free assessment evidence bundle."""
+    repo_root = _assessment_repo()
+    bundle = _assessment_bundle(repo_root)
+    _assessment_save(repo_root, "assessment-evidence-bundle.json", bundle)
+    console.print(f"Built assessment evidence bundle: {bundle['evidence_status']}.")
+    if out is not None:
+        _pilot_out(out, json.dumps(bundle, indent=2) + "\n", "assessment evidence bundle")
+
+
+@assessment_evidence_app.command("package")
+def assessment_evidence_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("assessment-evidence-package.zip"),
+) -> None:
+    """Build a source-free assessment evidence package (directory or .zip)."""
+    from codetrials.pilot_appliance.proof import build_evidence_package, build_proof
+
+    repo_root = _assessment_repo()
+    bundle = _assessment_bundle(repo_root)
+    _assessment_save(repo_root, "assessment-evidence-bundle.json", bundle)
+    proof = build_proof(bundle)
+    _assessment_save(repo_root, "assessment-proof.json", proof)
+    result = build_evidence_package(bundle, proof, out)
+    console.print(f"Wrote assessment evidence package to {result}.")
+
+
+@assessment_proof_app.command("latest")
+def assessment_proof_latest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed assessment proof over the evidence bundle."""
+    from codetrials.pilot_appliance.proof import build_proof
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+
+    repo_root = _assessment_repo()
+    bundle = latest_dict(ASSESSMENT_STORE, repo_root, "assessment-evidence-bundle.json")
+    if bundle is None:
+        bundle = _assessment_bundle(repo_root)
+        _assessment_save(repo_root, "assessment-evidence-bundle.json", bundle)
+    proof = build_proof(bundle)
+    _assessment_save(repo_root, "assessment-proof.json", proof)
+    console.print(f"Built assessment proof: {proof['proof_status']}.")
+    if out is not None:
+        _pilot_out(out, json.dumps(proof, indent=2) + "\n", "assessment proof")
+
+
+@assessment_proof_app.command("verify")
+def assessment_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an assessment proof."""
+    from codetrials.pilot_appliance.proof import verify_proof
+
+    if verify_proof(_assessment_read_json(path)):
+        console.print("[green]Assessment proof verified[/green].")
+    else:
+        error_console.print("[bold red]Assessment proof failed verification[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@assessment_proof_app.command("explain")
+def assessment_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an assessment proof."""
+    from codetrials.pilot_appliance.proof import explain_proof
+
+    console.print(json.dumps(explain_proof(_assessment_read_json(path)), indent=2))
