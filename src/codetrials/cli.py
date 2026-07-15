@@ -48030,3 +48030,63 @@ def assessment_security_review_package(
 
     result = write_package(out)
     console.print(f"Wrote security review package to {result}.")
+
+
+def _assessment_success_metrics(repo_root: Path) -> "dict[str, object]":
+    from codetrials.pilot_appliance.review import review_summary
+    from codetrials.pilot_appliance.store import ASSESSMENT_STORE, latest_dict
+    from codetrials.pilot_appliance.success import build_success_metrics
+
+    review_state = latest_dict(ASSESSMENT_STORE, repo_root, "finding-review-state.json")
+    return build_success_metrics(
+        findings=latest_dict(ASSESSMENT_STORE, repo_root, "assessment-findings.json"),
+        review_summary=review_summary(review_state) if review_state else None,
+        connection_plan=latest_dict(ASSESSMENT_STORE, repo_root, "connection-plan.json"),
+        run=latest_dict(ASSESSMENT_STORE, repo_root, "assessment-run.json"),
+        proof=latest_dict(ASSESSMENT_STORE, repo_root, "assessment-proof.json"))
+
+
+@assessment_app.command("success-metrics")
+def assessment_success_metrics(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate source-free, bucketed pilot success metrics (no fake ROI)."""
+    repo_root = _assessment_repo()
+    metrics = _assessment_success_metrics(repo_root)
+    _assessment_save(repo_root, "pilot-success-metrics.json", metrics)
+    console.print(f"Pilot success metrics: {metrics['success_state']}.")
+    if out is not None:
+        _pilot_out(out, json.dumps(metrics, indent=2) + "\n", "pilot success metrics")
+
+
+@assessment_app.command("success-summary")
+def assessment_success_summary(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free pilot success summary (HTML)."""
+    from codetrials.pilot_appliance.success import render_success_html
+
+    repo_root = _assessment_repo()
+    metrics = _assessment_success_metrics(repo_root)
+    _assessment_save(repo_root, "pilot-success-metrics.json", metrics)
+    document = render_success_html(metrics)
+    _assessment_save(repo_root, "pilot-success-summary.html", document)
+    console.print("Generated pilot success summary.")
+    if out is not None:
+        _pilot_out(out, document, "pilot success summary")
+
+
+@assessment_app.command("renewal-proposal")
+def assessment_renewal_proposal(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free continuous-monitoring renewal proposal (markdown)."""
+    from codetrials.pilot_appliance.success import build_renewal_proposal
+
+    repo_root = _assessment_repo()
+    metrics = _assessment_success_metrics(repo_root)
+    proposal = build_renewal_proposal(metrics)
+    _assessment_save(repo_root, "continuous-monitoring-proposal.md", proposal)
+    console.print("Generated continuous-monitoring renewal proposal.")
+    if out is not None:
+        _pilot_out(out, proposal, "renewal proposal")
