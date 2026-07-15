@@ -46390,3 +46390,119 @@ def evidence_router_evidence_explain(path: Annotated[Path, typer.Argument()]) ->
     from codetrials.evidence_router.evidence import explain_evidence
 
     console.print(explain_evidence(_evidence_router_read_json(path)))
+
+
+evidence_router_profiles_app = typer.Typer(help="List, show, validate, and export profiles.")
+evidence_router_app.add_typer(evidence_router_profiles_app, name="profiles")
+evidence_router_route_app = typer.Typer(help="Decide, validate, and explain routing.")
+evidence_router_app.add_typer(evidence_router_route_app, name="route")
+
+
+@evidence_router_profiles_app.command("list")
+def evidence_router_profiles_list() -> None:
+    """List supported destination profiles."""
+    from codetrials.evidence_router.profiles import list_profiles, show_profile
+
+    table = Table(title="Evidence Router destination profiles")
+    for column in ("Profile", "Category", "Preview-only", "Confirm"):
+        table.add_column(column)
+    for name in list_profiles():
+        info = show_profile(name) or {}
+        table.add_row(name, str(info.get("destination_category", "")),
+                      str(info.get("preview_only", "")), str(info.get("confirm_required", "")))
+    console.print(table)
+
+
+@evidence_router_profiles_app.command("show")
+def evidence_router_profiles_show(
+    profile: Annotated[str, typer.Option("--profile")],
+) -> None:
+    """Show a destination profile's capabilities."""
+    from codetrials.evidence_router.profiles import show_profile
+
+    info = show_profile(profile)
+    if info is None:
+        error_console.print(f"[bold red]Unknown profile[/bold red]: {profile}")
+        raise typer.Exit(code=1)
+    console.print(json.dumps(info, indent=2))
+
+
+@evidence_router_profiles_app.command("validate")
+def evidence_router_profiles_validate(
+    profile: Annotated[str, typer.Option("--profile")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Validate a destination profile (env names only, source-free)."""
+    from codetrials.evidence_router.profiles import validate_profile
+
+    repo_root = _evidence_router_repo()
+    result = validate_profile(profile)
+    _evidence_router_save(repo_root, "profile-validation.json", result)
+    if result["valid"]:
+        console.print(f"[green]Profile {profile} valid[/green] (source-free, env names only).")
+    else:
+        error_console.print(
+            f"[bold red]Profile invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(result, indent=2) + "\n", "profile validation")
+    if not result["valid"]:
+        raise typer.Exit(code=1)
+
+
+@evidence_router_profiles_app.command("export")
+def evidence_router_profiles_export(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export the full capability registry."""
+    from codetrials.evidence_router.profiles import export_registry
+
+    registry = export_registry()
+    console.print(f"Exported {registry['profile_count']} profiles.")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(registry, indent=2) + "\n", "capability registry")
+
+
+@evidence_router_route_app.command("decide")
+def evidence_router_route_decide(
+    profile: Annotated[str, typer.Option("--profile")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Decide where the latest finding should route."""
+    from codetrials.evidence_router.routing import decide_route
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    finding = load_latest(repo_root, "normalized-finding.json") or load_latest(
+        repo_root, "finding.json") or {}
+    evidence = load_latest(repo_root, "routing-evidence.json")
+    decision = decide_route(finding, profile, evidence=evidence)
+    _evidence_router_save(repo_root, "routing-decision.json", decision)
+    console.print(
+        f"Routing decision [{profile}]: {decision['route_state']} "
+        f"(policy {decision['routing_policy']}).")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(decision, indent=2) + "\n", "routing decision")
+
+
+@evidence_router_route_app.command("validate")
+def evidence_router_route_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a routing decision."""
+    from codetrials.evidence_router.routing import validate_decision
+
+    result = validate_decision(_evidence_router_read_json(path))
+    if result["valid"]:
+        console.print("[green]Routing decision valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Routing decision invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_route_app.command("explain")
+def evidence_router_route_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a routing decision in plain language."""
+    from codetrials.evidence_router.routing import explain_decision
+
+    console.print(explain_decision(_evidence_router_read_json(path)))
