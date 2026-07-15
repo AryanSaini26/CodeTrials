@@ -45597,3 +45597,123 @@ def control_tower_tickets_export(
     console.print(
         f"[yellow]Ticket not opened[/yellow] (dry-run) via {result['export_profile']}: "
         f"{result['reason']}.")
+
+
+control_tower_digest_app = typer.Typer(help="Weekly/monthly agentic risk digests.")
+control_tower_schedule_app = typer.Typer(help="Schedule templates (no background daemon).")
+control_tower_app.add_typer(control_tower_digest_app, name="digest")
+control_tower_app.add_typer(control_tower_schedule_app, name="schedule")
+
+
+def _control_tower_digest(period: str, fmt: str, out: "Path | None") -> None:
+    from codetrials.control_tower.digests import (
+        build_digest_from_store,
+        render_html,
+        render_markdown,
+    )
+
+    repo_root = _control_tower_repo()
+    digest = build_digest_from_store(repo_root, period=period)
+    stem = "weekly-agentic-risk-digest" if period == "weekly" else "monthly-agentic-control-report"
+    _control_tower_save(repo_root, f"{stem}.md", render_markdown(digest))
+    _control_tower_save(repo_root, f"{stem}.html", render_html(digest))
+    rendered = render_markdown(digest) if fmt == "markdown" else render_html(digest)
+    console.print(f"Generated {period} digest: what changed {digest['what_changed']}.")
+    if out is not None:
+        _control_tower_out(out, rendered, f"{period} digest")
+
+
+@control_tower_digest_app.command("weekly")
+def control_tower_digest_weekly(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the weekly agentic risk digest."""
+    _control_tower_digest("weekly", fmt, out)
+
+
+@control_tower_digest_app.command("monthly")
+def control_tower_digest_monthly(
+    fmt: Annotated[str, typer.Option("--format")] = "html",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the monthly agentic control report."""
+    _control_tower_digest("monthly", fmt, out)
+
+
+@control_tower_digest_app.command("explain")
+def control_tower_digest_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain a digest artifact (JSON data model)."""
+    from codetrials.control_tower.digests import explain_digest
+
+    console.print(explain_digest(_control_tower_read_json(path)))
+
+
+@control_tower_schedule_app.command("template")
+def control_tower_schedule_template(
+    frequency: Annotated[str, typer.Option("--frequency")] = "daily",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free schedule config template (no background daemon)."""
+    from codetrials.control_tower.schedule import default_template
+
+    text = default_template(frequency)
+    console.print(f"Generated {frequency} schedule template.")
+    if out is not None:
+        _control_tower_out(out, text, "schedule template")
+    else:
+        console.print(text)
+
+
+@control_tower_schedule_app.command("github-actions-template")
+def control_tower_schedule_gha_template(
+    frequency: Annotated[str, typer.Option("--frequency")] = "daily",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free GitHub Actions workflow for scheduled runs."""
+    from codetrials.control_tower.schedule import github_actions_template
+
+    text = github_actions_template(frequency)
+    console.print(f"Generated {frequency} GitHub Actions template.")
+    if out is not None:
+        _control_tower_out(out, text, "GitHub Actions schedule template")
+    else:
+        console.print(text)
+
+
+@control_tower_schedule_app.command("validate")
+def control_tower_schedule_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a schedule config."""
+    from codetrials.control_tower.schedule import validate_schedule
+
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+    ok, errors = validate_schedule(text)
+    if ok:
+        console.print("[green]Schedule valid[/green] (source-free, no daemon).")
+    else:
+        error_console.print(f"[bold red]Schedule invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+control_tower_run_app = typer.Typer(help="Run the Control Tower pipeline once (no daemon).")
+control_tower_app.add_typer(control_tower_run_app, name="run")
+
+
+@control_tower_run_app.command("once")
+def control_tower_run_once(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the snapshot -> drift -> controls -> SLO -> triage pipeline once, locally."""
+    from codetrials.control_tower.schedule import run_once
+
+    repo_root = _control_tower_repo()
+    result = run_once(repo_root)
+    console.print(
+        f"Ran Control Tower once: worst drift {result['worst_drift_severity_bucket']}, "
+        f"top priority {result['top_priority_bucket']}.")
+    if out is not None and not out.is_dir():
+        _control_tower_out(out, json.dumps(result, indent=2) + "\n", "run summary")
