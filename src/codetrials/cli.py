@@ -46319,7 +46319,7 @@ def evidence_router_finding_normalize(
     repo_root = _evidence_router_repo()
     finding = normalize_finding(_evidence_router_read_json(from_))
     _evidence_router_save(repo_root, "normalized-finding.json", finding)
-    console.print(f"Normalized finding (hash {finding['finding_hash'][:12]}).")
+    console.print(f"Normalized finding (hash {str(finding['finding_hash'])[:12]}).")
     if out is not None:
         _evidence_router_out(out, json.dumps(finding, indent=2) + "\n", "normalized finding")
 
@@ -46334,7 +46334,8 @@ def evidence_router_finding_validate(path: Annotated[Path, typer.Argument()]) ->
         console.print("[green]Finding valid[/green] (source-free).")
     else:
         error_console.print(
-            f"[bold red]Finding invalid[/bold red]: {', '.join(cast('list[str]', result['errors']))}")
+            f"[bold red]Finding invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
         raise typer.Exit(code=1)
 
 
@@ -46356,7 +46357,7 @@ def evidence_router_evidence_link(
     from codetrials.evidence_router.store import load_latest
 
     repo_root = _evidence_router_repo()
-    finding = load_latest(repo_root, "normalized-finding.json") or load_latest(
+    finding: object = load_latest(repo_root, "normalized-finding.json") or load_latest(
         repo_root, "finding.json") or {}
     # ``from_`` points at the .codetrials root to search; default to the repo root.
     search_root = from_.parent if from_.name == ".codetrials" else repo_root
@@ -46473,7 +46474,7 @@ def evidence_router_route_decide(
     from codetrials.evidence_router.store import load_latest
 
     repo_root = _evidence_router_repo()
-    finding = load_latest(repo_root, "normalized-finding.json") or load_latest(
+    finding: object = load_latest(repo_root, "normalized-finding.json") or load_latest(
         repo_root, "finding.json") or {}
     evidence = load_latest(repo_root, "routing-evidence.json")
     decision = decide_route(finding, profile, evidence=evidence)
@@ -46508,10 +46509,10 @@ def evidence_router_route_explain(path: Annotated[Path, typer.Argument()]) -> No
     console.print(explain_decision(_evidence_router_read_json(path)))
 
 
-evidence_router_normalize_app = typer.Typer(help="Normalize findings into OCSF/ECS-style events.")
+evidence_router_normalize_app = typer.Typer(help="Normalize findings into OCSF/ECS events.")
 evidence_router_app.add_typer(evidence_router_normalize_app, name="normalize")
-evidence_router_ocsf_app = typer.Typer(help="OCSF-style normalization.", invoke_without_command=True)
-evidence_router_ecs_app = typer.Typer(help="ECS-style normalization.", invoke_without_command=True)
+evidence_router_ocsf_app = typer.Typer(help="OCSF normalization.", invoke_without_command=True)
+evidence_router_ecs_app = typer.Typer(help="ECS normalization.", invoke_without_command=True)
 evidence_router_normalize_app.add_typer(evidence_router_ocsf_app, name="ocsf")
 evidence_router_normalize_app.add_typer(evidence_router_ecs_app, name="ecs")
 
@@ -46742,3 +46743,61 @@ def evidence_router_preview_github_issue(
     preview = preview_github_issue(_evidence_router_latest_finding(repo_root), profile=profile)
     _evidence_router_write_preview(repo_root, "github-issue-preview.json", preview, out,
                                    "github issue preview")
+
+
+@evidence_router_preview_app.command("pagerduty")
+def evidence_router_preview_pagerduty(
+    profile: Annotated[str, typer.Option("--profile")] = "security-team",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free PagerDuty event-style preview."""
+    from codetrials.evidence_router.previews import preview_pagerduty
+
+    repo_root = _evidence_router_repo()
+    preview = preview_pagerduty(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "pagerduty-event-preview.json", preview, out,
+                                   "pagerduty event preview")
+
+
+@evidence_router_preview_app.command("incident-handoff")
+def evidence_router_preview_incident_handoff(
+    profile: Annotated[str, typer.Option("--profile")] = "security-team",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free incident-response handoff preview."""
+    from codetrials.evidence_router.previews import preview_incident_handoff
+
+    repo_root = _evidence_router_repo()
+    preview = preview_incident_handoff(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "incident-handoff-preview.json", preview, out,
+                                   "incident handoff preview")
+
+
+@evidence_router_preview_app.command("github-check")
+def evidence_router_preview_github_check(
+    profile: Annotated[str, typer.Option("--profile")] = "github-check",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free GitHub check-run-style preview."""
+    from codetrials.evidence_router.previews import preview_github_check
+
+    repo_root = _evidence_router_repo()
+    preview = preview_github_check(_evidence_router_latest_finding(repo_root), profile=profile)
+    _evidence_router_write_preview(repo_root, "github-check-preview.json", preview, out,
+                                   "github check preview")
+
+
+@evidence_router_preview_app.command("github-pr-comment")
+def evidence_router_preview_github_pr_comment(
+    profile: Annotated[str, typer.Option("--profile")] = "github-pr-comment",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free GitHub PR comment preview (markdown)."""
+    from codetrials.evidence_router.previews import render_github_pr_comment
+
+    repo_root = _evidence_router_repo()
+    comment = render_github_pr_comment(_evidence_router_latest_finding(repo_root))
+    _evidence_router_save(repo_root, "github-pr-comment-preview.md", comment)
+    console.print("Generated GitHub PR comment preview (markdown).")
+    if out is not None:
+        _evidence_router_out(out, comment, "github pr comment preview")

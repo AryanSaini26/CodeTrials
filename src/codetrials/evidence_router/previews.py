@@ -299,6 +299,124 @@ def preview_github_issue(finding: object, *, profile: str = "engineering",
     return _finalize(preview, "ROUTER_GITHUB_PREVIEW_READY")
 
 
+# --- Incident-response previews (Phase 13) -----------------------------------
+
+_RESPONSE_FOR: dict[str, str] = {
+    "critical_exposure_path": "contain_and_reduce_scope",
+    "blast_radius_increase": "contain_and_reduce_scope",
+    "proof_failure": "block_and_review",
+    "adr_incident": "activate_incident_response",
+    "stale_authorization": "expire_and_rotate",
+    "untrusted_mcp_tool": "quarantine_tool",
+}
+
+
+def preview_pagerduty(finding: object, *, profile: str = "security-team",
+                      label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free PagerDuty event-style preview (no service ID, no routing key)."""
+    severity = _severity(finding)
+    preview: dict[str, object] = {
+        "label": label,
+        "destination_profile": profile,
+        "destination_category": "incident_response",
+        "event_action_category": "trigger",
+        "incident_category": "agentic_risk_incident",
+        "severity_bucket": severity,
+        "urgency_bucket": "high" if severity in ("high", "critical") else "low",
+        "trigger_reason_category": _get(finding, "finding_category"),
+        "evidence_hashes": _related_hashes(finding),
+        "recommended_response_category": _RESPONSE_FOR.get(
+            _get(finding, "finding_category"), "review"),
+        "proof_status_bucket": _get(finding, "proof_status_bucket"),
+        "finding_hash": _get(finding, "finding_hash"),
+        "limitations": [
+            "pagerduty_preview_is_source_free_no_service_ids_routing_keys_urls_or_users",
+            "preview_only_not_a_live_send",
+        ],
+    }
+    return _finalize(preview, "ROUTER_PAGERDUTY_PREVIEW_READY")
+
+
+def preview_incident_handoff(finding: object, *, profile: str = "security-team",
+                             label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free incident-response handoff preview."""
+    preview: dict[str, object] = {
+        "label": label,
+        "destination_profile": profile,
+        "destination_category": "incident_response",
+        "incident_category": "agentic_risk_incident",
+        "severity_bucket": _severity(finding),
+        "trigger_reason_category": _get(finding, "finding_category"),
+        "evidence_hashes": _related_hashes(finding),
+        "recommended_response_category": _RESPONSE_FOR.get(
+            _get(finding, "finding_category"), "review"),
+        "proof_status_bucket": _get(finding, "proof_status_bucket"),
+        "handoff_checklist": [
+            "confirm_signed_evidence_bundle",
+            "verify_export_proof",
+            "assign_owner_category",
+        ],
+        "finding_hash": _get(finding, "finding_hash"),
+        "limitations": [
+            "incident_handoff_preview_is_source_free_categories_and_hashes_only",
+            "preview_only_not_a_live_send",
+        ],
+    }
+    return _finalize(preview, "ROUTER_PAGERDUTY_PREVIEW_READY")
+
+
+# --- GitHub workflow previews (Phase 14) -------------------------------------
+
+def preview_github_check(finding: object, *, profile: str = "github-check",
+                         label: str = "local_demo") -> dict[str, object]:
+    """Build a source-free GitHub check-run-style preview (no repo name, no URL)."""
+    severity = _severity(finding)
+    proof = _get(finding, "proof_status_bucket")
+    conclusion = "success" if proof == "valid" and severity in ("none", "low") else (
+        "failure" if proof == "invalid" or severity == "critical" else "neutral")
+    preview: dict[str, object] = {
+        "label": label,
+        "destination_profile": profile,
+        "destination_category": "github",
+        "check_name_category": "codetrials_agentic_risk",
+        "status_category": "completed",
+        "conclusion": conclusion,
+        "severity_bucket": severity,
+        "output": {
+            "title_category": "agentic_risk_finding",
+            "summary_category": _summary_text(finding),
+            "proof_status_bucket": proof,
+        },
+        "finding_hash": _get(finding, "finding_hash"),
+        "limitations": [
+            "github_check_preview_is_source_free_no_repo_names_shas_or_urls",
+            "preview_only_not_a_live_send",
+        ],
+    }
+    return _finalize(preview, "ROUTER_GITHUB_PREVIEW_READY")
+
+
+def render_github_pr_comment(finding: object, *, label: str = "local_demo") -> str:
+    """Render a source-free GitHub PR comment (markdown, no repo/URL/user)."""
+    severity = _severity(finding)
+    proof = _get(finding, "proof_status_bucket")
+    lines = [
+        "## CodeTrials Evidence Router — agentic risk finding",
+        "",
+        f"- **Source system:** `{_get(finding, 'source_system_category')}`",
+        f"- **Finding category:** `{_get(finding, 'finding_category')}`",
+        f"- **Severity bucket:** `{severity}`",
+        f"- **Proof status:** `{proof}`",
+        f"- **Finding hash:** `{_get(finding, 'finding_hash')[:16]}`",
+        "",
+        "Source-free preview: categories, buckets, and hashes only — no source, names, URLs, or "
+        "destinations. Preview only; not a live comment.",
+        "",
+        f"<!-- reason_code: ROUTER_GITHUB_PREVIEW_READY label: {label} -->",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 # --- Preview validation / explanation ----------------------------------------
 
 def validate_preview(preview: object, *, reason_code: str = "") -> dict[str, object]:
