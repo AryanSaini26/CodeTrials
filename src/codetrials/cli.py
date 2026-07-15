@@ -46847,3 +46847,58 @@ def evidence_router_export_proof_explain(path: Annotated[Path, typer.Argument()]
     from codetrials.evidence_router.export_proof import explain_export_proof
 
     console.print(json.dumps(explain_export_proof(_evidence_router_read_json(path)), indent=2))
+
+
+evidence_router_export_app = typer.Typer(help="Dry-run/confirm-gated live export scaffolds.")
+evidence_router_app.add_typer(evidence_router_export_app, name="export")
+
+_EVIDENCE_ROUTER_EXPORT_PREVIEW: dict[str, str] = {
+    "slack": "slack-alert-preview.json",
+    "jira": "jira-ticket-preview.json",
+    "linear": "linear-ticket-preview.json",
+    "pagerduty": "pagerduty-event-preview.json",
+    "splunk": "splunk-hec-preview.json",
+    "elastic": "elastic-event-preview.json",
+    "datadog": "datadog-event-preview.json",
+    "webhook": "webhook-preview.json",
+}
+
+
+def _evidence_router_export(destination: str, profile: str, dry_run: bool, confirm: bool) -> None:
+    from codetrials.evidence_router.config import parse_config
+    from codetrials.evidence_router.exports import export
+    from codetrials.evidence_router.store import load_latest
+
+    repo_root = _evidence_router_repo()
+    raw = load_latest(repo_root, "evidence-router-config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    allow_live = bool(settings.get("allow_live_exports", False))
+    preview = load_latest(repo_root, _EVIDENCE_ROUTER_EXPORT_PREVIEW[destination]) or {}
+    do_confirm = confirm and not dry_run
+    result = export(destination, profile, preview, confirm=do_confirm, allow_live=allow_live)
+    console.print(
+        f"Export [{destination}/{profile}]: {result['reason_code']} "
+        f"(executed={result['executed']}, mode={result['export_mode_bucket']}).")
+    if not do_confirm:
+        console.print("[yellow]Dry run[/yellow] — pass --confirm (and enable allow_live_exports) "
+                      "to attempt delivery. Live delivery is disabled by default.")
+
+
+def _evidence_router_export_command(destination: str, default_profile: str) -> object:
+    def command(
+        profile: Annotated[str, typer.Option("--profile")] = default_profile,
+        dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+        confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    ) -> None:
+        _evidence_router_export(destination, profile, dry_run, confirm)
+
+    return command
+
+
+for _er_dest, _er_profile in (
+    ("slack", "security-team"), ("jira", "engineering"), ("linear", "engineering"),
+    ("pagerduty", "security-team"), ("splunk", "siem"), ("elastic", "siem"),
+    ("datadog", "observability"), ("webhook", "generic"),
+):
+    evidence_router_export_app.command(_er_dest, help=f"Export to {_er_dest} (dry-run/confirm).")(
+        _evidence_router_export_command(_er_dest, _er_profile))
