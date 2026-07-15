@@ -47029,3 +47029,53 @@ def evidence_router_feed_launch(out: Annotated[Path | None, typer.Option("--out"
 def evidence_router_feed_adr(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
     """Feed routing outcomes into ADR."""
     _evidence_router_feed("adr", out)
+
+
+# --- Evidence Router benchmark suite (v3.9) ---------------------------------
+
+
+@evidence_router_benchmark_app.command("list")
+def evidence_router_benchmark_list() -> None:
+    """List Evidence Router benchmark scenarios."""
+    from codetrials.evidence_router.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@evidence_router_benchmark_app.command("run")
+def evidence_router_benchmark_run(
+    selection: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic Evidence Router benchmark suite."""
+    from codetrials.evidence_router.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(selection)
+    matched = sum(1 for case in cases if case.matched)
+    console.print(f"Evidence Router benchmark: matched {matched}/{len(cases)} scenarios.")
+    if out is not None:
+        target_dir = out if out.suffix == "" else out.parent
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / "evidence-router-benchmark.json").write_text(
+            json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark results to {target_dir}.")
+
+
+@evidence_router_benchmark_app.command("report")
+def evidence_router_benchmark_report(
+    selection: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an Evidence Router benchmark report."""
+    from codetrials.evidence_router.benchmark_suite import render_report, run_benchmark
+
+    cases = run_benchmark("all")
+    fmt = "markdown" if out is not None and out.suffix == ".md" else "html"
+    document = render_report(cases, fmt=fmt)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(document, encoding="utf-8")
+        console.print(f"Wrote benchmark report to {out}.")
+    else:
+        console.print(document)
