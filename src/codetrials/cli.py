@@ -45876,3 +45876,60 @@ def control_tower_check(
     console.print(f"Control Tower check: {check['conclusion']}.")
     if out is not None:
         _control_tower_out(out, json.dumps(check, indent=2) + "\n", "control tower check")
+
+
+control_tower_feed_app = typer.Typer(help="Control Tower feeds into existing systems.")
+control_tower_app.add_typer(control_tower_feed_app, name="feed")
+
+
+def _control_tower_feed_out(target: str, out: "Path | None") -> None:
+    from codetrials.control_tower.feeds import build_feed, feed_filename
+    from codetrials.control_tower.store import load_latest
+
+    repo_root = _control_tower_repo()
+
+    def _d(name: str) -> "dict[str, object] | None":
+        payload = load_latest(repo_root, name)
+        return cast("dict[str, object]", payload) if isinstance(payload, dict) else None
+
+    feed = build_feed(
+        target,
+        snapshot=_d("posture-snapshot.json"), drift=_d("risk-drift.json"),
+        controls=_d("control-validation-status.json"), slo=_d("policy-slo-status.json"),
+        triage=_d("triage-plan.json"), mobilization=_d("mobilization-plan.json"),
+        proof=_d("control-tower-proof.json"))
+    _control_tower_save(repo_root, feed_filename(str(feed["feed_target"])), feed)
+    console.print(
+        f"Control Tower feed -> {feed['feed_target']}: drift {feed['drift_severity_bucket']}.")
+    if out is not None:
+        _control_tower_out(out, json.dumps(feed, indent=2) + "\n", "control tower feed")
+
+
+@control_tower_feed_app.command("trust")
+def control_tower_feed_trust(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Trust Control Tower feed."""
+    _control_tower_feed_out("trust", out)
+
+
+@control_tower_feed_app.command("exposure")
+def control_tower_feed_exposure(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Exposure Control Tower feed."""
+    _control_tower_feed_out("exposure", out)
+
+
+@control_tower_feed_app.command("adr")
+def control_tower_feed_adr(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free ADR Control Tower feed."""
+    _control_tower_feed_out("adr", out)
+
+
+@control_tower_feed_app.command("live")
+def control_tower_feed_live(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Live Control Tower feed."""
+    _control_tower_feed_out("live", out)
+
+
+@control_tower_feed_app.command("launch")
+def control_tower_feed_launch(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Build the source-free Launch Control Tower feed."""
+    _control_tower_feed_out("launch", out)
