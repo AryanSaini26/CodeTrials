@@ -47079,3 +47079,57 @@ def evidence_router_benchmark_report(
         console.print(f"Wrote benchmark report to {out}.")
     else:
         console.print(document)
+
+
+evidence_router_demo_fixture_app = typer.Typer(help="Evidence Router demo fixtures.")
+evidence_router_app.add_typer(evidence_router_demo_fixture_app, name="demo-fixture")
+
+
+@evidence_router_demo_fixture_app.command("create")
+def evidence_router_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "evidence-router-default",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free Evidence Router demo fixture."""
+    from codetrials.evidence_router.demo_fixture import build_demo_fixture
+
+    fixture = build_demo_fixture(scenario)
+    console.print(
+        f"Built demo fixture [{fixture['scenario']}]: proof_valid={fixture['proof_valid']}.")
+    if out is not None:
+        _evidence_router_out(
+            out, json.dumps(fixture["bundle"], indent=2) + "\n", "demo fixture bundle")
+
+
+@evidence_router_demo_fixture_app.command("list")
+def evidence_router_demo_fixture_list() -> None:
+    """List Evidence Router demo scenarios."""
+    from codetrials.evidence_router.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@evidence_router_app.command("demo-pack")
+def evidence_router_demo_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("evidence-router-demo"),
+    scenario: Annotated[str, typer.Option("--scenario")] = "evidence-router-default",
+) -> None:
+    """Generate a source-free Evidence Router demo pack."""
+    from codetrials.evidence_router.demo_fixture import write_demo_pack
+
+    write_demo_pack(out, scenario=scenario)
+    console.print(f"Wrote Evidence Router demo pack to {out}.")
+
+
+@evidence_router_app.command("privacy-check")
+def evidence_router_privacy_check(
+    root: Annotated[Path, typer.Argument()] = Path("evidence-router-demo"),
+) -> None:
+    """Scan an Evidence Router artifact tree for source-free violations."""
+    from codetrials.evidence_router.privacy import check_public_artifact_tree
+
+    check = check_public_artifact_tree(root)
+    console.print(json.dumps(check.to_public_dict(), indent=2))
+    if check.status != "passed":
+        raise typer.Exit(code=1)
