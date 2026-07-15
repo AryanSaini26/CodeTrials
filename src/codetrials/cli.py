@@ -46506,3 +46506,100 @@ def evidence_router_route_explain(path: Annotated[Path, typer.Argument()]) -> No
     from codetrials.evidence_router.routing import explain_decision
 
     console.print(explain_decision(_evidence_router_read_json(path)))
+
+
+evidence_router_normalize_app = typer.Typer(help="Normalize findings into OCSF/ECS-style events.")
+evidence_router_app.add_typer(evidence_router_normalize_app, name="normalize")
+evidence_router_ocsf_app = typer.Typer(help="OCSF-style normalization.", invoke_without_command=True)
+evidence_router_ecs_app = typer.Typer(help="ECS-style normalization.", invoke_without_command=True)
+evidence_router_normalize_app.add_typer(evidence_router_ocsf_app, name="ocsf")
+evidence_router_normalize_app.add_typer(evidence_router_ecs_app, name="ecs")
+
+
+def _evidence_router_latest_finding(repo_root: Path) -> object:
+    from codetrials.evidence_router.store import load_latest
+
+    return load_latest(repo_root, "normalized-finding.json") or load_latest(
+        repo_root, "finding.json") or {}
+
+
+@evidence_router_ocsf_app.callback()
+def evidence_router_normalize_ocsf(
+    ctx: typer.Context,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free OCSF-style event from the latest finding."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.evidence_router.normalize import to_ocsf
+
+    repo_root = _evidence_router_repo()
+    event = to_ocsf(_evidence_router_latest_finding(repo_root))
+    _evidence_router_save(repo_root, "ocsf-event.json", event)
+    console.print(f"Generated OCSF-style event [{event['event_schema_category']}].")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(event, indent=2) + "\n", "ocsf event")
+
+
+@evidence_router_ocsf_app.command("validate")
+def evidence_router_ocsf_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an OCSF-style event."""
+    from codetrials.evidence_router.normalize import validate_event
+
+    result = validate_event(_evidence_router_read_json(path), kind="ocsf")
+    if result["valid"]:
+        console.print("[green]OCSF-style event valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]OCSF event invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_ocsf_app.command("explain")
+def evidence_router_ocsf_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an OCSF-style event."""
+    from codetrials.evidence_router.normalize import explain_event
+
+    console.print(explain_event(_evidence_router_read_json(path), kind="ocsf"))
+
+
+@evidence_router_ecs_app.callback()
+def evidence_router_normalize_ecs(
+    ctx: typer.Context,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free ECS-style event from the latest finding."""
+    if ctx.invoked_subcommand is not None:
+        return
+    from codetrials.evidence_router.normalize import to_ecs
+
+    repo_root = _evidence_router_repo()
+    event = to_ecs(_evidence_router_latest_finding(repo_root))
+    _evidence_router_save(repo_root, "ecs-event.json", event)
+    console.print("Generated ECS-style event (codetrials.* namespace).")
+    if out is not None:
+        _evidence_router_out(out, json.dumps(event, indent=2) + "\n", "ecs event")
+
+
+@evidence_router_ecs_app.command("validate")
+def evidence_router_ecs_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an ECS-style event."""
+    from codetrials.evidence_router.normalize import validate_event
+
+    result = validate_event(_evidence_router_read_json(path), kind="ecs")
+    if result["valid"]:
+        console.print("[green]ECS-style event valid[/green] (source-free).")
+    else:
+        error_console.print(
+            f"[bold red]ECS event invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@evidence_router_ecs_app.command("explain")
+def evidence_router_ecs_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an ECS-style event."""
+    from codetrials.evidence_router.normalize import explain_event
+
+    console.print(explain_event(_evidence_router_read_json(path), kind="ecs"))
