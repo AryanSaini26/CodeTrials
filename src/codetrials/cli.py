@@ -48582,3 +48582,36 @@ def contract_version_list() -> None:
         console.print(f"- {version}")
     if not versions:
         console.print("No versions recorded.")
+
+
+@contract_app.command("baseline")
+def contract_baseline(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Extract an immutable source-free baseline from the assessment and evidence."""
+    from codetrials.contracts.conversion import build_baseline
+
+    repo_root = _contract_repo()
+    baseline = build_baseline(repo_root)
+    _contract_save(repo_root, "baseline.json", baseline)
+    console.print(f"Baseline: {baseline['connected_count']} evidence categories connected.")
+    if out is not None:
+        _contract_out(out, json.dumps(baseline, indent=2) + "\n", "baseline")
+
+
+@contract_app.command("proposal")
+def contract_proposal(
+    target: Annotated[str, typer.Argument()] = "latest",
+    profile: Annotated[str, typer.Option("--profile")] = "continuous-assurance",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a buyer-readable source-free contract proposal."""
+    from codetrials.contracts.conversion import build_proposal
+
+    repo_root = _contract_repo()
+    proposal = build_proposal(repo_root, profile)
+    _contract_save(repo_root, "contract-proposal.json", proposal)
+    console.print("Generated contract proposal.")
+    if out is not None:
+        _contract_out(out, json.dumps(proposal, indent=2) + "\n", "contract proposal")
