@@ -10,6 +10,7 @@ const NAV = [
   { href: "/control-tower", label: "Control Tower" },
   { href: "/integrations", label: "Integrations" },
   { href: "/assessment", label: "Assessment" },
+  { href: "/contracts", label: "Assurance" },
   { href: "/demo", label: "Demo" },
   { href: "/console", label: "Console" },
   { href: "/reports", label: "Reports" },
