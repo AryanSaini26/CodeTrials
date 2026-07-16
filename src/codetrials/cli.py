@@ -454,6 +454,13 @@ assessment_app = typer.Typer(
     "package, pilot success metrics, and a continuous-monitoring renewal proposal.")
 assessment_benchmark_app = typer.Typer(help="Assessment deterministic benchmark suite.")
 v4_0_app = typer.Typer(help="v4.0 readiness (Paid Pilot Appliance + Assessment).")
+# --- Continuous AI Agent Assurance Contracts (v4.1) -------------------------
+contract_app = typer.Typer(
+    help="Continuous Assurance: turn a completed assessment into a continuously evaluated, "
+    "machine-readable AI Agent Assurance Contract with signed evidence, remediation commitments, "
+    "and renewal proof. Composes existing evidence; introduces no new detector.")
+contract_benchmark_app = typer.Typer(help="Assurance Contract deterministic benchmark suite.")
+v4_1_app = typer.Typer(help="v4.1 readiness (Continuous Assurance Contracts).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1163,6 +1170,9 @@ app.add_typer(pilot_appliance_app, name="pilot-appliance")
 app.add_typer(assessment_app, name="assessment")
 app.add_typer(assessment_benchmark_app, name="assessment-benchmark")
 app.add_typer(v4_0_app, name="v4.0")
+app.add_typer(contract_app, name="contract")
+app.add_typer(contract_benchmark_app, name="contract-benchmark")
+app.add_typer(v4_1_app, name="v4.1")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -48229,3 +48239,192 @@ def v4_0_readiness_command(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Continuous AI Agent Assurance Contracts (v4.1) commands ----------------
+
+
+def _contract_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run contract command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _contract_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _contract_read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _contract_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.contracts import store
+
+    store.init_layout(repo_root)
+    store.save_latest(repo_root, name, payload)
+
+
+contract_config_app = typer.Typer(help="Contracts workspace configuration.")
+contract_app.add_typer(contract_config_app, name="config")
+contract_profiles_app = typer.Typer(help="Contract profiles (templates).")
+contract_app.add_typer(contract_profiles_app, name="profiles")
+
+
+@contract_app.command("init")
+def contract_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local contracts workspace."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    base = store.init_layout(repo_root)
+    console.print(f"Initialized contracts workspace at {base}.")
+    if out is not None and not out.is_dir():
+        _contract_out(out, str(base) + "\n", "contracts path")
+
+
+@contract_app.command("status")
+def contract_status() -> None:
+    """Summarize contract, run, results, and proof state."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    if not store.is_initialized(repo_root):
+        console.print("Contracts not initialized. Run `contract init`.")
+        raise typer.Exit(code=0)
+    summary = store.status_summary(repo_root)
+    table = Table(title="Contracts status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@contract_app.command("doctor")
+def contract_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the contracts workspace and report readiness state."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    result = store.doctor(repo_root)
+    table = Table(title="Contracts doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _contract_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@contract_app.command("clean")
+def contract_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove contracts storage (dry-run by default; confirm required to delete)."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    do_confirm = confirm and not dry_run
+    targets = store.clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@contract_app.command("reasons")
+def contract_reasons() -> None:
+    """Show contract statuses and reason codes."""
+    from codetrials.contracts.reasons import (
+        CONTRACT_REASON_CODES,
+        CONTRACT_STATUSES,
+        OBJECTIVE_STATUSES,
+    )
+
+    console.print(f"[bold]Objective statuses:[/bold] {', '.join(OBJECTIVE_STATUSES)}")
+    console.print(f"[bold]Contract statuses:[/bold] {', '.join(CONTRACT_STATUSES)}")
+    table = Table(title="Contract reason codes")
+    for column in ("Code", "Severity", "Default status"):
+        table.add_column(column)
+    for reason_code in CONTRACT_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_status)
+    console.print(table)
+
+
+@contract_config_app.command("init")
+def contract_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free contracts config."""
+    from codetrials.contracts.config import default_config
+
+    repo_root = _contract_repo()
+    text = default_config()
+    _contract_save(repo_root, "config.yaml", text)
+    console.print("Generated contracts config.")
+    if out is not None:
+        _contract_out(out, text, "contracts config")
+
+
+@contract_config_app.command("validate")
+def contract_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a contracts config."""
+    from codetrials.contracts.config import validate_config
+
+    ok, errors = validate_config(_contract_read_text(path))
+    if ok:
+        console.print("[green]Contracts config valid[/green] (source-free).")
+    else:
+        error_console.print(f"[bold red]Config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@contract_profiles_app.command("list")
+def contract_profiles_list() -> None:
+    """List contract profiles (templates, not compliance claims)."""
+    from codetrials.contracts.profiles import list_profiles, show_profile
+
+    table = Table(title="Contract profiles")
+    for column in ("Profile", "Objectives", "Surfaces"):
+        table.add_column(column)
+    for name in list_profiles():
+        info = show_profile(name) or {}
+        table.add_row(name, str(info.get("objective_count", "")),
+                      ", ".join(cast("list[str]", info.get("surfaces", []))))
+    console.print(table)
+
+
+@contract_profiles_app.command("show")
+def contract_profiles_show(
+    profile: Annotated[str, typer.Option("--profile")],
+) -> None:
+    """Show a contract profile's objectives and surfaces."""
+    from codetrials.contracts.profiles import show_profile
+
+    info = show_profile(profile)
+    if info is None:
+        error_console.print(f"[bold red]Unknown profile[/bold red]: {profile}")
+        raise typer.Exit(code=1)
+    console.print(json.dumps(info, indent=2))
