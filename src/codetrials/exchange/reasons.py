@@ -133,6 +133,8 @@ EXCHANGE_REASON_CODES: tuple[ExchangeReasonCode, ...] = (
                        "The exchange config failed validation."),
     ExchangeReasonCode("EXCHANGE_REPLAY_DETECTED", "high", "deny",
                        "A replayed admission request was detected."),
+    ExchangeReasonCode("EXCHANGE_PERMIT_VALID", "info", "allow",
+                       "The action permit verified and authorizes this action."),
     ExchangeReasonCode("EXCHANGE_PERMIT_INVALID", "high", "deny",
                        "The action permit failed verification."),
     ExchangeReasonCode("EXCHANGE_BYPASS_DETECTED", "critical", "deny",
