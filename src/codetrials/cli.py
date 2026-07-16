@@ -463,6 +463,13 @@ contract_benchmark_app = typer.Typer(help="Assurance Contract deterministic benc
 entitlement_app = typer.Typer(
     help="Signed, offline-verifiable entitlements for CodeTrials packages (no billing platform).")
 v4_1_app = typer.Typer(help="v4.1 readiness (Continuous Assurance Contracts).")
+# --- Agent Trust Exchange (v4.2) --------------------------------------------
+exchange_app = typer.Typer(
+    help="Agent Trust Exchange: verify an AI agent's identity, delegated authority, current "
+    "security posture, and signed assurance before admitting an action, then issue a short-lived "
+    "permit and a signed receipt. Verifies existing credentials; issues no identity or CA.")
+exchange_benchmark_app = typer.Typer(help="Agent Trust Exchange deterministic benchmark suite.")
+v4_2_app = typer.Typer(help="v4.2 readiness (Agent Trust Exchange).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1176,6 +1183,9 @@ app.add_typer(contract_app, name="contract")
 app.add_typer(contract_benchmark_app, name="contract-benchmark")
 app.add_typer(entitlement_app, name="entitlement")
 app.add_typer(v4_1_app, name="v4.1")
+app.add_typer(exchange_app, name="exchange")
+app.add_typer(exchange_benchmark_app, name="exchange-benchmark")
+app.add_typer(v4_2_app, name="v4.2")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -49251,3 +49261,173 @@ def v4_1_readiness_command(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- Agent Trust Exchange (v4.2) commands -----------------------------------
+
+
+def _exchange_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run exchange command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _exchange_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+def _exchange_read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _exchange_save(repo_root: Path, name: str, payload: object) -> None:
+    from codetrials.exchange import store
+
+    store.init_layout(repo_root)
+    store.save_latest(repo_root, name, payload)
+
+
+exchange_config_app = typer.Typer(help="Exchange configuration.")
+exchange_app.add_typer(exchange_config_app, name="config")
+
+
+@exchange_app.command("init")
+def exchange_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize a local Agent Trust Exchange workspace."""
+    from codetrials.exchange import store
+
+    repo_root = _exchange_repo()
+    base = store.init_layout(repo_root)
+    console.print(f"Initialized exchange workspace at {base}.")
+    if out is not None and not out.is_dir():
+        _exchange_out(out, str(base) + "\n", "exchange path")
+
+
+@exchange_app.command("status")
+def exchange_status() -> None:
+    """Summarize passport, decision, permit, and receipt state."""
+    from codetrials.exchange import store
+
+    repo_root = _exchange_repo()
+    if not store.is_initialized(repo_root):
+        console.print("Exchange not initialized. Run `exchange init`.")
+        raise typer.Exit(code=0)
+    summary = store.status_summary(repo_root)
+    table = Table(title="Agent Trust Exchange status")
+    table.add_column("Artifact")
+    table.add_column("Present/Count")
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@exchange_app.command("doctor")
+def exchange_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diagnose the exchange workspace and report readiness state."""
+    from codetrials.exchange import store
+
+    repo_root = _exchange_repo()
+    result = store.doctor(repo_root)
+    table = Table(title="Exchange doctor")
+    for column in ("Check", "Required", "Present"):
+        table.add_column(column)
+    for check in cast("list[dict[str, object]]", result["checks"]):
+        table.add_row(str(check["name"]), "yes" if check["required"] else "no",
+                      "yes" if check["present"] else "no")
+    console.print(table)
+    console.print(f"[bold]state: {result['state']}[/bold]")
+    if out is not None:
+        _exchange_out(out, json.dumps(result, indent=2) + "\n", "doctor report")
+
+
+@exchange_app.command("clean")
+def exchange_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove exchange storage (dry-run by default; confirm required to delete)."""
+    from codetrials.exchange import store
+
+    repo_root = _exchange_repo()
+    do_confirm = confirm and not dry_run
+    targets = store.clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@exchange_app.command("reasons")
+def exchange_reasons() -> None:
+    """Show exchange decision outcomes and reason codes."""
+    from codetrials.exchange.reasons import ADMISSION_DECISIONS, EXCHANGE_REASON_CODES
+
+    console.print(f"[bold]Admission decisions:[/bold] {', '.join(ADMISSION_DECISIONS)}")
+    table = Table(title="Exchange reason codes")
+    for column in ("Code", "Severity", "Default decision"):
+        table.add_column(column)
+    for reason_code in EXCHANGE_REASON_CODES:
+        table.add_row(reason_code.code, reason_code.severity, reason_code.default_decision)
+    console.print(table)
+
+
+@exchange_config_app.command("init")
+def exchange_config_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free exchange config."""
+    from codetrials.exchange.config import default_config
+
+    repo_root = _exchange_repo()
+    text = default_config()
+    _exchange_save(repo_root, "config.yaml", text)
+    console.print("Generated exchange config.")
+    if out is not None:
+        _exchange_out(out, text, "exchange config")
+
+
+@exchange_config_app.command("validate")
+def exchange_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an exchange config."""
+    from codetrials.exchange.config import validate_config
+
+    ok, errors = validate_config(_exchange_read_text(path))
+    if ok:
+        console.print("[green]Exchange config valid[/green] (source-free, fail-closed).")
+    else:
+        error_console.print(f"[bold red]Config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@exchange_config_app.command("show")
+def exchange_config_show() -> None:
+    """Show the current exchange config settings."""
+    from codetrials.exchange import store
+    from codetrials.exchange.config import parse_config
+
+    repo_root = _exchange_repo()
+    raw = store.load_latest(repo_root, "config.yaml")
+    settings = parse_config(raw if isinstance(raw, str) else None)
+    table = Table(title="Exchange config")
+    for column in ("Setting", "Value"):
+        table.add_column(column)
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
