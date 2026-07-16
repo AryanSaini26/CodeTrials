@@ -48428,3 +48428,157 @@ def contract_profiles_show(
         error_console.print(f"[bold red]Unknown profile[/bold red]: {profile}")
         raise typer.Exit(code=1)
     console.print(json.dumps(info, indent=2))
+
+
+contract_objectives_app = typer.Typer(help="Assurance objective library.")
+contract_app.add_typer(contract_objectives_app, name="objectives")
+contract_version_app = typer.Typer(help="Contract versioning.")
+contract_app.add_typer(contract_version_app, name="version")
+
+
+def _contract_load_yaml(repo_root: Path, arg: str) -> object:
+    """Load a contract from 'latest' (stored contract.yaml) or a file path."""
+    from codetrials.contracts import store
+    from codetrials.contracts.schema import load_contract
+
+    if arg == "latest":
+        raw = store.load_latest(repo_root, "contract.yaml")
+        return load_contract(raw) if isinstance(raw, str) else None
+    return load_contract(_contract_read_text(Path(arg)))
+
+
+@contract_app.command("create")
+def contract_create(
+    profile: Annotated[str, typer.Option("--profile")] = "continuous-assurance",
+    from_assessment: Annotated[str | None, typer.Option("--from-assessment")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a proposed contract from a profile (or from a completed assessment)."""
+    from codetrials.contracts.profiles import build_contract, render_contract_yaml
+
+    repo_root = _contract_repo()
+    if from_assessment is not None:
+        import importlib
+
+        conversion = importlib.import_module("codetrials.contracts.conversion")
+        contract = conversion.contract_from_assessment(repo_root, profile=profile)
+    else:
+        contract = build_contract(profile)
+    text = render_contract_yaml(contract)
+    _contract_save(repo_root, "contract.yaml", text)
+    console.print(f"Created contract [{contract['profile']}] with "
+                  f"{len(cast('list[object]', contract['objectives']))} objectives.")
+    if out is not None:
+        _contract_out(out, text, "contract")
+
+
+@contract_app.command("validate")
+def contract_validate(target: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Validate a contract against schema 1.0."""
+    from codetrials.contracts.schema import validate_contract
+
+    repo_root = _contract_repo()
+    result = validate_contract(_contract_load_yaml(repo_root, target))
+    if result["valid"]:
+        console.print("[green]Contract valid[/green] (schema 1.0, source-free).")
+    else:
+        error_console.print(
+            f"[bold red]Contract invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@contract_app.command("compile")
+def contract_compile(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compile a contract into a deterministic evaluation plan."""
+    from codetrials.contracts.compiler import compile_contract
+
+    repo_root = _contract_repo()
+    plan = compile_contract(_contract_load_yaml(repo_root, target))
+    _contract_save(repo_root, "compiled-plan.json", plan)
+    console.print(f"Compiled {plan['step_count']} objectives "
+                  f"(plan hash {str(plan['compiled_plan_hash'])[:12]}).")
+    if out is not None:
+        _contract_out(out, json.dumps(plan, indent=2) + "\n", "compiled plan")
+
+
+@contract_app.command("explain")
+def contract_explain(target: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Explain a contract in plain language."""
+    from codetrials.contracts.compiler import explain_contract
+
+    repo_root = _contract_repo()
+    console.print(explain_contract(_contract_load_yaml(repo_root, target)))
+
+
+@contract_app.command("diff")
+def contract_diff(
+    old: Annotated[str, typer.Argument()],
+    new: Annotated[str, typer.Argument()],
+) -> None:
+    """Show a source-free diff between two contract versions."""
+    from codetrials.contracts.compiler import diff_contracts
+
+    repo_root = _contract_repo()
+    result = diff_contracts(
+        _contract_load_yaml(repo_root, old), _contract_load_yaml(repo_root, new))
+    console.print(json.dumps(result, indent=2))
+
+
+@contract_objectives_app.command("list")
+def contract_objectives_list() -> None:
+    """List supported assurance objectives."""
+    from codetrials.contracts.objectives import all_definitions
+
+    table = Table(title="Assurance objective library")
+    for column in ("Evaluation", "Category", "Adapter"):
+        table.add_column(column)
+    for definition in all_definitions():
+        table.add_row(definition.evaluation, definition.category, definition.adapter)
+    console.print(table)
+
+
+@contract_objectives_app.command("explain")
+def contract_objectives_explain(evaluation: Annotated[str, typer.Argument()]) -> None:
+    """Explain what an objective measures, its evidence, and limitations."""
+    from codetrials.contracts.objectives import explain_objective
+
+    info = explain_objective(evaluation)
+    if info is None:
+        error_console.print(f"[bold red]Unknown objective[/bold red]: {evaluation}")
+        raise typer.Exit(code=1)
+    console.print(json.dumps(info, indent=2))
+
+
+@contract_version_app.command("create")
+def contract_version_create(
+    target: Annotated[str, typer.Argument()] = "latest",
+) -> None:
+    """Create an immutable version record of a contract."""
+    from codetrials.contracts import store
+    from codetrials.contracts.compiler import contract_version_hash
+
+    repo_root = _contract_repo()
+    contract = _contract_load_yaml(repo_root, target)
+    version_hash = contract_version_hash(contract)
+    store.save_record(repo_root, "versions", version_hash[:16],
+                      {"version_hash": version_hash, "label": "local_demo"})
+    console.print(f"Recorded contract version {version_hash[:16]}.")
+
+
+@contract_version_app.command("list")
+def contract_version_list() -> None:
+    """List recorded contract versions."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    directory = store.base_dir(repo_root) / "versions"
+    versions = sorted(p.stem for p in directory.glob("*.json") if p.name != "latest.json") if (
+        directory.is_dir()) else []
+    for version in versions:
+        console.print(f"- {version}")
+    if not versions:
+        console.print("No versions recorded.")
