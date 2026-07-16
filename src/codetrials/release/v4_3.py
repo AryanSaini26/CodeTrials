@@ -112,6 +112,13 @@ def technical_checks(repo_root: Path) -> list[ReadinessCheck]:
             f"src/codetrials/exchange/{module}.py"))
     checks.append(_call_check(
         "technical", "admission evaluator + permit/receipt", _admission_check))
+    # Phase 4 — MCP relying-party enforcement.
+    checks.append(_file_check(
+        repo_root, "technical", "module mcp_adapter", "src/codetrials/exchange/mcp_adapter.py"))
+    checks.append(_contains_check(
+        repo_root, "technical", "MCP normalizer rejects raw tokens",
+        "src/codetrials/exchange/mcp_adapter.py",
+        ("_FORBIDDEN_MCP_KEYS", "normalize_mcp_context", "map_tool_to_profile")))
     return checks
 
 

@@ -54,7 +54,20 @@ See [relying-party-policy](relying-party-policy.md) and [action-permits](action-
 evaluator is deterministic and most-restrictive-wins; a receipt cannot be replayed as a permit;
 single-use permits cannot be consumed twice; posture events revoke the passport.
 
-## Phases 4–9
+## Phase 4 — MCP relying-party enforcement (T021–025)
+
+| Ticket | Status | Files | Tests | Completed |
+| --- | --- | --- | --- | --- |
+| 021 MCP auth-context normalizer | completed | `exchange/mcp_adapter.py` | `test_v43_mcp.py` | 2026-07-16 |
+| 022 enterprise-managed compat | completed | `exchange/mcp_adapter.py` | `test_v43_mcp.py` | 2026-07-16 |
+| 023 protected-tool policy | completed | `exchange/mcp_adapter.py` | `test_v43_mcp.py` | 2026-07-16 |
+| 024 admission middleware | completed | `exchange/mcp_adapter.py` | `test_v43_mcp.py` | 2026-07-16 |
+| 025 conformance + attack fixtures | completed | `tests/test_v43_mcp.py` | `test_v43_mcp.py` | 2026-07-16 |
+
+See [mcp-integration](mcp-integration.md). Both authz and assurance must pass; unknown tools need the
+mutating profile; bypass (missing/mis-bound permit) is detected; permits are single-use.
+
+## Phases 5–9
 
 All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 
