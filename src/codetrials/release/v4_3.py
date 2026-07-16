@@ -119,6 +119,14 @@ def technical_checks(repo_root: Path) -> list[ReadinessCheck]:
         repo_root, "technical", "MCP normalizer rejects raw tokens",
         "src/codetrials/exchange/mcp_adapter.py",
         ("_FORBIDDEN_MCP_KEYS", "normalize_mcp_context", "map_tool_to_profile")))
+    # Phase 5 — GitHub relying-party enforcement.
+    checks.append(_file_check(
+        repo_root, "technical", "module github_adapter",
+        "src/codetrials/exchange/github_adapter.py"))
+    checks.append(_contains_check(
+        repo_root, "technical", "GitHub reuses v3.4 webhook verify + re-evaluation",
+        "src/codetrials/exchange/github_adapter.py",
+        ("verify_github_webhook", "REEVALUATION_TRIGGERS", "check_run_preview")))
     return checks
 
 

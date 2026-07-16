@@ -67,7 +67,20 @@ single-use permits cannot be consumed twice; posture events revoke the passport.
 See [mcp-integration](mcp-integration.md). Both authz and assurance must pass; unknown tools need the
 mutating profile; bypass (missing/mis-bound permit) is detected; permits are single-use.
 
-## Phases 5–9
+## Phase 5 — GitHub relying-party enforcement (T026–030)
+
+| Ticket | Status | Files | Tests | Completed |
+| --- | --- | --- | --- | --- |
+| 026 webhook hardening (reuse v3.4) | completed | `exchange/github_adapter.py` | `test_v43_github.py` | 2026-07-16 |
+| 027 event normalization | completed | `exchange/github_adapter.py` | `test_v43_github.py` | 2026-07-16 |
+| 028 action profiles + repo policy | completed | `exchange/github_adapter.py` | `test_v43_github.py` | 2026-07-16 |
+| 029 check-run previews | completed | `exchange/github_adapter.py` | `test_v43_github.py` | 2026-07-16 |
+| 030 pre-merge re-evaluation | completed | `exchange/github_adapter.py` | `test_v43_github.py` | 2026-07-16 |
+
+See [github-integration](github-integration.md). Workflow changes get stricter profiles; unknown
+authorship escalates to approval; revocation blocks a prior admit; check runs are dry-run/source-free.
+
+## Phases 6–9
 
 All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 
