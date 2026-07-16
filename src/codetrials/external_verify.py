@@ -57,7 +57,57 @@ def _verify_artifact(path: Path) -> StandardVerifierResult:
     contract = _verify_contract_proof(path)
     if contract is not None:
         return contract
+    exchange = _verify_exchange_artifact(path)
+    if exchange is not None:
+        return exchange
     return verify_standard_record(path)
+
+
+def _verify_exchange_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify a federated exchange artifact (trust bundle or cross-org proof)."""
+    import json
+
+    from codetrials.exchange.federation import (
+        is_exchange_proof,
+        verify_assurance_proof,
+        verify_trust_bundle,
+    )
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data: dict[str, object] = cast("dict[str, object]", payload)
+    if not is_exchange_proof(data):
+        return None
+    if "trust_bundle_hash" in data:
+        ok = verify_trust_bundle(data)
+        issuers = data.get("issuers")
+        count = len(cast("list[object]", issuers)) if isinstance(issuers, list) else 0
+        return StandardVerifierResult(
+            ok=ok,
+            artifact_type="codetrials-exchange-trust-bundle",
+            summary=("Federated trust bundle VERIFIED" if ok
+                     else "Federated trust bundle FAILED"),
+            details=(
+                f"issuers: {count}",
+                "source-free: signed over issuer fingerprints and tiers; no names or secrets"),
+        )
+    audience = str(data.get("relying_audience", ""))
+    result = verify_assurance_proof(data, trust_bundle=None, relying_audience=audience)
+    signature_ok = result.proof_status != "tampered"
+    return StandardVerifierResult(
+        ok=signature_ok,
+        artifact_type="codetrials-exchange-assurance-proof",
+        summary=("Cross-org assurance proof signature VERIFIED" if signature_ok
+                 else "Cross-org assurance proof FAILED"),
+        details=(
+            f"decision: {result.decision}",
+            "issuer trust requires the relying party's own trust bundle",
+            "source-free: signed over hashes, buckets, and decision only"),
+    )
 
 
 def _verify_contract_proof(path: Path) -> StandardVerifierResult | None:
