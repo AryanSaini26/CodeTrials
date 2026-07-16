@@ -49215,3 +49215,39 @@ def contract_privacy_check(
     console.print(json.dumps(check.to_public_dict(), indent=2))
     if check.status != "passed":
         raise typer.Exit(code=1)
+
+
+# --- v4.1 readiness (Continuous Assurance Contracts) ------------------------
+
+
+@v4_1_app.command("readiness")
+def v4_1_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.1 readiness checklist (Continuous Assurance Contracts)."""
+    from codetrials.release.v4_1 import (
+        v4_1_readiness,
+        v4_1_readiness_markdown,
+        v4_1_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_1_readiness(repo_root)
+    summary = v4_1_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_1_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v4.1 readiness to {out}.")
+    table = Table(title="CodeTrials v4.1 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)

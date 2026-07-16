@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Continuous AI Agent Assurance Contracts (v4.1)
+
+- Added **CodeTrials Continuous Assurance** (`codetrials contract`): it turns a completed v4.0
+  assessment into a continuously evaluated, machine-readable **AI Agent Assurance Contract** with
+  signed evidence, remediation commitments, executive reporting, and renewal proof. It composes and
+  evaluates the source-free evidence the existing v3.x/v4.0 systems already produce — it introduces
+  no new detector.
+- The pipeline runs contract → compile → run → results → exceptions/remediation → evidence manifest
+  → signed proof → weekly/executive/QBR reports → renewal. Objective statuses are `met`, `at_risk`,
+  `breached`, `insufficient_evidence`, `not_applicable`; contract statuses are `healthy`, `at_risk`,
+  `breached`, `insufficient_evidence`, `expired`. No fake numeric grades.
+- The compiler is deterministic and the run engine is idempotent and hash-chained; the assurance
+  proof is independently verifiable offline with `codetrials-verify` and no server, checkout, or
+  network.
+- CodeTrials Continuous Assurance is **not** a vulnerability scanner, SIEM/SOAR, IAM provider,
+  generic fleet manager, legal contract platform, compliance certification product, automated
+  remediation service, hosted SaaS, or billing platform, and it never guarantees security or
+  fabricates ROI, savings, incident-prevention, customer, revenue, or compliance claims.
+- Added a signed, offline-verifiable entitlement (`codetrials entitlement`, packages as categories
+  and limits, never per-seat, with a grace period and no destructive lockout), the
+  `/api/contracts/v1/*` API, the `codetrials_contracts` (Python) and `ContractClient` (TypeScript)
+  SDKs, the Next.js `/contracts` Continuous Assurance surface (12 routes), a deterministic
+  16-scenario benchmark, a demo-pack generator, security/privacy hardening, and
+  `codetrials v4.1 readiness` with JSON/MD/HTML reports.
+
 ### Paid Pilot Appliance + AI Agent Security Assessment Workflow (v4.0)
 
 - Added the **Paid Pilot Appliance** (`codetrials pilot-appliance`) and **AI Coding Agent Security

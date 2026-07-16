@@ -314,6 +314,45 @@ the [assessment workflow](docs/architecture/ai-agent-security-assessment-workflo
 [assessment offer](docs/sales/ai-agent-security-assessment-offer.md), and the
 [demo script](docs/demo/paid-pilot-demo-script.md).
 
+## Continuous AI Agent Assurance Contracts
+
+CodeTrials v4.1 turns a completed assessment into a continuously evaluated, machine-readable **AI
+Agent Assurance Contract**. It answers *can we prove, every week, that the agreed AI-agent security
+outcomes are still being met?* — the question that supports an annual subscription. `codetrials
+contract` runs contract → compile → run → results → exceptions/remediation → signed proof →
+weekly/executive/QBR reports → renewal, composing the source-free evidence the existing v3.x/v4.0
+systems already produce. It introduces **no new detector**, is not a SIEM/IAM/fleet manager, and
+never guarantees security or fabricates ROI. The signed proof is independently verifiable offline
+with `codetrials-verify`.
+
+North-star local demo:
+
+```console
+uv run codetrials contract create --from-assessment latest --profile continuous-assurance
+uv run codetrials contract validate latest
+uv run codetrials contract compile latest
+uv run codetrials contract run latest
+uv run codetrials contract results latest
+uv run codetrials contract exceptions list
+uv run codetrials contract remediation status
+uv run codetrials contract proof latest --out contract-proof.json
+uv run codetrials contract proof verify contract-proof.json
+uv run codetrials-verify contract-proof.json
+uv run codetrials contract report weekly --out weekly-assurance.html
+uv run codetrials contract report qbr --out quarterly-review.html
+uv run codetrials contract renewal package --out renewal-package/
+uv run codetrials contract demo-pack --out contract-demo/
+uv run codetrials v4.1 readiness
+```
+
+Start with the [Continuous Assurance architecture](docs/architecture/continuous-assurance-contracts.md),
+the [assurance objective model](docs/architecture/assurance-objective-model.md), the
+[privacy boundaries](docs/security/assurance-contract-privacy-boundaries.md), the
+[assurance proof model](docs/security/assurance-proof-model.md), the
+[integration map](docs/engineering/v4.1-assurance-contracts-integration-map.md), the
+[assurance offer](docs/sales/continuous-assurance-offer.md), and the
+[demo script](docs/demo/continuous-assurance-demo-script.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without
