@@ -159,3 +159,6 @@ export * from "./evidence-router.js";
 
 // CodeTrials Assessment SDK exports.
 export * from "./assessment.js";
+
+// CodeTrials Assurance Contracts SDK exports.
+export * from "./contracts.js";

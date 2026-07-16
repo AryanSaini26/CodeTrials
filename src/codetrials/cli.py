@@ -49115,3 +49115,103 @@ def entitlement_status_command(
 
     console.print(json.dumps(entitlement_status(_contract_read_json(path), as_of_date=as_of),
                              indent=2))
+
+
+# --- Assurance Contract benchmark, demo, privacy (v4.1) ---------------------
+
+
+@contract_benchmark_app.command("list")
+def contract_benchmark_list() -> None:
+    """List assurance benchmark scenarios."""
+    from codetrials.contracts.benchmark_suite import BENCHMARK_SCENARIOS
+
+    for scenario in BENCHMARK_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@contract_benchmark_app.command("run")
+def contract_benchmark_run(
+    selection: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic assurance benchmark suite."""
+    from codetrials.contracts.benchmark_suite import run_benchmark
+
+    cases = run_benchmark(selection)
+    matched = sum(1 for case in cases if case.matched)
+    console.print(f"Assurance benchmark: matched {matched}/{len(cases)} scenarios.")
+    if out is not None:
+        target_dir = out if out.suffix == "" else out.parent
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / "contract-benchmark.json").write_text(
+            json.dumps([case.to_dict() for case in cases], indent=2) + "\n", encoding="utf-8")
+        console.print(f"Wrote benchmark results to {target_dir}.")
+
+
+@contract_benchmark_app.command("report")
+def contract_benchmark_report(
+    selection: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render an assurance benchmark report."""
+    from codetrials.contracts.benchmark_suite import render_report, run_benchmark
+
+    cases = run_benchmark("all")
+    fmt = "markdown" if out is not None and out.suffix == ".md" else "html"
+    document = render_report(cases, fmt=fmt)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(document, encoding="utf-8")
+        console.print(f"Wrote benchmark report to {out}.")
+    else:
+        console.print(document)
+
+
+contract_demo_fixture_app = typer.Typer(help="Assurance contract demo fixtures.")
+contract_app.add_typer(contract_demo_fixture_app, name="demo-fixture")
+
+
+@contract_demo_fixture_app.command("create")
+def contract_demo_fixture_create(
+    scenario: Annotated[str, typer.Option("--scenario")] = "continuous-assurance-default",
+) -> None:
+    """Create a source-free assurance demo fixture."""
+    from codetrials.contracts.demo_fixture import build_demo_fixture
+
+    fixture = build_demo_fixture(scenario)
+    console.print(
+        f"Built demo fixture [{fixture['scenario']}]: proof_valid={fixture['proof_valid']}.")
+
+
+@contract_demo_fixture_app.command("list")
+def contract_demo_fixture_list() -> None:
+    """List assurance demo scenarios."""
+    from codetrials.contracts.demo_fixture import DEMO_SCENARIOS
+
+    for scenario in DEMO_SCENARIOS:
+        console.print(f"- {scenario}")
+
+
+@contract_app.command("demo-pack")
+def contract_demo_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("contract-demo"),
+    scenario: Annotated[str, typer.Option("--scenario")] = "continuous-assurance-default",
+) -> None:
+    """Generate a source-free assurance contract demo pack."""
+    from codetrials.contracts.demo_fixture import write_demo_pack
+
+    write_demo_pack(out, scenario=scenario)
+    console.print(f"Wrote assurance demo pack to {out}.")
+
+
+@contract_app.command("privacy-check")
+def contract_privacy_check(
+    root: Annotated[Path, typer.Argument()] = Path("contract-demo"),
+) -> None:
+    """Scan an assurance contract artifact tree for source-free violations."""
+    from codetrials.contracts.privacy import check_public_artifact_tree
+
+    check = check_public_artifact_tree(root)
+    console.print(json.dumps(check.to_public_dict(), indent=2))
+    if check.status != "passed":
+        raise typer.Exit(code=1)
