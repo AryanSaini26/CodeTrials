@@ -334,10 +334,10 @@ readiness assets without rebuilding the underlying security systems.
   storage plus `init`, `status`, `doctor`, and confirm-gated `clean` commands for source-free
   positioning, demo-request, report-gallery, pipeline, sales-call, and launch-readiness artifacts.
 - Added strict Public Launch Surface configuration through `codetrials market config
-  init|validate|show`, including source-free defaults for the assessment offer, demo CTA, buyer
+init|validate|show`, including source-free defaults for the assessment offer, demo CTA, buyer
   persona buckets, site-generation switches, and founder-led pipeline stages.
 - Added the Public Launch Surface positioning engine with `codetrials market positioning
-  generate|explain|export`, producing narrow source-free assessment positioning while rejecting
+generate|explain|export`, producing narrow source-free assessment positioning while rejecting
   broad platform messaging and fake public claims.
 - Added `codetrials market landing-page generate|validate` for Markdown and standalone HTML public
   landing-page copy with required privacy-model, sample-output, buyer-fit, pilot-offer, FAQ, and CTA
@@ -419,7 +419,7 @@ demo surfaces instead of rebuilding another security engine.
 - New `codetrials launch` command group with source-free `.codetrials/launch/latest` storage plus
   `init`, `status`, `doctor`, and confirm-gated `clean` commands for the Launch Kit workflow.
 - Added strict Launch Kit config generation and validation through `codetrials launch config
-  init|validate|show`, including source-free defaults, pricing bands, and buyer personas.
+init|validate|show`, including source-free defaults, pricing bands, and buyer personas.
 - Added the Launch Kit buyer persona library with `codetrials launch personas list|show|export`,
   covering AppSec, platform, developer productivity, AI governance, security management, startup
   CTO, VP Engineering, and CISO discovery angles.
@@ -429,7 +429,7 @@ demo surfaces instead of rebuilding another security engine.
 - Added bucketed Launch Kit qualification scoring with `codetrials launch intake score`, score
   explanations, and source-free intake HTML reports for qualified/maybe/unqualified/discovery states.
 - Added neutral Launch Kit discovery-question generation with `codetrials launch discovery
-  questions|guide`, covering persona-specific prompts and core AI-agent adoption/security categories.
+questions|guide`, covering persona-specific prompts and core AI-agent adoption/security categories.
 - Added source-free pilot scope generation with `codetrials launch scope generate|validate|report`,
   covering GitHub, MCP, CI, ADR, Trust Center, regulated-fintech, startup, and assessment-lite
   profiles with explicit privacy boundaries and local HTML validation reports.
@@ -443,7 +443,7 @@ demo surfaces instead of rebuilding another security engine.
   covering privacy, source/prompt storage, install friction, GitHub/MCP/CI access, legal review,
   budget, build-vs-buy, readiness, and existing-tool objections with evidence and limitations.
 - Added source-free assessment package building with `codetrials launch assessment build|validate|
-  summary`, indexing existing artifacts by category, warning on missing optional evidence, producing
+summary`, indexing existing artifacts by category, warning on missing optional evidence, producing
   executive summaries, and excluding private artifact contents from buyer-facing packages.
 - Added source-free remediation summaries with `codetrials launch remediation summarize|report`,
   mapping ADR, Trust, Gateway, Red Team, Sensor, proof, privacy, credential, and GitHub evidence to
@@ -452,7 +452,7 @@ demo surfaces instead of rebuilding another security engine.
   review folder with architecture, privacy, data handling, GitHub/MCP/CI permission notes, proof
   model, threat model, sample reports, sample proof verification, and security FAQ.
 - Added suggested early-stage pricing/package definitions with `codetrials launch pricing
-  explain|export`, covering feedback calls, design partners, paid assessments, serious pilots,
+explain|export`, covering feedback calls, design partners, paid assessments, serious pilots,
   mid-market assessments, and future monitoring without revenue promises.
 - Added source-free proposal generation with `codetrials launch proposal generate --tier ...`,
   producing design-partner, paid-assessment, and serious-paid-pilot proposals with scope,
@@ -510,8 +510,8 @@ actions from existing `.codetrials/<area>/latest` artifacts — without exposing
 diffs, logs, repo names, or secrets. It reuses and summarizes; it does not rebuild any subsystem.
 
 - New `codetrials console` command group: `init/status/doctor/clean/reasons`, `config init|validate|
-  show`, `schema export|validate`, `build-state`/`validate-state`/`state explain`, `proofs
-  verify-linked|explain`, `health`, `report`, `demo-state`/`demo-state list`, and `export-demo`.
+show`, `schema export|validate`, `build-state`/`validate-state`/`state explain`, `proofs
+verify-linked|explain`, `health`, `report`, `demo-state`/`demo-state list`, and `export-demo`.
 - One `console-state.json` powers five areas (Setup, Sessions, Incidents, Trust, Evidence) built from
   whatever artifacts exist; missing optional systems become warnings. Sessions sort by risk;
   incidents surface critical-first; recommended actions are prioritized most-severe-first.
@@ -544,7 +544,7 @@ prompts, diffs, logs, or secrets.
   `sensor intelligence` contribution.
 - `/app/sensor/*` dashboard routes, `/api/sensor/v1/*` API, Python + TypeScript `SensorClient` SDKs,
   `sensor-benchmark` (17 scenarios), `sensor demo-pack`/`pilot-package`, and `codetrials v2.8
-  readiness`. Local-first, source-free, observe-first; no hosted SaaS in v2.8.
+readiness`. Local-first, source-free, observe-first; no hosted SaaS in v2.8.
 
 ### Production Pilot Runtime (v2.7)
 
@@ -1134,7 +1134,7 @@ Control Plane; local-first, with explicit consent and a local-only tenant mode.
 - Added Intelligence dashboard pages (`/intelligence/*`), an Intelligence API
   (`/api/intelligence/v1/*`), and Python/TypeScript Intelligence SDKs.
 - Added strategic proof metrics and an HTML proof report (`intelligence
-  metrics`/`proof-report`), v1.1 readiness (`v1.1 readiness`), and a
+metrics`/`proof-report`), v1.1 readiness (`v1.1 readiness`), and a
   v1.0->v1.1 migration guide.
 
 ## 1.0.0 — 2026-06-26
@@ -1149,7 +1149,7 @@ no breaking changes. Local-first by default.
 - Added a PR classifier (`pr classify`: human/agent/hybrid/unknown) and an
   org-wide agent risk map (`control-plane risk-map`) with a dashboard page.
 - Added a non-destructive GitHub enforcement installer and doctor (`enforcement
-  install/doctor/uninstall`), CODEOWNERS routing (`owners`, `approvals route`),
+install/doctor/uninstall`), CODEOWNERS routing (`owners`, `approvals route`),
   and an agent PR gate (`pr gate`).
 - Added signed agent attestations (`attest`) and an AI-SBOM (`ai-sbom`) for
   agent-generated changes.
@@ -1164,7 +1164,7 @@ no breaking changes. Local-first by default.
   enterprise gap scan (`enterprise gap-scan`), and metadata backup/restore
   (`backup`, `restore`).
 - Added v1 readiness (`v1 readiness`), changelog generation (`changelog
-  generate`), a release package (`release package`), and a v0.10->v1 migration
+generate`), a release package (`release package`), and a v0.10->v1 migration
   guide. Hardened a latent results<->runtime<->db import cycle.
 
 ## 0.10.0 — 2026-06-26
@@ -1197,10 +1197,10 @@ pilots, pass procurement, anchor a benchmark moat, and be shown as a company. Al
 local-first by default.
 
 - Added a full pilot lifecycle (`pilot create/intake/configure/run/report/status/
-  close`) with buyer-ready proposal, invoice-draft, and renewal generators and
+close`) with buyer-ready proposal, invoice-draft, and renewal generators and
   configurable pricing presets.
 - Added Stripe **test-mode** billing (`billing checkout/portal/webhook replay/
-  subscription`) with soft entitlements that never block local/OSS use, plus an
+subscription`) with soft entitlements that never block local/OSS use, plus an
   enterprise procurement package export.
 - Added an OIDC auth beta (`auth configure/doctor/login/whoami`) and an
   append-only enterprise audit log (`audit-log list/record/export`) with a
@@ -1218,7 +1218,7 @@ local-first by default.
   third-party importers (`import`).
 - Added a public website generator (`site generate`), an investor/acquirer data
   room (`company data-room`), and a founder operating dashboard (`founder
-  metrics/weekly-report`, `/founder`) — real local metrics, unknowns labeled, no
+metrics/weekly-report`, `/founder`) — real local metrics, unknowns labeled, no
   fabricated traction.
 
 ## 0.8.0 — 2026-06-25
@@ -1240,7 +1240,7 @@ and growth/retention tooling. All local-first by default.
 - Added a public-benchmark group with static-site publishing
   (`public-benchmark create/run/report/publish`).
 - Added GitHub Marketplace readiness: `github-app install-url/onboarding-check/
-  first-run` and `marketplace/` docs.
+first-run` and `marketplace/` docs.
 - Added four policy templates: ai-agent-strict, enterprise-conservative,
   docs-only-agents, security-sensitive-repos.
 
@@ -1254,13 +1254,13 @@ pilot-ready while staying local-first.
 - Added `codetrials onboarding`: detects language/package manager/tests/CI and
   scaffolds starter config without overwriting.
 - Added an approval workflow for risky AI changes (`approvals
-  list/show/approve/reject`).
+list/show/approve/reject`).
 - Added a conservative rollout planner (`rollout plan`).
 - Added audit/compliance export (`audit export --format markdown/json/zip`) with
   a versioned schema.
 - Added a security review package (`security package`), vendor questionnaire
   (`security export-questionnaire`), a redaction self-test (`security
-  redaction-test`), and `docs/security/`.
+redaction-test`), and `docs/security/`.
 - Added GitHub App setup helpers: `github-app create-manifest/doctor/replay`.
 - Added `cloud open`, `campaign run`, and partner
   `intake/checklist/generate-suite/run`.
