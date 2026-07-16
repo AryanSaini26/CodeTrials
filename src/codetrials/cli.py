@@ -470,6 +470,9 @@ exchange_app = typer.Typer(
     "permit and a signed receipt. Verifies existing credentials; issues no identity or CA.")
 exchange_benchmark_app = typer.Typer(help="Agent Trust Exchange deterministic benchmark suite.")
 v4_2_app = typer.Typer(help="v4.2 readiness (Agent Trust Exchange).")
+commercial_app = typer.Typer(
+    help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
+    "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -1186,6 +1189,7 @@ app.add_typer(v4_1_app, name="v4.1")
 app.add_typer(exchange_app, name="exchange")
 app.add_typer(exchange_benchmark_app, name="exchange-benchmark")
 app.add_typer(v4_2_app, name="v4.2")
+app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
 app.add_typer(usage_app, name="usage")
@@ -49562,6 +49566,136 @@ def v4_2_readiness_command(
         table.add_column(column)
     for check in checks:
         required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- Commercial Proof Release commands --------------------------------------
+
+
+def _commercial_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@commercial_app.command("overview")
+def commercial_overview() -> None:
+    """Print the one-page overview and the three-product ladder."""
+    from codetrials.commercial.assets import PRODUCT_LADDER, one_page_overview
+
+    console.print(one_page_overview())
+    table = Table(title="Three-product ladder")
+    for column in ("Product", "Buyer outcome"):
+        table.add_column(column)
+    for product in PRODUCT_LADDER:
+        table.add_row(product.name, product.buyer_outcome)
+    console.print(table)
+
+
+@commercial_app.command("pilot-scope")
+def commercial_pilot_scope(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the paid bilateral-pilot scope (Markdown)."""
+    from codetrials.commercial.pilot import pilot_scope_markdown
+
+    text = pilot_scope_markdown()
+    console.print(text)
+    _commercial_out(out, text, "pilot scope")
+
+
+@commercial_app.command("pricing")
+def commercial_pricing(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the pricing hypotheses and illustrative revenue models."""
+    from codetrials.commercial.pricing import pricing_markdown
+
+    text = pricing_markdown()
+    console.print(text)
+    _commercial_out(out, text, "pricing hypotheses")
+
+
+@commercial_app.command("targeting")
+def commercial_targeting(
+    kind: Annotated[str, typer.Option("--kind", help="vendor or buyer")] = "vendor",
+    slots: Annotated[int, typer.Option("--slots")] = 50,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Emit an empty target-list template to populate by hand (no fabricated names)."""
+    import json as _json
+
+    from codetrials.commercial.targeting import target_list_template
+
+    template = target_list_template(kind, slots)
+    raw_slots = template["slots"]
+    count = len(cast("list[object]", raw_slots)) if isinstance(raw_slots, list) else 0
+    console.print(f"kind: {template['kind']} · slots: {count}")
+    _commercial_out(
+        out, _json.dumps(template, indent=2, sort_keys=True) + "\n", "target-list template")
+
+
+@commercial_app.command("metrics")
+def commercial_metrics() -> None:
+    """Show the commercial validation metrics scaffold (ships empty)."""
+    from codetrials.commercial.metrics import metrics_scaffold
+
+    scaffold = metrics_scaffold()
+    for group in ("sales", "product", "network"):
+        bucket = scaffold[group]
+        if isinstance(bucket, dict):
+            typed_bucket: dict[str, object] = cast("dict[str, object]", bucket)
+            table = Table(title=f"{group} metrics")
+            for column in ("Metric", "Value"):
+                table.add_column(column)
+            for key, value in typed_bucket.items():
+                table.add_row(str(key), "—" if value is None else str(value))
+            console.print(table)
+
+
+@commercial_app.command("pack")
+def commercial_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-proof-pack"),
+) -> None:
+    """Write the full Commercial Proof Pack (honesty- and source-free-checked)."""
+    from codetrials.commercial.pack import write_commercial_pack
+
+    target = write_commercial_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} source-free commercial assets to {target}.")
+
+
+@commercial_app.command("readiness")
+def commercial_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the Commercial Proof Release readiness checklist."""
+    from codetrials.commercial.readiness import (
+        commercial_readiness,
+        commercial_readiness_markdown,
+        commercial_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = commercial_readiness(repo_root)
+    summary = commercial_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(commercial_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote commercial readiness to {out}.")
+    table = Table(title="CodeTrials Commercial Proof Release readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if ("(optional)" in check.name or "(field work)" in check.name) else "yes"
         table.add_row(check.name, check.status, required, check.detail)
     console.print(table)
     console.print(

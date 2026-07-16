@@ -381,6 +381,34 @@ Start with the [Agent Trust Exchange architecture](docs/architecture/agent-trust
 [privacy boundaries](docs/security/agent-trust-exchange-privacy-boundaries.md), and the
 [integration map](docs/engineering/v4.2-agent-trust-exchange-integration-map.md).
 
+## Commercial Proof Release
+
+The platform is technically complete through v4.2; the largest remaining risk is commercial, not
+technical: *will a real company pay?* `codetrials commercial` does not expand the product — it
+compresses the platform into one focused, sellable offer (Assessment → Continuous Assurance → Trust
+Exchange) and generates the source-free go-to-market assets to run a Commercial Proof Program: a
+one-page overview, buyer and agent-vendor explainers, three- and ten-minute demo scripts, the paid
+**External Agent Trust Pilot** scope, pricing hypotheses, target-list templates (never fabricated
+company names), a metrics scaffold, decision gates, and a commercial pack that bundles a real sample
+Assurance Passport and admission receipt. Honesty is enforced in code — no fabricated customers, logo
+claims, testimonials, or achieved revenue, and every money figure is a labelled hypothesis.
+
+```console
+uv run codetrials commercial overview
+uv run codetrials commercial pilot-scope --out pilot-scope.md
+uv run codetrials commercial pricing --out pricing-hypotheses.md
+uv run codetrials commercial targeting --kind vendor --out target-list-vendors.json
+uv run codetrials commercial metrics
+uv run codetrials commercial pack --out commercial-proof-pack/
+uv run codetrials commercial readiness
+```
+
+Start with the [Commercial Proof plan](docs/commercial/commercial-proof-plan.md), the
+[one-page overview](docs/sales/agent-trust-one-page-overview.md), the
+[pilot scope](docs/sales/external-agent-trust-pilot-scope.md), and the
+[pricing hypotheses](docs/sales/agent-trust-pricing-hypotheses.md). Every figure is a planning
+hypothesis, not a quote — a price is a hypothesis until a real buyer pays.
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without

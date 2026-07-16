@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Commercial Proof Release
+
+- Added **CodeTrials Commercial Proof** (`codetrials commercial`): it does not expand the product —
+  it compresses the technically complete v4.0–v4.2 platform into one focused, sellable offer and
+  generates the source-free go-to-market assets needed to run a Commercial Proof Program. The
+  objective is commercial validation: secure one agent vendor, one enterprise relying party, and one
+  paid bilateral pilot.
+- Assets are generated deterministically and honesty-checked: the compressed positioning, the
+  three-product ladder (Assessment → Continuous Assurance → Trust Exchange), buyer and agent-vendor
+  explainers, three- and ten-minute demo scripts, the paid **External Agent Trust Pilot** scope,
+  pricing *hypotheses* with illustrative revenue models, target *profiles* and empty target-list
+  templates (never fabricated company names), a metrics scaffold that ships empty, decision gates,
+  and a `commercial pack` that bundles a real sample Assurance Passport and signed admission receipt
+  from the v4.2 exchange demo.
+- Honesty is enforced in code: the guard rejects fabricated customers, logo claims, testimonials,
+  production usage, achieved revenue/savings/ROI, and compliance/certification claims, and rejects
+  any dollar figure that is not labelled a hypothesis, illustrative, target, or range. Every money
+  figure is a planning hypothesis, never a quote or an achieved result.
+- The Commercial Proof Release is **not** a claim of traction: `codetrials commercial readiness`
+  verifies that the *assets* exist and are honestly framed and source-free, not that any customer has
+  paid. Vendor and buyer calls, a design-partner pairing, and a closed paid pilot are human field
+  work reported as warnings, never faked.
+
 ### Agent Trust Exchange + Relying-Party Enforcement (v4.2)
 
 - Added the **CodeTrials Agent Trust Exchange** (`codetrials exchange`): the zero-trust admission
