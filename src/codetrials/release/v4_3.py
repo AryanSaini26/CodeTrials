@@ -91,6 +91,13 @@ def technical_checks(repo_root: Path) -> list[ReadinessCheck]:
                         ("v4_3_app", "v4.3")),
         _call_check("technical", "scope guard rejects mis-positioning", _scope_guard_check),
     ))
+    # Phase 1 — public-key signing and cross-organization trust.
+    for module in ("ed25519_ref", "signing", "envelope", "issuers", "trust_bundle"):
+        checks.append(_file_check(
+            repo_root, "technical", f"module {module}",
+            f"src/codetrials/exchange/{module}.py"))
+    checks.append(
+        _call_check("technical", "cross-org public-key signing verifies", _signing_check))
     return checks
 
 
@@ -111,6 +118,25 @@ def _scope_guard_check() -> str:
         raise ValueError("scope guard failed to reject a commercial-proof claim")
     scope_summary()  # must render in scope
     return "scope guard rejects out-of-scope positioning and fabricated commercial claims"
+
+
+def _signing_check() -> str:
+    from codetrials.exchange import envelope, issuers, signing, trust_bundle
+
+    signer = signing.dev_signer(bytes(range(32)))
+    env = envelope.wrap("assurance_passport", {"passport_id": "p1"}, signer)
+    metadata = issuers.build_issuer_metadata(
+        issuer_id="vendor-a", display_category="vendor", provider=signer)
+    bundle = trust_bundle.import_issuer(trust_bundle.TrustBundle(bundle_id="ent-1"), metadata)
+    provider, reason = trust_bundle.verifier_for(
+        bundle, issuer_id="vendor-a", key_id=signer.key_id(), algorithm="ed25519")
+    if provider is None or reason or not envelope.verify_envelope(env, provider):
+        raise ValueError("cross-org public-key verification failed")
+    # A wrong key must fail closed.
+    other = signing.dev_signer(bytes(range(1, 33)))
+    if envelope.verify_envelope(env, other.verifier_only()):
+        raise ValueError("verification did not fail for a wrong key")
+    return "vendor signs with a private key; enterprise verifies with the public key only"
 
 
 def integration_checks(repo_root: Path) -> list[ReadinessCheck]:
