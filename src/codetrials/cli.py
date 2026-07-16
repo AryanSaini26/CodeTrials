@@ -460,6 +460,8 @@ contract_app = typer.Typer(
     "machine-readable AI Agent Assurance Contract with signed evidence, remediation commitments, "
     "and renewal proof. Composes existing evidence; introduces no new detector.")
 contract_benchmark_app = typer.Typer(help="Assurance Contract deterministic benchmark suite.")
+entitlement_app = typer.Typer(
+    help="Signed, offline-verifiable entitlements for CodeTrials packages (no billing platform).")
 v4_1_app = typer.Typer(help="v4.1 readiness (Continuous Assurance Contracts).")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
@@ -1172,6 +1174,7 @@ app.add_typer(assessment_benchmark_app, name="assessment-benchmark")
 app.add_typer(v4_0_app, name="v4.0")
 app.add_typer(contract_app, name="contract")
 app.add_typer(contract_benchmark_app, name="contract-benchmark")
+app.add_typer(entitlement_app, name="entitlement")
 app.add_typer(v4_1_app, name="v4.1")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -48962,3 +48965,153 @@ def contract_proof_bundle(
         contained_output_path(out, out / name).write_text(
             json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     console.print(f"Wrote proof bundle to {out}.")
+
+
+contract_report_app = typer.Typer(help="Assurance reports (weekly/executive/qbr).")
+contract_app.add_typer(contract_report_app, name="report")
+contract_renewal_app = typer.Typer(help="Renewal readiness and package.")
+contract_app.add_typer(contract_renewal_app, name="renewal")
+
+
+def _contract_report_inputs(repo_root: Path) -> "dict[str, object]":
+    from codetrials.contracts import store
+    from codetrials.contracts.accountability import (
+        evaluate_escalation,
+        expire_exceptions,
+        remediation_status,
+    )
+    from codetrials.contracts.trend import build_trend
+
+    run = store.latest_dict(repo_root, "assurance-run.json") or {}
+    ledger: object = store.load_latest(repo_root, "result-ledger.json") or {}
+    trend = build_trend(ledger)
+    exceptions_raw = store.latest_dict(repo_root, "exceptions.json")
+    exceptions = expire_exceptions(exceptions_raw, as_of_date="2026-08-01") if (
+        exceptions_raw) else None
+    remediation = remediation_status(store.latest_dict(repo_root, "remediation.json") or {})
+    proof = store.latest_dict(repo_root, "contract-proof.json")
+    escalation = evaluate_escalation(run, remediation)
+    baseline = store.latest_dict(repo_root, "baseline.json")
+    return {"run": run, "trend": trend, "exceptions": exceptions, "remediation": remediation,
+            "proof": proof, "escalation": escalation, "baseline": baseline}
+
+
+@contract_report_app.command("weekly")
+def contract_report_weekly(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a source-free weekly assurance report (HTML)."""
+    from codetrials.contracts.reports import build_weekly, render_html
+
+    repo_root = _contract_repo()
+    inputs = _contract_report_inputs(repo_root)
+    report = build_weekly(run=inputs["run"], trend=inputs["trend"], exceptions=inputs["exceptions"],
+                          remediation=inputs["remediation"], proof=inputs["proof"])
+    _contract_out(out, render_html(report, title="Weekly assurance report"), "weekly report") if (
+        out) else console.print(f"Weekly report: {report['contract_status']}.")
+
+
+@contract_report_app.command("monthly")
+def contract_report_monthly(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a source-free monthly assurance report (HTML)."""
+    contract_report_executive(out)
+
+
+@contract_report_app.command("executive")
+def contract_report_executive(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a source-free executive report (HTML)."""
+    from codetrials.contracts.reports import build_executive, render_html
+
+    repo_root = _contract_repo()
+    inputs = _contract_report_inputs(repo_root)
+    report = build_executive(run=inputs["run"], trend=inputs["trend"],
+                             escalation=inputs["escalation"])
+    _contract_out(out, render_html(report, title="Executive assurance report"),
+                  "executive report") if out else console.print(
+        f"Executive report: {report['assurance_posture']}.")
+
+
+@contract_report_app.command("qbr")
+def contract_report_qbr(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Generate a source-free quarterly business review (HTML)."""
+    from codetrials.contracts.reports import build_qbr, render_html
+
+    repo_root = _contract_repo()
+    inputs = _contract_report_inputs(repo_root)
+    report = build_qbr(baseline=inputs["baseline"], run=inputs["run"], trend=inputs["trend"])
+    _contract_out(out, render_html(report, title="Quarterly business review"), "qbr") if (
+        out) else console.print(f"QBR: {report['current_contract_status']}.")
+
+
+@contract_renewal_app.command("readiness")
+def contract_renewal_readiness(out: Annotated[Path | None, typer.Option("--out")] = None) -> None:
+    """Evaluate source-free renewal readiness."""
+    from codetrials.contracts import store
+    from codetrials.contracts.renewal import evaluate_renewal
+
+    repo_root = _contract_repo()
+    inputs = _contract_report_inputs(repo_root)
+    ledger = store.load_latest(repo_root, "result-ledger.json")
+    run_count = len(cast("list[object]", cast("dict[str, object]", ledger).get("entries", []))) if (
+        isinstance(ledger, dict)) else 1
+    renewal = evaluate_renewal(run=inputs["run"], trend=inputs["trend"],
+                               remediation=inputs["remediation"], proof=inputs["proof"],
+                               run_count=max(run_count, 1))
+    _contract_save(repo_root, "renewal-readiness.json", renewal)
+    console.print(f"Renewal readiness: {renewal['renewal_state']}.")
+    if out is not None:
+        _contract_out(out, json.dumps(renewal, indent=2) + "\n", "renewal readiness")
+
+
+@contract_renewal_app.command("package")
+def contract_renewal_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("renewal-package"),
+) -> None:
+    """Generate a source-free renewal/expansion package."""
+    from codetrials.contracts import store
+    from codetrials.contracts.renewal import evaluate_renewal, write_package
+
+    repo_root = _contract_repo()
+    renewal = store.latest_dict(repo_root, "renewal-readiness.json")
+    if renewal is None:
+        inputs = _contract_report_inputs(repo_root)
+        renewal = evaluate_renewal(run=inputs["run"], trend=inputs["trend"],
+                                   remediation=inputs["remediation"], proof=inputs["proof"])
+    write_package(out, renewal)
+    console.print(f"Wrote renewal package to {out}.")
+
+
+@entitlement_app.command("issue")
+def entitlement_issue(
+    package: Annotated[str, typer.Option("--package")] = "continuous-assurance",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Issue a signed, offline-verifiable entitlement."""
+    from codetrials.contracts.entitlement import issue_entitlement
+
+    entitlement = issue_entitlement(package)
+    console.print(f"Issued entitlement for {entitlement['package']}.")
+    if out is not None:
+        _contract_out(out, json.dumps(entitlement, indent=2) + "\n", "entitlement")
+
+
+@entitlement_app.command("verify")
+def entitlement_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an entitlement signature offline."""
+    from codetrials.contracts.entitlement import verify_entitlement
+
+    if verify_entitlement(_contract_read_json(path)):
+        console.print("[green]Entitlement verified[/green].")
+    else:
+        error_console.print("[bold red]Entitlement failed verification[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@entitlement_app.command("status")
+def entitlement_status_command(
+    path: Annotated[Path, typer.Argument()],
+    as_of: Annotated[str, typer.Option("--as-of")] = "2026-08-01",
+) -> None:
+    """Report an entitlement status (no destructive lockout)."""
+    from codetrials.contracts.entitlement import entitlement_status
+
+    console.print(json.dumps(entitlement_status(_contract_read_json(path), as_of_date=as_of),
+                             indent=2))
