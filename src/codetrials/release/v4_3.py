@@ -98,6 +98,13 @@ def technical_checks(repo_root: Path) -> list[ReadinessCheck]:
             f"src/codetrials/exchange/{module}.py"))
     checks.append(
         _call_check("technical", "cross-org public-key signing verifies", _signing_check))
+    # Phase 2 — Assurance Passport v2.
+    for module in ("action_profiles", "evidence_manifest", "delegation", "passport_v2"):
+        checks.append(_file_check(
+            repo_root, "technical", f"module {module}",
+            f"src/codetrials/exchange/{module}.py"))
+    checks.append(_call_check("technical", "passport v2 mint/verify + evidence binding",
+                              _passport_check))
     return checks
 
 
@@ -137,6 +144,32 @@ def _signing_check() -> str:
     if envelope.verify_envelope(env, other.verifier_only()):
         raise ValueError("verification did not fail for a wrong key")
     return "vendor signs with a private key; enterprise verifies with the public key only"
+
+
+def _passport_check() -> str:
+    from codetrials.exchange import evidence_manifest, passport_v2, signing
+    from codetrials.exchange.delegation import DelegatedAuthority
+    from codetrials.exchange.evidence_manifest import EvidenceEntry
+
+    signer = signing.dev_signer(bytes(range(32)))
+    manifest = evidence_manifest.build_manifest([
+        EvidenceEntry("identity", "sha256:id"), EvidenceEntry("change", "sha256:ch")])
+    authority = DelegatedAuthority(
+        sponsor_category="organization", delegator_category="service", vendor_id="vendor-a",
+        agent_subject_hash="sha256:agent", task_category="code_review",
+        resource_category="repository", granted_scopes=("repository_read",))
+    spec = passport_v2.PassportSpec(
+        passport_id="p-1", issuer_id="vendor-a",
+        subject=passport_v2.PassportSubject("sha256:agent", "coding_agent", "sha256:rel"),
+        authority=authority, evidence_manifest=manifest,
+        assurance_profiles=("github_metadata_read",), objective_statuses={"x": "met"})
+    passport = passport_v2.mint_passport(spec, signer)
+    result = passport_v2.verify_passport(passport, signer.verifier_only())
+    if not result.ok:
+        raise ValueError("passport v2 did not verify")
+    if not evidence_manifest.manifest_intact(manifest):
+        raise ValueError("evidence manifest integrity check failed")
+    return "passport v2 mints, verifies cross-org, and binds an intact evidence manifest"
 
 
 def integration_checks(repo_root: Path) -> list[ReadinessCheck]:

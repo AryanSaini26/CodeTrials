@@ -26,11 +26,23 @@ See [cryptographic-model](cryptographic-model.md). Cross-org proof: a vendor sig
 private seed; an enterprise resolves the public key from its trust bundle and verifies with no shared
 secret; wrong key, revoked key/issuer, unknown key, and unsupported algorithm all fail closed.
 
-## Phases 2–9
+## Phase 2 — Assurance Passport v2 (T011–015)
 
-All `not_started` — see [implementation-plan](implementation-plan.md). This file is updated after
-every ticket with files changed, tests added, verification commands, known limitations, and the
-completion date.
+| Ticket | Status | Files | Tests | Completed |
+| --- | --- | --- | --- | --- |
+| 011 Passport v2 schema | completed | `exchange/passport_v2.py` | `test_v43_passport.py` | 2026-07-16 |
+| 012 evidence binding | completed | `exchange/evidence_manifest.py` | `test_v43_passport.py` | 2026-07-16 |
+| 013 action profiles | completed | `exchange/action_profiles.py` | `test_v43_passport.py` | 2026-07-16 |
+| 014 delegated authority | completed | `exchange/delegation.py` | `test_v43_passport.py` | 2026-07-16 |
+| 015 lifecycle + v1 migration | completed | `exchange/passport_v2.py` | `test_v43_passport.py` | 2026-07-16 |
+
+See [passport-v2](passport-v2.md). Passport binds subject + authority hash + evidence-manifest hash;
+mints into an Envelope v2; verifies cross-org with public key only; read vs. mutation profiles differ;
+delegation rejects confused-deputy/escalation shapes; v1 migration is clearly identified.
+
+## Phases 3–9
+
+All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 
 ## Known limitations (running)
 
