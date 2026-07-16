@@ -48615,3 +48615,149 @@ def contract_proposal(
     console.print("Generated contract proposal.")
     if out is not None:
         _contract_out(out, json.dumps(proposal, indent=2) + "\n", "contract proposal")
+
+
+contract_schedule_app = typer.Typer(help="Contract schedule templates.")
+contract_app.add_typer(contract_schedule_app, name="schedule")
+
+
+@contract_app.command("run")
+def contract_run(target: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Run an assurance evaluation over available evidence."""
+    from codetrials.contracts.run import run_and_record
+
+    repo_root = _contract_repo()
+    contract = _contract_load_yaml(repo_root, target)
+    run = run_and_record(repo_root, contract)
+    console.print(
+        f"Assurance run: {run['contract_status']} "
+        f"({run['breached_count']} breached, {run['at_risk_count']} at risk, "
+        f"{run['insufficient_evidence_count']} insufficient).")
+
+
+@contract_app.command("results")
+def contract_results(target: Annotated[str, typer.Argument()] = "latest") -> None:
+    """Show the latest assurance results."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    run = store.latest_dict(repo_root, "assurance-run.json")
+    if run is None:
+        console.print("No assurance run yet. Run `contract run latest`.")
+        raise typer.Exit(code=0)
+    table = Table(title=f"Assurance results — {run['contract_status']}")
+    for column in ("Objective", "Status", "Severity", "Evidence"):
+        table.add_column(column)
+    for result in cast("list[dict[str, object]]", run["objective_results"]):
+        table.add_row(str(result["objective_id"]), str(result["status"]),
+                      str(result["severity_bucket"]), str(result["evidence_freshness"]))
+    console.print(table)
+
+
+@contract_app.command("result")
+def contract_result_explain(
+    objective_id: Annotated[str, typer.Argument()],
+) -> None:
+    """Explain a single objective result."""
+    from codetrials.contracts import store
+    from codetrials.contracts.run import explain_result
+
+    repo_root = _contract_repo()
+    run = store.latest_dict(repo_root, "assurance-run.json") or {}
+    console.print(explain_result(run, objective_id))
+
+
+@contract_app.command("history")
+def contract_history() -> None:
+    """Show the assurance result ledger and verify the hash chain."""
+    from codetrials.contracts import store
+    from codetrials.contracts.run import verify_chain
+
+    repo_root = _contract_repo()
+    ledger: object = store.load_latest(repo_root, "result-ledger.json") or {}
+    chain = verify_chain(ledger)
+    console.print(
+        f"Ledger: {chain['entry_count']} runs, chain "
+        f"{'valid' if chain['chain_valid'] else 'BROKEN'}.")
+
+
+@contract_app.command("trend")
+def contract_trend(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free trend summary over the result ledger."""
+    from codetrials.contracts import store
+    from codetrials.contracts.trend import build_trend
+
+    repo_root = _contract_repo()
+    ledger: object = store.load_latest(repo_root, "result-ledger.json") or {}
+    trend = build_trend(ledger)
+    _contract_save(repo_root, "trend.json", trend)
+    console.print(f"Trend: {trend['direction']} (over {trend['run_count']} runs).")
+    if out is not None:
+        _contract_out(out, json.dumps(trend, indent=2) + "\n", "trend")
+
+
+@contract_app.command("digest")
+def contract_digest(
+    period: Annotated[str, typer.Argument()] = "weekly",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free assurance digest."""
+    from codetrials.contracts import store
+    from codetrials.contracts.trend import build_digest, build_trend
+
+    repo_root = _contract_repo()
+    run = store.latest_dict(repo_root, "assurance-run.json") or {}
+    ledger: object = store.load_latest(repo_root, "result-ledger.json") or {}
+    digest = build_digest(run, build_trend(ledger))
+    console.print(f"Digest [{period}]: {digest['contract_status']}.")
+    if out is not None:
+        _contract_out(out, json.dumps(digest, indent=2) + "\n", "digest")
+
+
+@contract_schedule_app.command("create")
+def contract_schedule_create(
+    frequency: Annotated[str, typer.Option("--frequency")] = "weekly",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free assurance schedule template."""
+    from codetrials.contracts.schedule import default_template, render_yaml
+
+    template = default_template(frequency)
+    console.print(f"Created {frequency} schedule template (no background daemon).")
+    if out is not None:
+        _contract_out(out, render_yaml(template), "schedule template")
+
+
+@contract_schedule_app.command("validate")
+def contract_schedule_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate an assurance schedule template."""
+    import yaml as _yaml
+
+    from codetrials.contracts.schedule import validate_schedule
+
+    result = validate_schedule(_yaml.safe_load(_contract_read_text(path)))
+    if result["valid"]:
+        console.print("[green]Schedule valid[/green] (no hidden daemon).")
+    else:
+        error_console.print(
+            f"[bold red]Schedule invalid[/bold red]: "
+            f"{', '.join(cast('list[str]', result['errors']))}")
+        raise typer.Exit(code=1)
+
+
+@contract_schedule_app.command("github-actions-template")
+def contract_schedule_github_actions(
+    frequency: Annotated[str, typer.Option("--frequency")] = "weekly",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a GitHub Actions template for scheduled assurance (no secrets embedded)."""
+    from codetrials.contracts.schedule import github_actions_template
+
+    text = github_actions_template(frequency)
+    if out is not None:
+        _contract_out(out, text, "github actions template")
+    else:
+        console.print(text)
