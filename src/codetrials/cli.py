@@ -48267,6 +48267,14 @@ def _contract_read_text(path: Path) -> str:
         raise typer.Exit(code=2) from error
 
 
+def _contract_read_json(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[bold red]Cannot read JSON[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
 def _contract_save(repo_root: Path, name: str, payload: object) -> None:
     from codetrials.contracts import store
 
@@ -48862,3 +48870,95 @@ def contract_remediation_status(
         f"{status['overdue_count']} overdue. Escalation: {escalation['recommendation']}.")
     if out is not None:
         _contract_out(out, json.dumps(status, indent=2) + "\n", "remediation status")
+
+
+contract_proof_app = typer.Typer(help="Assurance evidence manifest and signed proof.")
+contract_app.add_typer(contract_proof_app, name="proof")
+
+
+def _contract_build_manifest(repo_root: Path) -> "dict[str, object]":
+    from codetrials.contracts import store
+    from codetrials.contracts.proof import build_manifest
+
+    run = store.latest_dict(repo_root, "assurance-run.json") or {}
+    exceptions = store.latest_dict(repo_root, "exceptions.json")
+    remediation = store.latest_dict(repo_root, "remediation.json")
+    exceptions_state = None
+    if exceptions is not None:
+        from codetrials.contracts.accountability import expire_exceptions
+
+        exceptions_state = expire_exceptions(exceptions, as_of_date="2026-08-01")
+    return build_manifest(run=run, exceptions_state=exceptions_state, remediation_state=remediation)
+
+
+@contract_app.command("evidence")
+def contract_evidence(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build the source-free assurance evidence manifest."""
+    repo_root = _contract_repo()
+    manifest = _contract_build_manifest(repo_root)
+    _contract_save(repo_root, "evidence-manifest.json", manifest)
+    console.print(f"Built evidence manifest (hash {str(manifest['manifest_hash'])[:12]}).")
+    if out is not None:
+        _contract_out(out, json.dumps(manifest, indent=2) + "\n", "evidence manifest")
+
+
+@contract_proof_app.command("latest")
+def contract_proof_latest(
+    target: Annotated[str, typer.Argument()] = "latest",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a signed assurance proof over the evidence manifest."""
+    from codetrials.contracts import store
+    from codetrials.contracts.proof import build_proof
+
+    repo_root = _contract_repo()
+    manifest = _contract_build_manifest(repo_root)
+    store.save_latest(repo_root, "evidence-manifest.json", manifest)
+    proof = build_proof(manifest)
+    _contract_save(repo_root, "contract-proof.json", proof)
+    console.print(f"Built assurance proof: {proof['proof_status']}.")
+    if out is not None:
+        _contract_out(out, json.dumps(proof, indent=2) + "\n", "contract proof")
+
+
+@contract_proof_app.command("verify")
+def contract_proof_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify an assurance proof."""
+    from codetrials.contracts.proof import verify_proof
+
+    if verify_proof(_contract_read_json(path)):
+        console.print("[green]Assurance proof verified[/green].")
+    else:
+        error_console.print("[bold red]Assurance proof failed verification[/bold red].")
+        raise typer.Exit(code=1)
+
+
+@contract_proof_app.command("explain")
+def contract_proof_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an assurance proof."""
+    from codetrials.contracts.proof import explain_proof
+
+    console.print(json.dumps(explain_proof(_contract_read_json(path)), indent=2))
+
+
+@contract_proof_app.command("bundle")
+def contract_proof_bundle(
+    out: Annotated[Path, typer.Option("--out")] = Path("contract-proof-bundle"),
+) -> None:
+    """Write a source-free proof bundle (manifest + proof)."""
+    from codetrials.contracts import store
+    from codetrials.contracts.privacy import assert_contract_public_artifact, contained_output_path
+
+    repo_root = _contract_repo()
+    manifest = store.latest_dict(repo_root, "evidence-manifest.json") or _contract_build_manifest(
+        repo_root)
+    proof = store.latest_dict(repo_root, "contract-proof.json") or {}
+    out.mkdir(parents=True, exist_ok=True)
+    for name, payload in (("evidence-manifest.json", manifest), ("contract-proof.json", proof)):
+        assert_contract_public_artifact(payload, source=name)
+        contained_output_path(out, out / name).write_text(
+            json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(f"Wrote proof bundle to {out}.")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
 
@@ -54,4 +54,34 @@ def _verify_artifact(path: Path) -> StandardVerifierResult:
         return verify_standard_ai_sbom(path)
     if "attestation" in name:
         return verify_standard_attestation(path)
+    contract = _verify_contract_proof(path)
+    if contract is not None:
+        return contract
     return verify_standard_record(path)
+
+
+def _verify_contract_proof(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify an assurance contract proof (no server, checkout, or network)."""
+    import json
+
+    from codetrials.contracts.proof import is_contract_proof, verify_proof
+
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not is_contract_proof(payload):
+        return None
+    ok = verify_proof(payload)
+    status = "unknown"
+    if isinstance(payload, dict):
+        status = str(cast("dict[str, object]", payload).get("contract_status", "unknown"))
+    return StandardVerifierResult(
+        ok=ok,
+        artifact_type="codetrials-assurance-contract-proof",
+        summary=("Assurance contract proof VERIFIED" if ok
+                 else "Assurance contract proof FAILED"),
+        details=(
+            f"contract_status: {status}",
+            "source-free: signed over artifact hashes only; no source, names, or secrets"),
+    )
