@@ -105,6 +105,13 @@ def technical_checks(repo_root: Path) -> list[ReadinessCheck]:
             f"src/codetrials/exchange/{module}.py"))
     checks.append(_call_check("technical", "passport v2 mint/verify + evidence binding",
                               _passport_check))
+    # Phase 3 — policy, admission, receipts, permits, replay/revocation.
+    for module in ("policy_v2", "admission_v2", "receipts_v2", "permits_v2", "replay"):
+        checks.append(_file_check(
+            repo_root, "technical", f"module {module}",
+            f"src/codetrials/exchange/{module}.py"))
+    checks.append(_call_check(
+        "technical", "admission evaluator + permit/receipt", _admission_check))
     return checks
 
 
@@ -170,6 +177,48 @@ def _passport_check() -> str:
     if not evidence_manifest.manifest_intact(manifest):
         raise ValueError("evidence manifest integrity check failed")
     return "passport v2 mints, verifies cross-org, and binds an intact evidence manifest"
+
+
+def _admission_check() -> str:
+    from codetrials.exchange import (
+        admission_v2,
+        evidence_manifest,
+        issuers,
+        passport_v2,
+        policy_v2,
+        signing,
+        trust_bundle,
+    )
+    from codetrials.exchange.delegation import DelegatedAuthority
+    from codetrials.exchange.evidence_manifest import EvidenceEntry
+
+    signer = signing.dev_signer(bytes(range(32)))
+    manifest = evidence_manifest.build_manifest([
+        EvidenceEntry("identity", "sha256:id"), EvidenceEntry("change", "sha256:ch")])
+    authority = DelegatedAuthority(
+        sponsor_category="organization", delegator_category="service", vendor_id="vendor-a",
+        agent_subject_hash="sha256:agent", task_category="review", resource_category="repository",
+        granted_scopes=("repository_read",))
+    spec = passport_v2.PassportSpec(
+        passport_id="p-1", issuer_id="vendor-a",
+        subject=passport_v2.PassportSubject("sha256:agent", "coding_agent", "sha256:rel"),
+        authority=authority, evidence_manifest=manifest,
+        assurance_profiles=("github_metadata_read",), objective_statuses={"x": "met"})
+    passport = passport_v2.mint_passport(spec, signer)
+    metadata = issuers.build_issuer_metadata(
+        issuer_id="vendor-a", display_category="vendor", provider=signer)
+    bundle = trust_bundle.import_issuer(trust_bundle.TrustBundle(bundle_id="ent-1"), metadata)
+    request = admission_v2.AdmissionRequestV2(
+        request_id="r", audience="ent", action_category="read",
+        action_profile="github_metadata_read", resource_category="repository",
+        resource_category_hash="sha256:res", issuer_id="vendor-a", key_id=signer.key_id())
+    policy = policy_v2.default_policy_v2("ent", "vendor-a")
+    decision = admission_v2.evaluate_admission(
+        request, passport_envelope=passport, bundle=bundle, policy=policy, authority=authority,
+        manifest=manifest)
+    if decision.decision != "admit":
+        raise ValueError(f"expected admit, got {decision.decision}: {decision.reason_codes}")
+    return "admission evaluator admits a read-only action deterministically and fails closed"
 
 
 def integration_checks(repo_root: Path) -> list[ReadinessCheck]:

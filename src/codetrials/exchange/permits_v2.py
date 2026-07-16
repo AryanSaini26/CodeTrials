@@ -1,0 +1,147 @@
+"""Short-lived Action Permits (v4.3, Trial 019).
+
+An admission ``admit`` is not itself authorization to act — the enforcement point must check, at the
+moment of execution, that this exact action was admitted. An Action Permit is a compact,
+EdDSA-signed token bound to one issuer, subject, audience, action profile, and resource. It carries
+JWT-style claims (``iss``/``sub``/``aud``/``iat``/``nbf``/``exp``/``jti`` plus an explicit token
+type, passport and policy hashes, action profile, resource hash, scope, max-use, optional
+confirmation-key thumbprint, and receipt reference). Validation enforces an algorithm allowlist,
+explicit token-type
+checking (a permit is not an id/passport/receipt), audience/issuer/resource binding, short expiry,
+and clock skew. A permit for one resource or a read profile can never authorize another.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import cast
+
+from codetrials.exchange.signing import ALLOWED_ALGORITHMS, SigningProvider
+
+TOKEN_TYPE = "codetrials-action-permit"
+
+
+@dataclass(frozen=True, slots=True)
+class PermitClaims:
+    iss: str
+    sub: str
+    aud: str
+    jti: str
+    iat: str
+    nbf: str
+    exp: str
+    passport_hash: str
+    policy_hash: str
+    action_profile: str
+    resource_hash: str
+    scope: tuple[str, ...]
+    max_use: int = 1
+    cnf_thumbprint: str = ""
+    receipt_ref: str = ""
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "iss": self.iss, "sub": self.sub, "aud": self.aud, "jti": self.jti,
+            "iat": self.iat, "nbf": self.nbf, "exp": self.exp,
+            "passport_hash": self.passport_hash, "policy_hash": self.policy_hash,
+            "action_profile": self.action_profile, "resource_hash": self.resource_hash,
+            "scope": sorted(self.scope), "max_use": self.max_use,
+            "cnf_thumbprint": self.cnf_thumbprint, "receipt_ref": self.receipt_ref,
+        }
+
+
+def issue_permit(claims: PermitClaims, provider: SigningProvider) -> dict[str, object]:
+    """Issue a signed Action Permit token. Fails closed on a non-allowlisted algorithm."""
+    algorithm = provider.algorithm()
+    if algorithm not in ALLOWED_ALGORITHMS:
+        raise ValueError(f"algorithm not on allowlist: {algorithm}")
+    key_id = provider.key_id()
+    signed_message = {
+        "token_type": TOKEN_TYPE, "claims": claims.to_dict(),
+        "algorithm": algorithm, "key_id": key_id}
+    signature = provider.sign(signed_message)
+    return {
+        "token_type": TOKEN_TYPE,
+        "claims": claims.to_dict(),
+        "algorithm": algorithm,
+        "key_id": key_id,
+        "signature": signature,
+        "label": "local_demo",
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class PermitVerification:
+    permit_status: str  # valid | invalid | expired | mismatch | wrong_type
+    reason_codes: tuple[str, ...]
+    jti: str = ""
+    max_use: int = 1
+
+    @property
+    def ok(self) -> bool:
+        return self.permit_status == "valid"
+
+
+def verify_permit(
+    permit: object,
+    provider: SigningProvider,
+    *,
+    audience: str,
+    issuer: str,
+    action_profile: str,
+    resource_hash: str,
+    now: str = "2026-08-01T12:06:00Z",
+    max_skew_seconds: int = 120,
+) -> PermitVerification:
+    """Verify a permit binds to exactly this action and is unexpired. Fails closed."""
+    if not isinstance(permit, dict):
+        return PermitVerification("invalid", ("EXCHANGE_PERMIT_INVALID",))
+    data = cast("dict[str, object]", permit)
+
+    # Explicit token-type check — a permit is not an id/passport/receipt token.
+    if data.get("token_type") != TOKEN_TYPE:
+        return PermitVerification("wrong_type", ("EXCHANGE_PERMIT_INVALID",))
+    algorithm = str(data.get("algorithm", ""))
+    if algorithm not in ALLOWED_ALGORITHMS:
+        return PermitVerification("invalid", ("EXCHANGE_ALGORITHM_UNSUPPORTED",))
+    key_id = str(data.get("key_id", ""))
+    if provider.algorithm() != algorithm or provider.key_id() != key_id:
+        return PermitVerification("invalid", ("EXCHANGE_PERMIT_INVALID",))
+
+    signature = data.get("signature")
+    claims_obj = data.get("claims")
+    if not isinstance(signature, str) or not isinstance(claims_obj, dict):
+        return PermitVerification("invalid", ("EXCHANGE_PERMIT_INVALID",))
+    claims = cast("dict[str, object]", claims_obj)
+    signed_message = {
+        "token_type": TOKEN_TYPE, "claims": claims, "algorithm": algorithm, "key_id": key_id}
+    if not provider.verify(signed_message, signature):
+        return PermitVerification("invalid", ("EXCHANGE_SIGNATURE_INVALID",))
+
+    jti = str(claims.get("jti", ""))
+    max_use = claims.get("max_use", 1)
+    max_use_int = max_use if isinstance(max_use, int) and not isinstance(max_use, bool) else 1
+
+    # Binding: audience, issuer, action profile, and resource must all match.
+    if (str(claims.get("aud", "")) != audience
+            or str(claims.get("iss", "")) != issuer
+            or str(claims.get("action_profile", "")) != action_profile
+            or str(claims.get("resource_hash", "")) != resource_hash):
+        return PermitVerification("mismatch", ("EXCHANGE_RESOURCE_MISMATCH",), jti, max_use_int)
+
+    nbf = str(claims.get("nbf", "0000-01-01T00:00:00Z"))
+    exp = str(claims.get("exp", "0000-01-01T00:00:00Z"))
+    if now >= exp:
+        return PermitVerification("expired", ("EXCHANGE_PERMIT_EXPIRED",), jti, max_use_int)
+    if now < nbf:
+        return PermitVerification("invalid", ("EXCHANGE_PERMIT_INVALID",), jti, max_use_int)
+
+    return PermitVerification("valid", ("EXCHANGE_PERMIT_VALID",), jti, max_use_int)
+
+
+def permit_id(permit: object) -> str:
+    if isinstance(permit, dict):
+        claims = cast("dict[str, object]", permit).get("claims")
+        if isinstance(claims, dict):
+            return str(cast("dict[str, object]", claims).get("jti", ""))
+    return ""

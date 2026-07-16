@@ -40,7 +40,21 @@ See [passport-v2](passport-v2.md). Passport binds subject + authority hash + evi
 mints into an Envelope v2; verifies cross-org with public key only; read vs. mutation profiles differ;
 delegation rejects confused-deputy/escalation shapes; v1 migration is clearly identified.
 
-## Phases 3–9
+## Phase 3 — admission core (T016–020)
+
+| Ticket | Status | Files | Tests | Completed |
+| --- | --- | --- | --- | --- |
+| 016 relying-party policy v2 | completed | `exchange/policy_v2.py` | `test_v43_admission.py` | 2026-07-16 |
+| 017 admission evaluator | completed | `exchange/admission_v2.py` | `test_v43_admission.py` | 2026-07-16 |
+| 018 Decision Receipt v2 | completed | `exchange/receipts_v2.py` | `test_v43_admission.py` | 2026-07-16 |
+| 019 Action Permits | completed | `exchange/permits_v2.py` | `test_v43_admission.py` | 2026-07-16 |
+| 020 replay + revocation + posture | completed | `exchange/replay.py` | `test_v43_admission.py` | 2026-07-16 |
+
+See [relying-party-policy](relying-party-policy.md) and [action-permits](action-permits.md). The
+evaluator is deterministic and most-restrictive-wins; a receipt cannot be replayed as a permit;
+single-use permits cannot be consumed twice; posture events revoke the passport.
+
+## Phases 4–9
 
 All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 
