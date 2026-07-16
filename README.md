@@ -353,6 +353,34 @@ the [assurance objective model](docs/architecture/assurance-objective-model.md),
 [assurance offer](docs/sales/continuous-assurance-offer.md), and the
 [demo script](docs/demo/continuous-assurance-demo-script.md).
 
+## Agent Trust Exchange + Relying-Party Enforcement
+
+CodeTrials v4.2 is the **Agent Trust Exchange**: the zero-trust admission layer for AI agents.
+Before an agent touches GitHub, CI, MCP tools, an internal developer API, or another organization,
+the exchange verifies identity, delegated authority, and current security posture, then admits or
+refuses the *specific action* and returns a signed, independently verifiable Decision Receipt.
+Identity proves *who*; authority proves *what*; the **Assurance Passport** proves whether the agent
+is currently trustworthy enough to admit. CodeTrials **verifies existing credentials — it does not
+issue them**: it is not a new identity provider, certificate authority, OAuth replacement, or API
+gateway, and it never issues a "safe agent" score, a security guarantee, or a compliance
+certification. Every gate fails closed; the most restrictive decision wins.
+
+North-star local demo:
+
+```console
+uv run codetrials exchange init
+uv run codetrials exchange config init
+uv run codetrials exchange demo --out exchange-north-star.json
+uv run codetrials exchange attack-suite
+uv run codetrials exchange-benchmark run
+uv run codetrials exchange verify exchange-north-star.json
+uv run codetrials v4.2 readiness
+```
+
+Start with the [Agent Trust Exchange architecture](docs/architecture/agent-trust-exchange.md), the
+[privacy boundaries](docs/security/agent-trust-exchange-privacy-boundaries.md), and the
+[integration map](docs/engineering/v4.2-agent-trust-exchange-integration-map.md).
+
 ## Live GitHub App + CI Pilot Bridge
 
 CodeTrials v3.4 makes the v3.3 assurance proof usable in GitHub App and CI pilot flows without

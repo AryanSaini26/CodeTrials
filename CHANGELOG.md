@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Agent Trust Exchange + Relying-Party Enforcement (v4.2)
+
+- Added the **CodeTrials Agent Trust Exchange** (`codetrials exchange`): the zero-trust admission
+  layer for AI agents. Before an agent touches GitHub, CI, MCP tools, an internal developer API, or
+  another organization, the exchange verifies identity, delegated authority, and current security
+  posture, then admits or refuses the *specific action* and returns a signed, independently
+  verifiable Decision Receipt. Identity proves who; authority proves what; the **Assurance Passport**
+  proves whether the agent is currently trustworthy enough to admit.
+- The pipeline runs verify credential → normalize authority → mint Assurance Passport → admit against
+  a Relying-Party Policy → issue a Short-Lived Action Permit → enforce it at a gateway (MCP proxy,
+  GitHub app, CI admission, sidecar) with bypass detection → federate the decision across
+  organizations → feed live posture degradation back into revocation. Every gate fails closed and the
+  most restrictive decision wins.
+- Credentials are **verified, never issued**: OIDC/JWT, SPIFFE JWT-SVID/X.509-SVID, DID-web,
+  capability tokens, MCP auth, OAuth scopes, and CodeTrials identity are accepted as source-free
+  presented-credential summaries (never raw tokens); fixture/CodeTrials credentials are HMAC-verified
+  while external formats delegate signature verification with honest labels.
+- The Agent Trust Exchange is **not** a new identity provider, certificate authority, OAuth
+  replacement, generic API gateway, service mesh, secrets manager, blockchain, global public
+  registry, payment network, or consumer-agent platform, and it never issues an exact "safe agent"
+  score, a security guarantee, or a compliance certification.
+- Added Federated Trust Bundles and portable Cross-Organization Assurance Proofs (verifiable offline
+  with `codetrials-verify`), the `/api/exchange/v1/*` API, the `codetrials_exchange` (Python) and
+  `ExchangeClient` (TypeScript) SDKs, an adversarial attack suite (`codetrials exchange
+  attack-suite`) that blocks spoofed identity, over-broad delegation, tampered passports, replay,
+  permit reuse, gateway bypass, untrusted issuers, and stale evidence, an `/exchange` product page,
+  and `codetrials v4.2 readiness`.
+
 ### Continuous AI Agent Assurance Contracts (v4.1)
 
 - Added **CodeTrials Continuous Assurance** (`codetrials contract`): it turns a completed v4.0

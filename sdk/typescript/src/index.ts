@@ -162,3 +162,6 @@ export * from "./assessment.js";
 
 // CodeTrials Assurance Contracts SDK exports.
 export * from "./contracts.js";
+
+// CodeTrials Agent Trust Exchange SDK exports.
+export * from "./exchange.js";

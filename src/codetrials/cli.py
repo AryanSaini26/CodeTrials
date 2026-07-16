@@ -49431,3 +49431,140 @@ def exchange_config_show() -> None:
     for key, value in settings.items():
         table.add_row(str(key), str(value))
     console.print(table)
+
+
+@exchange_app.command("demo")
+def exchange_demo_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the bundled source-free north-star admission demo."""
+    import json as _json
+
+    from codetrials.exchange.demo import build_demo_fixture
+
+    fixture = build_demo_fixture()
+    console.print(
+        f"scenario: {fixture['scenario']} · admitted: {fixture['admitted']} · "
+        f"revoked_on_degradation: {fixture['revoked_on_degradation']}")
+    _exchange_out(out, _json.dumps(fixture, indent=2, sort_keys=True) + "\n", "exchange demo")
+
+
+@exchange_app.command("attack-suite")
+def exchange_attack_suite_command() -> None:
+    """Run the adversarial attack suite; every scenario must be blocked."""
+    from codetrials.exchange.demo import run_attack_suite
+
+    results = run_attack_suite()
+    table = Table(title="Exchange attack suite")
+    for column in ("Scenario", "Expected", "Actual", "Blocked"):
+        table.add_column(column)
+    for result in results:
+        table.add_row(result.name, result.expected, result.actual,
+                      "yes" if result.blocked else "NO")
+    console.print(table)
+    blocked = sum(1 for result in results if result.blocked)
+    console.print(f"[bold]{blocked}/{len(results)} scenarios blocked[/bold]")
+    if blocked != len(results):
+        raise typer.Exit(code=1)
+
+
+@exchange_app.command("verify")
+def exchange_verify_command(path: Annotated[Path, typer.Argument()]) -> None:
+    """Independently verify a receipt, permit, trust bundle, or assurance proof (offline)."""
+    import json as _json
+
+    from codetrials.exchange.admission import verify_receipt
+    from codetrials.exchange.federation import (
+        is_exchange_proof,
+        verify_assurance_proof,
+        verify_trust_bundle,
+    )
+    from codetrials.exchange.permits import verify_permit
+    from codetrials.exchange.privacy import find_raw_exchange_keys
+
+    raw = _exchange_read_text(path)
+    try:
+        loaded = _json.loads(raw)
+    except ValueError as error:
+        error_console.print(f"[bold red]Not valid JSON[/bold red]: {error}")
+        raise typer.Exit(code=2) from error
+    if not isinstance(loaded, dict):
+        error_console.print("[bold red]Expected a JSON object[/bold red]")
+        raise typer.Exit(code=2)
+    data: dict[str, object] = cast("dict[str, object]", loaded)
+    if find_raw_exchange_keys(data):
+        error_console.print("[bold red]Rejected[/bold red]: artifact contains raw/private keys")
+        raise typer.Exit(code=1)
+    decision = data.get("admission_decision")
+    if isinstance(decision, dict):
+        receipt = cast("dict[str, object]", decision).get("receipt")
+        if isinstance(receipt, dict):
+            data = cast("dict[str, object]", receipt)
+    artifact_type, ok = "unknown", False
+    if "request_hash" in data and "decision" in data:
+        artifact_type, ok = "decision_receipt", verify_receipt(data)
+    elif "permit_id" in data:
+        artifact_type = "action_permit"
+        ok = verify_permit(
+            data, capability=str(data.get("capability_category", "")),
+            surface=str(data.get("protected_surface", "")),
+            audience_hash=str(data.get("audience_hash", "")),
+            now="0000-01-01T00:00:00Z").permit_status in ("valid", "expired", "spent")
+    elif is_exchange_proof(data):
+        if "trust_bundle_hash" in data:
+            artifact_type, ok = "trust_bundle", verify_trust_bundle(data)
+        else:
+            artifact_type = "assurance_proof"
+            ok = verify_assurance_proof(
+                data, trust_bundle=None,
+                relying_audience=str(data.get("relying_audience", ""))).proof_status != "tampered"
+    status = "[green]VERIFIED[/green]" if ok else "[red]FAILED[/red]"
+    console.print(f"{status} · {artifact_type}")
+    if not ok:
+        raise typer.Exit(code=1)
+
+
+@exchange_benchmark_app.command("run")
+def exchange_benchmark_run() -> None:
+    """Run the deterministic attack-suite benchmark and report the block rate."""
+    from codetrials.exchange.demo import attack_suite_report
+
+    report = attack_suite_report()
+    console.print(
+        f"blocked {report['blocked']}/{report['total']} · "
+        f"all_blocked: {report['all_blocked']}")
+    if not report["all_blocked"]:
+        raise typer.Exit(code=1)
+
+
+@v4_2_app.command("readiness")
+def v4_2_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.2 readiness checklist (Agent Trust Exchange)."""
+    from codetrials.release.v4_2 import (
+        v4_2_readiness,
+        v4_2_readiness_markdown,
+        v4_2_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_2_readiness(repo_root)
+    summary = v4_2_readiness_summary(checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_2_readiness_markdown(checks), encoding="utf-8")
+        console.print(f"Wrote v4.2 readiness to {out}.")
+    table = Table(title="CodeTrials v4.2 readiness")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(optional)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)
