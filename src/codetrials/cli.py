@@ -470,6 +470,7 @@ exchange_app = typer.Typer(
     "permit and a signed receipt. Verifies existing credentials; issues no identity or CA.")
 exchange_benchmark_app = typer.Typer(help="Agent Trust Exchange deterministic benchmark suite.")
 v4_2_app = typer.Typer(help="v4.2 readiness (Agent Trust Exchange).")
+v4_3_app = typer.Typer(help="v4.3 External Agent Trust Pilot Runtime (scope-check + readiness).")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -1189,6 +1190,7 @@ app.add_typer(v4_1_app, name="v4.1")
 app.add_typer(exchange_app, name="exchange")
 app.add_typer(exchange_benchmark_app, name="exchange-benchmark")
 app.add_typer(v4_2_app, name="v4.2")
+app.add_typer(v4_3_app, name="v4.3")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -49700,5 +49702,73 @@ def commercial_readiness_command(
     console.print(table)
     console.print(
         f"[bold]ok {summary['ok']}, warn {summary['warn']}, fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+# --- v4.3 External Agent Trust Pilot Runtime commands ------------------------
+
+
+@v4_3_app.command("scope-check")
+def v4_3_scope_check(
+    path: Annotated[Path | None, typer.Argument()] = None,
+) -> None:
+    """Reject out-of-scope positioning or fabricated commercial claims for v4.3."""
+    from codetrials.exchange.scope import scope_summary, scope_violations
+
+    if path is not None:
+        text = _exchange_read_text(path)
+        violations = scope_violations(text)
+        if violations:
+            error_console.print("[bold red]Scope violations:[/bold red]")
+            for violation in violations:
+                error_console.print(f"- {violation.category}: {violation.claim}")
+            raise typer.Exit(code=1)
+        console.print("[green]In scope[/green] — no out-of-scope or fabricated claims found.")
+        return
+    summary = scope_summary()
+    console.print(f"[bold]{summary['release']}[/bold]")
+    console.print(str(summary["positioning"]))
+    console.print("\n[bold]Non-goals (deliberately not built):[/bold]")
+    non_goals = summary["non_goals"]
+    if isinstance(non_goals, list):
+        for goal in cast("list[object]", non_goals):
+            console.print(f"- {goal}")
+    console.print(f"\n[dim]{summary['commercial_note']}[/dim]")
+
+
+@v4_3_app.command("readiness")
+def v4_3_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.3 readiness checklist (technical vs. human commercial, honestly separated)."""
+    from codetrials.release.v4_3 import (
+        observed_commercial,
+        overall_status,
+        v4_3_readiness,
+        v4_3_readiness_markdown,
+        v4_3_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_3_readiness(repo_root)
+    summary = v4_3_readiness_summary(checks)
+    status = overall_status(checks, observed=observed_commercial(repo_root))
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_3_readiness_markdown(repo_root, checks), encoding="utf-8")
+        console.print(f"Wrote v4.3 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.3 readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if ("(optional)" in check.name or "(human)" in check.name) else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)

@@ -1,0 +1,267 @@
+"""v4.3 readiness — External Agent Trust Pilot Runtime.
+
+Readiness is deliberately split so that **technical readiness can never masquerade as commercial
+proof**. Four sections are reported separately: technical, integration, pilot-package, and human
+commercial. Human commercial items are warnings until explicit *observed* evidence is supplied
+through :func:`observed_commercial`, and no technical pass can convert them to completed. The
+overall status is one of ``technically_incomplete``, ``technically_ready``, ``pilot_ready``,
+``pilot_in_progress``, ``commercially_proven``, or ``commercial_validation_failed`` — and
+``commercially_proven`` is impossible without validated human evidence.
+
+This module starts as a Phase 0 skeleton and grows one ticket at a time; see
+``docs/v4.3/progress.md``.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from typing import cast
+
+from codetrials.release.v1 import ReadinessCheck, readiness_summary
+
+REPORT_STEM = "v4.3-external-agent-trust-pilot-readiness"
+
+# Human commercial milestones — always warnings until observed evidence is supplied.
+_COMMERCIAL_MILESTONES: tuple[str, ...] = (
+    "vendor_discovery_calls",
+    "enterprise_discovery_calls",
+    "qualified_vendor",
+    "qualified_enterprise",
+    "bilateral_pair",
+    "signed_scope",
+    "paid_invoice",
+    "pilot_started",
+    "pilot_completed",
+    "renewal_decision",
+    "publishable_reference_permission",
+)
+
+
+def _is_optional(check: ReadinessCheck) -> bool:
+    return "(optional)" in check.name or "(human)" in check.name
+
+
+def _file_check(repo_root: Path, section: str, name: str, relative: str) -> ReadinessCheck:
+    ok = (repo_root / relative).exists()
+    return ReadinessCheck(
+        f"{section}: {name}", "ok" if ok else "fail",
+        f"{relative} present" if ok else f"{relative} missing")
+
+
+def _contains_check(
+    repo_root: Path, section: str, name: str, relative: str, needles: tuple[str, ...],
+) -> ReadinessCheck:
+    path = repo_root / relative
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    missing = [n for n in needles if n not in text]
+    ok = path.is_file() and not missing
+    detail = (f"{relative} contains required markers" if ok
+              else (f"{relative} missing {', '.join(missing)}" if path.is_file()
+                    else f"{relative} missing"))
+    return ReadinessCheck(f"{section}: {name}", "ok" if ok else "fail", detail)
+
+
+# Documents that must exist for the release (grows as phases land).
+_DOCS_PHASE0: tuple[str, ...] = (
+    "docs/v4.3/integration-map.md",
+    "docs/v4.3/product-rfc.md",
+    "docs/v4.3/implementation-plan.md",
+    "docs/v4.3/progress.md",
+)
+
+
+def technical_checks(repo_root: Path) -> list[ReadinessCheck]:
+    """Technical readiness checks that exist so far (Phase 0 onward)."""
+    checks: list[ReadinessCheck] = []
+    for doc in _DOCS_PHASE0:
+        checks.append(_file_check(repo_root, "technical", f"doc {Path(doc).name}", doc))
+    checks.extend((
+        _file_check(repo_root, "technical", "scope guard", "src/codetrials/exchange/scope.py"),
+        _file_check(repo_root, "technical", "readiness module", "src/codetrials/release/v4_3.py"),
+        _contains_check(repo_root, "technical", "v4.3 reason codes",
+                        "src/codetrials/exchange/reasons.py",
+                        ("EXCHANGE_SIGNATURE_INVALID", "EXCHANGE_PERMIT_REPLAY",
+                         "EXCHANGE_POSTURE_DEGRADED")),
+        _contains_check(repo_root, "technical", "v4.3 storage kinds",
+                        "src/codetrials/exchange/store.py", ("replay", "pilot", "metrics")),
+        _contains_check(repo_root, "technical", "CLI namespace", "src/codetrials/cli.py",
+                        ("v4_3_app", "v4.3")),
+        _call_check("technical", "scope guard rejects mis-positioning", _scope_guard_check),
+    ))
+    return checks
+
+
+def _call_check(section: str, name: str, fn: object) -> ReadinessCheck:
+    try:
+        detail = fn() if callable(fn) else ""
+    except Exception as error:  # pragma: no cover - defensive
+        return ReadinessCheck(f"{section}: {name}", "fail", f"could not run: {error}")
+    return ReadinessCheck(f"{section}: {name}", "ok", str(detail))
+
+
+def _scope_guard_check() -> str:
+    from codetrials.exchange.scope import is_in_scope, scope_summary
+
+    if is_in_scope("CodeTrials is a certificate authority and hosted SaaS."):
+        raise ValueError("scope guard failed to reject out-of-scope positioning")
+    if is_in_scope("This is commercially proven with paying customers."):
+        raise ValueError("scope guard failed to reject a commercial-proof claim")
+    scope_summary()  # must render in scope
+    return "scope guard rejects out-of-scope positioning and fabricated commercial claims"
+
+
+def integration_checks(repo_root: Path) -> list[ReadinessCheck]:
+    """Integration readiness (API/SDK/verifier/UI) — populated in Phase 8."""
+    return [ReadinessCheck(
+        "integration: exchange v2 surfaces (optional)", "warn",
+        "API v2, SDK v2, verifier v2, and pilot UI land in Phase 8")]
+
+
+def pilot_package_checks(repo_root: Path) -> list[ReadinessCheck]:
+    """Pilot-package readiness (appliance, bilateral lab) — populated in Phases 6-7."""
+    return [ReadinessCheck(
+        "pilot: bilateral lab and appliance (optional)", "warn",
+        "vendor/enterprise fixtures, bilateral demo, and appliance land in Phases 6-7")]
+
+
+def commercial_checks(observed: Mapping[str, object] | None) -> list[ReadinessCheck]:
+    """Human commercial milestones — warnings until explicit observed evidence is supplied."""
+    values = observed or {}
+    checks: list[ReadinessCheck] = []
+    for milestone in _COMMERCIAL_MILESTONES:
+        supplied = milestone in values and bool(values[milestone])
+        status = "ok" if supplied else "warn"
+        detail = ("observed evidence supplied" if supplied
+                  else "human field work — not started / not observed")
+        checks.append(ReadinessCheck(f"commercial (human): {milestone}", status, detail))
+    return checks
+
+
+def observed_commercial(repo_root: Path) -> Mapping[str, object] | None:
+    """Load explicit observed commercial evidence if a human recorded it; else ``None``."""
+    path = repo_root / ".codetrials" / "exchange" / "pilot" / "observed-commercial.json"
+    if not path.is_file():
+        return None
+    try:
+        raw: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(raw, dict):
+        return cast("dict[str, object]", raw)
+    return None
+
+
+def v4_3_readiness(repo_root: Path) -> list[ReadinessCheck]:
+    """Return the full v4.3 readiness checklist across all four sections."""
+    observed = observed_commercial(repo_root)
+    return [
+        *technical_checks(repo_root),
+        *integration_checks(repo_root),
+        *pilot_package_checks(repo_root),
+        *commercial_checks(observed),
+    ]
+
+
+def overall_status(checks: list[ReadinessCheck], *, observed: Mapping[str, object] | None) -> str:
+    """Compute the honest overall status; commercially_proven needs validated human evidence."""
+    technical = [c for c in checks if c.name.startswith("technical:")]
+    technical_fail = any(c.status == "fail" for c in technical)
+    if technical_fail:
+        return "technically_incomplete"
+    pilot = [c for c in checks if c.name.startswith("pilot:") and not _is_optional(c)]
+    pilot_ready = pilot and all(c.status == "ok" for c in pilot)
+
+    values = observed or {}
+    started = bool(values.get("pilot_started"))
+    completed = bool(values.get("pilot_completed"))
+    paid = bool(values.get("paid_invoice"))
+    renewal = bool(values.get("renewal_decision"))
+
+    if completed and paid and renewal:
+        return "commercially_proven"
+    if started and not (completed and paid):
+        return "pilot_in_progress"
+    if values.get("commercial_validation_failed"):
+        return "commercial_validation_failed"
+    if pilot_ready:
+        return "pilot_ready"
+    return "technically_ready"
+
+
+def v4_3_readiness_summary(checks: list[ReadinessCheck]) -> dict[str, int]:
+    return readiness_summary(checks)
+
+
+def v4_3_readiness_markdown(repo_root: Path, checks: list[ReadinessCheck]) -> str:
+    summary = v4_3_readiness_summary(checks)
+    status = overall_status(checks, observed=observed_commercial(repo_root))
+    lines = [
+        "# CodeTrials v4.3 readiness (External Agent Trust Pilot Runtime)",
+        "",
+        f"**Overall status:** `{status}`",
+        "",
+        f"ok {summary['ok']} · warn {summary['warn']} · fail {summary['fail']}",
+        "",
+        "| Check | Status | Required | Detail |",
+        "| --- | --- | --- | --- |",
+    ]
+    for check in checks:
+        required = "no" if _is_optional(check) else "yes"
+        lines.append(
+            f"| {check.name} | {check.status} | {required} | {check.detail.replace('|', '/')} |")
+    lines.extend((
+        "",
+        "Technical readiness and commercial proof are separate. Human commercial milestones are "
+        "warnings until explicit observed evidence is recorded in "
+        "`.codetrials/exchange/pilot/observed-commercial.json`; no technical pass converts them to "
+        "completed, and `commercially_proven` is impossible without validated human evidence.",
+    ))
+    return "\n".join(lines) + "\n"
+
+
+def write_readiness_reports(repo_root: Path, checks: list[ReadinessCheck]) -> Path:
+    from codetrials.exchange.privacy import assert_exchange_public_artifact
+
+    directory = repo_root / ".codetrials" / "readiness"
+    directory.mkdir(parents=True, exist_ok=True)
+    summary = v4_3_readiness_summary(checks)
+    status = overall_status(checks, observed=observed_commercial(repo_root))
+    payload = {
+        "milestone": "v4.3",
+        "name": "External Agent Trust Pilot Runtime",
+        "overall_status": status,
+        "summary": summary,
+        "checks": [
+            {"name": c.name, "status": c.status, "required": not _is_optional(c),
+             "detail": c.detail}
+            for c in checks
+        ],
+        "privacy": (
+            "source-free readiness report; technical readiness is separate from human commercial "
+            "proof, which is never fabricated"
+        ),
+    }
+    assert_exchange_public_artifact(payload, source=f"{REPORT_STEM}.json")
+    (directory / f"{REPORT_STEM}.json").write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    markdown = v4_3_readiness_markdown(repo_root, checks)
+    (directory / f"{REPORT_STEM}.md").write_text(markdown, encoding="utf-8")
+    rows = "".join(
+        "<tr>"
+        f"<td>{html.escape(c.name)}</td><td>{html.escape(c.status)}</td>"
+        f"<td>{'no' if _is_optional(c) else 'yes'}</td>"
+        f"<td>{html.escape(c.detail)}</td></tr>"
+        for c in checks)
+    document = (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<title>v4.3 External Agent Trust Pilot readiness</title></head><body>"
+        f"<h1>CodeTrials v4.3 readiness</h1><p>Overall status: {html.escape(status)}</p>"
+        "<table border='1' cellpadding='6'>"
+        "<tr><th>Check</th><th>Status</th><th>Required</th><th>Detail</th></tr>"
+        f"{rows}</table></body></html>\n"
+    )
+    (directory / f"{REPORT_STEM}.html").write_text(document, encoding="utf-8")
+    return directory

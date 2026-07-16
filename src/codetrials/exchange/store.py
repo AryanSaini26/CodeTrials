@@ -43,6 +43,10 @@ RECORD_KINDS: tuple[str, ...] = (
     "proofs",
     "demos",
     "benchmarks",
+    # v4.3 External Agent Trust Pilot Runtime record kinds.
+    "replay",
+    "pilot",
+    "metrics",
 )
 
 
