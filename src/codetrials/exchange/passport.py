@@ -81,6 +81,8 @@ class PassportVerification:
     issuer_hash: str
     reason_codes: tuple[str, ...] = ()
     approved_categories: tuple[str, ...] = ()
+    approval_required_categories: tuple[str, ...] = ()
+    audience_hash: str = "unknown"
 
     def to_public_dict(self) -> dict[str, object]:
         return {
@@ -89,6 +91,7 @@ class PassportVerification:
             "subject_hash": self.subject_hash,
             "issuer_hash": self.issuer_hash,
             "approved_categories": list(self.approved_categories),
+            "approval_required_categories": list(self.approval_required_categories),
             "reason_codes": list(self.reason_codes),
         }
 
@@ -224,6 +227,8 @@ def verify_passport(
     posture_block = data.get("capability_posture")
     posture = _str(posture_block, "posture", default="blocked")
     approved = _str_list(posture_block, "approved_categories")
+    approval_required = _str_list(posture_block, "approval_required_categories")
+    audience_hash = _str(data.get("validity"), "audience_hash", default="unknown")
 
     def _fail(status: str, *codes: str) -> PassportVerification:
         return PassportVerification(status, "blocked", subject_hash, issuer_hash, codes)
@@ -258,7 +263,8 @@ def verify_passport(
             ("EXCHANGE_EVIDENCE_STALE",))
 
     return PassportVerification(
-        "valid", posture, subject_hash, issuer_hash, ("EXCHANGE_PASSPORT_VALID",), approved)
+        "valid", posture, subject_hash, issuer_hash, ("EXCHANGE_PASSPORT_VALID",), approved,
+        approval_required, audience_hash)
 
 
 def build_revocation(
