@@ -48761,3 +48761,104 @@ def contract_schedule_github_actions(
         _contract_out(out, text, "github actions template")
     else:
         console.print(text)
+
+
+contract_exceptions_app = typer.Typer(help="Assurance exceptions (risk acceptances).")
+contract_app.add_typer(contract_exceptions_app, name="exceptions")
+contract_remediation_app = typer.Typer(help="Assurance remediation commitments.")
+contract_app.add_typer(contract_remediation_app, name="remediation")
+
+
+@contract_exceptions_app.command("create")
+def contract_exceptions_create(
+    objective_category: Annotated[str, typer.Option("--category")] = "agent_authorization",
+    risk: Annotated[str, typer.Option("--risk")] = "medium",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free exception (risk acceptance) record."""
+    from codetrials.contracts import store
+    from codetrials.contracts.accountability import build_exception
+
+    repo_root = _contract_repo()
+    exception = build_exception(objective_category=objective_category, risk_acceptance_bucket=risk)
+    existing = store.latest_dict(repo_root, "exceptions.json") or {"exceptions": []}
+    exceptions = cast("list[object]", existing.get("exceptions", []))
+    exceptions.append(exception)
+    payload = {"schema_version": "1.0", "exceptions": exceptions}
+    _contract_save(repo_root, "exceptions.json", payload)
+    console.print(f"Created exception for {objective_category} (risk {risk}).")
+    if out is not None:
+        _contract_out(out, json.dumps(payload, indent=2) + "\n", "exceptions")
+
+
+@contract_exceptions_app.command("list")
+def contract_exceptions_list() -> None:
+    """List active exceptions."""
+    from codetrials.contracts import store
+
+    repo_root = _contract_repo()
+    payload = store.latest_dict(repo_root, "exceptions.json") or {"exceptions": []}
+    exceptions = cast("list[dict[str, object]]", payload.get("exceptions", []))
+    if not exceptions:
+        console.print("No exceptions recorded.")
+        return
+    table = Table(title="Assurance exceptions")
+    for column in ("Objective category", "Risk", "Expiry", "Approval"):
+        table.add_column(column)
+    for exception in exceptions:
+        table.add_row(str(exception.get("objective_category")),
+                      str(exception.get("risk_acceptance_bucket")),
+                      str(exception.get("expiry_date")), str(exception.get("approval_category")))
+    console.print(table)
+
+
+@contract_exceptions_app.command("expire")
+def contract_exceptions_expire(
+    as_of: Annotated[str, typer.Option("--as-of")] = "2026-12-01",
+) -> None:
+    """Show which exceptions have expired as of a date."""
+    from codetrials.contracts import store
+    from codetrials.contracts.accountability import expire_exceptions
+
+    repo_root = _contract_repo()
+    payload = store.latest_dict(repo_root, "exceptions.json") or {"exceptions": []}
+    result = expire_exceptions(payload, as_of_date=as_of)
+    console.print(
+        f"Exceptions: {result['active_count']} active, {result['expired_count']} expired.")
+
+
+@contract_remediation_app.command("plan")
+def contract_remediation_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free remediation plan from the latest run."""
+    from codetrials.contracts import store
+    from codetrials.contracts.accountability import build_remediation_plan
+
+    repo_root = _contract_repo()
+    run = store.latest_dict(repo_root, "assurance-run.json") or {}
+    plan = build_remediation_plan(run)
+    _contract_save(repo_root, "remediation.json", plan)
+    console.print(f"Remediation plan: {plan['commitment_count']} commitments.")
+    if out is not None:
+        _contract_out(out, json.dumps(plan, indent=2) + "\n", "remediation plan")
+
+
+@contract_remediation_app.command("status")
+def contract_remediation_status(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize remediation commitments and recommend an escalation."""
+    from codetrials.contracts import store
+    from codetrials.contracts.accountability import evaluate_escalation, remediation_status
+
+    repo_root = _contract_repo()
+    plan = store.latest_dict(repo_root, "remediation.json") or {"commitments": []}
+    run = store.latest_dict(repo_root, "assurance-run.json") or {}
+    status = remediation_status(plan)
+    escalation = evaluate_escalation(run, status)
+    console.print(
+        f"Remediation: {status['commitment_count']} commitments, "
+        f"{status['overdue_count']} overdue. Escalation: {escalation['recommendation']}.")
+    if out is not None:
+        _contract_out(out, json.dumps(status, indent=2) + "\n", "remediation status")
