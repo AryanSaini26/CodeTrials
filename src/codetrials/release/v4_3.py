@@ -250,8 +250,37 @@ def pilot_package_checks(repo_root: Path) -> list[ReadinessCheck]:
                     "src/codetrials/exchange/bilateral.py"),
         _call_check("pilot", "bilateral demo admits with no shared secret", _bilateral_demo_check),
         _call_check("pilot", "bilateral attack suite blocks everything", _bilateral_attack_check),
+        _file_check(repo_root, "pilot", "module pilot_appliance",
+                    "src/codetrials/exchange/pilot_appliance.py"),
+        _call_check("pilot", "appliance + doctor + run-once + metrics", _appliance_check),
     ]
     return checks
+
+
+def _appliance_check() -> str:
+    import tempfile
+    from pathlib import Path as _Path
+
+    from codetrials.exchange import pilot_appliance
+    from codetrials.exchange.privacy import check_public_artifact_tree
+
+    doctor = pilot_appliance.onboarding_doctor()
+    if doctor["state"] != "ready":
+        raise ValueError("onboarding doctor not ready on a clean workspace")
+    run = pilot_appliance.run_once()
+    if not run["admitted"] or not run["external_actions_dry_run"]:
+        raise ValueError("run-once did not admit in dry-run mode")
+    metrics = pilot_appliance.pilot_metrics_scaffold()
+    values = metrics["metrics"]
+    if isinstance(values, dict):
+        typed_values = cast("dict[str, object]", values)
+        if any(v is not None for v in typed_values.values()):
+            raise ValueError("pilot metrics did not ship empty")
+    with tempfile.TemporaryDirectory(prefix="codetrials-appliance-readiness-") as tmp:
+        out = pilot_appliance.generate_appliance(_Path(tmp) / "appliance")
+        if check_public_artifact_tree(out, label="readiness").status != "passed":
+            raise ValueError("appliance bundle failed the source-free privacy check")
+    return "appliance generates secret-free bundles; doctor, run-once, and metrics are honest"
 
 
 def _bilateral_demo_check() -> str:

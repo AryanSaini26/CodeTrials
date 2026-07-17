@@ -93,7 +93,21 @@ authorship escalates to approval; revocation blocks a prior admit; check runs ar
 See [bilateral-pilot](bilateral-pilot.md). Two separate trust domains, no shared signing secret,
 13-case attack suite all blocked, observed metrics reported separately from targets.
 
-## Phases 7–9
+## Phase 7 — pilot appliance (T036–040)
+
+| Ticket | Status | Files | Tests | Completed |
+| --- | --- | --- | --- | --- |
+| 036 bilateral appliance | completed | `exchange/pilot_appliance.py` | `test_v43_pilot_appliance.py` | 2026-07-16 |
+| 037 onboarding doctor | completed | `exchange/pilot_appliance.py` | `test_v43_pilot_appliance.py` | 2026-07-16 |
+| 038 run-once orchestrator | completed | `exchange/pilot_appliance.py` | `test_v43_pilot_appliance.py` | 2026-07-16 |
+| 039 pilot metrics | completed | `exchange/pilot_appliance.py` | `test_v43_pilot_appliance.py` | 2026-07-16 |
+| 040 security-review package | completed | `exchange/pilot_appliance.py` | `test_v43_pilot_appliance.py` | 2026-07-16 |
+
+See [security-review](security-review.md), [threat-model](threat-model.md),
+[limitations](limitations.md). Appliance bundles are secret-free (env names only), doctor separates
+blocking/advisory, run-once is idempotent + dry-run, metrics ship empty.
+
+## Phases 8–9
 
 All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 

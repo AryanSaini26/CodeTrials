@@ -49846,3 +49846,41 @@ def exchange_recovery() -> None:
     console.print(f"replay ledger survives restart: {report['replay_ledger_survives_restart']}")
     if not report["replay_ledger_survives_restart"]:
         raise typer.Exit(code=1)
+
+
+@exchange_app.command("pilot-appliance")
+def exchange_pilot_appliance(
+    out: Annotated[Path, typer.Option("--out")] = Path("exchange-pilot-appliance"),
+) -> None:
+    """Generate the bilateral pilot appliance (separate vendor/enterprise; no embedded secrets)."""
+    from codetrials.exchange.pilot_appliance import generate_appliance
+
+    target = generate_appliance(out)
+    console.print(f"Wrote separate vendor/enterprise pilot appliance to {target}.")
+
+
+@exchange_app.command("pilot-doctor")
+def exchange_pilot_doctor() -> None:
+    """Run the bilateral onboarding doctor (blocking vs. advisory)."""
+    from codetrials.exchange.pilot_appliance import onboarding_doctor
+
+    report = onboarding_doctor()
+    console.print(f"state: {report['state']}")
+    failures = report["blocking_failures"]
+    if isinstance(failures, list) and failures:
+        for failure in cast("list[object]", failures):
+            error_console.print(f"- blocking: {failure}")
+        raise typer.Exit(code=1)
+
+
+@exchange_app.command("pilot-run-once")
+def exchange_pilot_run_once(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Run the pilot lifecycle once (external actions dry-run unless --confirm)."""
+    from codetrials.exchange.pilot_appliance import run_once
+
+    report = run_once(confirm_external=confirm)
+    console.print(
+        f"admitted: {report['admitted']} · dry_run: {report['external_actions_dry_run']} · "
+        f"next: {report['next_action']}")
