@@ -381,6 +381,36 @@ Start with the [Agent Trust Exchange architecture](docs/architecture/agent-trust
 [privacy boundaries](docs/security/agent-trust-exchange-privacy-boundaries.md), and the
 [integration map](docs/engineering/v4.2-agent-trust-exchange-integration-map.md).
 
+## External Agent Trust Pilot Runtime (v4.3)
+
+CodeTrials v4.3 turns the technically complete v4.0–v4.2 platform into a real **bilateral** trust
+workflow. A coding-agent vendor and an enterprise operate as **separate trust domains with no shared
+signing secret**: the vendor issues a public-key-signed **Assurance Passport v2** (Ed25519, DSSE-shaped
+Envelope v2), publishes only public issuer metadata, and the enterprise imports the vendor's *public*
+key into a Trust Bundle and independently admits, refuses, or requires approval for a *specific*
+GitHub or MCP action — emitting a signed Decision Receipt anyone can verify offline. CodeTrials
+**verifies existing credentials — it does not issue them**: it is not an IdP, CA, OAuth/OIDC/MCP-auth
+replacement, public registry, or gateway, and never issues a "safe agent" score, guarantee, or
+certification. Every gate fails closed.
+
+```console
+uv run codetrials v4.3 scope-check
+uv run codetrials exchange bilateral-demo --scenario trusted
+uv run codetrials exchange attack-suite-v43
+uv run codetrials-verify sample-passport.dsse.json --public-key <hex>
+uv run codetrials exchange pilot-appliance --out exchange-pilot-appliance/
+uv run codetrials exchange demo-pack-v43 --out v43-demo-pack/
+uv run codetrials v4.3 readiness
+```
+
+The Ed25519 signing is a vendored public-domain RFC 8032 reference implementation — correct and
+deterministic but **not constant-time**, labelled development/pilot signing only. Start with the
+[product RFC](docs/v4.3/product-rfc.md), the [cryptographic model](docs/v4.3/cryptographic-model.md),
+the [bilateral pilot](docs/v4.3/bilateral-pilot.md), the [threat model](docs/v4.3/threat-model.md),
+and [limitations](docs/v4.3/limitations.md). `codetrials v4.3 readiness` separates technical
+readiness from human commercial proof — `commercially_proven` is impossible without recorded observed
+evidence.
+
 ## Commercial Proof Release
 
 The platform is technically complete through v4.2; the largest remaining risk is commercial, not

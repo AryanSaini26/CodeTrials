@@ -268,8 +268,34 @@ def pilot_package_checks(repo_root: Path) -> list[ReadinessCheck]:
         _file_check(repo_root, "pilot", "module pilot_appliance",
                     "src/codetrials/exchange/pilot_appliance.py"),
         _call_check("pilot", "appliance + doctor + run-once + metrics", _appliance_check),
+        _file_check(repo_root, "pilot", "module pilot_offer",
+                    "src/codetrials/exchange/pilot_offer.py"),
+        _file_check(repo_root, "pilot", "module demo_pack_v43",
+                    "src/codetrials/exchange/demo_pack_v43.py"),
+        _call_check("pilot", "offer honest + demo pack source-free", _offer_and_pack_check),
     ]
     return checks
+
+
+def _offer_and_pack_check() -> str:
+    import tempfile
+    from pathlib import Path as _Path
+
+    from codetrials.exchange import demo_pack_v43, pilot_offer
+    from codetrials.exchange.privacy import check_public_artifact_tree
+
+    offer = pilot_offer.pilot_offer()
+    if not offer["requires_human_legal_review"]:
+        raise ValueError("pilot offer did not require human legal review")
+    commercial = pilot_offer.pilot_map()["commercial_success_criteria"]
+    if isinstance(commercial, dict) and any(
+            v is not None for v in cast("dict[str, object]", commercial).values()):
+        raise ValueError("commercial success criteria were not empty")
+    with tempfile.TemporaryDirectory(prefix="codetrials-v43-demo-readiness-") as tmp:
+        out = demo_pack_v43.write_demo_pack(_Path(tmp) / "v43-demo")
+        if check_public_artifact_tree(out, label="readiness").status != "passed":
+            raise ValueError("v4.3 demo pack failed the source-free privacy check")
+    return "pilot offer is honest (legal review required, empty commercial criteria); pack clean"
 
 
 def _appliance_check() -> str:

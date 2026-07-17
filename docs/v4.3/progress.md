@@ -120,9 +120,27 @@ blocking/advisory, run-once is idempotent + dry-run, metrics ship empty.
 See [api-sdk-verifier](api-sdk-verifier.md). `codetrials-verify --public-key` verifies Envelope v2
 offline; the `/exchange/pilot` page renders the bilateral flow source-free.
 
-## Phase 9
+## Phase 9 — commercial pack, demo pack, readiness, release hardening (T046–050)
 
-`not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
+| Ticket | Files | Tests |
+| --- | --- | --- |
+| 046 pilot offer | `exchange/pilot_offer.py` | `test_v43_commercial.py` |
+| 047 MAP + success criteria + gates | `exchange/pilot_offer.py` | `test_v43_commercial.py` |
+| 048 complete v4.3 demo pack | `exchange/demo_pack_v43.py` | `test_v43_commercial.py` |
+| 049 complete v4.3 readiness | `release/v4_3.py` | `test_v43_commercial.py` |
+| 050 release hardening + migration | README, CHANGELOG, `docs/v4.3/*` | full gate |
+
+All nine phases complete. `codetrials v4.3 readiness` overall status is `pilot_ready`; commercial
+milestones remain warnings until observed evidence is recorded. The privacy guard was extended to be
+Envelope v2-aware (it decodes and validates base64 payloads instead of flagging the blob).
+
+## Status: v4.3 technically complete
+
+Two separate trust domains; no shared signing secret; passport and receipt verify with public
+material only; admission is deterministic and fail-closed; authority only narrows; replay/revocation
+enforced; no source-free privacy violation; standalone verifier verifies offline. Commercial proof
+(qualified vendor/enterprise, signed scope, paid pilot, renewal) is human field work reported as
+warnings, never fabricated.
 
 ## Known limitations (running)
 

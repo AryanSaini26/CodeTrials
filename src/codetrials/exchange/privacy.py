@@ -9,7 +9,6 @@ violations. Reuses the shared forbidden-key and secret-scanning helpers.
 
 from __future__ import annotations
 
-import contextlib
 import json
 import re
 from collections.abc import Mapping
@@ -176,7 +175,11 @@ def assert_exchange_public_artifact(payload: object, *, source: str) -> None:
     forbidden = find_forbidden_keys(payload)
     if forbidden:
         raise ValueError(f"{source}: forbidden private fields: {', '.join(sorted(set(forbidden)))}")
-    text = _to_text(payload)
+    # Envelope v2 artifacts carry a base64 JSON payload. Validate the *decoded* payload is
+    # source-free, then exclude the base64 blob from the substring/secret scan (its base64 of a
+    # JSON object legitimately begins with "eyJ" and is not a raw credential).
+    _assert_envelope_payloads_source_free(payload, source=source)
+    text = _to_text(_without_envelope_payloads(payload))
     lowered = text.lower()
     forbidden_substrings = [token for token in FORBIDDEN_SUBSTRINGS if token in lowered]
     if forbidden_substrings:
@@ -256,16 +259,59 @@ def contained_output_path(root: Path, candidate: Path) -> Path:
 
 
 def _artifact_payloads(text: str) -> list[object]:
-    payloads: list[object] = [text]
-    with contextlib.suppress(json.JSONDecodeError):
-        payloads.append(json.loads(text))
-    return payloads
+    # When the file is JSON, scan only the parsed object: that check is strictly stronger and is
+    # Envelope v2-aware (it decodes and validates base64 payloads instead of scanning the blob).
+    try:
+        return [json.loads(text)]
+    except json.JSONDecodeError:
+        return [text]
 
 
 def _to_text(payload: object) -> str:
     if isinstance(payload, str):
         return payload
     return json.dumps(payload, sort_keys=True, default=str)
+
+
+def _is_envelope_dict(node: object) -> bool:
+    return (isinstance(node, Mapping)
+            and "payload_b64" in node and "payload_type" in node)
+
+
+def _assert_envelope_payloads_source_free(payload: object, *, source: str) -> None:
+    """Decode every embedded Envelope v2 payload and assert it is itself source-free."""
+    import base64
+
+    def _walk(node: object) -> None:
+        if isinstance(node, Mapping):
+            mapping = cast("Mapping[object, object]", node)
+            if _is_envelope_dict(mapping):
+                try:
+                    decoded: object = json.loads(
+                        base64.b64decode(str(mapping.get("payload_b64", "")), validate=True))
+                except (ValueError, json.JSONDecodeError) as error:
+                    raise ValueError(f"{source}: envelope payload is not valid base64 JSON") \
+                        from error
+                assert_exchange_public_artifact(decoded, source=f"{source}#payload")
+            for value in mapping.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for item in cast("list[object]", node):
+                _walk(item)
+
+    _walk(payload)
+
+
+def _without_envelope_payloads(payload: object) -> object:
+    """Return a copy with every ``payload_b64`` blanked (validated separately by decoding)."""
+    if isinstance(payload, Mapping):
+        mapping = cast("Mapping[object, object]", payload)
+        return {
+            str(key): ("" if str(key) == "payload_b64" else _without_envelope_payloads(value))
+            for key, value in mapping.items()}
+    if isinstance(payload, list):
+        return [_without_envelope_payloads(item) for item in cast("list[object]", payload)]
+    return payload
 
 
 def _privacy_check(

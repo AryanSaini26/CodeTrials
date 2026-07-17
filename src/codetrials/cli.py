@@ -49884,3 +49884,35 @@ def exchange_pilot_run_once(
     console.print(
         f"admitted: {report['admitted']} · dry_run: {report['external_actions_dry_run']} · "
         f"next: {report['next_action']}")
+
+
+@exchange_app.command("pilot-offer")
+def exchange_pilot_offer(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the narrow External Agent Trust Pilot offer (honest; human legal review required)."""
+    import json as _json
+
+    from codetrials.exchange.pilot_offer import decision_gates, pilot_map, pilot_offer
+
+    offer = pilot_offer()
+    console.print(f"[bold]{offer['name']}[/bold]")
+    console.print(str(offer["enterprise_explainer"]))
+    console.print(
+        f"[dim]requires human legal review: {offer['requires_human_legal_review']} · "
+        f"pricing: {offer['pricing_hypothesis']}[/dim]")
+    if out is not None:
+        bundle = {"offer": offer, "map": pilot_map(), "gates": decision_gates()}
+        _exchange_out(out, _json.dumps(bundle, indent=2, sort_keys=True) + "\n", "pilot offer")
+
+
+@exchange_app.command("demo-pack-v43")
+def exchange_demo_pack_v43(
+    out: Annotated[Path, typer.Option("--out")] = Path("v43-demo-pack"),
+) -> None:
+    """Write the complete source-free v4.3 demo pack (samples, attack suite, scripts)."""
+    from codetrials.exchange.demo_pack_v43 import write_demo_pack
+
+    target = write_demo_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} source-free v4.3 demo artifacts to {target}.")

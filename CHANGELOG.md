@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+### External Agent Trust Pilot Runtime (v4.3)
+
+- Turned the technically complete v4.0–v4.2 platform into a real **bilateral** trust workflow where a
+  coding-agent vendor and an enterprise operate as **separate trust domains with no shared signing
+  secret**. The vendor issues a public-key-signed Assurance Passport; the enterprise imports the
+  vendor's *public* key and independently admits/refuses/approves a specific GitHub or MCP action
+  with a signed, offline-verifiable Decision Receipt.
+- **Public-key signing (the defining change):** a signing-provider interface over HMAC (v4.2 compat),
+  Ed25519, and fixtures with an explicit algorithm allowlist that fails closed on `none`/RS256
+  substitution; a vendored public-domain RFC 8032 reference Ed25519 (no compiled dependency, honestly
+  labelled *not constant-time / development-pilot signing only*); a DSSE-shaped **Envelope v2** whose
+  payload type is bound into the signature (type confusion fails); issuer metadata + offline
+  public-key discovery; and enterprise **Trust Bundles** with key lifecycle (rotation preserves
+  old-key verification, revocation is immediate, offline-first and fail-closed).
+- **Assurance Passport v2** binds subject + delegated authority + an evidence manifest (any changed
+  evidence invalidates it) to action-specific profiles and objective statuses — never an A-F grade or
+  exact safe-agent score. **Delegated authority** rejects confused-deputy/escalation shapes (a child
+  only narrows its parent). A deterministic **admission evaluator** takes the most restrictive result
+  across issuer/key/algorithm, passport, evidence, authority, profile, and relying-party policy, and
+  emits short-lived single-use **Action Permits** and public-key-signed **Decision Receipts** with an
+  atomic replay ledger, revocation store, and posture-degradation revocation.
+- **Enforcement adapters:** an MCP adapter (source-free authorization-context normalizer that rejects
+  raw tokens/tool-args; enterprise authz and assurance must both pass; unknown tools need the
+  mutating profile; bypass detection) and a GitHub adapter (reuses the v3.4 webhook verification;
+  stronger profiles for workflow/protected-path/merge; unknown authorship escalates to approval;
+  dry-run Check Run previews; pre-merge re-evaluation).
+- **Bilateral pilot lab** with separate vendor/enterprise fixtures, an end-to-end trusted demo
+  (`codetrials exchange bilateral-demo`), a 13-scenario adversarial attack suite that fails closed,
+  and observed-vs-target performance/reliability/recovery reports that never fabricate metrics; a
+  **pilot appliance** (separate compose bundles, no embedded secrets, onboarding doctor, run-once
+  orchestrator, empty metrics, security-review package).
+- **Surfaces:** `/api/exchange/v2/*` (v1 preserved), Python + TypeScript v2 SDK clients, an upgraded
+  standalone `codetrials-verify <artifact> --public-key <hex>` that verifies Envelope v2 offline with
+  the public key only, and a focused `/exchange/pilot` product page.
+- **Honest go-to-market:** a narrow External Agent Trust Pilot offer, MAP, and decision gates whose
+  commercial criteria start empty and can never be generated as completed (human legal review
+  required); a complete source-free v4.3 demo pack; and `codetrials v4.3 scope-check` +
+  `codetrials v4.3 readiness` that separate technical readiness from human commercial proof —
+  `commercially_proven` is impossible without recorded observed evidence.
+- v4.3 is **not** a new scanner/detector, universal agent score, compliance certification, IdP/CA,
+  OAuth/OIDC/MCP-auth/Entra/Okta/SPIFFE replacement, public registry, generic gateway, blockchain,
+  billing system, hosted SaaS, full A2A runtime, or marketplace, and fabricates no customers, calls,
+  pilots, revenue, ROI, savings, testimonials, or production usage.
+
 ### Commercial Proof Release
 
 - Added **CodeTrials Commercial Proof** (`codetrials commercial`): it does not expand the product —
