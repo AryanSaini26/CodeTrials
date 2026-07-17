@@ -50234,9 +50234,10 @@ def signals_event_sign(
         error_console.print("[bold red]Event must be a JSON object[/bold red]")
         raise typer.Exit(code=2)
     signer = signing.dev_signer(bytes(range(32)))
+    event_dict: dict[str, object] = cast("dict[str, object]", event)
     claims = set_token.build_claims(
-        cast("dict[str, object]", event), issuer=issuer, audience=audience,
-        jti=f"jti-{event.get('event_id', 'x')}", issued_at_epoch=1000)
+        event_dict, issuer=issuer, audience=audience,
+        jti=f"jti-{event_dict.get('event_id', 'x')}", issued_at_epoch=1000)
     tok = set_token.sign_set(claims, signer)
     console.print(f"signed SET ({len(tok)} bytes, dev/pilot signing).")
     if out is not None:
@@ -50275,3 +50276,40 @@ def signals_event_verify(
     console.print(f"{status} · {', '.join(result.reason_codes)}")
     if not result.ok:
         raise typer.Exit(code=1)
+
+
+@signals_event_app.command("from-passport")
+def signals_event_from_passport(
+    passport: Annotated[Path, typer.Option("--passport")],
+    event: Annotated[str, typer.Option("--event")] = "evidence-freshness-change",
+    previous: Annotated[str, typer.Option("--previous")] = "fresh",
+    current: Annotated[str, typer.Option("--current")] = "stale",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free assurance event from a v4.3 Assurance Passport."""
+    import json as _json
+
+    from codetrials.exchange import envelope
+    from codetrials.exchange.common import hash_obj
+    from codetrials.signals.events.model import build_event
+    from codetrials.signals.generator import generate_event
+    from codetrials.signals.subjects import SignalSubject
+
+    raw = _json.loads(_signals_read_text(passport))
+    raw_dict: dict[str, object] = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+    decoded = envelope.payload_of(raw_dict, expected_type="assurance_passport")
+    body: dict[str, object] = decoded if isinstance(decoded, dict) else raw_dict
+    subject_block = body.get("subject")
+    agent_hash = "sha256:agent"
+    if isinstance(subject_block, dict):
+        agent_hash = str(cast("dict[str, object]", subject_block).get("agent_id_hash", agent_hash))
+    issuer = str(body.get("issuer_id", "vendor-a"))
+    subject = SignalSubject(subject_agent_hash=agent_hash, issuer_reference=issuer,
+                            passport_id_hash=hash_obj(body))
+    generated = generate_event(
+        event_type_name=event, subject=subject, issuer=issuer, previous_status=previous,
+        current_status=current, passport_hash=hash_obj(body))
+    payload = build_event(generated)
+    console.print(f"event {payload['event_type']}: {previous} -> {current}")
+    if out is not None:
+        _signals_out(out, _json.dumps(payload, indent=2, sort_keys=True) + "\n", "assurance event")
