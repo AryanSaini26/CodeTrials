@@ -50412,3 +50412,58 @@ def signals_report(
         f"scenario: {report['scenario']} · decision: {report['local_decision']} · "
         f"permit_revoked: {report['permit_revoked']}")
     _signals_out(out, _json.dumps(report, indent=2, sort_keys=True) + "\n", "assurance report")
+
+
+@signals_app.command("pilot-offer")
+def signals_pilot_offer(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the narrow Continuous Agent Assurance Pilot offer (human legal review required)."""
+    import json as _json
+
+    from codetrials.signals.commercial import pilot_map, pilot_metrics_scaffold, pilot_offer
+
+    offer = pilot_offer()
+    console.print(f"[bold]{offer['name']}[/bold]")
+    console.print(str(offer["enterprise_explainer"]))
+    console.print(f"[dim]requires human legal review: {offer['requires_human_legal_review']}[/dim]")
+    if out is not None:
+        bundle = {"offer": offer, "map": pilot_map(), "metrics": pilot_metrics_scaffold()}
+        _signals_out(out, _json.dumps(bundle, indent=2, sort_keys=True) + "\n", "pilot offer")
+
+
+@v4_4_app.command("readiness")
+def v4_4_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.4 readiness checklist (technical vs. human commercial, honestly separated)."""
+    from codetrials.release.v4_4 import (
+        observed_commercial,
+        overall_status,
+        v4_4_readiness,
+        v4_4_readiness_markdown,
+        v4_4_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_4_readiness(repo_root)
+    summary = v4_4_readiness_summary(checks)
+    status = overall_status(checks, observed=observed_commercial(repo_root))
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_4_readiness_markdown(repo_root, checks), encoding="utf-8")
+        console.print(f"Wrote v4.4 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.4 readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if ("(optional)" in check.name or "(human)" in check.name) else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)

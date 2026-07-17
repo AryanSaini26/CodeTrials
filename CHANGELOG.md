@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
+
+- Added **CodeTrials Signals** (`codetrials signals`): continuous, evidence-backed trust updates for
+  *admitted* AI agents. When an agent's identity, authority, evidence, capabilities, tool posture, or
+  security status changes after admission, a vendor emits one signed, standards-aligned trust-status
+  event and every enterprise relying party independently verifies it and applies its **own** local
+  policy to attenuate or revoke access — with no shared signing secret. **The transmitter reports
+  facts; only local enterprise policy changes enterprise access, and the most restrictive
+  authoritative input always wins.**
+- **Standards-aligned:** OpenID Shared Signals Framework shapes for transmitter metadata and stream
+  lifecycle; the four official CAEP events used only where semantics match exactly; twelve namespaced
+  CodeTrials extension events (passport lifecycle, evidence-freshness, objective/authority/agent-card/
+  tool/MCP posture, conformance, issuer-key compromise, evidence tampering) that are never presented
+  as official OpenID standards; RFC 8417 Security Event Tokens for the signed wire format.
+- **Reuses v4.3, never duplicates it:** SETs and receipts are signed through the one v4.3
+  signing-provider (Ed25519, no new crypto); `jti` replay dedup reuses the v4.3 replay ledger; permit
+  attenuation folds into the v4.3 revocation store; the relying-party policy is extended, not forked;
+  the privacy guard is reused.
+- **The loop:** deterministic posture-change detection → source-free Agent Assurance Event → RFC 8417
+  Security Event Token → push/poll delivery (dry-run by default, SSRF-protected) → independent
+  receiver verification (rejecting forged/replayed/stale/reordered/conflicting events) → local policy
+  impact → Action Permit revocation without altering the vendor passport → signed Signal Response
+  Receipt → tamper-evident signal evidence bundle and Signal Exchange Proof.
+- **Enforcement composition:** MCP Enterprise-Managed Authorization stays authoritative and CodeTrials
+  assurance is an additional gate; a valid passport can't bypass failed authorization and a valid
+  token can't bypass failed assurance; A2A Agent Cards are bound by verified hash, not issued.
+- **Surfaces:** a `/api/signals/v1/*` API, Python `SignalClient` and TypeScript `SignalClient` SDKs,
+  an upgraded standalone `codetrials-verify` that verifies Security Event Tokens, Signal Response
+  Receipts, and Signal Exchange Proofs offline with the public key only, a source-free `/signals`
+  product page, a 12-case conformance suite, an 11-case adversarial suite (all fail closed), and
+  `codetrials v4.4 readiness`.
+- **Honest go-to-market:** a narrow Continuous Agent Assurance Pilot offer/MAP/metrics whose
+  commercial evidence starts empty and can never be generated as completed (human legal review
+  required); readiness separates technical readiness from human commercial proof, and
+  `commercially_proven` is impossible without recorded observed evidence.
+- v4.4 is **not** a new identity provider, control tower, SIEM, event bus, generic API gateway,
+  certificate authority, public registry, marketplace, billing system, blockchain, or universal
+  agent score, and fabricates no customers, revenue, usage, savings, ROI, production, or
+  standards-conformance claims.
+
 ### External Agent Trust Pilot Runtime (v4.3)
 
 - Turned the technically complete v4.0–v4.2 platform into a real **bilateral** trust workflow where a

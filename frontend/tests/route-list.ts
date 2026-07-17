@@ -70,6 +70,7 @@ export const ROUTES = [
   "/contracts/readiness",
   "/exchange",
   "/exchange/pilot",
+  "/signals",
   "/console",
   "/console/setup",
   "/console/sessions",

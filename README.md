@@ -411,6 +411,35 @@ and [limitations](docs/v4.3/limitations.md). `codetrials v4.3 readiness` separat
 readiness from human commercial proof — `commercially_proven` is impossible without recorded observed
 evidence.
 
+## Continuous Agent Assurance Signals (v4.4)
+
+CodeTrials v4.4 turns v4.3 point-in-time Assurance Passports into **continuously updated trust
+relationships**: continuous, evidence-backed trust updates for admitted AI agents. When an agent's
+identity, authority, evidence, capabilities, or security posture changes after admission, a vendor
+emits one signed, standards-aligned trust-status event (an RFC 8417 Security Event Token over an
+OpenID Shared-Signals stream) and every enterprise relying party independently verifies it and
+applies its **own** local policy to attenuate or revoke access — **with no shared signing secret**.
+The transmitter reports facts; only local enterprise policy changes enterprise access, and the most
+restrictive authoritative input always wins. CodeTrials supplies evidence-backed facts; it is not an
+identity provider, control tower, SIEM, event bus, gateway, CA, or registry.
+
+```console
+uv run codetrials signals init
+uv run codetrials signals demo run --scenario evidence-degrades-after-admission
+uv run codetrials signals demo run --scenario revoke-after-admission
+uv run codetrials signals-conformance run all
+uv run codetrials-verify event.set.jwt --public-key <hex>
+uv run codetrials v4.4 readiness
+```
+
+Reuses the v4.3 signing provider, replay ledger, revocation store, relying-party policy, and privacy
+guard — no second signer, policy, or ledger. Start with the
+[product RFC](docs/architecture/continuous-agent-assurance-signals.md), the
+[integration map](docs/engineering/v4.4-signal-integration-map.md), and the
+[north-star demo](docs/demo/v4.4-signal-exchange-demo.md). `codetrials v4.4 readiness` separates
+technical readiness from human commercial proof — `commercially_proven` is impossible without
+recorded observed evidence.
+
 ## Commercial Proof Release
 
 The platform is technically complete through v4.2; the largest remaining risk is commercial, not

@@ -12,6 +12,7 @@ const NAV = [
   { href: "/assessment", label: "Assessment" },
   { href: "/contracts", label: "Assurance" },
   { href: "/exchange", label: "Exchange" },
+  { href: "/signals", label: "Signals" },
   { href: "/demo", label: "Demo" },
   { href: "/console", label: "Console" },
   { href: "/reports", label: "Reports" },
