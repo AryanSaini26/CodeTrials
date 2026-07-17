@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from codetrials.exchange.privacy import find_raw_exchange_keys
 from codetrials.signals.events.model import (
     AssuranceEvent,
     build_event,
@@ -15,7 +16,6 @@ from codetrials.signals.events.registry import (
     extension_events,
     official_events,
 )
-from codetrials.exchange.privacy import find_raw_exchange_keys
 from codetrials.signals.privacy import assert_signal_public_artifact
 from codetrials.signals.subjects import SignalSubject, parse_subject
 

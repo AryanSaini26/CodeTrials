@@ -50313,3 +50313,65 @@ def signals_event_from_passport(
     console.print(f"event {payload['event_type']}: {previous} -> {current}")
     if out is not None:
         _signals_out(out, _json.dumps(payload, indent=2, sort_keys=True) + "\n", "assurance event")
+
+
+# --- Signals: demo + conformance commands (v4.4) ----------------------------
+
+signals_demo_app = typer.Typer(help="Signal Exchange north-star demos.")
+signals_app.add_typer(signals_demo_app, name="demo")
+
+
+@signals_demo_app.command("run")
+def signals_demo_run(
+    scenario: Annotated[str, typer.Option("--scenario")] = "evidence-degrades-after-admission",
+) -> None:
+    """Run a north-star signal-exchange demo end to end (offline, source-free)."""
+    from codetrials.signals.demo import run_demo
+
+    summary = run_demo(scenario)
+    console.print(
+        f"scenario: {summary['scenario']} · verified: "
+        f"{summary['event_verified_public_key_only']} · decision: {summary['local_decision']} · "
+        f"permit_revoked: {summary['permit_revoked']} · replay_blocked: "
+        f"{summary['replay_blocked']} · receipt: {summary['response_receipt_verified']}")
+
+
+@signals_conformance_app.command("list")
+def signals_conformance_list() -> None:
+    """List the conformance and adversarial suites."""
+    console.print("suites: conformance, adversarial, reliability")
+
+
+@signals_conformance_app.command("run")
+def signals_conformance_run(
+    suite: Annotated[str, typer.Argument()] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the conformance and/or adversarial suites; every dangerous case must fail closed."""
+    import json as _json
+
+    from codetrials.signals import conformance
+
+    conf = conformance.run_conformance()
+    adv = conformance.run_adversarial()
+    console.print(
+        f"conformance: {conf['passed']}/{conf['total']} · "
+        f"adversarial blocked: {adv['blocked']}/{adv['total']}")
+    if out is not None:
+        bundle = {"conformance": conf, "adversarial": adv,
+                  "reliability": conformance.reliability_report(iterations=5)}
+        _signals_out(
+            out, _json.dumps(bundle, indent=2, sort_keys=True) + "\n", "conformance report")
+    if not (conf["all_passed"] and adv["all_blocked"]):
+        raise typer.Exit(code=1)
+
+
+@signals_conformance_app.command("report")
+def signals_conformance_report() -> None:
+    """Show the reliability report (observed vs target)."""
+    from codetrials.signals import conformance
+
+    report = conformance.reliability_report()
+    console.print(
+        f"observed receiver verify p95: {report['observed_receiver_verify_p95_ms']} ms "
+        f"(target {report['target_receiver_verify_p95_ms']} ms — observed, never fabricated)")
