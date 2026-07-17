@@ -135,3 +135,108 @@ def _response(payload: Mapping[str, object]) -> JSONResponse:
     if find_forbidden_keys(dict(payload)) or find_raw_exchange_keys(dict(payload)):
         raise HTTPException(status_code=500, detail="Exchange API response failed privacy check")
     return JSONResponse(dict(payload))
+
+
+EXCHANGE_API_V2_VERSION = "2.0"
+
+
+def register_exchange_v2_api(app: FastAPI, repo_root: Path, *, token: str | None = None) -> None:
+    """Register source-free ``/api/exchange/v2/*`` endpoints (public-key trust; offline)."""
+    _ = repo_root.resolve()
+    auth_token = token if token is not None else os.environ.get("CODETRIALS_EXCHANGE_API_TOKEN")
+
+    def _check_auth(authorization: str | None) -> None:
+        if auth_token is None:
+            return
+        if authorization != f"Bearer {auth_token}":
+            raise HTTPException(status_code=401, detail="invalid or missing token")
+
+    def _body_dict(body: object) -> dict[str, object]:
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="expected a JSON object")
+        data = cast("dict[str, object]", body)
+        if find_raw_exchange_keys(data):
+            raise HTTPException(status_code=422, detail="artifact contains raw/private keys")
+        return data
+
+    @app.get("/api/exchange/v2/health")
+    async def api_v2_health(authorization: str | None = Header(default=None)) -> JSONResponse:
+        _check_auth(authorization)
+        return _response({"schema_version": EXCHANGE_API_V2_VERSION, "status": "ok",
+                          "public_key_trust": True, "label": "local_demo"})
+
+    @app.get("/api/exchange/v2/issuer")
+    async def api_v2_issuer(authorization: str | None = Header(default=None)) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.exchange.bilateral import build_vendor
+
+        metadata = build_vendor().public_metadata()
+        return _response(_body("issuer", metadata, {"issuer": metadata}))
+
+    @app.post("/api/exchange/v2/passports/verify")
+    async def api_v2_passport_verify(
+        body: object = Body(default=None), authorization: str | None = Header(default=None),
+    ) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.exchange import passport_v2
+        from codetrials.exchange.signing import verifier_from_public_hex
+
+        data = _body_dict(body)
+        env = data.get("envelope")
+        public_key = str(data.get("public_key_hex", ""))
+        try:
+            verifier = verifier_from_public_hex(public_key)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid public key") from None
+        result = passport_v2.verify_passport(env, verifier)
+        return _response(_body("passport_verification", result.to_public_dict(),
+                               result.to_public_dict()))
+
+    @app.post("/api/exchange/v2/receipts/verify")
+    async def api_v2_receipt_verify(
+        body: object = Body(default=None), authorization: str | None = Header(default=None),
+    ) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.exchange import receipts_v2
+        from codetrials.exchange.signing import verifier_from_public_hex
+
+        data = _body_dict(body)
+        try:
+            verifier = verifier_from_public_hex(str(data.get("public_key_hex", "")))
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid public key") from None
+        result = receipts_v2.verify_receipt(data.get("envelope"), verifier)
+        return _response(_body("receipt_verification", {"ok": result.ok},
+                               {"ok": result.ok, "decision": result.decision,
+                                "reason_codes": list(result.reason_codes)}))
+
+    @app.post("/api/exchange/v2/admission/evaluate")
+    async def api_v2_admission(
+        body: object = Body(default=None), authorization: str | None = Header(default=None),
+    ) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.exchange.bilateral import run_bilateral_demo
+
+        _ = _body_dict(body) if body is not None else {}
+        demo = run_bilateral_demo()
+        return _response(_body("admission", demo, {
+            "mcp_decision": demo["mcp_decision"], "github_decision": demo["github_decision"],
+            "admitted": demo["admitted"]}))
+
+    @app.get("/api/exchange/v2/pilot/status")
+    async def api_v2_pilot_status(authorization: str | None = Header(default=None)) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.exchange.pilot_appliance import run_once
+
+        report = run_once()
+        return _response(_body("pilot_status", report, {
+            "admitted": report["admitted"],
+            "no_shared_signing_secret": report["no_shared_signing_secret"]}))
+
+    @app.get("/api/exchange/v2/metrics")
+    async def api_v2_metrics(authorization: str | None = Header(default=None)) -> JSONResponse:
+        _check_auth(authorization)
+        from codetrials.exchange.pilot_appliance import pilot_metrics_scaffold
+
+        scaffold = pilot_metrics_scaffold()
+        return _response(_body("metrics", scaffold, {"metrics": scaffold}))

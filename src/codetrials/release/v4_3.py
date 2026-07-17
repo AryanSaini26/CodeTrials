@@ -237,10 +237,25 @@ def _admission_check() -> str:
 
 
 def integration_checks(repo_root: Path) -> list[ReadinessCheck]:
-    """Integration readiness (API/SDK/verifier/UI) — populated in Phase 8."""
-    return [ReadinessCheck(
-        "integration: exchange v2 surfaces (optional)", "warn",
-        "API v2, SDK v2, verifier v2, and pilot UI land in Phase 8")]
+    """Integration readiness (API/SDK/verifier/UI)."""
+    return [
+        _contains_check(repo_root, "integration", "Exchange v2 API",
+                        "src/codetrials/exchange/api.py",
+                        ("register_exchange_v2_api", "/api/exchange/v2/passports/verify")),
+        _contains_check(repo_root, "integration", "dashboard registers v2",
+                        "src/codetrials/dashboard/app.py", ("register_exchange_v2_api",)),
+        _contains_check(repo_root, "integration", "Python SDK v2",
+                        "sdk/python/codetrials_exchange/__init__.py",
+                        ("ExchangeV2Client", "PassportClient")),
+        _contains_check(repo_root, "integration", "TypeScript SDK v2",
+                        "sdk/typescript/src/exchange.ts", ("ExchangeV2Client",)),
+        _contains_check(repo_root, "integration", "standalone verifier v2",
+                        "src/codetrials/external_verify.py", ("_verify_envelope_v2",)),
+        _file_check(repo_root, "integration", "pilot UI page",
+                    "frontend/app/exchange/pilot/page.tsx"),
+        _file_check(repo_root, "integration", "pilot UI test",
+                    "frontend/tests/exchange-pilot.test.tsx"),
+    ]
 
 
 def pilot_package_checks(repo_root: Path) -> list[ReadinessCheck]:

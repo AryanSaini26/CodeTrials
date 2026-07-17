@@ -59,6 +59,10 @@ class ExchangeClient:
             raise ExchangeSDKError(f"{method} {path} did not return a JSON object")
         return cast("dict[str, object]", payload)
 
+    def call(self, path: str, method: str, body: object | None = None) -> dict[str, object]:
+        """Public HTTP call helper (used by the v2 client views)."""
+        return self._request(path, method, body)
+
     def reasons(self) -> dict[str, object]:
         """Return admission decisions and reason codes."""
         if self.base_url:
@@ -138,3 +142,100 @@ def _verify_local(artifact: dict[str, object]) -> dict[str, object]:
 
 
 __all__ = ["ExchangeClient", "ExchangeSDKError"]
+
+
+class ExchangeV2Client:
+    """Client for the public-key ``/api/exchange/v2/*`` surface (local or HTTP).
+
+    Exposes the v4.3 issuer, passport, receipt, admission, pilot, and metrics operations. Local mode
+    uses the in-process services; HTTP mode calls the API. Responses are source-free.
+    """
+
+    def __init__(
+        self, *, repo_root: str | Path | None = None, base_url: str | None = None,
+        token: str | None = None,
+    ) -> None:
+        self._inner = ExchangeClient(repo_root=repo_root, base_url=base_url, token=token)
+
+    def issuer(self) -> dict[str, object]:
+        if self._inner.base_url:
+            return self._inner.call("/api/exchange/v2/issuer", "GET")
+        from codetrials.exchange.bilateral import build_vendor
+
+        return build_vendor().public_metadata()
+
+    def verify_passport(
+        self, envelope: dict[str, object], public_key_hex: str) -> dict[str, object]:
+        if self._inner.base_url:
+            return self._inner.call(
+                "/api/exchange/v2/passports/verify", "POST",
+                {"envelope": envelope, "public_key_hex": public_key_hex})
+        from codetrials.exchange import passport_v2
+        from codetrials.exchange.signing import verifier_from_public_hex
+
+        verifier = verifier_from_public_hex(public_key_hex)
+        return passport_v2.verify_passport(envelope, verifier).to_public_dict()
+
+    def verify_receipt(self, envelope: dict[str, object], public_key_hex: str) -> dict[str, object]:
+        if self._inner.base_url:
+            return self._inner.call(
+                "/api/exchange/v2/receipts/verify", "POST",
+                {"envelope": envelope, "public_key_hex": public_key_hex})
+        from codetrials.exchange import receipts_v2
+        from codetrials.exchange.signing import verifier_from_public_hex
+
+        result = receipts_v2.verify_receipt(envelope, verifier_from_public_hex(public_key_hex))
+        return {"ok": result.ok, "decision": result.decision}
+
+    def evaluate_admission(self) -> dict[str, object]:
+        if self._inner.base_url:
+            return self._inner.call("/api/exchange/v2/admission/evaluate", "POST", {})
+        from codetrials.exchange.bilateral import run_bilateral_demo
+
+        return run_bilateral_demo()
+
+    def pilot_status(self) -> dict[str, object]:
+        if self._inner.base_url:
+            return self._inner.call("/api/exchange/v2/pilot/status", "GET")
+        from codetrials.exchange.pilot_appliance import run_once
+
+        return run_once()
+
+    def metrics(self) -> dict[str, object]:
+        if self._inner.base_url:
+            return self._inner.call("/api/exchange/v2/metrics", "GET")
+        from codetrials.exchange.pilot_appliance import pilot_metrics_scaffold
+
+        return pilot_metrics_scaffold()
+
+
+# Named v2 clients (thin views over ExchangeV2Client) for the documented SDK surface.
+class IssuerClient(ExchangeV2Client):
+    def get(self) -> dict[str, object]:
+        return self.issuer()
+
+
+class PassportClient(ExchangeV2Client):
+    def verify(self, envelope: dict[str, object], public_key_hex: str) -> dict[str, object]:
+        return self.verify_passport(envelope, public_key_hex)
+
+
+class ReceiptClient(ExchangeV2Client):
+    def verify(self, envelope: dict[str, object], public_key_hex: str) -> dict[str, object]:
+        return self.verify_receipt(envelope, public_key_hex)
+
+
+class AdmissionClient(ExchangeV2Client):
+    def evaluate(self) -> dict[str, object]:
+        return self.evaluate_admission()
+
+
+class PilotClient(ExchangeV2Client):
+    def status(self) -> dict[str, object]:
+        return self.pilot_status()
+
+
+__all__ += [
+    "AdmissionClient", "ExchangeV2Client", "IssuerClient", "PassportClient", "PilotClient",
+    "ReceiptClient",
+]

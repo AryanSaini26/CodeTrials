@@ -107,9 +107,22 @@ See [security-review](security-review.md), [threat-model](threat-model.md),
 [limitations](limitations.md). Appliance bundles are secret-free (env names only), doctor separates
 blocking/advisory, run-once is idempotent + dry-run, metrics ship empty.
 
-## Phases 8–9
+## Phase 8 — API, SDKs, verifier, UI (T041–045)
 
-All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
+| Ticket | Files | Tests |
+| --- | --- | --- |
+| 041 Exchange v2 API | `exchange/api.py` | `test_v43_surfaces.py` |
+| 042 Python SDK v2 | `sdk/python/codetrials_exchange/__init__.py` | `test_v43_surfaces.py` |
+| 043 TypeScript SDK v2 | `sdk/typescript/src/exchange.ts` | frontend build |
+| 044 standalone verifier upgrade | `external_verify.py` | `test_v43_surfaces.py` |
+| 045 focused pilot UI | `frontend/app/exchange/pilot/` | `exchange-pilot.test.tsx` |
+
+See [api-sdk-verifier](api-sdk-verifier.md). `codetrials-verify --public-key` verifies Envelope v2
+offline; the `/exchange/pilot` page renders the bilateral flow source-free.
+
+## Phase 9
+
+`not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 
 ## Known limitations (running)
 
