@@ -476,6 +476,12 @@ signals_app = typer.Typer(
 signals_conformance_app = typer.Typer(help="Signal Exchange conformance + threat suite.")
 signals_event_app = typer.Typer(help="Agent Assurance Event operations.")
 signals_app.add_typer(signals_event_app, name="event")
+signals_transmitter_app = typer.Typer(help="Shared-Signals transmitter metadata.")
+signals_transmitter_metadata_app = typer.Typer(help="Transmitter metadata.")
+signals_transmitter_app.add_typer(signals_transmitter_metadata_app, name="metadata")
+signals_app.add_typer(signals_transmitter_app, name="transmitter")
+signals_stream_app = typer.Typer(help="Signal stream lifecycle.")
+signals_app.add_typer(signals_stream_app, name="stream")
 v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals).")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
@@ -50107,3 +50113,101 @@ def signals_event_reasons() -> None:
     for entry in EVENT_TYPES:
         table.add_row(entry.short_name, entry.source, entry.default_impact, entry.description)
     console.print(table)
+
+
+# --- Signals: transmitter metadata + stream commands (v4.4) -----------------
+
+_DEFAULT_SUPPORTED_EVENTS = (
+    "passport-revoked", "evidence-freshness-change", "assurance-objective-change",
+    "delegated-authority-change", "agent-card-change", "issuer-key-compromise")
+
+
+@signals_transmitter_metadata_app.command("generate")
+def signals_transmitter_metadata_generate(
+    issuer: Annotated[str, typer.Option("--issuer")] = "vendor-a",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate source-free transmitter metadata (endpoint references, never URLs)."""
+    import json as _json
+
+    from codetrials.signals.transmitter.metadata import TransmitterMetadata, build_metadata
+
+    metadata = build_metadata(TransmitterMetadata(
+        issuer=issuer, supported_event_types=_DEFAULT_SUPPORTED_EVENTS))
+    console.print(f"issuer: {issuer} · supported events: {len(_DEFAULT_SUPPORTED_EVENTS)}")
+    _signals_out(
+        out, _json.dumps(metadata, indent=2, sort_keys=True) + "\n", "transmitter metadata")
+
+
+@signals_transmitter_metadata_app.command("validate")
+def signals_transmitter_metadata_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate transmitter metadata (source-free; no literal URLs)."""
+    import json as _json
+
+    from codetrials.signals.transmitter.metadata import validate_metadata
+
+    ok, errors = validate_metadata(_json.loads(_signals_read_text(path)))
+    if ok:
+        console.print("[green]Transmitter metadata valid[/green].")
+    else:
+        error_console.print(f"[bold red]Invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@signals_stream_app.command("create")
+def signals_stream_create(
+    receiver: Annotated[str, typer.Option("--receiver")] = "fixture-enterprise",
+    events: Annotated[str, typer.Option("--events")] = "agent-assurance",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a stream restricted to mutually supported events."""
+    import json as _json
+
+    from codetrials.signals.transmitter.streams import create_stream
+
+    requested = (_DEFAULT_SUPPORTED_EVENTS if events == "agent-assurance"
+                 else tuple(e.strip() for e in events.split(",") if e.strip()))
+    result = create_stream(
+        stream_id="stream-1", receiver_reference=receiver, requested_event_types=requested,
+        transmitter_supported=_DEFAULT_SUPPORTED_EVENTS)
+    if not result.ok or result.stream is None:
+        error_console.print(f"[bold red]Cannot create stream[/bold red]: {result.reason_codes}")
+        raise typer.Exit(code=1)
+    payload = result.stream.to_public_dict()
+    console.print(f"stream: {payload['stream_id']} · events: {len(result.stream.event_types)}")
+    _signals_out(out, _json.dumps(payload, indent=2, sort_keys=True) + "\n", "stream")
+
+
+@signals_stream_app.command("verify")
+def signals_stream_verify(
+    path: Annotated[Path | None, typer.Argument()] = None,
+) -> None:
+    """Verify a stored stream artifact (or the latest stream)."""
+    import json as _json
+
+    from codetrials.signals import storage
+    from codetrials.signals.transmitter.streams import verify_stream
+
+    if path is not None:
+        payload = _json.loads(_signals_read_text(path))
+    else:
+        payload = storage.latest_dict(_signals_repo(), "stream.json") or {}
+    ok, errors = verify_stream(payload)
+    if ok:
+        console.print("[green]Stream valid[/green].")
+    else:
+        error_console.print(f"[bold red]Invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@signals_stream_app.command("status")
+def signals_stream_status(path: Annotated[Path, typer.Argument()]) -> None:
+    """Show a stream's status and event categories."""
+    import json as _json
+
+    from codetrials.signals.transmitter.streams import parse_stream
+
+    stream = parse_stream(_json.loads(_signals_read_text(path)))
+    console.print(
+        f"stream: {stream.stream_id} · status: {stream.status} · "
+        f"events: {', '.join(stream.event_types)}")
