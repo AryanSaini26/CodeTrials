@@ -471,6 +471,10 @@ exchange_app = typer.Typer(
 exchange_benchmark_app = typer.Typer(help="Agent Trust Exchange deterministic benchmark suite.")
 v4_2_app = typer.Typer(help="v4.2 readiness (Agent Trust Exchange).")
 v4_3_app = typer.Typer(help="v4.3 External Agent Trust Pilot Runtime (scope-check + readiness).")
+signals_app = typer.Typer(
+    help="Continuous Agent Assurance Signals + Trust Event Exchange (v4.4).")
+signals_conformance_app = typer.Typer(help="Signal Exchange conformance + threat suite.")
+v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals).")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -1191,6 +1195,9 @@ app.add_typer(exchange_app, name="exchange")
 app.add_typer(exchange_benchmark_app, name="exchange-benchmark")
 app.add_typer(v4_2_app, name="v4.2")
 app.add_typer(v4_3_app, name="v4.3")
+app.add_typer(signals_app, name="signals")
+app.add_typer(signals_conformance_app, name="signals-conformance")
+app.add_typer(v4_4_app, name="v4.4")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -49916,3 +49923,131 @@ def exchange_demo_pack_v43(
     target = write_demo_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} source-free v4.3 demo artifacts to {target}.")
+
+
+# --- Continuous Agent Assurance Signals (v4.4) foundation commands ----------
+
+
+def _signals_repo() -> Path:
+    try:
+        return _repo_root()
+    except GitError as error:
+        error_console.print(f"[bold red]Cannot run signals command[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _signals_read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as error:
+        error_console.print(f"[bold red]Cannot read file[/bold red]\n{error}")
+        raise typer.Exit(code=2) from error
+
+
+def _signals_out(out: "Path | None", text: str, label: str) -> None:
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        console.print(f"Wrote {label} to {out}.")
+
+
+@signals_app.command("init")
+def signals_init(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize the managed signals workspace and write a safe default config."""
+    from codetrials.signals import config, storage
+
+    repo_root = _signals_repo()
+    base = storage.init_layout(repo_root)
+    storage.save_latest(repo_root, "config.yaml", config.default_config())
+    console.print(f"Initialized signals workspace at {base} (offline; production disabled).")
+    if out is not None:
+        _signals_out(out, config.default_config(), "signals config")
+
+
+@signals_app.command("status")
+def signals_status() -> None:
+    """Show the signals workspace status."""
+    from codetrials.signals import storage
+
+    summary = storage.status_summary(_signals_repo())
+    table = Table(title="Signals status")
+    for column in ("Area", "Count"):
+        table.add_column(column)
+    for key, value in summary.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+
+
+@signals_app.command("doctor")
+def signals_doctor() -> None:
+    """Diagnose the signals workspace."""
+    from codetrials.signals import storage
+
+    report = storage.doctor(_signals_repo())
+    console.print(f"state: {report['state']} · config: {report['config_present']}")
+    if report["state"] != "ready":
+        raise typer.Exit(code=1)
+
+
+@signals_app.command("reasons")
+def signals_reasons() -> None:
+    """Show signal reason codes and impact categories."""
+    from codetrials.signals.reasons import IMPACT_CATEGORIES, SIGNAL_REASON_CODES
+
+    table = Table(title="Signal reason codes")
+    for column in ("Code", "Severity", "Description"):
+        table.add_column(column)
+    for code in SIGNAL_REASON_CODES:
+        table.add_row(code.code, code.severity, code.description)
+    console.print(table)
+    console.print(f"[bold]Impact categories:[/bold] {', '.join(IMPACT_CATEGORIES)}")
+
+
+@signals_app.command("clean")
+def signals_clean(
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run/--no-dry-run")] = True,
+) -> None:
+    """Remove signals storage (dry-run by default; --confirm required to delete)."""
+    from codetrials.signals import storage
+
+    repo_root = _signals_repo()
+    do_confirm = confirm and not dry_run
+    targets = storage.clean(repo_root, confirm=do_confirm)
+    if not targets:
+        console.print("Nothing to clean.")
+        return
+    if do_confirm:
+        console.print(f"Removed: {', '.join(targets)}")
+    else:
+        console.print(f"[yellow]Dry run[/yellow] — would remove: {', '.join(targets)}")
+        console.print("Pass --confirm --no-dry-run to delete.")
+
+
+@signals_app.command("config-validate")
+def signals_config_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a signals config (production disabled by default; live push must be confirmed)."""
+    from codetrials.signals.config import validate_config
+
+    ok, errors = validate_config(_signals_read_text(path))
+    if ok:
+        console.print("[green]Signals config valid[/green] (source-free, fail-closed).")
+    else:
+        error_console.print(f"[bold red]Config invalid[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@signals_app.command("privacy-check")
+def signals_privacy_check() -> None:
+    """Scan the signals artifact tree for source-free violations."""
+    from codetrials.signals import storage
+    from codetrials.signals.privacy import check_signal_artifact_tree
+
+    repo_root = _signals_repo()
+    check = check_signal_artifact_tree(storage.base_dir(repo_root))
+    status = getattr(check, "status", "unknown")
+    console.print(f"privacy check: {status}")
+    if status != "passed":
+        raise typer.Exit(code=1)
