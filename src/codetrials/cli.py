@@ -474,6 +474,8 @@ v4_3_app = typer.Typer(help="v4.3 External Agent Trust Pilot Runtime (scope-chec
 signals_app = typer.Typer(
     help="Continuous Agent Assurance Signals + Trust Event Exchange (v4.4).")
 signals_conformance_app = typer.Typer(help="Signal Exchange conformance + threat suite.")
+signals_event_app = typer.Typer(help="Agent Assurance Event operations.")
+signals_app.add_typer(signals_event_app, name="event")
 v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals).")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
@@ -50051,3 +50053,56 @@ def signals_privacy_check() -> None:
     console.print(f"privacy check: {status}")
     if status != "passed":
         raise typer.Exit(code=1)
+
+
+# --- Signals: Agent Assurance Event commands (v4.4) -------------------------
+
+
+@signals_event_app.command("validate")
+def signals_event_validate(path: Annotated[Path, typer.Argument()]) -> None:
+    """Validate a source-free Agent Assurance Event artifact."""
+    import json as _json
+
+    from codetrials.signals.events.model import validate_event
+
+    try:
+        payload = _json.loads(_signals_read_text(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Not valid JSON[/bold red]: {error}")
+        raise typer.Exit(code=2) from error
+    result = validate_event(payload)
+    if result["valid"]:
+        console.print("[green]Event valid[/green] (source-free).")
+    else:
+        errors = result["errors"]
+        detail = ", ".join(str(e) for e in errors) if isinstance(errors, list) else str(errors)
+        error_console.print(f"[bold red]Event invalid[/bold red]: {detail}")
+        raise typer.Exit(code=1)
+
+
+@signals_event_app.command("explain")
+def signals_event_explain(path: Annotated[Path, typer.Argument()]) -> None:
+    """Explain an Agent Assurance Event and its default local impact."""
+    import json as _json
+
+    from codetrials.signals.events.model import explain_event
+
+    try:
+        payload = _json.loads(_signals_read_text(path))
+    except ValueError as error:
+        error_console.print(f"[bold red]Not valid JSON[/bold red]: {error}")
+        raise typer.Exit(code=2) from error
+    console.print(explain_event(payload))
+
+
+@signals_event_app.command("reasons")
+def signals_event_reasons() -> None:
+    """Show the event-type registry (official CAEP + CodeTrials extensions)."""
+    from codetrials.signals.events.registry import EVENT_TYPES
+
+    table = Table(title="Assurance event types")
+    for column in ("Event type", "Source", "Default impact", "Description"):
+        table.add_column(column)
+    for entry in EVENT_TYPES:
+        table.add_row(entry.short_name, entry.source, entry.default_impact, entry.description)
+    console.print(table)
