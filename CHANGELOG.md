@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Commercial Proof + First Paid Continuous Assurance Pilot (v4.4.1)
+
+- Added the v4.4.1 commercial proof integration map, Commercial Proof RFC, and progress ledger for
+  a strict commercial-validation sprint that reuses the existing Commercial Proof, Launch, Market,
+  Assessment, Exchange, Signals, Pilot Appliance, privacy, and readiness systems instead of adding a
+  parallel product subsystem.
+- Added `codetrials commercial proof-sprint init|status|doctor|transition` with a source-free
+  commercial readiness state machine that refuses to advance human commercial states from technical
+  checks alone.
+- Added `codetrials commercial feature-freeze template|check` so proposed product work is blocked
+  unless an anonymous qualified account records the blocked pilot step, contract-value hypothesis
+  band, workaround, platform gap, security effect, and explicit approval.
+
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 
 - Added **CodeTrials Signals** (`codetrials signals`): continuous, evidence-backed trust updates for

@@ -486,6 +486,9 @@ v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals)
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
+commercial_proof_sprint_app = typer.Typer(help="Run the v4.4.1 commercial proof sprint.")
+commercial_feature_freeze_app = typer.Typer(
+    help="Evaluate feature-freeze exceptions against real pipeline blockers.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49593,12 +49596,123 @@ def v4_2_readiness_command(
 
 # --- Commercial Proof Release commands --------------------------------------
 
+commercial_app.add_typer(commercial_proof_sprint_app, name="proof-sprint")
+commercial_app.add_typer(commercial_feature_freeze_app, name="feature-freeze")
+
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8")
         console.print(f"Wrote {label} to {out}.")
+
+
+@commercial_proof_sprint_app.command("init")
+def commercial_proof_sprint_init() -> None:
+    """Create the local v4.4.1 commercial proof-sprint workspace."""
+    from codetrials.commercial.proof_sprint import init_proof_sprint
+
+    status = init_proof_sprint(_repo_root())
+    console.print_json(json.dumps(status, indent=2, sort_keys=True))
+
+
+@commercial_proof_sprint_app.command("status")
+def commercial_proof_sprint_status() -> None:
+    """Show source-free commercial proof-sprint state and stage counts."""
+    from codetrials.commercial.proof_sprint import proof_sprint_status
+
+    console.print_json(json.dumps(proof_sprint_status(_repo_root()), indent=2, sort_keys=True))
+
+
+@commercial_proof_sprint_app.command("doctor")
+def commercial_proof_sprint_doctor() -> None:
+    """Check local proof-sprint directories without reading private content."""
+    from codetrials.commercial.proof_sprint import proof_sprint_doctor
+
+    checks = proof_sprint_doctor(_repo_root())
+    table = Table(title="Commercial proof-sprint doctor")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(check.name, check.status, check.detail)
+    console.print(table)
+    if any(check.status == "fail" for check in checks):
+        raise typer.Exit(code=1)
+
+
+@commercial_proof_sprint_app.command("transition")
+def commercial_proof_sprint_transition(
+    state: Annotated[str, typer.Argument(help="Target commercial readiness state.")],
+    evidence_kind: Annotated[
+        str,
+        typer.Option(
+            "--evidence-kind",
+            help="technical_check, template, or observed_field_evidence.",
+        ),
+    ] = "technical_check",
+    evidence_summary: Annotated[
+        str,
+        typer.Option("--evidence-summary", help="Source-free category summary."),
+    ] = "technical baseline exists",
+) -> None:
+    """Move the commercial state machine; human states require observed evidence."""
+    from codetrials.commercial.proof_sprint import (
+        commercial_state_order,
+        transition_state,
+    )
+
+    if state not in commercial_state_order():
+        error_console.print(f"[red]Unknown commercial state: {state}[/red]")
+        raise typer.Exit(code=2)
+    if evidence_kind not in ("technical_check", "template", "observed_field_evidence"):
+        error_console.print(f"[red]Unknown evidence kind: {evidence_kind}[/red]")
+        raise typer.Exit(code=2)
+    try:
+        record = transition_state(
+            _repo_root(),
+            state=cast("Any", state),
+            evidence_kind=cast("Any", evidence_kind),
+            evidence_summary=evidence_summary,
+        )
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    console.print_json(json.dumps(record.to_public_dict(), indent=2, sort_keys=True))
+
+
+@commercial_feature_freeze_app.command("template")
+def commercial_feature_freeze_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a source-free feature-freeze exception request template."""
+    from codetrials.commercial.proof_sprint import feature_request_template
+
+    text = json.dumps(feature_request_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "feature-freeze request template")
+
+
+@commercial_feature_freeze_app.command("check")
+def commercial_feature_freeze_check(
+    request: Annotated[Path, typer.Argument(help="Source-free feature request JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate whether a proposed feature may pass the v4.4.1 feature freeze."""
+    from codetrials.commercial.proof_sprint import (
+        evaluate_feature_request,
+        load_feature_request,
+    )
+
+    try:
+        decision = evaluate_feature_request(load_feature_request(request))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(decision.to_public_dict(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "feature-freeze decision")
+    if decision.decision != "feature_allowed":
+        raise typer.Exit(code=1)
 
 
 @commercial_app.command("overview")
