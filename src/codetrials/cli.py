@@ -50375,3 +50375,40 @@ def signals_conformance_report() -> None:
     console.print(
         f"observed receiver verify p95: {report['observed_receiver_verify_p95_ms']} ms "
         f"(target {report['target_receiver_verify_p95_ms']} ms — observed, never fabricated)")
+
+
+# --- Signals: proof, report, journal, receiver-verify commands (v4.4) -------
+
+
+@signals_app.command("journal-verify")
+def signals_journal_verify(path: Annotated[Path, typer.Argument()]) -> None:
+    """Verify a receiver journal chain (hash-chained, tamper-evident)."""
+    import json as _json
+
+    from codetrials.signals.receiver import parse_journal, verify_journal
+
+    entries = parse_journal(_json.loads(_signals_read_text(path)))
+    ok, errors = verify_journal(entries)
+    if ok:
+        console.print("[green]Journal intact[/green].")
+    else:
+        error_console.print(f"[bold red]Journal broken[/bold red]: {', '.join(errors)}")
+        raise typer.Exit(code=1)
+
+
+@signals_app.command("report")
+def signals_report(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    scenario: Annotated[str, typer.Option("--scenario")] = "evidence-degrades-after-admission",
+) -> None:
+    """Generate a source-free continuous-assurance report."""
+    import json as _json
+
+    from codetrials.signals import demo
+    from codetrials.signals.proof import continuous_assurance_report
+
+    report = continuous_assurance_report(demo.run_demo(scenario))
+    console.print(
+        f"scenario: {report['scenario']} · decision: {report['local_decision']} · "
+        f"permit_revoked: {report['permit_revoked']}")
+    _signals_out(out, _json.dumps(report, indent=2, sort_keys=True) + "\n", "assurance report")

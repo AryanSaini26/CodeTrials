@@ -61,6 +61,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     envelope_v2 = _verify_envelope_v2(path, public_key)
     if envelope_v2 is not None:
         return envelope_v2
+    signal = _verify_signal_artifact(path, public_key)
+    if signal is not None:
+        return signal
     contract = _verify_contract_proof(path)
     if contract is not None:
         return contract
@@ -186,3 +189,85 @@ def _verify_contract_proof(path: Path) -> StandardVerifierResult | None:
             f"contract_status: {status}",
             "source-free: signed over artifact hashes only; no source, names, or secrets"),
     )
+
+
+def _verify_signal_artifact(path: Path, public_key: str | None) -> StandardVerifierResult | None:
+    """Offline-verify a v4.4 signal artifact: SET, response receipt, or signal proof."""
+    import json
+
+    text = path.read_text(encoding="utf-8").strip()
+    # A compact SET is header.claims.signature (three base64url segments).
+    if text.count(".") == 2 and "{" not in text:
+        return _verify_signal_set(text, public_key)
+    try:
+        payload: object = json.loads(text)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    token_type = str(data.get("token_type", ""))
+    if token_type == "codetrials-signal-response-receipt":
+        return _verify_signal_signed(data, public_key, "codetrials-signal-response-receipt",
+                                     "response receipt")
+    if token_type == "codetrials-signal-exchange-proof":
+        return _verify_signal_signed(data, public_key, "codetrials-signal-exchange-proof",
+                                     "signal proof")
+    return None
+
+
+def _verify_signal_set(text: str, public_key: str | None) -> StandardVerifierResult:
+    from codetrials.signals.set import token as set_token
+
+    if not public_key:
+        return StandardVerifierResult(
+            ok=False, artifact_type="codetrials-signal-security-event-token",
+            summary="Security Event Token recognized; supply --public-key <hex> to verify",
+            details=("signature not checked: no public key provided",))
+    from codetrials.exchange.signing import verifier_from_public_hex
+
+    parts = set_token.parse_set(text)
+    if parts is None:
+        return StandardVerifierResult(
+            ok=False, artifact_type="codetrials-signal-security-event-token",
+            summary="Malformed Security Event Token", details=())
+    try:
+        verifier = verifier_from_public_hex(public_key)
+    except ValueError:
+        return StandardVerifierResult(
+            ok=False, artifact_type="codetrials-signal-security-event-token",
+            summary="Invalid public key", details=())
+    ok = verifier.verify({"protected": parts.header_b64, "payload": parts.claims_b64},
+                         parts.signature)
+    return StandardVerifierResult(
+        ok=ok, artifact_type="codetrials-signal-security-event-token",
+        summary=("SET signature VERIFIED" if ok else "SET signature FAILED"),
+        details=("source-free: verified offline with the issuer's public key only",))
+
+
+def _verify_signal_signed(
+    data: dict[str, object], public_key: str | None, token_type: str, label: str,
+) -> StandardVerifierResult:
+    artifact_type = f"codetrials-signal-{label.replace(' ', '-')}"
+    if not public_key:
+        return StandardVerifierResult(
+            ok=False, artifact_type=artifact_type,
+            summary=f"{label} recognized; supply --public-key <hex> to verify",
+            details=(f"token_type: {token_type}",))
+    from codetrials.exchange.signing import verifier_from_public_hex
+
+    try:
+        verifier = verifier_from_public_hex(public_key)
+    except ValueError:
+        return StandardVerifierResult(ok=False, artifact_type=artifact_type,
+                                      summary="Invalid public key", details=())
+    signature = data.get("signature")
+    if not isinstance(signature, str):
+        return StandardVerifierResult(ok=False, artifact_type=artifact_type,
+                                      summary=f"{label} missing signature", details=())
+    signed = {k: v for k, v in data.items() if k != "signature"}
+    ok = verifier.verify(signed, signature)
+    return StandardVerifierResult(
+        ok=ok, artifact_type=artifact_type,
+        summary=(f"{label} VERIFIED" if ok else f"{label} FAILED"),
+        details=("source-free: verified offline with the public key only",))

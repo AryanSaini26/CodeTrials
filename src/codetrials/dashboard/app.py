@@ -569,6 +569,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
 
     register_exchange_api(app, root)
     register_exchange_v2_api(app, root)
+    from codetrials.signals.api import register_signals_api
+
+    register_signals_api(app, root)
     return app
 
 
