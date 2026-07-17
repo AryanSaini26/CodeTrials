@@ -50211,3 +50211,67 @@ def signals_stream_status(path: Annotated[Path, typer.Argument()]) -> None:
     console.print(
         f"stream: {stream.stream_id} · status: {stream.status} · "
         f"events: {', '.join(stream.event_types)}")
+
+
+# --- Signals: SET sign/verify commands (v4.4) -------------------------------
+
+
+@signals_event_app.command("sign")
+def signals_event_sign(
+    path: Annotated[Path, typer.Argument()],
+    issuer: Annotated[str, typer.Option("--issuer")] = "vendor-a",
+    audience: Annotated[str, typer.Option("--audience")] = "fixture-enterprise",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Sign an Agent Assurance Event into a Security Event Token (dev/pilot signing)."""
+    import json as _json
+
+    from codetrials.exchange import signing
+    from codetrials.signals.set import token as set_token
+
+    event = _json.loads(_signals_read_text(path))
+    if not isinstance(event, dict):
+        error_console.print("[bold red]Event must be a JSON object[/bold red]")
+        raise typer.Exit(code=2)
+    signer = signing.dev_signer(bytes(range(32)))
+    claims = set_token.build_claims(
+        cast("dict[str, object]", event), issuer=issuer, audience=audience,
+        jti=f"jti-{event.get('event_id', 'x')}", issued_at_epoch=1000)
+    tok = set_token.sign_set(claims, signer)
+    console.print(f"signed SET ({len(tok)} bytes, dev/pilot signing).")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(tok, encoding="utf-8")
+        # Publish the public key alongside so a receiver can verify independently.
+        out.with_suffix(".pub").write_text(
+            str(signer.public_material()["public_key_hex"]), encoding="utf-8")
+        console.print(f"Wrote SET to {out} (+ .pub public key).")
+
+
+@signals_event_app.command("verify")
+def signals_event_verify(
+    path: Annotated[Path, typer.Argument()],
+    public_key: Annotated[str | None, typer.Option("--public-key")] = None,
+    issuer: Annotated[str, typer.Option("--issuer")] = "vendor-a",
+    audience: Annotated[str, typer.Option("--audience")] = "fixture-enterprise",
+) -> None:
+    """Verify a Security Event Token independently (public key only)."""
+    from codetrials.exchange import signing
+    from codetrials.signals.set import token as set_token
+
+    tok = _signals_read_text(path).strip()
+    key = public_key
+    if key is None:
+        pub_path = path.with_suffix(".pub")
+        if pub_path.is_file():
+            key = pub_path.read_text(encoding="utf-8").strip()
+    if not key:
+        error_console.print("[bold red]--public-key required (or a sibling .pub file)[/bold red]")
+        raise typer.Exit(code=2)
+    verifier = signing.verifier_from_public_hex(key)
+    result = set_token.verify_set(
+        tok, verifier, audience=audience, issuer=issuer, now_epoch=1050)
+    status = "[green]VERIFIED[/green]" if result.ok else "[red]REJECTED[/red]"
+    console.print(f"{status} · {', '.join(result.reason_codes)}")
+    if not result.ok:
+        raise typer.Exit(code=1)
