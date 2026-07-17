@@ -49772,3 +49772,77 @@ def v4_3_readiness_command(
         f"fail {summary['fail']}[/bold]")
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+# --- v4.3 bilateral pilot lab commands --------------------------------------
+
+
+@exchange_app.command("bilateral-demo")
+def exchange_bilateral_demo(
+    scenario: Annotated[str, typer.Option("--scenario")] = "trusted",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the two-organization bilateral demo (no shared signing secret)."""
+    import json as _json
+
+    from codetrials.exchange.bilateral import run_bilateral_demo
+
+    demo = run_bilateral_demo(scenario)
+    console.print(
+        f"scenario: {demo['scenario']} · no_shared_secret: {demo['no_shared_signing_secret']} · "
+        f"admitted: {demo['admitted']} (mcp={demo['mcp_decision']}, gh={demo['github_decision']})")
+    _exchange_out(out, _json.dumps(demo, indent=2, sort_keys=True) + "\n", "bilateral demo")
+
+
+@exchange_app.command("attack-suite-v43")
+def exchange_attack_suite_v43() -> None:
+    """Run the v4.3 bilateral adversarial attack suite; every case must fail closed."""
+    from codetrials.exchange.bilateral import run_attack_suite
+
+    report = run_attack_suite()
+    table = Table(title="v4.3 bilateral attack suite")
+    for column in ("Scenario", "Outcome", "Blocked"):
+        table.add_column(column)
+    cases = report["cases"]
+    if isinstance(cases, list):
+        for case in cast("list[dict[str, object]]", cases):
+            table.add_row(str(case["name"]), str(case["outcome"]),
+                          "yes" if case["blocked"] else "NO")
+    console.print(table)
+    console.print(f"[bold]{report['blocked']}/{report['total']} blocked[/bold]")
+    if not report["all_blocked"]:
+        raise typer.Exit(code=1)
+
+
+@exchange_app.command("performance")
+def exchange_performance() -> None:
+    """Report observed local verification latency (targets shown separately)."""
+    from codetrials.exchange.bilateral import performance_report
+
+    report = performance_report()
+    console.print(
+        f"observed verify p95: {report['observed_verify_p95_ms']} ms "
+        f"(target {report['target_verify_p95_ms']} ms — observed values are never fabricated)")
+
+
+@exchange_app.command("reliability")
+def exchange_reliability() -> None:
+    """Check determinism, single-use, and fail-closed behavior."""
+    from codetrials.exchange.bilateral import reliability_report
+
+    report = reliability_report()
+    console.print(
+        f"deterministic: {report['deterministic']} · single-use: {report['single_use_enforced']}")
+    if not (report["deterministic"] and report["single_use_enforced"]):
+        raise typer.Exit(code=1)
+
+
+@exchange_app.command("recovery")
+def exchange_recovery() -> None:
+    """Check crash-safe replay-ledger persistence across a simulated restart."""
+    from codetrials.exchange.bilateral import recovery_report
+
+    report = recovery_report()
+    console.print(f"replay ledger survives restart: {report['replay_ledger_survives_restart']}")
+    if not report["replay_ledger_survives_restart"]:
+        raise typer.Exit(code=1)

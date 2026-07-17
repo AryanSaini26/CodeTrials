@@ -80,7 +80,20 @@ mutating profile; bypass (missing/mis-bound permit) is detected; permits are sin
 See [github-integration](github-integration.md). Workflow changes get stricter profiles; unknown
 authorship escalates to approval; revocation blocks a prior admit; check runs are dry-run/source-free.
 
-## Phases 6–9
+## Phase 6 — bilateral pilot lab (T031–035)
+
+| Ticket | Status | Files | Tests | Completed |
+| --- | --- | --- | --- | --- |
+| 031 vendor fixture | completed | `exchange/bilateral.py` | `test_v43_bilateral.py` | 2026-07-16 |
+| 032 enterprise fixture | completed | `exchange/bilateral.py` | `test_v43_bilateral.py` | 2026-07-16 |
+| 033 successful bilateral demo | completed | `exchange/bilateral.py` | `test_v43_bilateral.py` | 2026-07-16 |
+| 034 adversarial attack suite | completed | `exchange/bilateral.py` | `test_v43_bilateral.py` | 2026-07-16 |
+| 035 perf/reliability/recovery | completed | `exchange/bilateral.py` | `test_v43_bilateral.py` | 2026-07-16 |
+
+See [bilateral-pilot](bilateral-pilot.md). Two separate trust domains, no shared signing secret,
+13-case attack suite all blocked, observed metrics reported separately from targets.
+
+## Phases 7–9
 
 All `not_started` — see [implementation-plan](implementation-plan.md). Updated after every ticket.
 

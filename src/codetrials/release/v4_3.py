@@ -244,10 +244,34 @@ def integration_checks(repo_root: Path) -> list[ReadinessCheck]:
 
 
 def pilot_package_checks(repo_root: Path) -> list[ReadinessCheck]:
-    """Pilot-package readiness (appliance, bilateral lab) — populated in Phases 6-7."""
-    return [ReadinessCheck(
-        "pilot: bilateral lab and appliance (optional)", "warn",
-        "vendor/enterprise fixtures, bilateral demo, and appliance land in Phases 6-7")]
+    """Pilot-package readiness (bilateral lab, appliance)."""
+    checks: list[ReadinessCheck] = [
+        _file_check(repo_root, "pilot", "module bilateral",
+                    "src/codetrials/exchange/bilateral.py"),
+        _call_check("pilot", "bilateral demo admits with no shared secret", _bilateral_demo_check),
+        _call_check("pilot", "bilateral attack suite blocks everything", _bilateral_attack_check),
+    ]
+    return checks
+
+
+def _bilateral_demo_check() -> str:
+    from codetrials.exchange.bilateral import run_bilateral_demo
+
+    demo = run_bilateral_demo()
+    if not demo["no_shared_signing_secret"]:
+        raise ValueError("bilateral demo shared a signing secret")
+    if not demo["admitted"]:
+        raise ValueError("bilateral demo did not admit the trusted flow")
+    return "vendor and enterprise are separate trust domains with no shared signing secret"
+
+
+def _bilateral_attack_check() -> str:
+    from codetrials.exchange.bilateral import run_attack_suite
+
+    report = run_attack_suite()
+    if not report["all_blocked"]:
+        raise ValueError("bilateral attack suite did not block every scenario")
+    return f"bilateral attack suite blocked {report['blocked']}/{report['total']} scenarios"
 
 
 def commercial_checks(observed: Mapping[str, object] | None) -> list[ReadinessCheck]:
