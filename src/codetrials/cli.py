@@ -50075,7 +50075,8 @@ def signals_event_validate(path: Annotated[Path, typer.Argument()]) -> None:
         console.print("[green]Event valid[/green] (source-free).")
     else:
         errors = result["errors"]
-        detail = ", ".join(str(e) for e in errors) if isinstance(errors, list) else str(errors)
+        detail = (", ".join(str(e) for e in cast("list[object]", errors))
+                  if isinstance(errors, list) else str(errors))
         error_console.print(f"[bold red]Event invalid[/bold red]: {detail}")
         raise typer.Exit(code=1)
 
