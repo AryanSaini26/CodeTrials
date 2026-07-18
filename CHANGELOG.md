@@ -42,6 +42,11 @@
   a five-touch founder-led sequence, a human-only execution checklist, and outreach pack generation.
 - Added founder-led outreach docs that make manual personalization and real outcome recording
   Aryan-owned, with no automated sending or fabricated pipeline evidence.
+- Added `codetrials commercial discovery ...` for v4.4.1 vendor and enterprise discovery guides,
+  source-free discovery scorecards, qualified-interview checklists, Market Gate A evaluation, and a
+  discovery pack.
+- Added sales and company docs for vendor discovery, enterprise discovery, qualification scoring,
+  and commercial decision gates while keeping real interview notes private.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

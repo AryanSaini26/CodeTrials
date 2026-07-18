@@ -499,6 +499,8 @@ commercial_founder_pipeline_app = typer.Typer(
     help="Manage v4.4.1 private target-list schema, pipeline stages, hygiene, and reports.")
 commercial_founder_outreach_app = typer.Typer(
     help="Generate v4.4.1 founder-led outreach templates and five-touch sequence.")
+commercial_discovery_app = typer.Typer(
+    help="Generate v4.4.1 discovery guides, scorecards, and Market Gate A summaries.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49613,6 +49615,7 @@ commercial_app.add_typer(commercial_public_trust_app, name="public-trust")
 commercial_app.add_typer(commercial_offer_app, name="offer")
 commercial_app.add_typer(commercial_founder_pipeline_app, name="founder-pipeline")
 commercial_app.add_typer(commercial_founder_outreach_app, name="founder-outreach")
+commercial_app.add_typer(commercial_discovery_app, name="discovery")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50264,6 +50267,109 @@ def commercial_founder_outreach_pack(
     target = write_outreach_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} founder-outreach artifacts to {target}.")
+
+
+@commercial_discovery_app.command("vendor-guide")
+def commercial_discovery_vendor_guide(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the v4.4.1 vendor discovery guide."""
+    from codetrials.commercial.discovery_validation import vendor_discovery_guide
+
+    text = json.dumps(vendor_discovery_guide(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "vendor discovery guide")
+
+
+@commercial_discovery_app.command("enterprise-guide")
+def commercial_discovery_enterprise_guide(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the v4.4.1 enterprise discovery guide."""
+    from codetrials.commercial.discovery_validation import enterprise_discovery_guide
+
+    text = json.dumps(enterprise_discovery_guide(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "enterprise discovery guide")
+
+
+@commercial_discovery_app.command("score-template")
+def commercial_discovery_score_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the source-free discovery scorecard template."""
+    from codetrials.commercial.discovery_validation import discovery_scorecard_template
+
+    text = json.dumps(discovery_scorecard_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "discovery scorecard template")
+
+
+@commercial_discovery_app.command("score")
+def commercial_discovery_score(
+    source: Annotated[Path, typer.Argument(help="Source-free discovery scorecard JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score a source-free discovery call artifact."""
+    from codetrials.commercial.discovery_validation import load_scorecards, score_discovery_call
+
+    try:
+        cards = load_scorecards(source)
+        if len(cards) != 1:
+            raise ValueError("score expects exactly one scorecard object")
+        result = score_discovery_call(cards[0])
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "discovery score result")
+    if result["qualification"] == "not_qualified":
+        raise typer.Exit(code=1)
+
+
+@commercial_discovery_app.command("interview-checklist")
+def commercial_discovery_interview_checklist(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-only qualified-interview checklist."""
+    from codetrials.commercial.discovery_validation import interview_execution_checklist
+
+    text = json.dumps(interview_execution_checklist(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "qualified-interview checklist")
+
+
+@commercial_discovery_app.command("gate-a")
+def commercial_discovery_gate_a(
+    source: Annotated[Path, typer.Argument(help="Source-free scorecard JSON object or array.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run Market Gate A against source-free scored interviews."""
+    from codetrials.commercial.discovery_validation import load_scorecards, market_gate_a
+
+    try:
+        result = market_gate_a(load_scorecards(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Market Gate A summary")
+    if result["decision"] != "continue_to_design_partner_selection":
+        raise typer.Exit(code=1)
+
+
+@commercial_discovery_app.command("pack")
+def commercial_discovery_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-discovery-pack"),
+) -> None:
+    """Write all v4.4.1 discovery and market-validation assets."""
+    from codetrials.commercial.discovery_validation import write_discovery_pack
+
+    target = write_discovery_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} discovery artifacts to {target}.")
 
 
 @commercial_app.command("overview")
