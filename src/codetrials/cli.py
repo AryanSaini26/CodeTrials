@@ -491,6 +491,8 @@ commercial_feature_freeze_app = typer.Typer(
     help="Evaluate feature-freeze exceptions against real pipeline blockers.")
 commercial_production_pilot_app = typer.Typer(
     help="Prepare v4.4.1 release and production-pilot hardening artifacts.")
+commercial_public_trust_app = typer.Typer(
+    help="Generate the v4.4.1 narrow public trust surface, lead magnet, samples, and analytics.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49601,6 +49603,7 @@ def v4_2_readiness_command(
 commercial_app.add_typer(commercial_proof_sprint_app, name="proof-sprint")
 commercial_app.add_typer(commercial_feature_freeze_app, name="feature-freeze")
 commercial_app.add_typer(commercial_production_pilot_app, name="production-pilot")
+commercial_app.add_typer(commercial_public_trust_app, name="public-trust")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -49833,6 +49836,144 @@ def commercial_production_pilot_hardening(
     text = render_hardening_markdown(_repo_root())
     console.print(text)
     _commercial_out(out, text, "production-pilot hardening summary")
+
+
+@commercial_public_trust_app.command("message")
+def commercial_public_trust_message(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Print the single narrow v4.4.1 public message."""
+    from codetrials.commercial.public_trust import primary_message
+
+    text = primary_message() + "\n"
+    console.print(text)
+    _commercial_out(out, text, "public trust message")
+
+
+@commercial_public_trust_app.command("landing")
+def commercial_public_trust_landing(
+    audience: Annotated[str, typer.Option("--audience")] = "vendor",
+    format_name: Annotated[str, typer.Option("--format")] = "markdown",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the vendor or enterprise landing path."""
+    from codetrials.commercial.public_trust import (
+        render_landing_html,
+        render_landing_markdown,
+        write_landing_path,
+    )
+
+    if audience not in ("vendor", "enterprise"):
+        error_console.print(f"[red]Unknown public-trust audience: {audience}[/red]")
+        raise typer.Exit(code=2)
+    if format_name not in ("markdown", "html"):
+        error_console.print(f"[red]Unknown public-trust landing format: {format_name}[/red]")
+        raise typer.Exit(code=2)
+    if out is not None:
+        path = write_landing_path(out, audience=audience, format_name=format_name)
+        console.print(f"Wrote {audience} landing path to {path}.")
+        return
+    text = render_landing_markdown(audience) if format_name == "markdown" else (
+        render_landing_html(audience)
+    )
+    console.print(text)
+
+
+@commercial_public_trust_app.command("readiness-check")
+def commercial_public_trust_readiness_check(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run and optionally write the free Agent Trust Readiness Check."""
+    from codetrials.commercial.public_trust import (
+        build_trust_readiness_check,
+        write_trust_readiness_check,
+    )
+
+    payload = build_trust_readiness_check()
+    if out is not None:
+        target = write_trust_readiness_check(out)
+        console.print(f"Wrote Agent Trust Readiness Check package to {target}.")
+    console.print_json(json.dumps(payload, indent=2, sort_keys=True))
+    if payload["overall_status"] != "passed":
+        raise typer.Exit(code=1)
+
+
+@commercial_public_trust_app.command("sample-evidence")
+def commercial_public_trust_sample_evidence(
+    out: Annotated[Path, typer.Option("--out")] = Path("public-sample-evidence"),
+) -> None:
+    """Write the source-free public sample evidence package."""
+    from codetrials.commercial.public_trust import write_sample_evidence_package
+
+    target = write_sample_evidence_package(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} public sample evidence artifacts to {target}.")
+
+
+@commercial_public_trust_app.command("demo-script")
+def commercial_public_trust_demo_script(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the three-minute demo script and recording checklist."""
+    from codetrials.commercial.public_trust import (
+        render_three_minute_demo_script,
+        write_three_minute_demo_script,
+    )
+
+    text = render_three_minute_demo_script()
+    console.print(text)
+    if out is not None:
+        path = write_three_minute_demo_script(out)
+        console.print(f"Wrote three-minute demo script to {path}.")
+
+
+@commercial_public_trust_app.command("analytics-schema")
+def commercial_public_trust_analytics_schema(
+    out: Annotated[Path, typer.Option("--out")] = Path("public-trust-analytics-schema.json"),
+) -> None:
+    """Write the privacy-preserving public trust analytics schema."""
+    from codetrials.commercial.public_trust import write_public_trust_analytics_schema
+
+    path = write_public_trust_analytics_schema(out)
+    console.print(f"Wrote public trust analytics schema to {path}.")
+
+
+@commercial_public_trust_app.command("analytics-sample")
+def commercial_public_trust_analytics_sample(
+    out: Annotated[Path, typer.Option("--out")] = Path("public-trust-analytics-sample.jsonl"),
+) -> None:
+    """Write deterministic source-free public trust analytics samples."""
+    from codetrials.commercial.public_trust import write_public_trust_analytics_sample
+
+    path = write_public_trust_analytics_sample(out)
+    console.print(f"Wrote public trust analytics sample to {path}.")
+
+
+@commercial_public_trust_app.command("analytics-validate")
+def commercial_public_trust_analytics_validate(
+    source: Annotated[Path, typer.Argument(help="Public trust analytics JSONL file.")],
+) -> None:
+    """Validate public trust analytics JSONL for source-free fields."""
+    from codetrials.commercial.public_trust import validate_public_trust_analytics_jsonl
+
+    issues = validate_public_trust_analytics_jsonl(source)
+    if issues:
+        for issue in issues:
+            error_console.print(f"[red]{issue}[/red]")
+        raise typer.Exit(code=1)
+    console.print(f"Public trust analytics JSONL is valid: {source}")
+
+
+@commercial_public_trust_app.command("summary")
+def commercial_public_trust_summary(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the v4.4.1 Phase 3 public trust surface summary."""
+    from codetrials.commercial.public_trust import phase3_summary
+
+    text = json.dumps(phase3_summary(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "public trust surface summary")
 
 
 @commercial_app.command("overview")

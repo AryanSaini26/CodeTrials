@@ -22,6 +22,12 @@
   retrieval, key-version pinning, health check, and offline verification.
 - Added v4.4.1 production-pilot security, customer-data boundary, key-management, and pilot-deletion
   runbook documentation.
+- Added `codetrials commercial public-trust ...` for the narrow v4.4.1 public message, vendor and
+  enterprise landing paths, the free Agent Trust Readiness Check, a source-free public sample
+  evidence package, a three-minute demo script, and privacy-preserving public analytics.
+- Added public-trust docs for the landing paths, readiness check, sample evidence package, and demo
+  recording flow while preserving the private commercial-data boundary and avoiding fabricated
+  customer, revenue, production, or compliance claims.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 
