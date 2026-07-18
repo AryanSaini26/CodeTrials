@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
+
+- Added the v4.6 AuditOps integration map, product RFC, architecture, audit-boundary,
+  engagement-model, capability-scoping, test-plan, technical-testing-record, reviewer,
+  evidence-sampling, remediation, recurring-testing, partner-workspace, buyer-verification,
+  underwriting-export, threat-model, privacy, commercial, pilot, demo, limitation, migration, and
+  implementation docs.
+- Added `codetrials auditops init|status|doctor|reasons|privacy-check|clean|authority`,
+  `codetrials auditops readiness preview`, and `codetrials v4.6 readiness` for a managed local
+  `.codetrials/auditops/` workspace and source-free readiness reports.
+- Added v4.6 AuditOps reason codes, status vocabularies, commercial evidence gates, feature-scope
+  gating, authority-boundary enforcement, public-artifact privacy scanning, safe path containment,
+  private-workspace git exclusion, and explicit cleanup confirmation.
+- Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
+  auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
+  reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.
+
 ### Agent TrustOps + Enterprise Security Review Exchange (v4.5)
 
 - Added the v4.5 TrustOps integration map, product RFC, architecture, privacy boundary, requirement,

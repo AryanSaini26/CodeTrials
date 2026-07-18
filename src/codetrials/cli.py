@@ -485,6 +485,7 @@ signals_app.add_typer(signals_stream_app, name="stream")
 v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals).")
 v4_4_1_app = typer.Typer(help="v4.4.1 readiness (Commercial Proof Pilot sprint).")
 v4_5_app = typer.Typer(help="v4.5 readiness (Agent TrustOps + Security Review Exchange).")
+v4_6_app = typer.Typer(help="v4.6 readiness (Agent Assurance AuditOps).")
 trustops_app = typer.Typer(
     help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
 trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
@@ -509,6 +510,10 @@ trustops_app.add_typer(trustops_buyer_room_app, name="buyer-room")
 trustops_app.add_typer(trustops_change_app, name="change")
 trustops_app.add_typer(trustops_conformance_app, name="conformance")
 trustops_app.add_typer(trustops_export_app, name="export")
+auditops_app = typer.Typer(
+    help="Agent Assurance AuditOps: technical testing records and reviewer workflow.")
+auditops_readiness_app = typer.Typer(help="AuditOps readiness previews and reports.")
+auditops_app.add_typer(auditops_readiness_app, name="readiness")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -1260,6 +1265,8 @@ app.add_typer(v4_4_app, name="v4.4")
 app.add_typer(v4_4_1_app, name="v4.4.1")
 app.add_typer(v4_5_app, name="v4.5")
 app.add_typer(trustops_app, name="trustops")
+app.add_typer(v4_6_app, name="v4.6")
+app.add_typer(auditops_app, name="auditops")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -51774,6 +51781,204 @@ def trustops_dashboard(
 
 
 def _trustops_out(out: Path | None, text: str, label: str) -> None:
+    if out is None:
+        console.print(text.rstrip())
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote {label} to {out}.")
+
+
+@v4_6_app.command("readiness")
+def v4_6_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.6 AuditOps readiness checklist."""
+    from codetrials.release.v4_6 import (
+        overall_status,
+        v4_6_readiness,
+        v4_6_readiness_markdown,
+        v4_6_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_6_readiness(repo_root)
+    summary = v4_6_readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_6_readiness_markdown(repo_root, checks), encoding="utf-8")
+        console.print(f"Wrote v4.6 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.6 AuditOps readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if ("(optional)" in check.name or "(human)" in check.name) else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@auditops_app.command("init")
+def auditops_init(
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help=(
+                "fixture, vendor-readiness, independent-review, partner-workspace, "
+                "enterprise-review, or public-sample."
+            ),
+        ),
+    ] = "fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize the managed local AuditOps workspace."""
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    try:
+        status = AuditOpsWorkspace(_repo_root()).init(profile=cast("Any", profile))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot initialize AuditOps[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    text = json.dumps(status.to_public_dict(), indent=2, sort_keys=True) + "\n"
+    _auditops_out(out, text, "AuditOps status")
+
+
+@auditops_app.command("status")
+def auditops_status() -> None:
+    """Show source-free AuditOps workspace status."""
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    status = AuditOpsWorkspace(_repo_root()).status()
+    table = Table(title="AuditOps status")
+    for column in ("Field", "Value"):
+        table.add_column(column)
+    table.add_row("initialized", str(status.initialized).lower())
+    table.add_row("profile", status.profile)
+    table.add_row("workspace", status.root)
+    table.add_row("missing directories", ", ".join(status.directories_missing) or "none")
+    table.add_row("private gitignore", str(status.private_gitignore_present).lower())
+    table.add_row("privacy", status.privacy_status)
+    console.print(table)
+
+
+@auditops_app.command("doctor")
+def auditops_doctor() -> None:
+    """Diagnose the AuditOps workspace without reading private audit contents."""
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    checks = AuditOpsWorkspace(_repo_root()).doctor()
+    table = Table(title="AuditOps doctor")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    failed = 0
+    for check in checks:
+        status = str(check.get("status", "fail"))
+        if status != "ok":
+            failed += 1
+        table.add_row(str(check.get("name", "")), status, str(check.get("detail", "")))
+    console.print(table)
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@auditops_app.command("reasons")
+def auditops_reasons() -> None:
+    """List stable v4.6 AuditOps reason codes."""
+    from codetrials.auditops.reasons import all_reason_codes
+
+    table = Table(title="AuditOps reason codes")
+    table.add_column("Code")
+    for code in all_reason_codes():
+        table.add_row(code)
+    console.print(table)
+
+
+@auditops_app.command("privacy-check")
+def auditops_privacy_check(
+    target: Annotated[
+        Path | None,
+        typer.Argument(help="Artifact tree to scan; defaults to .codetrials/auditops."),
+    ] = None,
+) -> None:
+    """Scan public AuditOps artifacts for private data and overclaim categories."""
+    from codetrials.auditops.privacy import check_public_artifact_tree
+
+    repo_root = _repo_root()
+    path = target or (repo_root / ".codetrials" / "auditops")
+    result = check_public_artifact_tree(path)
+    console.print(
+        f"privacy: {result.status} · files {result.files_checked} · "
+        f"violations {result.violation_count}"
+    )
+    if result.violations:
+        table = Table(title="AuditOps privacy violations")
+        for column in ("File", "Category", "Reason"):
+            table.add_column(column)
+        for violation in result.violations:
+            table.add_row(violation.file, violation.category, violation.reason_code)
+        console.print(table)
+        raise typer.Exit(code=1)
+
+
+@auditops_app.command("clean")
+def auditops_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Safely clean managed AuditOps private/export material."""
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    try:
+        result = AuditOpsWorkspace(_repo_root()).clean(confirm=confirm, dry_run=dry_run)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot clean AuditOps[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"AuditOps clean: {result['decision']}")
+
+
+@auditops_readiness_app.command("preview")
+def auditops_readiness_preview() -> None:
+    """Preview v4.6 readiness and commercial evidence state."""
+    from codetrials.auditops.readiness import (
+        auditops_readiness,
+        auditops_readiness_summary,
+        overall_status,
+    )
+
+    repo_root = _repo_root()
+    checks = auditops_readiness(repo_root)
+    summary = auditops_readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    console.print(
+        f"AuditOps readiness preview: {status} · ok {summary['ok']} · "
+        f"warn {summary['warn']} · fail {summary['fail']}"
+    )
+
+
+@auditops_app.command("authority")
+def auditops_authority(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the AuditOps authority boundary."""
+    from codetrials.auditops.commercial import authority_boundary
+
+    _auditops_out(
+        out,
+        json.dumps(authority_boundary(), indent=2, sort_keys=True) + "\n",
+        "authority boundary",
+    )
+
+
+def _auditops_out(out: Path | None, text: str, label: str) -> None:
     if out is None:
         console.print(text.rstrip())
         return
