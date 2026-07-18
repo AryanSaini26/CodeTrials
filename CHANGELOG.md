@@ -67,6 +67,12 @@
   annual-conversion pack generation.
 - Added annual-conversion docs and Gate C commands while keeping annual contracts, references,
   purchase decisions, and customer-specific terms human-owned and private.
+- Added `codetrials commercial repeatability ...` for repeatable-playbook templates/checks,
+  customers two-and-three checklists, customer-specific work measurement, channel-partnership
+  checklists, bootstrap-versus-raise framing, labelled CAD one-million ARR planning scenarios, and
+  repeatability pack generation.
+- Added repeatability and million-ARR planning docs that treat scale as evidence-dependent and keep
+  customers, channel partnerships, funding decisions, and real economics human-owned.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

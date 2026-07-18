@@ -509,6 +509,8 @@ commercial_pilot_execution_app = typer.Typer(
     help="Prepare v4.4.1 continuous-assurance pilot execution reports and scenarios.")
 commercial_annual_conversion_app = typer.Typer(
     help="Prepare v4.4.1 annual conversion, reference, and Market Gate C artifacts.")
+commercial_repeatability_app = typer.Typer(
+    help="Prepare v4.4.1 repeatability, customer-specific work, and ARR planning artifacts.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49628,6 +49630,7 @@ commercial_app.add_typer(commercial_design_partner_app, name="design-partner")
 commercial_app.add_typer(commercial_pilot_onboarding_app, name="pilot-onboarding")
 commercial_app.add_typer(commercial_pilot_execution_app, name="pilot-execution")
 commercial_app.add_typer(commercial_annual_conversion_app, name="annual-conversion")
+commercial_app.add_typer(commercial_repeatability_app, name="repeatability")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50832,6 +50835,136 @@ def commercial_annual_conversion_pack(
     target = write_annual_conversion_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} annual-conversion artifacts to {target}.")
+
+
+@commercial_repeatability_app.command("playbook-template")
+def commercial_repeatability_playbook_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the source-free repeatable-playbook template."""
+    from codetrials.commercial.repeatability import repeatable_playbook_template
+
+    text = json.dumps(repeatable_playbook_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "repeatable playbook template")
+
+
+@commercial_repeatability_app.command("playbook-check")
+def commercial_repeatability_playbook_check(
+    source: Annotated[Path, typer.Argument(help="Source-free repeatable-playbook JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate whether pilot learning is recorded enough to repeat the motion."""
+    from codetrials.commercial.repeatability import (
+        evaluate_repeatable_playbook,
+        load_repeatability_payload,
+    )
+
+    try:
+        result = evaluate_repeatable_playbook(load_repeatability_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "repeatable playbook check")
+    if not result["ready_for_repeatable_motion"]:
+        raise typer.Exit(code=1)
+
+
+@commercial_repeatability_app.command("customers-checklist")
+def commercial_repeatability_customers_checklist(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-owned customers two and three checklist."""
+    from codetrials.commercial.repeatability import customers_two_three_checklist
+
+    text = json.dumps(customers_two_three_checklist(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "customers two and three checklist")
+
+
+@commercial_repeatability_app.command("work-template")
+def commercial_repeatability_work_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the customer-specific delivery-work template."""
+    from codetrials.commercial.repeatability import engineering_work_template
+
+    text = json.dumps(engineering_work_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "engineering work template")
+
+
+@commercial_repeatability_app.command("measure-work")
+def commercial_repeatability_measure_work(
+    source: Annotated[Path, typer.Argument(help="Source-free engineering-work JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Measure customer-specific work percentage for scale readiness."""
+    from codetrials.commercial.repeatability import (
+        load_repeatability_payload,
+        measure_customer_specific_work,
+    )
+
+    try:
+        result = measure_customer_specific_work(load_repeatability_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "customer-specific work measurement")
+    if not result["scale_ready"]:
+        raise typer.Exit(code=1)
+
+
+@commercial_repeatability_app.command("channel-checklist")
+def commercial_repeatability_channel_checklist(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-owned channel-partnership checklist."""
+    from codetrials.commercial.repeatability import channel_partnership_checklist
+
+    text = json.dumps(channel_partnership_checklist(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "channel partnership checklist")
+
+
+@commercial_repeatability_app.command("capital-framework")
+def commercial_repeatability_capital_framework(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the bootstrap-versus-raise decision framework."""
+    from codetrials.commercial.repeatability import capital_decision_framework
+
+    text = json.dumps(capital_decision_framework(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "capital decision framework")
+
+
+@commercial_repeatability_app.command("million-arr-model")
+def commercial_repeatability_million_arr_model(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate illustrative CAD one-million ARR planning scenarios."""
+    from codetrials.commercial.repeatability import million_arr_model
+
+    text = json.dumps(million_arr_model(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "CAD one-million ARR planning model")
+
+
+@commercial_repeatability_app.command("pack")
+def commercial_repeatability_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-repeatability-pack"),
+) -> None:
+    """Write all v4.4.1 repeatability and scaling-planning artifacts."""
+    from codetrials.commercial.repeatability import write_repeatability_pack
+
+    target = write_repeatability_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} repeatability artifacts to {target}.")
 
 
 @commercial_app.command("overview")
