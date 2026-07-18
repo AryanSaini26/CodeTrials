@@ -503,6 +503,8 @@ commercial_discovery_app = typer.Typer(
     help="Generate v4.4.1 discovery guides, scorecards, and Market Gate A summaries.")
 commercial_design_partner_app = typer.Typer(
     help="Prepare v4.4.1 paid design-partner selection, scoping, and Market Gate B.")
+commercial_pilot_onboarding_app = typer.Typer(
+    help="Provision and check the v4.4.1 bilateral pilot onboarding path.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49619,6 +49621,7 @@ commercial_app.add_typer(commercial_founder_pipeline_app, name="founder-pipeline
 commercial_app.add_typer(commercial_founder_outreach_app, name="founder-outreach")
 commercial_app.add_typer(commercial_discovery_app, name="discovery")
 commercial_app.add_typer(commercial_design_partner_app, name="design-partner")
+commercial_app.add_typer(commercial_pilot_onboarding_app, name="pilot-onboarding")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50500,6 +50503,93 @@ def commercial_design_partner_pack(
     target = write_design_partner_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} design-partner artifacts to {target}.")
+
+
+@commercial_pilot_onboarding_app.command("provision")
+def commercial_pilot_onboarding_provision(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate source-free bilateral pilot provisioning artifacts."""
+    from codetrials.commercial.pilot_onboarding import provision_bilateral_pilot
+
+    result = provision_bilateral_pilot(_repo_root())
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "bilateral pilot provisioning summary")
+
+
+@commercial_pilot_onboarding_app.command("doctor")
+def commercial_pilot_onboarding_doctor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.4.1 pilot onboarding doctor."""
+    from codetrials.commercial.pilot_onboarding import onboarding_doctor
+
+    result = onboarding_doctor(_repo_root())
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "pilot onboarding doctor")
+    if result["state"] != "onboarding_ready":
+        raise typer.Exit(code=1)
+
+
+@commercial_pilot_onboarding_app.command("vendor-template")
+def commercial_pilot_onboarding_vendor_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the vendor onboarding measurement template."""
+    from codetrials.commercial.pilot_onboarding import vendor_onboarding_template
+
+    text = json.dumps(vendor_onboarding_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "vendor onboarding template")
+
+
+@commercial_pilot_onboarding_app.command("enterprise-template")
+def commercial_pilot_onboarding_enterprise_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the enterprise onboarding measurement template."""
+    from codetrials.commercial.pilot_onboarding import enterprise_onboarding_template
+
+    text = json.dumps(enterprise_onboarding_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "enterprise onboarding template")
+
+
+@commercial_pilot_onboarding_app.command("measure")
+def commercial_pilot_onboarding_measure(
+    source: Annotated[Path, typer.Argument(help="Source-free onboarding measurement JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate a source-free vendor or enterprise onboarding measurement."""
+    from codetrials.commercial.pilot_onboarding import (
+        evaluate_onboarding_measurement,
+        load_onboarding_payload,
+    )
+
+    try:
+        result = evaluate_onboarding_measurement(load_onboarding_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "onboarding measurement result")
+    if result["state"] != "onboarding_measurement_ready":
+        raise typer.Exit(code=1)
+
+
+@commercial_pilot_onboarding_app.command("pack")
+def commercial_pilot_onboarding_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-pilot-onboarding-pack"),
+) -> None:
+    """Write Phase 9 pilot provisioning and onboarding assets."""
+    from codetrials.commercial.pilot_onboarding import write_pilot_onboarding_pack
+
+    target = write_pilot_onboarding_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} pilot-onboarding artifacts to {target}.")
 
 
 @commercial_app.command("overview")

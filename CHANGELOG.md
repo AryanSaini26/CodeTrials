@@ -52,6 +52,11 @@
   design-partner close pack.
 - Added paid design-partner selection and pilot-close docs that keep real proposal, review, payment,
   and commitment evidence private and human-owned.
+- Added `codetrials commercial pilot-onboarding ...` for source-free bilateral pilot provisioning,
+  onboarding doctor checks, vendor/enterprise onboarding measurement templates, measurement
+  evaluation, and pilot-onboarding pack generation.
+- Added pilot provisioning/onboarding docs that reuse the existing pilot appliance and assessment
+  stores without live connections, container starts, or customer-data collection.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 
