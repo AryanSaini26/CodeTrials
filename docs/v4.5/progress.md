@@ -9,6 +9,9 @@
 - Phases 3-9 started: source-question normalization, requirement registry, evidence graph,
   deterministic answer support, signed answer records, buyer receipt verification, and freshness
   attenuation have fixture-first implementations.
+- Phases 10-12 started: review comparison/reuse exports, source-free review packages, conformance
+  and adversarial scenarios, local API/dashboard/SDK helpers, and the deterministic north-star demo
+  have fixture-first implementations.
 
 ## Hard boundaries
 

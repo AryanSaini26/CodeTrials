@@ -20,6 +20,9 @@
   registries, framework update impact, evidence graphs, answer support evaluation, signed Answer
   Evidence Records, buyer verification receipts, trust-center exports, and v4.4-style freshness
   attenuation that can only preserve or worsen answer status.
+- Added review reuse/comparison, JSON/CSV/Markdown/DOCX/XLSX/ZIP source-free package exports,
+  TrustOps conformance and adversarial scenarios, local FastAPI/dashboard/SDK helpers, and a
+  deterministic `codetrials trustops demo` flow.
 
 ### Commercial Proof + First Paid Continuous Assurance Pilot (v4.4.1)
 

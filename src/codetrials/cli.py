@@ -497,6 +497,7 @@ trustops_answers_app = typer.Typer(help="Evaluate answer support from evidence."
 trustops_records_app = typer.Typer(help="Build and verify Answer Evidence Records.")
 trustops_buyer_room_app = typer.Typer(help="Buyer-side source-free review verification.")
 trustops_change_app = typer.Typer(help="Freshness/change impact over TrustOps answers.")
+trustops_conformance_app = typer.Typer(help="Run TrustOps conformance/adversarial scenarios.")
 trustops_export_app = typer.Typer(help="Export source-free TrustOps artifacts.")
 trustops_app.add_typer(trustops_intake_app, name="intake")
 trustops_app.add_typer(trustops_framework_app, name="framework")
@@ -506,6 +507,7 @@ trustops_app.add_typer(trustops_answers_app, name="answers")
 trustops_app.add_typer(trustops_records_app, name="records")
 trustops_app.add_typer(trustops_buyer_room_app, name="buyer-room")
 trustops_app.add_typer(trustops_change_app, name="change")
+trustops_app.add_typer(trustops_conformance_app, name="conformance")
 trustops_app.add_typer(trustops_export_app, name="export")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
@@ -51680,6 +51682,95 @@ def trustops_export_trust_center(
         json.dumps(summary, indent=2, sort_keys=True) + "\n",
         "trust center summary",
     )
+
+
+@trustops_conformance_app.command("run")
+def trustops_conformance_run(
+    kind: Annotated[
+        str,
+        typer.Option("--kind", help="conformance, adversarial, or all."),
+    ] = "all",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run TrustOps conformance and fail-closed adversarial scenarios."""
+    from codetrials.trustops.conformance import (
+        run_adversarial_scenarios,
+        run_conformance_scenarios,
+    )
+
+    if kind == "conformance":
+        payload = run_conformance_scenarios()
+    elif kind == "adversarial":
+        payload = run_adversarial_scenarios()
+    elif kind == "all":
+        conformance = run_conformance_scenarios()
+        adversarial = run_adversarial_scenarios()
+        payload = {
+            "schema_version": "4.5",
+            "passed": bool(conformance["passed"]) and bool(adversarial["passed"]),
+            "conformance": conformance,
+            "adversarial": adversarial,
+            "privacy": "source-free TrustOps scenario suite",
+        }
+    else:
+        error_console.print("[bold red]--kind must be conformance, adversarial, or all[/bold red]")
+        raise typer.Exit(code=2)
+    _trustops_out(out, json.dumps(payload, indent=2, sort_keys=True) + "\n", "conformance")
+    if not payload["passed"]:
+        raise typer.Exit(code=1)
+
+
+@trustops_app.command("demo")
+def trustops_demo(
+    write_package: Annotated[
+        bool,
+        typer.Option(
+            "--write-package",
+            help="Write a source-free review package under TrustOps exports.",
+        ),
+    ] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the deterministic v4.5 TrustOps north-star demo."""
+    from codetrials.trustops.demo import run_demo
+
+    payload = run_demo(_repo_root(), write_package=write_package)
+    _trustops_out(out, json.dumps(payload, indent=2, sort_keys=True) + "\n", "TrustOps demo")
+
+
+@trustops_export_app.command("package")
+def trustops_export_package(
+    out: Annotated[Path, typer.Option("--out")] = Path(
+        ".codetrials/trustops/exports/review-package"
+    ),
+) -> None:
+    """Export a source-free JSON/CSV/Markdown/DOCX/XLSX/ZIP review package."""
+    from codetrials.trustops.answers import approve_supported_answers, generate_answers
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.records import build_answer_records
+    from codetrials.trustops.requirements import default_registry
+    from codetrials.trustops.review_exchange import export_review_package
+
+    registry = default_registry()
+    graph = build_evidence_graph(registry, fixture_evidence_for(registry.requirements))
+    answers = approve_supported_answers(
+        generate_answers(registry, graph),
+        approver_category="security",
+    )
+    export_review_package(build_answer_records(answers), out)
+    console.print(f"Wrote TrustOps review package to {out}.")
+
+
+@trustops_app.command("dashboard")
+def trustops_dashboard(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render a local source-free TrustOps dashboard HTML snapshot."""
+    from codetrials.trustops.dashboard import render_dashboard
+    from codetrials.trustops.demo import run_demo
+
+    document = render_dashboard(run_demo(_repo_root(), write_package=False))
+    _trustops_out(out, document, "TrustOps dashboard")
 
 
 def _trustops_out(out: Path | None, text: str, label: str) -> None:
