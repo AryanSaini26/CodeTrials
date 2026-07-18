@@ -497,6 +497,8 @@ commercial_offer_app = typer.Typer(
     help="Package v4.4.1 paid assessment, design-partner pilot, qualification, and templates.")
 commercial_founder_pipeline_app = typer.Typer(
     help="Manage v4.4.1 private target-list schema, pipeline stages, hygiene, and reports.")
+commercial_founder_outreach_app = typer.Typer(
+    help="Generate v4.4.1 founder-led outreach templates and five-touch sequence.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49610,6 +49612,7 @@ commercial_app.add_typer(commercial_production_pilot_app, name="production-pilot
 commercial_app.add_typer(commercial_public_trust_app, name="public-trust")
 commercial_app.add_typer(commercial_offer_app, name="offer")
 commercial_app.add_typer(commercial_founder_pipeline_app, name="founder-pipeline")
+commercial_app.add_typer(commercial_founder_outreach_app, name="founder-outreach")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50189,6 +50192,78 @@ def commercial_founder_pipeline_pack(
     target = write_founder_pipeline_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} founder-pipeline artifacts to {target}.")
+
+
+@commercial_founder_outreach_app.command("vendor")
+def commercial_founder_outreach_vendor(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate vendor outreach messaging."""
+    from codetrials.commercial.founder_outreach import vendor_outreach
+
+    text = json.dumps(vendor_outreach(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "vendor outreach messaging")
+
+
+@commercial_founder_outreach_app.command("enterprise")
+def commercial_founder_outreach_enterprise(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate enterprise outreach messaging."""
+    from codetrials.commercial.founder_outreach import enterprise_outreach
+
+    text = json.dumps(enterprise_outreach(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "enterprise outreach messaging")
+
+
+@commercial_founder_outreach_app.command("partner")
+def commercial_founder_outreach_partner(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate partner outreach messaging."""
+    from codetrials.commercial.founder_outreach import partner_outreach
+
+    text = json.dumps(partner_outreach(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "partner outreach messaging")
+
+
+@commercial_founder_outreach_app.command("sequence")
+def commercial_founder_outreach_sequence(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the five-touch founder-led outreach sequence."""
+    from codetrials.commercial.founder_outreach import five_touch_sequence
+
+    text = json.dumps(five_touch_sequence(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "five-touch outreach sequence")
+
+
+@commercial_founder_outreach_app.command("checklist")
+def commercial_founder_outreach_checklist(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-only outreach execution checklist."""
+    from codetrials.commercial.founder_outreach import outreach_execution_checklist
+
+    text = json.dumps(outreach_execution_checklist(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "outreach execution checklist")
+
+
+@commercial_founder_outreach_app.command("pack")
+def commercial_founder_outreach_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-founder-outreach-pack"),
+) -> None:
+    """Write all founder-led outreach assets."""
+    from codetrials.commercial.founder_outreach import write_outreach_pack
+
+    target = write_outreach_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} founder-outreach artifacts to {target}.")
 
 
 @commercial_app.command("overview")

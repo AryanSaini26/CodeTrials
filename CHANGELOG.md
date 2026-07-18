@@ -38,6 +38,10 @@
   reporting template, and founder-pipeline pack generation.
 - Added private founder-pipeline documentation that keeps real targets, warm-introduction maps,
   call notes, proposals, contract status, and feedback under `.codetrials/commercial/private/`.
+- Added `codetrials commercial founder-outreach ...` for vendor, enterprise, and partner messaging,
+  a five-touch founder-led sequence, a human-only execution checklist, and outreach pack generation.
+- Added founder-led outreach docs that make manual personalization and real outcome recording
+  Aryan-owned, with no automated sending or fabricated pipeline evidence.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 
