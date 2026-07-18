@@ -28,6 +28,11 @@
 - Added public-trust docs for the landing paths, readiness check, sample evidence package, and demo
   recording flow while preserving the private commercial-data boundary and avoiding fabricated
   customer, revenue, production, or compliance claims.
+- Added `codetrials commercial offer ...` for the paid Agent Trust Readiness Assessment package,
+  strict one-vendor/one-enterprise design-partner pilot package, paid-pilot qualification checks,
+  pricing/concession rules, legal-review templates, and complete Phase 4 offer package generation.
+- Added commercial docs for the assessment, design-partner pilot, qualification, pricing/concession
+  rules, and human-legal-review template workflow.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

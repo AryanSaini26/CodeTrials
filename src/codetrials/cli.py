@@ -493,6 +493,8 @@ commercial_production_pilot_app = typer.Typer(
     help="Prepare v4.4.1 release and production-pilot hardening artifacts.")
 commercial_public_trust_app = typer.Typer(
     help="Generate the v4.4.1 narrow public trust surface, lead magnet, samples, and analytics.")
+commercial_offer_app = typer.Typer(
+    help="Package v4.4.1 paid assessment, design-partner pilot, qualification, and templates.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49604,6 +49606,7 @@ commercial_app.add_typer(commercial_proof_sprint_app, name="proof-sprint")
 commercial_app.add_typer(commercial_feature_freeze_app, name="feature-freeze")
 commercial_app.add_typer(commercial_production_pilot_app, name="production-pilot")
 commercial_app.add_typer(commercial_public_trust_app, name="public-trust")
+commercial_app.add_typer(commercial_offer_app, name="offer")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -49974,6 +49977,115 @@ def commercial_public_trust_summary(
     text = json.dumps(phase3_summary(), indent=2, sort_keys=True) + "\n"
     console.print_json(text)
     _commercial_out(out, text, "public trust surface summary")
+
+
+@commercial_offer_app.command("assessment")
+def commercial_offer_assessment(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the Agent Trust Readiness Assessment package."""
+    from codetrials.commercial.offer_package import agent_trust_readiness_assessment
+
+    text = json.dumps(agent_trust_readiness_assessment(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Agent Trust Readiness Assessment package")
+
+
+@commercial_offer_app.command("pilot")
+def commercial_offer_pilot(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the Continuous Agent Assurance Design-Partner Pilot package."""
+    from codetrials.commercial.offer_package import continuous_assurance_design_partner_pilot
+
+    text = json.dumps(
+        continuous_assurance_design_partner_pilot(), indent=2, sort_keys=True
+    ) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Design-Partner Pilot package")
+
+
+@commercial_offer_app.command("qualification-template")
+def commercial_offer_qualification_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the strict paid-pilot qualification template."""
+    from codetrials.commercial.offer_package import qualification_template
+
+    text = json.dumps(qualification_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "paid-pilot qualification template")
+
+
+@commercial_offer_app.command("qualification-check")
+def commercial_offer_qualification_check(
+    source: Annotated[Path, typer.Argument(help="Source-free qualification JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate strict paid-pilot qualification conditions."""
+    from codetrials.commercial.offer_package import evaluate_qualification
+
+    try:
+        payload = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        error_console.print(f"[red]Cannot read qualification JSON: {error}[/red]")
+        raise typer.Exit(code=2) from error
+    if not isinstance(payload, dict):
+        error_console.print("[red]Qualification JSON must be an object.[/red]")
+        raise typer.Exit(code=2)
+    result = evaluate_qualification(cast("dict[str, object]", payload))
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "paid-pilot qualification result")
+    if not result["qualified"]:
+        raise typer.Exit(code=1)
+
+
+@commercial_offer_app.command("pricing-rules")
+def commercial_offer_pricing_rules(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show pricing and concession rules for the commercial sprint."""
+    from codetrials.commercial.offer_package import pricing_and_concession_rules
+
+    text = json.dumps(pricing_and_concession_rules(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "pricing and concession rules")
+
+
+@commercial_offer_app.command("templates")
+def commercial_offer_templates(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-offer-templates"),
+) -> None:
+    """Write commercial templates requiring human legal review."""
+    from codetrials.commercial.offer_package import write_commercial_templates
+
+    target = write_commercial_templates(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} commercial templates to {target}.")
+
+
+@commercial_offer_app.command("package")
+def commercial_offer_package(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-offer-package"),
+) -> None:
+    """Write the complete Phase 4 offer package."""
+    from codetrials.commercial.offer_package import write_offer_package
+
+    target = write_offer_package(out)
+    console.print(f"Wrote commercial offer package to {target}.")
+
+
+@commercial_offer_app.command("summary")
+def commercial_offer_summary(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the v4.4.1 Phase 4 offer-preparation summary."""
+    from codetrials.commercial.offer_package import phase4_summary
+
+    text = json.dumps(phase4_summary(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "offer-preparation summary")
 
 
 @commercial_app.command("overview")
