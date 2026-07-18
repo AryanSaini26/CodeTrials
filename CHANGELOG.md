@@ -73,6 +73,12 @@
   repeatability pack generation.
 - Added repeatability and million-ARR planning docs that treat scale as evidence-dependent and keep
   customers, channel partnerships, funding decisions, and real economics human-owned.
+- Added `codetrials commercial proof-sprint validation-failure-template|validation-failure-check`
+  plus `codetrials v4.4.1 readiness`, producing source-free JSON/Markdown/HTML readiness reports
+  that separate technical completion from human commercial proof and enforce the post-readiness hard
+  stop.
+- Added the remaining v4.4.1 company, sales, commercial, and readiness docs plus an explicit
+  `.codetrials/commercial/private/` ignore rule for private field evidence.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

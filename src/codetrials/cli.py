@@ -483,6 +483,7 @@ signals_app.add_typer(signals_transmitter_app, name="transmitter")
 signals_stream_app = typer.Typer(help="Signal stream lifecycle.")
 signals_app.add_typer(signals_stream_app, name="stream")
 v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals).")
+v4_4_1_app = typer.Typer(help="v4.4.1 readiness (Commercial Proof Pilot sprint).")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -1231,6 +1232,7 @@ app.add_typer(v4_3_app, name="v4.3")
 app.add_typer(signals_app, name="signals")
 app.add_typer(signals_conformance_app, name="signals-conformance")
 app.add_typer(v4_4_app, name="v4.4")
+app.add_typer(v4_4_1_app, name="v4.4.1")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -49713,6 +49715,43 @@ def commercial_proof_sprint_transition(
     console.print_json(json.dumps(record.to_public_dict(), indent=2, sort_keys=True))
 
 
+@commercial_proof_sprint_app.command("validation-failure-template")
+def commercial_proof_sprint_validation_failure_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the source-free commercial-validation-failure gate template."""
+    from codetrials.commercial.proof_sprint import commercial_validation_failure_template
+
+    text = json.dumps(commercial_validation_failure_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "commercial-validation-failure template")
+
+
+@commercial_proof_sprint_app.command("validation-failure-check")
+def commercial_proof_sprint_validation_failure_check(
+    source: Annotated[
+        Path, typer.Argument(help="Source-free commercial-validation-failure JSON.")
+    ],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate whether the proof sprint should close as commercially unvalidated."""
+    from codetrials.commercial.proof_sprint import (
+        evaluate_commercial_validation_failure,
+        load_commercial_validation_failure,
+    )
+
+    try:
+        result = evaluate_commercial_validation_failure(load_commercial_validation_failure(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "commercial-validation-failure result")
+    if result["failed"]:
+        raise typer.Exit(code=1)
+
+
 @commercial_feature_freeze_app.command("template")
 def commercial_feature_freeze_template(
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -51151,6 +51190,49 @@ def v4_3_readiness_command(
     console.print(
         f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
         f"fail {summary['fail']}[/bold]")
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@v4_4_1_app.command("readiness")
+def v4_4_1_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.4.1 readiness checklist and hard-stop report."""
+    from codetrials.release.v4_4_1 import (
+        observed_commercial,
+        overall_status,
+        v4_4_1_readiness,
+        v4_4_1_readiness_markdown,
+        v4_4_1_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_4_1_readiness(repo_root)
+    summary = v4_4_1_readiness_summary(checks)
+    status = overall_status(checks, observed=observed_commercial(repo_root))
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_4_1_readiness_markdown(repo_root, checks), encoding="utf-8")
+        console.print(f"Wrote v4.4.1 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.4.1 readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if ("(optional)" in check.name or "(human)" in check.name) else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    console.print(
+        "\n[dim]Next action: Build the first fifty-account target list and send the first "
+        "ten personalized founder-led outreach messages before writing another product "
+        "feature.[/dim]"
+    )
     if summary["fail"]:
         raise typer.Exit(code=1)
 

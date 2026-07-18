@@ -241,6 +241,35 @@ class CommercialStateRecord(BaseModel):
         return payload
 
 
+class CommercialValidationFailureInput(BaseModel):
+    """Source-free evidence for closing the sprint as commercially unvalidated."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["4.4.1"] = SCHEMA_VERSION
+    qualified_interviews: int = Field(ge=0)
+    no_credible_payer_exists: bool = False
+    no_paid_pilot_signature: bool = False
+    pain_low_priority: bool = False
+    bundled_platforms_sufficient: bool = False
+    implementation_heavily_custom: bool = False
+    no_annual_value_after_assessment: bool = False
+    evidence_summary: str = "source-free interview evidence"
+    label: Literal["source_free_commercial_gate"] = "source_free_commercial_gate"
+
+    @field_validator("evidence_summary")
+    @classmethod
+    def failure_summary_is_public(cls, value: str) -> str:
+        if not _PUBLIC_TEXT.fullmatch(value.strip()):
+            raise ValueError("evidence_summary must be concise source-free category text")
+        return value.strip()
+
+    def to_public_dict(self) -> dict[str, object]:
+        payload = self.model_dump(mode="json")
+        assert_commercial_public_asset(payload, source="commercial-validation-failure-input.json")
+        return payload
+
+
 @dataclass(frozen=True, slots=True)
 class ProofSprintDoctorCheck:
     """One proof-sprint setup check."""
@@ -473,6 +502,76 @@ def commercial_validation_failure_reasons() -> tuple[str, ...]:
         "implementation_heavily_custom_every_time",
         "no_annual_value_after_assessment",
     )
+
+
+def commercial_validation_failure_template() -> dict[str, object]:
+    """Return the source-free validation-failure gate template."""
+
+    template = CommercialValidationFailureInput(
+        qualified_interviews=40,
+        no_credible_payer_exists=False,
+        no_paid_pilot_signature=False,
+        pain_low_priority=False,
+        bundled_platforms_sufficient=False,
+        implementation_heavily_custom=False,
+        no_annual_value_after_assessment=False,
+    ).to_public_dict()
+    template["reason_codes"] = list(commercial_validation_failure_reasons())
+    template["hard_stop"] = "if this gate passes, stop startup expansion instead of building v4.5"
+    assert_commercial_public_asset(template, source="commercial-validation-failure-template.json")
+    return template
+
+
+def evaluate_commercial_validation_failure(
+    payload: CommercialValidationFailureInput,
+) -> dict[str, object]:
+    """Evaluate whether commercial validation has failed after enough real interviews."""
+
+    reason_codes: list[str] = []
+    if payload.qualified_interviews >= 40 and payload.no_credible_payer_exists:
+        reason_codes.append("forty_qualified_interviews_without_credible_payer")
+    if payload.no_paid_pilot_signature:
+        reason_codes.append("no_prospect_will_sign_paid_pilot")
+    if payload.pain_low_priority:
+        reason_codes.append("pain_consistently_low_priority")
+    if payload.bundled_platforms_sufficient:
+        reason_codes.append("existing_bundled_platforms_considered_sufficient")
+    if payload.implementation_heavily_custom:
+        reason_codes.append("implementation_heavily_custom_every_time")
+    if payload.no_annual_value_after_assessment:
+        reason_codes.append("no_annual_value_after_assessment")
+    failed = payload.qualified_interviews >= 40 and bool(reason_codes)
+    result: dict[str, object] = {
+        "schema_version": SCHEMA_VERSION,
+        "decision": (
+            "commercial_validation_failed" if failed else "continue_commercial_validation"
+        ),
+        "failed": failed,
+        "qualified_interviews": payload.qualified_interviews,
+        "reason_codes": reason_codes,
+        "next_action": (
+            "stop_startup_expansion_and_revise_or_close"
+            if failed
+            else "continue_interviews_or_record_clearer_field_evidence"
+        ),
+        "hard_stop": failed,
+        "label": "source_free_commercial_gate",
+    }
+    assert_commercial_public_asset(result, source="commercial-validation-failure-result.json")
+    return result
+
+
+def load_commercial_validation_failure(path: Path) -> CommercialValidationFailureInput:
+    """Load and validate source-free commercial-validation-failure input."""
+
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"invalid commercial-validation-failure json: {error}") from error
+    try:
+        return CommercialValidationFailureInput.model_validate(raw)
+    except ValidationError as error:
+        raise ValueError(_validation_message(error)) from error
 
 
 def _touch_private_scaffolds(private: Path) -> None:

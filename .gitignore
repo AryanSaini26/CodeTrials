@@ -10,6 +10,6 @@ __pycache__/
 htmlcov/
 dist/
 build/
+.codetrials/commercial/private/
 .codetrials/
 .DS_Store
-
