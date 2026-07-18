@@ -484,6 +484,11 @@ signals_stream_app = typer.Typer(help="Signal stream lifecycle.")
 signals_app.add_typer(signals_stream_app, name="stream")
 v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals).")
 v4_4_1_app = typer.Typer(help="v4.4.1 readiness (Commercial Proof Pilot sprint).")
+v4_5_app = typer.Typer(help="v4.5 readiness (Agent TrustOps + Security Review Exchange).")
+trustops_app = typer.Typer(
+    help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
+trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
+trustops_app.add_typer(trustops_readiness_app, name="readiness")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -1233,6 +1238,8 @@ app.add_typer(signals_app, name="signals")
 app.add_typer(signals_conformance_app, name="signals-conformance")
 app.add_typer(v4_4_app, name="v4.4")
 app.add_typer(v4_4_1_app, name="v4.4.1")
+app.add_typer(v4_5_app, name="v4.5")
+app.add_typer(trustops_app, name="trustops")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -51235,6 +51242,184 @@ def v4_4_1_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+@v4_5_app.command("readiness")
+def v4_5_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.5 TrustOps readiness checklist."""
+    from codetrials.release.v4_5 import (
+        overall_status,
+        v4_5_readiness,
+        v4_5_readiness_markdown,
+        v4_5_readiness_summary,
+        write_readiness_reports,
+    )
+
+    repo_root = _repo_root()
+    checks = v4_5_readiness(repo_root)
+    summary = v4_5_readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    reports_dir = write_readiness_reports(repo_root, checks)
+    console.print(f"[dim]Wrote readiness reports to {reports_dir}.[/dim]")
+    if out is not None:
+        out.write_text(v4_5_readiness_markdown(repo_root, checks), encoding="utf-8")
+        console.print(f"Wrote v4.5 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.5 TrustOps readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if ("(optional)" in check.name or "(human)" in check.name) else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@trustops_app.command("init")
+def trustops_init(
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help="One of fixture, local-private, buyer-review, partner-review, public-sample.",
+        ),
+    ] = "fixture",
+) -> None:
+    """Initialize the managed local TrustOps workspace."""
+    from codetrials.trustops.storage import TrustOpsWorkspace
+
+    try:
+        status = TrustOpsWorkspace(_repo_root()).init(profile=cast("Any", profile))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot initialize TrustOps[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(
+        f"TrustOps initialized · profile {status.profile} · "
+        f"directories {len(status.directories_present)}"
+    )
+
+
+@trustops_app.command("status")
+def trustops_status() -> None:
+    """Show source-free TrustOps workspace status."""
+    from codetrials.trustops.storage import TrustOpsWorkspace
+
+    status = TrustOpsWorkspace(_repo_root()).status()
+    table = Table(title="TrustOps status")
+    for column in ("Field", "Value"):
+        table.add_column(column)
+    table.add_row("initialized", str(status.initialized).lower())
+    table.add_row("profile", status.profile)
+    table.add_row("workspace", status.root)
+    table.add_row("missing directories", ", ".join(status.directories_missing) or "none")
+    table.add_row("private gitignore", str(status.private_gitignore_present).lower())
+    table.add_row("privacy", status.privacy_status)
+    console.print(table)
+
+
+@trustops_app.command("doctor")
+def trustops_doctor() -> None:
+    """Diagnose the local TrustOps workspace without reading private review contents."""
+    from codetrials.trustops.storage import TrustOpsWorkspace
+
+    checks = TrustOpsWorkspace(_repo_root()).doctor()
+    table = Table(title="TrustOps doctor")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    failed = 0
+    for check in checks:
+        status = str(check.get("status", "fail"))
+        if status != "ok":
+            failed += 1
+        table.add_row(str(check.get("name", "")), status, str(check.get("detail", "")))
+    console.print(table)
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@trustops_app.command("reasons")
+def trustops_reasons() -> None:
+    """List stable v4.5 TrustOps reason codes."""
+    from codetrials.trustops.reasons import all_reason_codes
+
+    table = Table(title="TrustOps reason codes")
+    table.add_column("Code")
+    for code in all_reason_codes():
+        table.add_row(code)
+    console.print(table)
+
+
+@trustops_app.command("privacy-check")
+def trustops_privacy_check(
+    target: Annotated[
+        Path | None,
+        typer.Argument(help="Artifact tree to scan; defaults to .codetrials/trustops."),
+    ] = None,
+) -> None:
+    """Scan public TrustOps artifacts for private/raw data categories."""
+    from codetrials.trustops.privacy import check_public_artifact_tree
+
+    repo_root = _repo_root()
+    path = target or (repo_root / ".codetrials" / "trustops")
+    result = check_public_artifact_tree(path)
+    console.print(
+        f"privacy: {result.status} · files {result.files_checked} · "
+        f"violations {result.violation_count}"
+    )
+    if result.violations:
+        table = Table(title="TrustOps privacy violations")
+        for column in ("File", "Category", "Reason"):
+            table.add_column(column)
+        for violation in result.violations:
+            table.add_row(violation.file, violation.category, violation.reason_code)
+        console.print(table)
+        raise typer.Exit(code=1)
+
+
+@trustops_app.command("clean")
+def trustops_clean(
+    confirm: Annotated[
+        bool,
+        typer.Option(
+            "--confirm",
+            help="Actually clean managed TrustOps private/export directories.",
+        ),
+    ] = False,
+) -> None:
+    """Safely clean managed TrustOps private/export material after explicit confirmation."""
+    from codetrials.trustops.storage import TrustOpsWorkspace
+
+    try:
+        result = TrustOpsWorkspace(_repo_root()).clean(confirm=confirm)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot clean TrustOps[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"TrustOps clean: {result['decision']}")
+
+
+@trustops_readiness_app.command("preview")
+def trustops_readiness_preview() -> None:
+    """Preview v4.5 readiness and commercial evidence mode."""
+    from codetrials.trustops.readiness import (
+        overall_status,
+        trustops_readiness,
+        trustops_readiness_summary,
+    )
+
+    repo_root = _repo_root()
+    checks = trustops_readiness(repo_root)
+    summary = trustops_readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    console.print(
+        f"TrustOps readiness preview: {status} · ok {summary['ok']} · "
+        f"warn {summary['warn']} · fail {summary['fail']}"
+    )
 
 
 # --- v4.3 bilateral pilot lab commands --------------------------------------

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Agent TrustOps + Enterprise Security Review Exchange (v4.5)
+
+- Added the v4.5 TrustOps integration map, product RFC, architecture, privacy boundary, requirement,
+  evidence graph, answer engine, trust-center, buyer-room, freshness, framework-versioning,
+  commercial, pilot, demo, limitations, migration, standards-mapping, and offer docs.
+- Added the initial `codetrials trustops init|status|doctor|reasons|privacy-check|clean` and
+  `codetrials trustops readiness preview` surface with a managed local `.codetrials/trustops/`
+  workspace, strict source-free public artifacts, private workspace git exclusion, safe path
+  containment, and explicit cleanup confirmation.
+- Added v4.5 TrustOps reason codes, answer-support statuses, a source-free privacy guard, a
+  commercial evidence gate with fixture/observed/design-partner/paid-pilot/proven modes, and a
+  feature-freeze mapping guard that defers unmapped work.
+- Added `codetrials v4.5 readiness` reports that separate technical completion from observed
+  commercial proof; technical checks can pass while readiness remains `fixture_research`.
+
 ### Commercial Proof + First Paid Continuous Assurance Pilot (v4.4.1)
 
 - Added the v4.4.1 commercial proof integration map, Commercial Proof RFC, and progress ledger for
