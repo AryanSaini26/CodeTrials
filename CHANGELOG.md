@@ -62,6 +62,11 @@
   readout templates, and pilot-execution pack generation.
 - Added continuous-assurance pilot execution docs that distinguish observed facts,
   customer-supplied facts, fixture results, targets, hypotheses, unknowns, and limitations.
+- Added `codetrials commercial annual-conversion ...` for annual option scaffolding, private
+  contract-tracker templates, written-permission case-study templates, Market Gate C evaluation, and
+  annual-conversion pack generation.
+- Added annual-conversion docs and Gate C commands while keeping annual contracts, references,
+  purchase decisions, and customer-specific terms human-owned and private.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

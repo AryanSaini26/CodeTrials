@@ -507,6 +507,8 @@ commercial_pilot_onboarding_app = typer.Typer(
     help="Provision and check the v4.4.1 bilateral pilot onboarding path.")
 commercial_pilot_execution_app = typer.Typer(
     help="Prepare v4.4.1 continuous-assurance pilot execution reports and scenarios.")
+commercial_annual_conversion_app = typer.Typer(
+    help="Prepare v4.4.1 annual conversion, reference, and Market Gate C artifacts.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49625,6 +49627,7 @@ commercial_app.add_typer(commercial_discovery_app, name="discovery")
 commercial_app.add_typer(commercial_design_partner_app, name="design-partner")
 commercial_app.add_typer(commercial_pilot_onboarding_app, name="pilot-onboarding")
 commercial_app.add_typer(commercial_pilot_execution_app, name="pilot-execution")
+commercial_app.add_typer(commercial_annual_conversion_app, name="annual-conversion")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50746,6 +50749,89 @@ def commercial_pilot_execution_pack(
     target = write_pilot_execution_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} pilot-execution artifacts to {target}.")
+
+
+@commercial_annual_conversion_app.command("options")
+def commercial_annual_conversion_options(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate source-free annual option scaffolding."""
+    from codetrials.commercial.annual_conversion import annual_options_template
+
+    text = json.dumps(annual_options_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "annual options template")
+
+
+@commercial_annual_conversion_app.command("contract-tracker")
+def commercial_annual_conversion_contract_tracker(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the private annual-contract tracker template."""
+    from codetrials.commercial.annual_conversion import annual_contract_tracker_template
+
+    text = json.dumps(annual_contract_tracker_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "annual contract tracker template")
+
+
+@commercial_annual_conversion_app.command("case-study-template")
+def commercial_annual_conversion_case_study_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an honest case-study template requiring written permission."""
+    from codetrials.commercial.annual_conversion import case_study_template
+
+    text = json.dumps(case_study_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "case-study template")
+
+
+@commercial_annual_conversion_app.command("gate-c-template")
+def commercial_annual_conversion_gate_c_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the Market Gate C source-free input template."""
+    from codetrials.commercial.annual_conversion import market_gate_c_template
+
+    text = json.dumps(market_gate_c_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Market Gate C template")
+
+
+@commercial_annual_conversion_app.command("gate-c")
+def commercial_annual_conversion_gate_c(
+    source: Annotated[Path, typer.Argument(help="Source-free Market Gate C JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate Market Gate C for commercial proof and strong-proof status."""
+    from codetrials.commercial.annual_conversion import (
+        load_annual_conversion_payload,
+        market_gate_c,
+    )
+
+    try:
+        result = market_gate_c(load_annual_conversion_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Market Gate C result")
+    if not result["commercial_proof"]:
+        raise typer.Exit(code=1)
+
+
+@commercial_annual_conversion_app.command("pack")
+def commercial_annual_conversion_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-annual-conversion-pack"),
+) -> None:
+    """Write all v4.4.1 annual-conversion artifacts."""
+    from codetrials.commercial.annual_conversion import write_annual_conversion_pack
+
+    target = write_annual_conversion_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} annual-conversion artifacts to {target}.")
 
 
 @commercial_app.command("overview")

@@ -32,3 +32,13 @@ uv run codetrials commercial design-partner gate-b gate-b.json
 Commercial proof requires a completed paid pilot, executive readout, and annual decision. Stronger
 proof additionally includes an annual contract, authorized reference, and a second prospect entering
 substantially the same motion.
+
+Generate and evaluate the source-free gate with:
+
+```bash
+uv run codetrials commercial annual-conversion gate-c-template --out gate-c.json
+uv run codetrials commercial annual-conversion gate-c gate-c.json
+```
+
+If Gate C fails, keep the human commercial task open or close the sprint as commercially unproven.
+Do not treat technical readiness as annual conversion.
