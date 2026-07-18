@@ -6,10 +6,12 @@
 - Phase 1 started: integration map, RFC, architecture, privacy boundary, and demo definition are
   documented.
 - Phase 2 started: CLI/storage/readiness foundation is being implemented.
+- Phases 3-9 started: source-question normalization, requirement registry, evidence graph,
+  deterministic answer support, signed answer records, buyer receipt verification, and freshness
+  attenuation have fixture-first implementations.
 
 ## Hard boundaries
 
 - No public artifact may include private review content or raw runtime evidence.
 - Missing evidence never becomes verified.
 - Technical completion cannot advance the commercial state.
-

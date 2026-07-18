@@ -17,6 +17,12 @@ from codetrials.trustops.privacy import (
     assert_trustops_public_artifact,
     check_public_artifact_tree,
 )
+from codetrials.trustops.questions import IntakeResult, SourceQuestion, parse_questions
+from codetrials.trustops.requirements import (
+    RequirementRegistry,
+    TrustOpsRequirement,
+    default_registry,
+)
 from codetrials.trustops.storage import (
     TRUSTOPS_DIRECTORIES,
     TrustOpsStatus,
@@ -27,13 +33,18 @@ __all__ = [
     "TRUSTOPS_DIRECTORIES",
     "CorpusEvidence",
     "FeatureMapping",
+    "IntakeResult",
+    "RequirementRegistry",
+    "SourceQuestion",
     "TrustOpsGateResult",
     "TrustOpsPrivacyCheck",
+    "TrustOpsRequirement",
     "TrustOpsStatus",
     "TrustOpsWorkspace",
     "assert_trustops_public_artifact",
     "check_public_artifact_tree",
+    "default_registry",
     "evaluate_corpus",
     "evaluate_feature_mapping",
+    "parse_questions",
 ]
-

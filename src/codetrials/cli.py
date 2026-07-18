@@ -489,6 +489,24 @@ trustops_app = typer.Typer(
     help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
 trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
 trustops_app.add_typer(trustops_readiness_app, name="readiness")
+trustops_intake_app = typer.Typer(help="Normalize private/fixture review questions source-free.")
+trustops_framework_app = typer.Typer(help="List framework packs and requirement impact.")
+trustops_requirements_app = typer.Typer(help="Inspect TrustOps requirement registries.")
+trustops_evidence_app = typer.Typer(help="Build source-free evidence graph fixtures.")
+trustops_answers_app = typer.Typer(help="Evaluate answer support from evidence.")
+trustops_records_app = typer.Typer(help="Build and verify Answer Evidence Records.")
+trustops_buyer_room_app = typer.Typer(help="Buyer-side source-free review verification.")
+trustops_change_app = typer.Typer(help="Freshness/change impact over TrustOps answers.")
+trustops_export_app = typer.Typer(help="Export source-free TrustOps artifacts.")
+trustops_app.add_typer(trustops_intake_app, name="intake")
+trustops_app.add_typer(trustops_framework_app, name="framework")
+trustops_app.add_typer(trustops_requirements_app, name="requirements")
+trustops_app.add_typer(trustops_evidence_app, name="evidence")
+trustops_app.add_typer(trustops_answers_app, name="answers")
+trustops_app.add_typer(trustops_records_app, name="records")
+trustops_app.add_typer(trustops_buyer_room_app, name="buyer-room")
+trustops_app.add_typer(trustops_change_app, name="change")
+trustops_app.add_typer(trustops_export_app, name="export")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -51420,6 +51438,257 @@ def trustops_readiness_preview() -> None:
         f"TrustOps readiness preview: {status} · ok {summary['ok']} · "
         f"warn {summary['warn']} · fail {summary['fail']}"
     )
+
+
+@trustops_intake_app.command("parse")
+def trustops_intake_parse(
+    source: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True, resolve_path=True),
+    ],
+    input_format: Annotated[
+        str,
+        typer.Option("--format", help="csv, markdown, json, text, xlsx, docx, or pdf."),
+    ] = "markdown",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize a review input without persisting raw question text."""
+    from codetrials.trustops.questions import parse_questions
+
+    try:
+        result = parse_questions(
+            source.read_text(encoding="utf-8"),
+            input_format=cast("Any", input_format),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot parse TrustOps intake[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    _trustops_out(
+        out,
+        json.dumps(result.to_public_dict(), indent=2, sort_keys=True) + "\n",
+        "intake",
+    )
+
+
+@trustops_requirements_app.command("list")
+def trustops_requirements_list(
+    framework: Annotated[str | None, typer.Option("--framework")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """List default TrustOps requirements or one framework pack projection."""
+    from codetrials.trustops.requirements import default_registry, requirements_for_framework
+
+    registry = default_registry()
+    requirements = (
+        requirements_for_framework(framework) if framework is not None else registry.requirements
+    )
+    payload: dict[str, object] = {
+        "schema_version": "4.5",
+        "registry_version": registry.registry_version,
+        "registry_hash": registry.registry_hash,
+        "framework": framework or "all",
+        "requirements": [item.to_public_dict() for item in requirements],
+        "privacy": "source-free TrustOps requirement registry projection",
+    }
+    _trustops_out(out, json.dumps(payload, indent=2, sort_keys=True) + "\n", "requirements")
+
+
+@trustops_framework_app.command("list")
+def trustops_framework_list(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """List built-in source-free framework packs."""
+    from codetrials.trustops.requirements import FRAMEWORK_PACKS
+
+    payload: dict[str, object] = {
+        "schema_version": "4.5",
+        "frameworks": {key: list(value) for key, value in sorted(FRAMEWORK_PACKS.items())},
+        "privacy": "source-free TrustOps framework pack summary",
+    }
+    _trustops_out(out, json.dumps(payload, indent=2, sort_keys=True) + "\n", "frameworks")
+
+
+@trustops_framework_app.command("impact")
+def trustops_framework_impact(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Preview framework update impact with default fixture registries."""
+    from codetrials.trustops.requirements import default_registry, framework_update_impact
+
+    old = default_registry(version="2026-07-18")
+    new = default_registry(version="2026-08-01")
+    payload = framework_update_impact(old.requirements, new.requirements)
+    _trustops_out(out, json.dumps(payload, indent=2, sort_keys=True) + "\n", "framework impact")
+
+
+@trustops_evidence_app.command("fixture")
+def trustops_evidence_fixture(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a deterministic source-free evidence graph fixture."""
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.requirements import default_registry
+
+    registry = default_registry()
+    evidence = fixture_evidence_for(registry.requirements)
+    graph = build_evidence_graph(registry, evidence)
+    _trustops_out(
+        out,
+        json.dumps(graph.to_public_dict(), indent=2, sort_keys=True) + "\n",
+        "evidence graph",
+    )
+
+
+@trustops_answers_app.command("fixture")
+def trustops_answers_fixture(
+    approve: Annotated[bool, typer.Option("--approve")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate deterministic answer support over fixture evidence."""
+    from codetrials.trustops.answers import approve_supported_answers, generate_answers
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.requirements import default_registry
+
+    registry = default_registry()
+    graph = build_evidence_graph(registry, fixture_evidence_for(registry.requirements))
+    answers = generate_answers(registry, graph)
+    if approve:
+        answers = approve_supported_answers(answers, approver_category="security")
+    _trustops_out(
+        out,
+        json.dumps(answers.to_public_dict(), indent=2, sort_keys=True) + "\n",
+        "answers",
+    )
+
+
+@trustops_records_app.command("fixture")
+def trustops_records_fixture(
+    export_format: Annotated[
+        str,
+        typer.Option("--format", help="json, md, or csv."),
+    ] = "json",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build signed fixture Answer Evidence Records."""
+    from codetrials.trustops.answers import approve_supported_answers, generate_answers
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.exports import records_csv, records_json, records_markdown
+    from codetrials.trustops.records import build_answer_records
+    from codetrials.trustops.requirements import default_registry
+
+    registry = default_registry()
+    graph = build_evidence_graph(registry, fixture_evidence_for(registry.requirements))
+    answers = approve_supported_answers(
+        generate_answers(registry, graph),
+        approver_category="security",
+    )
+    records = build_answer_records(answers)
+    if export_format == "json":
+        text = records_json(records)
+    elif export_format == "md":
+        text = records_markdown(records)
+    elif export_format == "csv":
+        text = records_csv(records)
+    else:
+        error_console.print("[bold red]--format must be json, md, or csv[/bold red]")
+        raise typer.Exit(code=2)
+    _trustops_out(out, text, "answer records")
+
+
+@trustops_buyer_room_app.command("verify-fixture")
+def trustops_buyer_room_verify_fixture(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify fixture Answer Evidence Records from a buyer-room perspective."""
+    from codetrials.trustops.answers import approve_supported_answers, generate_answers
+    from codetrials.trustops.buyer import BuyerRequirementProfile, verify_for_buyer
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.records import build_answer_records
+    from codetrials.trustops.requirements import default_registry
+
+    registry = default_registry()
+    graph = build_evidence_graph(registry, fixture_evidence_for(registry.requirements))
+    answers = approve_supported_answers(
+        generate_answers(registry, graph),
+        approver_category="security",
+    )
+    records = build_answer_records(answers)
+    receipt = verify_for_buyer(
+        review_id="review-001",
+        profile=BuyerRequirementProfile(
+            profile_id="profile-001",
+            required_categories=["agent_identity", "delegated_authority", "mcp"],
+        ),
+        records=records,
+    )
+    _trustops_out(
+        out,
+        json.dumps(receipt.to_public_dict(), indent=2, sort_keys=True) + "\n",
+        "buyer receipt",
+    )
+
+
+@trustops_change_app.command("simulate-stale")
+def trustops_change_simulate_stale(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Simulate a v4.4-style freshness signal that worsens affected answer status."""
+    from codetrials.trustops.answers import generate_answers
+    from codetrials.trustops.changes import TrustOpsChangeSignal, attenuate_answers
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.requirements import default_registry
+
+    registry = default_registry()
+    graph = build_evidence_graph(registry, fixture_evidence_for(registry.requirements))
+    answers = generate_answers(registry, graph)
+    attenuated, summary = attenuate_answers(
+        answers,
+        TrustOpsChangeSignal(
+            signal_id="signal-001",
+            affected_requirement_ids=["req-agent_identity", "req-mcp"],
+            change_category="evidence_freshness",
+            evidence_status="verified",
+            freshness_bucket="stale",
+            reason_codes=["TRUSTOPS_EVIDENCE_STALE"],
+        ),
+    )
+    payload: dict[str, object] = {
+        "schema_version": "4.5",
+        "answer_summary": attenuated.summary,
+        "change_summary": summary.to_public_dict(),
+        "privacy": "source-free TrustOps stale-signal simulation",
+    }
+    _trustops_out(out, json.dumps(payload, indent=2, sort_keys=True) + "\n", "change summary")
+
+
+@trustops_export_app.command("trust-center")
+def trustops_export_trust_center(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Export a source-free trust-center summary fixture."""
+    from codetrials.trustops.answers import generate_answers
+    from codetrials.trustops.evidence_graph import build_evidence_graph, fixture_evidence_for
+    from codetrials.trustops.exports import trust_center_summary
+    from codetrials.trustops.requirements import default_registry
+
+    registry = default_registry()
+    graph = build_evidence_graph(registry, fixture_evidence_for(registry.requirements))
+    answers = generate_answers(registry, graph)
+    summary = trust_center_summary(answers)
+    _trustops_out(
+        out,
+        json.dumps(summary, indent=2, sort_keys=True) + "\n",
+        "trust center summary",
+    )
+
+
+def _trustops_out(out: Path | None, text: str, label: str) -> None:
+    if out is None:
+        console.print(text.rstrip())
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote {label} to {out}.")
 
 
 # --- v4.3 bilateral pilot lab commands --------------------------------------

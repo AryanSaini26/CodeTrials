@@ -16,6 +16,10 @@
   feature-freeze mapping guard that defers unmapped work.
 - Added `codetrials v4.5 readiness` reports that separate technical completion from observed
   commercial proof; technical checks can pass while readiness remains `fixture_research`.
+- Added source-free review flow primitives for question intake, agent-security requirement
+  registries, framework update impact, evidence graphs, answer support evaluation, signed Answer
+  Evidence Records, buyer verification receipts, trust-center exports, and v4.4-style freshness
+  attenuation that can only preserve or worsen answer status.
 
 ### Commercial Proof + First Paid Continuous Assurance Pilot (v4.4.1)
 

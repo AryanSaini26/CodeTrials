@@ -19,6 +19,8 @@ ANSWER_REASON_CODES: tuple[str, ...] = (
     "TRUSTOPS_ANSWER_OUTDATED",
     "TRUSTOPS_REVIEW_SUPERSEDED",
     "TRUSTOPS_BUYER_VERIFICATION_FAILED",
+    "TRUSTOPS_DUPLICATE_QUESTION",
+    "TRUSTOPS_RECORD_VERIFIED",
 )
 
 LIFECYCLE_REASON_CODES: tuple[str, ...] = (
@@ -52,4 +54,3 @@ def all_reason_codes() -> tuple[str, ...]:
     """Return every public v4.5 reason code in deterministic order."""
 
     return (*ANSWER_REASON_CODES, *LIFECYCLE_REASON_CODES, *COMMERCIAL_REASON_CODES)
-
