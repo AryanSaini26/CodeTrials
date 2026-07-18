@@ -14,6 +14,14 @@
 - Added `codetrials commercial feature-freeze template|check` so proposed product work is blocked
   unless an anonymous qualified account records the blocked pilot step, contract-value hypothesis
   band, workaround, platform gap, security effect, and explicit approval.
+- Added `codetrials commercial production-pilot ...` hardening commands for release notes,
+  checksum manifests, clean-machine validation planning, production signer checks, deployment
+  security checks, backup/deletion planning, and independent security-review scope.
+- Added production signing boundaries that refuse development, fixture, and shared-secret signers in
+  production-pilot mode plus a mocked Google Cloud KMS managed-signing reference with public-key
+  retrieval, key-version pinning, health check, and offline verification.
+- Added v4.4.1 production-pilot security, customer-data boundary, key-management, and pilot-deletion
+  runbook documentation.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

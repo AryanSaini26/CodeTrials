@@ -21,7 +21,7 @@ import os
 import stat
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from codetrials.exchange import ed25519_ref
 from codetrials.exchange.common import canonical
@@ -44,6 +44,15 @@ class SigningProvider(Protocol):
     def public_material(self) -> dict[str, object]: ...
     def describe(self) -> str: ...
     def independently_verifiable(self) -> bool: ...
+
+
+@runtime_checkable
+class GcpKmsTransport(Protocol):
+    """Transport seam for Google Cloud KMS signing; tests use a local mock transport."""
+
+    def sign(self, *, key_resource: str, key_version: str, payload: bytes) -> bytes: ...
+    def public_key(self, *, key_resource: str, key_version: str) -> bytes: ...
+    def health(self, *, key_resource: str, key_version: str) -> bool: ...
 
 
 def _payload_bytes(payload: object) -> bytes:
@@ -145,6 +154,75 @@ class Ed25519Provider:
 
 
 @dataclass(frozen=True, slots=True)
+class GcpKmsProvider:
+    """Provider-neutral managed Ed25519 signing backed by Google Cloud KMS.
+
+    The provider never exports or stores private key material. It asks the transport to sign and
+    retrieves only public verification material. In tests, ``MockGcpKmsTransport`` provides the
+    same boundary without network calls.
+    """
+
+    key_resource: str
+    key_version: str
+    transport: GcpKmsTransport
+
+    def algorithm(self) -> str:
+        return "ed25519"
+
+    def key_id(self) -> str:
+        return key_id_for_public(self.public_key(), algorithm="gcp-kms-ed25519")
+
+    def sign(self, payload: object) -> str:
+        return self.transport.sign(
+            key_resource=self.key_resource,
+            key_version=self.key_version,
+            payload=_payload_bytes(payload),
+        ).hex()
+
+    def verify(self, payload: object, signature: str) -> bool:
+        try:
+            sig = bytes.fromhex(signature)
+        except ValueError:
+            return False
+        return ed25519_ref.verify(sig, _payload_bytes(payload), self.public_key())
+
+    def public_material(self) -> dict[str, object]:
+        public = self.public_key()
+        return {
+            "algorithm": self.algorithm(),
+            "key_id": self.key_id(),
+            "key_provider": "google_cloud_kms",
+            "key_resource_hash": "sha256:" + hashlib.sha256(self.key_resource.encode()).hexdigest(),
+            "key_version": self.key_version,
+            "public_key_hex": public.hex(),
+            "public_key_fingerprint": public_key_fingerprint(public),
+            "independently_verifiable": True,
+            "provisioning": "managed",
+        }
+
+    def describe(self) -> str:
+        return (
+            "Google Cloud KMS managed Ed25519 signing; private keys are not exported; "
+            "offline verification uses retrieved public key material"
+        )
+
+    def independently_verifiable(self) -> bool:
+        return True
+
+    def health(self) -> bool:
+        return self.transport.health(key_resource=self.key_resource, key_version=self.key_version)
+
+    def public_key(self) -> bytes:
+        public = self.transport.public_key(
+            key_resource=self.key_resource,
+            key_version=self.key_version,
+        )
+        if len(public) != 32:
+            raise ValueError("managed Ed25519 public key must be 32 bytes")
+        return public
+
+
+@dataclass(frozen=True, slots=True)
 class FixtureProvider:
     """Deterministic non-cryptographic provider for tests and demos."""
 
@@ -195,6 +273,28 @@ def verifier_from_public_hex(public_key_hex: str) -> Ed25519Provider:
     return Ed25519Provider(public_key=public, seed=None)
 
 
+@dataclass(frozen=True, slots=True)
+class MockGcpKmsTransport:
+    """Local test transport that keeps private signing material behind the KMS seam."""
+
+    seed: bytes
+    healthy: bool = True
+
+    def sign(self, *, key_resource: str, key_version: str, payload: bytes) -> bytes:
+        del key_resource, key_version
+        if not self.healthy:
+            raise ValueError("mock GCP KMS transport is unhealthy")
+        return ed25519_ref.sign(payload, self.seed, ed25519_ref.publickey(self.seed))
+
+    def public_key(self, *, key_resource: str, key_version: str) -> bytes:
+        del key_resource, key_version
+        return ed25519_ref.publickey(self.seed)
+
+    def health(self, *, key_resource: str, key_version: str) -> bool:
+        del key_resource, key_version
+        return self.healthy
+
+
 def load_signer_from_env(env_var: str) -> Ed25519Provider:
     """Load an Ed25519 signer whose private-seed path is named by ``env_var``.
 
@@ -228,3 +328,65 @@ def is_supported_algorithm(algorithm: str) -> bool:
 
 def independently_verifiable_algorithm(algorithm: str) -> bool:
     return algorithm in _INDEPENDENTLY_VERIFIABLE
+
+
+SigningMode = Literal["development", "fixture", "production"]
+
+
+@dataclass(frozen=True, slots=True)
+class SigningModeDecision:
+    """Source-free signing mode validation result."""
+
+    allowed: bool
+    mode: SigningMode
+    algorithm: str
+    key_id: str
+    reason_codes: tuple[str, ...]
+
+    def to_public_dict(self) -> dict[str, object]:
+        return {
+            "schema_version": "4.4.1",
+            "allowed": self.allowed,
+            "mode": self.mode,
+            "algorithm": self.algorithm,
+            "key_id": self.key_id,
+            "reason_codes": list(self.reason_codes),
+        }
+
+
+def validate_signer_for_mode(
+    provider: SigningProvider,
+    *,
+    mode: SigningMode,
+) -> SigningModeDecision:
+    """Fail closed when a development or fixture signer is used for production pilot mode."""
+
+    material = provider.public_material()
+    provisioning = str(material.get("provisioning", "unknown"))
+    reason_codes: list[str] = []
+    if not is_supported_algorithm(provider.algorithm()):
+        reason_codes.append("SIGNING_ALGORITHM_UNSUPPORTED")
+    if mode == "production":
+        if not provider.independently_verifiable():
+            reason_codes.append("PRODUCTION_SIGNER_MUST_BE_INDEPENDENTLY_VERIFIABLE")
+        if provider.algorithm() == "fixture" or isinstance(provider, FixtureProvider):
+            reason_codes.append("PRODUCTION_REFUSES_FIXTURE_SIGNER")
+        if isinstance(provider, HmacProvider):
+            reason_codes.append("PRODUCTION_REFUSES_SHARED_SECRET_SIGNER")
+        if isinstance(provider, Ed25519Provider) and provisioning == "development":
+            reason_codes.append("PRODUCTION_REFUSES_DEVELOPMENT_SIGNER")
+        if provisioning != "managed":
+            reason_codes.append("PRODUCTION_SIGNER_MUST_BE_MANAGED")
+        health = getattr(provider, "health", None)
+        if callable(health) and health() is not True:
+            reason_codes.append("PRODUCTION_MANAGED_SIGNER_HEALTH_CHECK_FAILED")
+    allowed = not reason_codes
+    if allowed:
+        reason_codes.append("SIGNER_ALLOWED_FOR_MODE")
+    return SigningModeDecision(
+        allowed=allowed,
+        mode=mode,
+        algorithm=provider.algorithm(),
+        key_id=provider.key_id(),
+        reason_codes=tuple(reason_codes),
+    )

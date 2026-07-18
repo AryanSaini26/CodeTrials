@@ -489,6 +489,8 @@ commercial_app = typer.Typer(
 commercial_proof_sprint_app = typer.Typer(help="Run the v4.4.1 commercial proof sprint.")
 commercial_feature_freeze_app = typer.Typer(
     help="Evaluate feature-freeze exceptions against real pipeline blockers.")
+commercial_production_pilot_app = typer.Typer(
+    help="Prepare v4.4.1 release and production-pilot hardening artifacts.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49598,6 +49600,7 @@ def v4_2_readiness_command(
 
 commercial_app.add_typer(commercial_proof_sprint_app, name="proof-sprint")
 commercial_app.add_typer(commercial_feature_freeze_app, name="feature-freeze")
+commercial_app.add_typer(commercial_production_pilot_app, name="production-pilot")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -49713,6 +49716,123 @@ def commercial_feature_freeze_check(
     _commercial_out(out, text, "feature-freeze decision")
     if decision.decision != "feature_allowed":
         raise typer.Exit(code=1)
+
+
+@commercial_production_pilot_app.command("release-notes")
+def commercial_production_pilot_release_notes(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render v4.4.1 release-preparation notes without publishing."""
+    from codetrials.commercial.production_pilot import release_notes
+
+    text = release_notes()
+    console.print(text)
+    _commercial_out(out, text, "v4.4.1 release notes")
+
+
+@commercial_production_pilot_app.command("manifest")
+def commercial_production_pilot_manifest(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free release artifact manifest and checksum list."""
+    from codetrials.commercial.production_pilot import release_artifact_manifest
+
+    text = json.dumps(release_artifact_manifest(_repo_root()), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "v4.4.1 release manifest")
+
+
+@commercial_production_pilot_app.command("validation-plan")
+def commercial_production_pilot_validation_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the clean-machine release validation plan."""
+    from codetrials.commercial.production_pilot import clean_machine_validation_plan
+
+    text = json.dumps(clean_machine_validation_plan(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "clean-machine validation plan")
+
+
+@commercial_production_pilot_app.command("signing-check")
+def commercial_production_pilot_signing_check(
+    mode: Annotated[str, typer.Option("--mode")] = "production",
+    provider: Annotated[str, typer.Option("--provider")] = "gcp-kms",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Check that production mode refuses development/fixture signers."""
+    from codetrials.commercial.production_pilot import (
+        development_signing_check,
+        fixture_signing_check,
+        gcp_kms_reference_check,
+    )
+
+    if mode != "production":
+        error_console.print("[red]Only production signing checks are supported here.[/red]")
+        raise typer.Exit(code=2)
+    if provider == "development":
+        payload = development_signing_check().to_public_dict()
+    elif provider == "fixture":
+        payload = fixture_signing_check().to_public_dict()
+    elif provider == "gcp-kms":
+        payload = gcp_kms_reference_check()
+    else:
+        error_console.print(f"[red]Unknown signing provider: {provider}[/red]")
+        raise typer.Exit(code=2)
+    text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "production signing check")
+    allowed = bool(payload.get("allowed", payload.get("signing_allowed", False)))
+    if not allowed:
+        raise typer.Exit(code=1)
+
+
+@commercial_production_pilot_app.command("deployment-check")
+def commercial_production_pilot_deployment_check(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate source-free production-pilot deployment boundary requirements."""
+    from codetrials.commercial.production_pilot import deployment_security_check
+
+    text = json.dumps(deployment_security_check(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "deployment security check")
+
+
+@commercial_production_pilot_app.command("teardown-plan")
+def commercial_production_pilot_teardown_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render backup, deletion, and safe teardown plan."""
+    from codetrials.commercial.production_pilot import backup_and_deletion_plan
+
+    text = json.dumps(backup_and_deletion_plan(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "backup and deletion plan")
+
+
+@commercial_production_pilot_app.command("security-review")
+def commercial_production_pilot_security_review(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the independent security-review scope."""
+    from codetrials.commercial.production_pilot import security_review_scope
+
+    text = json.dumps(security_review_scope(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "production-pilot security-review scope")
+
+
+@commercial_production_pilot_app.command("hardening")
+def commercial_production_pilot_hardening(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Render the v4.4.1 Phase 2 hardening summary."""
+    from codetrials.commercial.production_pilot import render_hardening_markdown
+
+    text = render_hardening_markdown(_repo_root())
+    console.print(text)
+    _commercial_out(out, text, "production-pilot hardening summary")
 
 
 @commercial_app.command("overview")

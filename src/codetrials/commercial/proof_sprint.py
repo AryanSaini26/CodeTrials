@@ -500,11 +500,11 @@ def _pipeline_stage_counts(path: Path) -> dict[str, int]:
         raw: object = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
         return {"invalid_private_pipeline": 1}
-    typed_raw: Mapping[str, object]
-    if isinstance(raw, Mapping):
-        typed_raw = cast("Mapping[str, object]", raw)
-    else:
-        typed_raw = {}
+    typed_raw: Mapping[str, object] = (
+        cast("Mapping[str, object]", raw)
+        if isinstance(raw, Mapping)
+        else cast("Mapping[str, object]", {})
+    )
     accounts = typed_raw.get("accounts")
     if not isinstance(accounts, list):
         return {}
