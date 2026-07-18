@@ -33,6 +33,11 @@
   pricing/concession rules, legal-review templates, and complete Phase 4 offer package generation.
 - Added commercial docs for the assessment, design-partner pilot, qualification, pricing/concession
   rules, and human-legal-review template workflow.
+- Added `codetrials commercial founder-pipeline ...` for the private target-list schema, empty CSV
+  template, v4.4.1 founder pipeline stages, source-free pipeline summaries, hygiene checks, weekly
+  reporting template, and founder-pipeline pack generation.
+- Added private founder-pipeline documentation that keeps real targets, warm-introduction maps,
+  call notes, proposals, contract status, and feedback under `.codetrials/commercial/private/`.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

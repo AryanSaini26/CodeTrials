@@ -495,6 +495,8 @@ commercial_public_trust_app = typer.Typer(
     help="Generate the v4.4.1 narrow public trust surface, lead magnet, samples, and analytics.")
 commercial_offer_app = typer.Typer(
     help="Package v4.4.1 paid assessment, design-partner pilot, qualification, and templates.")
+commercial_founder_pipeline_app = typer.Typer(
+    help="Manage v4.4.1 private target-list schema, pipeline stages, hygiene, and reports.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49607,6 +49609,7 @@ commercial_app.add_typer(commercial_feature_freeze_app, name="feature-freeze")
 commercial_app.add_typer(commercial_production_pilot_app, name="production-pilot")
 commercial_app.add_typer(commercial_public_trust_app, name="public-trust")
 commercial_app.add_typer(commercial_offer_app, name="offer")
+commercial_app.add_typer(commercial_founder_pipeline_app, name="founder-pipeline")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50086,6 +50089,106 @@ def commercial_offer_summary(
     text = json.dumps(phase4_summary(), indent=2, sort_keys=True) + "\n"
     console.print_json(text)
     _commercial_out(out, text, "offer-preparation summary")
+
+
+@commercial_founder_pipeline_app.command("target-schema")
+def commercial_founder_pipeline_target_schema(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Show the private target-list schema."""
+    from codetrials.commercial.founder_pipeline import target_list_schema
+
+    text = json.dumps(target_list_schema(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "private target-list schema")
+
+
+@commercial_founder_pipeline_app.command("target-template")
+def commercial_founder_pipeline_target_template(
+    rows: Annotated[int, typer.Option("--rows")] = 50,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate an empty private target-list CSV template."""
+    from codetrials.commercial.founder_pipeline import target_list_csv_template
+
+    text = target_list_csv_template(rows=rows)
+    console.print(text)
+    _commercial_out(out, text, "private target-list CSV template")
+
+
+@commercial_founder_pipeline_app.command("pipeline-template")
+def commercial_founder_pipeline_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the founder pipeline template with v4.4.1 stages."""
+    from codetrials.commercial.founder_pipeline import pipeline_template
+
+    text = json.dumps(pipeline_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "founder pipeline template")
+
+
+@commercial_founder_pipeline_app.command("summary")
+def commercial_founder_pipeline_summary(
+    source: Annotated[Path | None, typer.Argument(help="Optional private pipeline JSON.")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Summarize a private pipeline as source-free counts."""
+    from codetrials.commercial.founder_pipeline import (
+        load_pipeline_payload,
+        pipeline_template,
+        summarize_pipeline,
+    )
+
+    payload = load_pipeline_payload(source) if source is not None else pipeline_template()
+    text = json.dumps(summarize_pipeline(payload), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "founder pipeline summary")
+
+
+@commercial_founder_pipeline_app.command("hygiene")
+def commercial_founder_pipeline_hygiene(
+    source: Annotated[Path | None, typer.Argument(help="Optional private pipeline JSON.")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run source-free pipeline hygiene checks."""
+    from codetrials.commercial.founder_pipeline import (
+        load_pipeline_payload,
+        pipeline_hygiene_report,
+        pipeline_template,
+    )
+
+    payload = load_pipeline_payload(source) if source is not None else pipeline_template()
+    report = pipeline_hygiene_report(payload)
+    text = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "founder pipeline hygiene report")
+    if report["hygiene_status"] != "ok":
+        raise typer.Exit(code=1)
+
+
+@commercial_founder_pipeline_app.command("weekly-template")
+def commercial_founder_pipeline_weekly_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate a weekly source-free founder pipeline report template."""
+    from codetrials.commercial.founder_pipeline import weekly_report_template
+
+    text = json.dumps(weekly_report_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "weekly founder pipeline report template")
+
+
+@commercial_founder_pipeline_app.command("pack")
+def commercial_founder_pipeline_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-founder-pipeline-pack"),
+) -> None:
+    """Write private target-list and founder-pipeline schemas/templates."""
+    from codetrials.commercial.founder_pipeline import write_founder_pipeline_pack
+
+    target = write_founder_pipeline_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} founder-pipeline artifacts to {target}.")
 
 
 @commercial_app.command("overview")
