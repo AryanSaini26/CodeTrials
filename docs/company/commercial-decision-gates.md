@@ -20,6 +20,13 @@ The pilot should not begin until the vendor, enterprise relying party, technical
 decision-maker, signed scope, price, payment status, and success criteria are recorded in private
 commercial evidence.
 
+Generate the source-free gate template and evaluator with:
+
+```bash
+uv run codetrials commercial design-partner gate-b-template --out gate-b.json
+uv run codetrials commercial design-partner gate-b gate-b.json
+```
+
 ## Market Gate C — commercial proof
 
 Commercial proof requires a completed paid pilot, executive readout, and annual decision. Stronger

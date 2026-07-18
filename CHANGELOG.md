@@ -47,6 +47,11 @@
   discovery pack.
 - Added sales and company docs for vendor discovery, enterprise discovery, qualification scoring,
   and commercial decision gates while keeping real interview notes private.
+- Added `codetrials commercial design-partner ...` for paid design-partner pair selection,
+  technical scoping, proposal/review/commitment checklists, Market Gate B evaluation, and a
+  design-partner close pack.
+- Added paid design-partner selection and pilot-close docs that keep real proposal, review, payment,
+  and commitment evidence private and human-owned.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 

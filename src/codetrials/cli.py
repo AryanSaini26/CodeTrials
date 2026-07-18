@@ -501,6 +501,8 @@ commercial_founder_outreach_app = typer.Typer(
     help="Generate v4.4.1 founder-led outreach templates and five-touch sequence.")
 commercial_discovery_app = typer.Typer(
     help="Generate v4.4.1 discovery guides, scorecards, and Market Gate A summaries.")
+commercial_design_partner_app = typer.Typer(
+    help="Prepare v4.4.1 paid design-partner selection, scoping, and Market Gate B.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49616,6 +49618,7 @@ commercial_app.add_typer(commercial_offer_app, name="offer")
 commercial_app.add_typer(commercial_founder_pipeline_app, name="founder-pipeline")
 commercial_app.add_typer(commercial_founder_outreach_app, name="founder-outreach")
 commercial_app.add_typer(commercial_discovery_app, name="discovery")
+commercial_app.add_typer(commercial_design_partner_app, name="design-partner")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50370,6 +50373,133 @@ def commercial_discovery_pack(
     target = write_discovery_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} discovery artifacts to {target}.")
+
+
+@commercial_design_partner_app.command("pair-template")
+def commercial_design_partner_pair_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the source-free bilateral pair template."""
+    from codetrials.commercial.design_partner import design_partner_pair_template
+
+    text = json.dumps(design_partner_pair_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "design-partner pair template")
+
+
+@commercial_design_partner_app.command("score-pair")
+def commercial_design_partner_score_pair(
+    source: Annotated[Path, typer.Argument(help="Source-free design-partner pair JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Score a bilateral design-partner pair for paid proposal readiness."""
+    from codetrials.commercial.design_partner import (
+        load_design_partner_payload,
+        score_design_partner_pair,
+    )
+
+    try:
+        result = score_design_partner_pair(load_design_partner_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "design-partner pair score")
+    if not result["ready_for_paid_proposal"]:
+        raise typer.Exit(code=1)
+
+
+@commercial_design_partner_app.command("scoping-template")
+def commercial_design_partner_scoping_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the technical scoping-session template."""
+    from codetrials.commercial.design_partner import technical_scoping_template
+
+    text = json.dumps(technical_scoping_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "technical scoping template")
+
+
+@commercial_design_partner_app.command("proposal-checklist")
+def commercial_design_partner_proposal_checklist(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-only paid proposal checklist."""
+    from codetrials.commercial.design_partner import proposal_presentation_checklist
+
+    text = json.dumps(proposal_presentation_checklist(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "paid proposal checklist")
+
+
+@commercial_design_partner_app.command("review-tracker")
+def commercial_design_partner_review_tracker(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-owned security/legal review tracker."""
+    from codetrials.commercial.design_partner import security_legal_review_tracker_template
+
+    text = json.dumps(security_legal_review_tracker_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "security/legal review tracker")
+
+
+@commercial_design_partner_app.command("commitment-checklist")
+def commercial_design_partner_commitment_checklist(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the hard commercial-commitment checklist."""
+    from codetrials.commercial.design_partner import commercial_commitment_checklist
+
+    text = json.dumps(commercial_commitment_checklist(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "commercial commitment checklist")
+
+
+@commercial_design_partner_app.command("gate-b-template")
+def commercial_design_partner_gate_b_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the Market Gate B input template."""
+    from codetrials.commercial.design_partner import market_gate_b_template
+
+    text = json.dumps(market_gate_b_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Market Gate B template")
+
+
+@commercial_design_partner_app.command("gate-b")
+def commercial_design_partner_gate_b(
+    source: Annotated[Path, typer.Argument(help="Source-free Market Gate B JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run Market Gate B before pilot kickoff."""
+    from codetrials.commercial.design_partner import load_design_partner_payload, market_gate_b
+
+    try:
+        result = market_gate_b(load_design_partner_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "Market Gate B result")
+    if result["decision"] != "pilot_may_begin":
+        raise typer.Exit(code=1)
+
+
+@commercial_design_partner_app.command("pack")
+def commercial_design_partner_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-design-partner-pack"),
+) -> None:
+    """Write all Phase 8 design-partner selection and close assets."""
+    from codetrials.commercial.design_partner import write_design_partner_pack
+
+    target = write_design_partner_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} design-partner artifacts to {target}.")
 
 
 @commercial_app.command("overview")
