@@ -505,6 +505,8 @@ commercial_design_partner_app = typer.Typer(
     help="Prepare v4.4.1 paid design-partner selection, scoping, and Market Gate B.")
 commercial_pilot_onboarding_app = typer.Typer(
     help="Provision and check the v4.4.1 bilateral pilot onboarding path.")
+commercial_pilot_execution_app = typer.Typer(
+    help="Prepare v4.4.1 continuous-assurance pilot execution reports and scenarios.")
 # --- Design Partner Launch Kit (v3.0) ---------------------------------------
 launch_app = typer.Typer(
     help="Launch Kit: package source-free assessments, proposals, and design-partner handoffs.")
@@ -49622,6 +49624,7 @@ commercial_app.add_typer(commercial_founder_outreach_app, name="founder-outreach
 commercial_app.add_typer(commercial_discovery_app, name="discovery")
 commercial_app.add_typer(commercial_design_partner_app, name="design-partner")
 commercial_app.add_typer(commercial_pilot_onboarding_app, name="pilot-onboarding")
+commercial_app.add_typer(commercial_pilot_execution_app, name="pilot-execution")
 
 
 def _commercial_out(out: "Path | None", text: str, label: str) -> None:
@@ -50590,6 +50593,159 @@ def commercial_pilot_onboarding_pack(
     target = write_pilot_onboarding_pack(out)
     files = sorted(path.name for path in target.iterdir())
     console.print(f"Wrote {len(files)} pilot-onboarding artifacts to {target}.")
+
+
+@commercial_pilot_execution_app.command("baseline-template")
+def commercial_pilot_execution_baseline_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the trusted baseline checklist."""
+    from codetrials.commercial.pilot_execution import trusted_baseline_template
+
+    text = json.dumps(trusted_baseline_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "trusted baseline template")
+
+
+@commercial_pilot_execution_app.command("baseline-check")
+def commercial_pilot_execution_baseline_check(
+    source: Annotated[Path, typer.Argument(help="Source-free trusted baseline JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate the trusted baseline checklist."""
+    from codetrials.commercial.pilot_execution import (
+        evaluate_trusted_baseline,
+        load_pilot_execution_payload,
+    )
+
+    try:
+        result = evaluate_trusted_baseline(load_pilot_execution_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "trusted baseline result")
+    if result["state"] != "baseline_established":
+        raise typer.Exit(code=1)
+
+
+@commercial_pilot_execution_app.command("degradation-plan")
+def commercial_pilot_execution_degradation_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the required degradation scenario plan."""
+    from codetrials.commercial.pilot_execution import degradation_scenario_plan
+
+    text = json.dumps(degradation_scenario_plan(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "degradation scenario plan")
+
+
+@commercial_pilot_execution_app.command("enforcement-plan")
+def commercial_pilot_execution_enforcement_plan(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the required enforcement scenario plan."""
+    from codetrials.commercial.pilot_execution import enforcement_scenario_plan
+
+    text = json.dumps(enforcement_scenario_plan(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "enforcement scenario plan")
+
+
+@commercial_pilot_execution_app.command("monitoring-template")
+def commercial_pilot_execution_monitoring_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the monitoring-period metric template."""
+    from codetrials.commercial.pilot_execution import monitoring_period_template
+
+    text = json.dumps(monitoring_period_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "monitoring period template")
+
+
+@commercial_pilot_execution_app.command("monitoring-check")
+def commercial_pilot_execution_monitoring_check(
+    source: Annotated[Path, typer.Argument(help="Source-free monitoring JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate monitoring-period metric buckets."""
+    from codetrials.commercial.pilot_execution import (
+        evaluate_monitoring_period,
+        load_pilot_execution_payload,
+    )
+
+    try:
+        result = evaluate_monitoring_period(load_pilot_execution_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "monitoring period result")
+    if result["state"] != "monitoring_evidence_ready":
+        raise typer.Exit(code=1)
+
+
+@commercial_pilot_execution_app.command("weekly-template")
+def commercial_pilot_execution_weekly_template(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the weekly pilot report template."""
+    from codetrials.commercial.pilot_execution import weekly_pilot_report_template
+
+    text = json.dumps(weekly_pilot_report_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "weekly pilot report template")
+
+
+@commercial_pilot_execution_app.command("weekly-check")
+def commercial_pilot_execution_weekly_check(
+    source: Annotated[Path, typer.Argument(help="Source-free weekly pilot report JSON.")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Validate weekly pilot report fact typing."""
+    from codetrials.commercial.pilot_execution import (
+        load_pilot_execution_payload,
+        validate_weekly_pilot_report,
+    )
+
+    try:
+        result = validate_weekly_pilot_report(load_pilot_execution_payload(source))
+    except ValueError as error:
+        error_console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=2) from error
+    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "weekly pilot report validation")
+    if not result["valid"]:
+        raise typer.Exit(code=1)
+
+
+@commercial_pilot_execution_app.command("executive-readout")
+def commercial_pilot_execution_executive_readout(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Generate the human-only executive readout template."""
+    from codetrials.commercial.pilot_execution import executive_readout_template
+
+    text = json.dumps(executive_readout_template(), indent=2, sort_keys=True) + "\n"
+    console.print_json(text)
+    _commercial_out(out, text, "executive readout template")
+
+
+@commercial_pilot_execution_app.command("pack")
+def commercial_pilot_execution_pack(
+    out: Annotated[Path, typer.Option("--out")] = Path("commercial-pilot-execution-pack"),
+) -> None:
+    """Write Phase 10 continuous-assurance pilot execution assets."""
+    from codetrials.commercial.pilot_execution import write_pilot_execution_pack
+
+    target = write_pilot_execution_pack(out)
+    files = sorted(path.name for path in target.iterdir())
+    console.print(f"Wrote {len(files)} pilot-execution artifacts to {target}.")
 
 
 @commercial_app.command("overview")

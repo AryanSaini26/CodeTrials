@@ -57,6 +57,11 @@
   evaluation, and pilot-onboarding pack generation.
 - Added pilot provisioning/onboarding docs that reuse the existing pilot appliance and assessment
   stores without live connections, container starts, or customer-data collection.
+- Added `codetrials commercial pilot-execution ...` for trusted-baseline checks, degradation and
+  enforcement scenario plans, monitoring-period metrics, weekly pilot report validation, executive
+  readout templates, and pilot-execution pack generation.
+- Added continuous-assurance pilot execution docs that distinguish observed facts,
+  customer-supplied facts, fixture results, targets, hypotheses, unknowns, and limitations.
 
 ### Continuous Agent Assurance Signals + Trust Event Exchange (v4.4)
 
