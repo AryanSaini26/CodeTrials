@@ -67,6 +67,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     contract = _verify_contract_proof(path)
     if contract is not None:
         return contract
+    auditops = _verify_auditops_record(path)
+    if auditops is not None:
+        return auditops
     exchange = _verify_exchange_artifact(path)
     if exchange is not None:
         return exchange
@@ -188,6 +191,38 @@ def _verify_contract_proof(path: Path) -> StandardVerifierResult | None:
         details=(
             f"contract_status: {status}",
             "source-free: signed over artifact hashes only; no source, names, or secrets"),
+    )
+
+
+def _verify_auditops_record(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify a source-free AuditOps Technical Testing Record."""
+    import json
+
+    from codetrials.auditops.records import verify_technical_testing_record
+    from codetrials.auditops.records.workflow import RECORD_ARTIFACT_TYPE
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if data.get("artifact_type") != RECORD_ARTIFACT_TYPE:
+        return None
+    ok = verify_technical_testing_record(data)
+    return StandardVerifierResult(
+        ok=ok,
+        artifact_type=RECORD_ARTIFACT_TYPE,
+        summary=(
+            "AuditOps Technical Testing Record VERIFIED"
+            if ok
+            else "AuditOps Technical Testing Record FAILED"
+        ),
+        details=(
+            f"record_id: {data.get('record_id', 'unknown')}",
+            "source-free: verifies hashes and signature only; no source or private evidence",
+        ),
     )
 
 

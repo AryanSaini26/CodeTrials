@@ -525,6 +525,7 @@ auditops_exception_app = typer.Typer(help="Approve source-free AuditOps exceptio
 auditops_remediation_app = typer.Typer(help="Plan and verify AuditOps remediation.")
 auditops_retest_app = typer.Typer(help="Plan AuditOps targeted re-testing.")
 auditops_cycle_app = typer.Typer(help="Build AuditOps continuous testing cycle artifacts.")
+auditops_record_app = typer.Typer(help="Build, sign, verify, and explain AuditOps records.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
 auditops_app.add_typer(auditops_engagement_app, name="engagement")
 auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
@@ -538,6 +539,7 @@ auditops_app.add_typer(auditops_exception_app, name="exception")
 auditops_app.add_typer(auditops_remediation_app, name="remediation")
 auditops_app.add_typer(auditops_retest_app, name="retest")
 auditops_app.add_typer(auditops_cycle_app, name="cycle")
+auditops_app.add_typer(auditops_record_app, name="record")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -52873,6 +52875,209 @@ def auditops_cycle_expiration(
     console.print(f"Wrote AuditOps cycle expiration to {path}.")
 
 
+@auditops_record_app.command("build")
+def auditops_record_build(
+    engagement_id: Annotated[str, typer.Option("--engagement-id")] = "engagement-fixture",
+    subject_category: Annotated[str, typer.Option("--subject-category")] = "coding_agent",
+    validity_start: Annotated[str, typer.Option("--validity-start")] = "2026-07-18",
+    validity_end: Annotated[str, typer.Option("--validity-end")] = "2027-07-18",
+    supersedes_record_id: Annotated[str | None, typer.Option("--supersedes-record-id")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build an unsigned source-free Technical Testing Record."""
+    from codetrials.auditops.records import build_technical_testing_record
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        plan = _required_json_object(workspace.root / "latest" / "test-plan.json")
+        run = _required_json_object(workspace.root / "latest" / "test-run.json")
+        record = build_technical_testing_record(
+            engagement_id=engagement_id,
+            subject_category=subject_category,
+            scope_hash=str(plan.get("scope_hash", "scope-fixture")),
+            framework_versions=[
+                str(item)
+                for item in cast("list[object]", plan.get("framework_versions", []))
+            ],
+            test_plan=plan,
+            execution_run=run,
+            evidence_samples=_optional_json_objects(
+                workspace.root / "latest" / "evidence-sample.json"
+            ),
+            findings=_optional_json_objects(workspace.root / "latest" / "finding.json"),
+            exceptions=_optional_json_objects(workspace.root / "latest" / "exception.json"),
+            remediations=_optional_json_objects(
+                workspace.root / "latest" / "remediation-plan.json"
+            ),
+            retests=_optional_json_objects(workspace.root / "latest" / "retest-plan.json"),
+            reviewer_actions=_optional_json_objects(
+                workspace.root / "latest" / "reviewer-judgment.json"
+            ),
+            validity_start=validity_start,
+            validity_end=validity_end,
+            supersedes_record_id=supersedes_record_id,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "technical-testing-record.json"),
+            record.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot build AuditOps record[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps Technical Testing Record to {path}.")
+
+
+@auditops_record_app.command("sign")
+def auditops_record_sign(
+    record_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--record",
+            help="Record JSON; defaults to latest/technical-testing-record.json.",
+        ),
+    ] = None,
+    signer_ref: Annotated[str, typer.Option("--signer-ref")] = "auditops-signer-fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Sign a source-free Technical Testing Record."""
+    from codetrials.auditops.records import sign_technical_testing_record
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = record_path or (workspace.root / "latest" / "technical-testing-record.json")
+    try:
+        record = sign_technical_testing_record(_required_json_object(source), signer_ref=signer_ref)
+        path = workspace.write_public_json_path(out or source, record.to_public_dict())
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot sign AuditOps record[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote signed AuditOps Technical Testing Record to {path}.")
+
+
+@auditops_record_app.command("verify")
+def auditops_record_verify(
+    record_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--record",
+            help="Record JSON; defaults to latest/technical-testing-record.json.",
+        ),
+    ] = None,
+) -> None:
+    """Verify a source-free Technical Testing Record."""
+    from codetrials.auditops.records import verify_technical_testing_record
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    source = record_path or (workspace.root / "latest" / "technical-testing-record.json")
+    try:
+        ok = verify_technical_testing_record(_required_json_object(source))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot verify AuditOps record[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print("AuditOps Technical Testing Record: VERIFIED" if ok else "FAILED")
+    if not ok:
+        raise typer.Exit(code=1)
+
+
+@auditops_record_app.command("explain")
+def auditops_record_explain(
+    record_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--record",
+            help="Record JSON; defaults to latest/technical-testing-record.json.",
+        ),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Explain a source-free Technical Testing Record."""
+    from codetrials.auditops.records import explain_technical_testing_record
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    source = record_path or (workspace.root / "latest" / "technical-testing-record.json")
+    try:
+        explanation = explain_technical_testing_record(_required_json_object(source))
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "technical-testing-record-explain.json"),
+            explanation,
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot explain AuditOps record[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps record explanation to {path}.")
+
+
+@auditops_record_app.command("summary")
+def auditops_record_summary(
+    record_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--record",
+            help="Record JSON; defaults to latest/technical-testing-record.json.",
+        ),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a buyer-facing source-free testing summary."""
+    from codetrials.auditops.records import build_buyer_testing_summary
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    source = record_path or (workspace.root / "latest" / "technical-testing-record.json")
+    try:
+        summary = build_buyer_testing_summary(_required_json_object(source))
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "buyer-testing-summary.json"),
+            summary.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot summarize AuditOps record[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps buyer testing summary to {path}.")
+
+
+@auditops_record_app.command("publish-projection")
+def auditops_record_publish_projection(
+    record_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--record",
+            help="Record JSON; defaults to latest/technical-testing-record.json.",
+        ),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Project TrustOps and Trust Center publication updates without publishing them."""
+    from codetrials.auditops.records import build_trust_publication_projection
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    source = record_path or (workspace.root / "latest" / "technical-testing-record.json")
+    try:
+        projection = build_trust_publication_projection(_required_json_object(source))
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "trust-publication-projection.json"),
+            projection.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot project AuditOps Trust publication[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps Trust publication projection to {path}.")
+
+
 @auditops_app.command("authority")
 def auditops_authority(
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -52903,6 +53108,18 @@ def _optional_json_object(path: Path) -> dict[str, object] | None:
     if not isinstance(payload, dict):
         raise ValueError(f"{path.name} JSON must be an object")
     return cast("dict[str, object]", payload)
+
+
+def _required_json_object(path: Path) -> dict[str, object]:
+    payload = _optional_json_object(path)
+    if payload is None:
+        raise ValueError(f"{path.name} JSON is required")
+    return payload
+
+
+def _optional_json_objects(path: Path) -> list[dict[str, object]]:
+    payload = _optional_json_object(path)
+    return [] if payload is None else [payload]
 
 
 # --- v4.3 bilateral pilot lab commands --------------------------------------

@@ -24,6 +24,9 @@
   verified with focused tests.
 - Phase 9 complete: targeted re-testing, before/after comparison, quarterly/annual cycle artifacts,
   and expiration checks are implemented and verified with focused tests.
+- Phase 10 complete: signed Technical Testing Records, standalone offline verification,
+  source-free explanations, buyer summaries, supersession links, and TrustOps/Trust Center
+  publication projections are implemented and verified with focused tests.
 
 ## Verification
 
