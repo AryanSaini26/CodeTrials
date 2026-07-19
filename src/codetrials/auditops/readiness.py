@@ -51,6 +51,8 @@ _MODULES: tuple[str, ...] = (
     "records/workflow.py",
     "workspaces/__init__.py",
     "workspaces/workflow.py",
+    "underwriting/__init__.py",
+    "underwriting/workflow.py",
 )
 
 _DOCS: tuple[str, ...] = (

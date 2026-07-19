@@ -30,6 +30,9 @@
 - Phase 11 complete: partner workspaces, tenant-isolation verdicts, enterprise portfolio views,
   buyer verification requests, and non-fabricated partner performance metrics are implemented and
   verified with focused tests.
+- Phase 12 complete: source-free underwriting-ready technical-facts exports, insurance-boundary
+  statements, incident/near-miss safeguards, and signed future-partner evidence packages are
+  implemented and verified with focused tests.
 
 ## Verification
 
