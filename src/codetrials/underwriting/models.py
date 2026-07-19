@@ -76,6 +76,19 @@ UnderwritingCommercialState = Literal[
     "commercial_validation_failed",
 ]
 
+UnderwritingProfile = Literal[
+    "fixture",
+    "vendor-readiness",
+    "broker-review",
+    "mga-review",
+    "insurer-review",
+    "reinsurer-review",
+    "portfolio-analysis",
+    "consortium-preview",
+    "public-sample",
+    "production-disabled-by-default",
+]
+
 
 def utc_now() -> str:
     """Return an ISO-UTC timestamp."""

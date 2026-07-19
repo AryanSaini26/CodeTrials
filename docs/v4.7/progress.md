@@ -7,6 +7,9 @@
   documentation are implemented and verified with focused tests.
 - Phase 1 complete: reusable capability audit, source-free integration map, product RFC, and the
   deterministic `broker-evaluates-coding-agent` north-star demo package are implemented.
+- Phase 2 complete: managed underwriting workspace storage, configuration profiles, lifecycle
+  safety checks, retention preview, participant deletion, readiness preview, and the top-level
+  `underwriting` CLI are implemented.
 
 ## Verification
 
@@ -16,3 +19,7 @@
 - Phase 1 focused tests cover capability reuse/extension mapping, source-free RFC artifacts,
   north-star demo output, condition regression, human referral, portfolio concentration, and package
   write privacy.
+- Phase 2 focused tests cover initialization, repeated initialization, profile validation, private
+  workspace git exclusion, path traversal, symlink rejection, dry-run cleanup, confirmed cleanup,
+  retention preview, participant deletion, public privacy scanning, readiness state separation, and
+  CLI smoke paths.

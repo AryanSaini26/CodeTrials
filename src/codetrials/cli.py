@@ -486,6 +486,7 @@ v4_4_app = typer.Typer(help="v4.4 readiness (Continuous Agent Assurance Signals)
 v4_4_1_app = typer.Typer(help="v4.4.1 readiness (Commercial Proof Pilot sprint).")
 v4_5_app = typer.Typer(help="v4.5 readiness (Agent TrustOps + Security Review Exchange).")
 v4_6_app = typer.Typer(help="v4.6 readiness (Agent Assurance AuditOps).")
+v4_7_app = typer.Typer(help="v4.7 readiness (Agent Risk Intelligence + Underwriting).")
 trustops_app = typer.Typer(
     help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
 trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
@@ -540,6 +541,13 @@ auditops_app.add_typer(auditops_remediation_app, name="remediation")
 auditops_app.add_typer(auditops_retest_app, name="retest")
 auditops_app.add_typer(auditops_cycle_app, name="cycle")
 auditops_app.add_typer(auditops_record_app, name="record")
+underwriting_app = typer.Typer(
+    help="Agent Risk Intelligence Network: source-free underwriting evidence exchange."
+)
+underwriting_readiness_app = typer.Typer(help="Underwriting readiness previews and reports.")
+underwriting_demo_app = typer.Typer(help="Run deterministic source-free underwriting demos.")
+underwriting_app.add_typer(underwriting_readiness_app, name="readiness")
+underwriting_app.add_typer(underwriting_demo_app, name="demo")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -1293,6 +1301,8 @@ app.add_typer(v4_5_app, name="v4.5")
 app.add_typer(trustops_app, name="trustops")
 app.add_typer(v4_6_app, name="v4.6")
 app.add_typer(auditops_app, name="auditops")
+app.add_typer(v4_7_app, name="v4.7")
+app.add_typer(underwriting_app, name="underwriting")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -51850,6 +51860,241 @@ def v4_6_readiness_command(
     )
     if summary["fail"]:
         raise typer.Exit(code=1)
+
+
+@v4_7_app.command("readiness")
+def v4_7_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run the v4.7 underwriting readiness checklist."""
+    from codetrials.underwriting.readiness import (
+        overall_status,
+        underwriting_readiness,
+        underwriting_readiness_summary,
+    )
+
+    repo_root = _repo_root()
+    checks = underwriting_readiness(repo_root)
+    summary = underwriting_readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    if out is not None:
+        payload: dict[str, object] = {
+            "schema_version": "4.7",
+            "status": status,
+            "summary": summary,
+            "checks": [check.to_public_dict() for check in checks],
+            "privacy": "source-free v4.7 underwriting readiness preview",
+        }
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote v4.7 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.7 underwriting readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        required = "no" if "(human)" in check.name else "yes"
+        table.add_row(check.name, check.status, required, check.detail)
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@underwriting_app.command("init")
+def underwriting_init(
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            help=(
+                "fixture, vendor-readiness, broker-review, mga-review, insurer-review, "
+                "reinsurer-review, portfolio-analysis, consortium-preview, public-sample, "
+                "or production-disabled-by-default."
+            ),
+        ),
+    ] = "fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Initialize the managed local v4.7 underwriting workspace."""
+    from codetrials.underwriting.storage import UnderwritingWorkspace
+
+    try:
+        status = UnderwritingWorkspace(_repo_root()).init(profile=cast("Any", profile))
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot initialize underwriting[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    _underwriting_out(
+        out,
+        json.dumps(status.to_public_dict(), indent=2, sort_keys=True) + "\n",
+        "underwriting status",
+    )
+
+
+@underwriting_app.command("status")
+def underwriting_status() -> None:
+    """Show source-free underwriting workspace status."""
+    from codetrials.underwriting.storage import UnderwritingWorkspace
+
+    status = UnderwritingWorkspace(_repo_root()).status()
+    table = Table(title="Underwriting status")
+    for column in ("Field", "Value"):
+        table.add_column(column)
+    table.add_row("initialized", str(status.initialized).lower())
+    table.add_row("profile", status.profile)
+    table.add_row("workspace", status.root)
+    table.add_row("missing directories", ", ".join(status.directories_missing) or "none")
+    table.add_row("private gitignore", str(status.private_gitignore_present).lower())
+    table.add_row("privacy", status.privacy_status)
+    table.add_row("production enabled", str(status.production_enabled).lower())
+    console.print(table)
+
+
+@underwriting_app.command("doctor")
+def underwriting_doctor() -> None:
+    """Diagnose the local underwriting workspace without reading private contents."""
+    from codetrials.underwriting.storage import UnderwritingWorkspace
+
+    checks = UnderwritingWorkspace(_repo_root()).doctor()
+    table = Table(title="Underwriting doctor")
+    for column in ("Check", "Status", "Detail"):
+        table.add_column(column)
+    failed = 0
+    for check in checks:
+        status = str(check.get("status", "fail"))
+        if status != "ok":
+            failed += 1
+        table.add_row(str(check.get("name", "")), status, str(check.get("detail", "")))
+    console.print(table)
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@underwriting_app.command("reasons")
+def underwriting_reasons() -> None:
+    """List stable v4.7 underwriting reason codes."""
+    from codetrials.underwriting.reasons import all_reason_codes
+
+    table = Table(title="Underwriting reason codes")
+    table.add_column("Code")
+    for code in all_reason_codes():
+        table.add_row(code)
+    console.print(table)
+
+
+@underwriting_app.command("boundaries")
+def underwriting_boundaries(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Print the v4.7 regulated-activity boundary."""
+    from codetrials.underwriting import underwriting_boundary
+
+    _underwriting_out(
+        out,
+        json.dumps(underwriting_boundary(), indent=2, sort_keys=True) + "\n",
+        "underwriting boundary",
+    )
+
+
+@underwriting_app.command("privacy-check")
+def underwriting_privacy_check(
+    target: Annotated[
+        Path | None,
+        typer.Argument(help="Artifact tree to scan; defaults to .codetrials/underwriting."),
+    ] = None,
+) -> None:
+    """Scan public underwriting artifacts for private data and regulated-activity overclaims."""
+    from codetrials.underwriting.privacy import check_underwriting_public_artifact_tree
+
+    repo_root = _repo_root()
+    path = target or (repo_root / ".codetrials" / "underwriting")
+    result = check_underwriting_public_artifact_tree(path)
+    console.print(
+        f"privacy: {result.status} · files {result.files_checked} · "
+        f"violations {result.violation_count}"
+    )
+    if result.violations:
+        table = Table(title="Underwriting privacy violations")
+        for column in ("File", "Category", "Reason"):
+            table.add_column(column)
+        for violation in result.violations:
+            table.add_row(violation.file, violation.category, violation.reason_code)
+        console.print(table)
+        raise typer.Exit(code=1)
+
+
+@underwriting_app.command("clean")
+def underwriting_clean(
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    """Safely clean managed underwriting private/latest material."""
+    from codetrials.underwriting.storage import UnderwritingWorkspace
+
+    try:
+        result = UnderwritingWorkspace(_repo_root()).clean(confirm=confirm, dry_run=dry_run)
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot clean underwriting[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Underwriting clean: {result['decision']}")
+
+
+@underwriting_readiness_app.command("preview")
+def underwriting_readiness_preview() -> None:
+    """Preview v4.7 underwriting readiness and human commercial evidence state."""
+    from codetrials.underwriting.readiness import (
+        overall_status,
+        underwriting_readiness,
+        underwriting_readiness_summary,
+    )
+
+    repo_root = _repo_root()
+    checks = underwriting_readiness(repo_root)
+    summary = underwriting_readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    console.print(
+        f"Underwriting readiness preview: {status} · ok {summary['ok']} · "
+        f"warn {summary['warn']} · fail {summary['fail']}"
+    )
+
+
+@underwriting_demo_app.command("run")
+def underwriting_demo_run(
+    scenario: Annotated[
+        str,
+        typer.Option("--scenario", help="Deterministic source-free scenario name."),
+    ] = "broker-evaluates-coding-agent",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    package_dir: Annotated[Path | None, typer.Option("--package-dir")] = None,
+) -> None:
+    """Run the deterministic v4.7 north-star demo."""
+    from codetrials.underwriting.demo import run_north_star_demo, write_north_star_demo
+
+    try:
+        if package_dir is not None:
+            written = write_north_star_demo(package_dir, scenario=scenario)
+            console.print(f"Wrote underwriting demo package to {written}.")
+            return
+        payload = run_north_star_demo(scenario).to_public_dict()
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot run underwriting demo[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    _underwriting_out(
+        out,
+        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        "underwriting demo",
+    )
+
+
+def _underwriting_out(out: Path | None, text: str, label: str) -> None:
+    if out is None:
+        console.print(text.rstrip())
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    console.print(f"Wrote {label} to {out}.")
 
 
 @auditops_app.command("init")

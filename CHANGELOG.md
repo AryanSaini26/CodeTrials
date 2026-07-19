@@ -9,6 +9,9 @@
   state gates, feature-scope gates, reason codes, and boundary/progress documentation.
 - Added the v4.7 source-free capability audit, integration map, product RFC, north-star demo
   workflow, and deterministic demo package writer for the Agent Risk Intelligence Network.
+- Added the v4.7 `underwriting` CLI foundation, managed local workspace layout, configuration
+  profiles, lifecycle safety checks, retention/deletion helpers, readiness preview, and expanded
+  underwriting reason-code registry.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 
