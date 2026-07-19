@@ -19,6 +19,9 @@
 - Phase 5 complete: versioned incident taxonomy, incident-forensics normalization, near-miss records,
   private-loss bucket normalization, contribution confidence boundaries, and signed incident-history
   profiles are implemented.
+- Phase 6 complete: source-free underwriting evidence adapters, quality scoring, evidence graph
+  relationships, conflict detection, evidence-request generation, and signed Underwriting Evidence
+  Packages are implemented.
 
 ## Verification
 
@@ -41,3 +44,6 @@
 - Phase 5 focused tests cover taxonomy coverage, normalized incident records, near-miss required
   fields, exact private loss handling, public impact buckets, contribution confidence statuses,
   legal-causation boundaries, signed profile verification, and public privacy behavior.
+- Phase 6 focused tests cover adapter source coverage, quality dimensions, graph relationships,
+  missing-evidence requests, roadmap conflict examples, signed package verification, and source-free
+  privacy behavior.

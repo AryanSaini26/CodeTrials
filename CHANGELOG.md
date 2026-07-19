@@ -21,6 +21,8 @@
 - Added v4.7 incident and near-miss intelligence with a versioned agent-incident taxonomy,
   incident-forensics normalization, private-loss bucket handling, contribution confidence boundaries,
   and signed source-free incident-history profiles.
+- Added source-free underwriting evidence adapters, evidence-quality scoring, graph relationships,
+  conflict detection, evidence-request generation, and signed Underwriting Evidence Packages.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 
