@@ -67,7 +67,7 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     contract = _verify_contract_proof(path)
     if contract is not None:
         return contract
-    auditops = _verify_auditops_record(path)
+    auditops = _verify_auditops_artifact(path)
     if auditops is not None:
         return auditops
     exchange = _verify_exchange_artifact(path)
@@ -194,12 +194,21 @@ def _verify_contract_proof(path: Path) -> StandardVerifierResult | None:
     )
 
 
-def _verify_auditops_record(path: Path) -> StandardVerifierResult | None:
-    """Offline-verify a source-free AuditOps Technical Testing Record."""
+def _verify_auditops_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify source-free AuditOps v4.6 artifacts."""
     import json
 
+    from codetrials.auditops.capabilities import CapabilityScope
+    from codetrials.auditops.capabilities.model import signed_scope_record
+    from codetrials.auditops.execution import ExecutionRun
     from codetrials.auditops.records import verify_technical_testing_record
-    from codetrials.auditops.records.workflow import RECORD_ARTIFACT_TYPE
+    from codetrials.auditops.records.workflow import (
+        RECORD_ARTIFACT_TYPE,
+        BuyerTestingSummary,
+    )
+    from codetrials.auditops.review import verify_reviewer_judgment
+    from codetrials.auditops.underwriting import verify_underwriting_evidence_package
+    from codetrials.exchange.common import hash_obj
 
     try:
         payload: object = json.loads(path.read_text(encoding="utf-8"))
@@ -208,7 +217,109 @@ def _verify_auditops_record(path: Path) -> StandardVerifierResult | None:
     if not isinstance(payload, dict):
         return None
     data = cast("dict[str, object]", payload)
+    if data.get("record_type") == "auditops_scope_record":
+        scope = data.get("scope")
+        ok = False
+        if isinstance(scope, dict):
+            try:
+                rebuilt = signed_scope_record(CapabilityScope.model_validate(scope))
+                ok = data.get("scope_hash") == rebuilt.get("scope_hash") and bool(
+                    data.get("signature_valid")
+                )
+            except ValueError:
+                ok = False
+        return StandardVerifierResult(
+            ok=ok,
+            artifact_type="codetrials-auditops-scope-record",
+            summary=("AuditOps scope record VERIFIED" if ok else "AuditOps scope record FAILED"),
+            details=(
+                f"scope_version: {data.get('scope_version', 'unknown')}",
+                "source-free: verifies scope hash and fixture/dev signature marker only",
+            ),
+        )
+    if {"integrity_proof_hash", "result_hash", "provenance"} <= set(data):
+        try:
+            run = ExecutionRun.model_validate(data)
+            result_hash = hash_obj([
+                _stable_dict(result.to_public_dict()) for result in run.results
+            ])
+            proof_hash = hash_obj(
+                {
+                    "plan_hash": run.plan_hash,
+                    "provenance": _stable_dict(run.provenance.to_public_dict()),
+                    "result_hash": result_hash,
+                    "mode": run.mode,
+                }
+            )
+            ok = run.result_hash == result_hash and run.integrity_proof_hash == proof_hash
+        except ValueError:
+            ok = False
+        return StandardVerifierResult(
+            ok=ok,
+            artifact_type="codetrials-auditops-execution-proof",
+            summary=(
+                "AuditOps execution proof VERIFIED"
+                if ok
+                else "AuditOps execution proof FAILED"
+            ),
+            details=(
+                f"run_id: {data.get('run_id', 'unknown')}",
+                "source-free: verifies normalized result hash and environment proof hash",
+            ),
+        )
+    if {"action_id", "action_hash", "action_signature"} <= set(data):
+        ok = verify_reviewer_judgment(data)
+        return StandardVerifierResult(
+            ok=ok,
+            artifact_type="codetrials-auditops-reviewer-action",
+            summary=(
+                "AuditOps reviewer action VERIFIED"
+                if ok
+                else "AuditOps reviewer action FAILED"
+            ),
+            details=(
+                f"action_id: {data.get('action_id', 'unknown')}",
+                "source-free: verifies immutable reviewer action hash/signature",
+            ),
+        )
     if data.get("artifact_type") != RECORD_ARTIFACT_TYPE:
+        if {"summary_id", "summary_hash", "record_id"} <= set(data):
+            try:
+                BuyerTestingSummary.model_validate(data)
+                ok = True
+            except ValueError:
+                ok = False
+            return StandardVerifierResult(
+                ok=ok,
+                artifact_type="codetrials-auditops-buyer-summary",
+                summary=(
+                    "AuditOps buyer summary recognized"
+                    if ok
+                    else "AuditOps buyer summary FAILED"
+                ),
+                details=(
+                    f"record_id: {data.get('record_id', 'unknown')}",
+                    (
+                        "source-free: recognized buyer-facing summary; "
+                        "verify the linked record separately"
+                    ),
+                ),
+            )
+        if {"package_id", "package_hash", "package_signature"} <= set(data):
+            ok = verify_underwriting_evidence_package(data)
+            return StandardVerifierResult(
+                ok=ok,
+                artifact_type="codetrials-auditops-underwriting-evidence-package",
+                summary=(
+                    "AuditOps underwriting evidence package VERIFIED"
+                    if ok
+                    else "AuditOps underwriting evidence package FAILED"
+                ),
+                details=(
+                    f"package_id: {data.get('package_id', 'unknown')}",
+                    "technical facts only; no insurance decision is made",
+                ),
+            )
         return None
     ok = verify_technical_testing_record(data)
     return StandardVerifierResult(
@@ -224,6 +335,12 @@ def _verify_auditops_record(path: Path) -> StandardVerifierResult | None:
             "source-free: verifies hashes and signature only; no source or private evidence",
         ),
     )
+
+
+def _stable_dict(payload: dict[str, object]) -> dict[str, object]:
+    stable = dict(payload)
+    stable.pop("generated_at", None)
+    return stable
 
 
 def _verify_signal_artifact(path: Path, public_key: str | None) -> StandardVerifierResult | None:

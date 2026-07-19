@@ -42,6 +42,8 @@
   evidence packages.
 - Added AuditOps conformance, adversarial, performance, and recovery fixture catalogs for
   source-free continuous technical testing validation.
+- Added AuditOps local API, Python and TypeScript SDK surfaces, focused dashboard projection,
+  commercial pilot packages, and standalone verifier support for v4.6 artifacts.
 - Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
   auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
   reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.

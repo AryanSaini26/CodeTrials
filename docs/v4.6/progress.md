@@ -36,6 +36,9 @@
 - Phase 13 complete: conformance scenarios, adversarial fail-closed cases, deterministic performance
   measurements, and recovery playbooks are implemented as source-free testing catalogs with focused
   tests.
+- Phase 14 complete: local API, Python and TypeScript SDK surfaces, focused frontend projection,
+  commercial pilot packages, extended standalone verifier support, and final readiness hooks are
+  implemented and verified with focused tests.
 
 ## Verification
 
