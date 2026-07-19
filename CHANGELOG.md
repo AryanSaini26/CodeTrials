@@ -26,6 +26,9 @@
 - Added insurer-controlled appetite profiles, deterministic appetite compilation, ordered
   risk-selection evaluation, external human underwriter decision recording, and signed Underwriting
   Evidence Records.
+- Added risk-control conditions, Continuous Assurance Contract condition projections, v4.4 signal
+  normalization, covenant evaluation statuses, impact recommendations, and signed Covenant Change
+  Receipts.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

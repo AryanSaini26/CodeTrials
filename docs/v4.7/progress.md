@@ -25,6 +25,9 @@
 - Phase 7 complete: insurer-controlled appetite profiles, deterministic compilation findings,
   ordered appetite evaluation, risk-selection support buckets, external human underwriter decision
   recording, and signed Underwriting Evidence Records are implemented.
+- Phase 8 complete: risk-control condition definitions, Continuous Assurance Contract projections,
+  v4.4 signal normalization, covenant evaluation statuses, non-policy-altering impact
+  recommendations, and signed Covenant Change Receipts are implemented.
 
 ## Verification
 
@@ -52,4 +55,7 @@
   privacy behavior.
 - Phase 7 focused tests cover appetite compile findings, configured-appetite recommendations,
   outside-appetite and referral paths, human decision recording, signed record verification, and
+  source-free privacy behavior.
+- Phase 8 focused tests cover condition catalog coverage, contract-objective projections, v4.4
+  signal normalization, covenant statuses, allowed recommendations, signed receipt verification, and
   source-free privacy behavior.
