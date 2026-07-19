@@ -519,6 +519,7 @@ auditops_applicability_app = typer.Typer(help="Evaluate scoped capability contro
 auditops_framework_app = typer.Typer(help="Install and compare AuditOps framework profiles.")
 auditops_plan_app = typer.Typer(help="Compile and approve AuditOps technical test plans.")
 auditops_execute_app = typer.Typer(help="Execute approved AuditOps plans in controlled modes.")
+auditops_review_app = typer.Typer(help="Sample evidence and record source-free reviewer judgments.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
 auditops_app.add_typer(auditops_engagement_app, name="engagement")
 auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
@@ -526,6 +527,7 @@ auditops_app.add_typer(auditops_applicability_app, name="applicability")
 auditops_app.add_typer(auditops_framework_app, name="framework")
 auditops_app.add_typer(auditops_plan_app, name="plan")
 auditops_app.add_typer(auditops_execute_app, name="execute")
+auditops_app.add_typer(auditops_review_app, name="review")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -52338,6 +52340,146 @@ def auditops_execute_run(
         error_console.print(f"[bold red]Cannot execute AuditOps plan[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote AuditOps execution run to {path}.")
+
+
+@auditops_review_app.command("sample")
+def auditops_review_sample(
+    run_path: Annotated[
+        Path | None,
+        typer.Option("--run", help="Execution run JSON; defaults to latest/test-run.json."),
+    ] = None,
+    method: Annotated[str, typer.Option("--method")] = "risk_based",
+    sample_size: Annotated[int | None, typer.Option("--sample-size")] = None,
+    seed: Annotated[str, typer.Option("--seed")] = "auditops-fixture-seed",
+    selected: Annotated[
+        str | None,
+        typer.Option("--selected", help="Comma-separated test IDs for reviewer_selected sampling."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free evidence sample from a normalized execution run."""
+    from codetrials.auditops.review import build_evidence_sample
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = run_path or (workspace.root / "latest" / "test-run.json")
+    try:
+        run_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(run_obj, dict):
+            raise ValueError("run JSON must be an object")
+        selected_ids = (
+            [item.strip() for item in selected.split(",") if item.strip()]
+            if selected is not None
+            else None
+        )
+        sample = build_evidence_sample(
+            cast("dict[str, object]", run_obj),
+            method=cast("Any", method),
+            sample_size=sample_size,
+            seed=seed,
+            selected_test_ids=selected_ids,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "evidence-sample.json"),
+            sample.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot sample AuditOps evidence[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps evidence sample to {path}.")
+
+
+@auditops_review_app.command("assign")
+def auditops_review_assign(
+    include_conflict: Annotated[bool, typer.Option("--include-conflict")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free reviewer roster and independence check."""
+    from codetrials.auditops.review import build_default_reviewer_roster
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        roster = build_default_reviewer_roster(include_conflict=include_conflict)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "reviewer-roster.json"),
+            roster.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot build AuditOps reviewer roster[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps reviewer roster to {path}.")
+
+
+@auditops_review_app.command("judge")
+def auditops_review_judge(
+    roster_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--roster",
+            help="Reviewer roster JSON; defaults to latest/reviewer-roster.json.",
+        ),
+    ] = None,
+    assignment_id: Annotated[str, typer.Option("--assignment")] = "assign-independent-reviewer",
+    judgment: Annotated[str, typer.Option("--judgment")] = "accept_test_result",
+    target_ref: Annotated[str, typer.Option("--target")] = "sample",
+    rationale_category: Annotated[
+        str,
+        typer.Option("--rationale-category"),
+    ] = "professional_judgment",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Record a signed immutable source-free reviewer action."""
+    from codetrials.auditops.review import ReviewerAssignment, sign_reviewer_judgment
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = roster_path or (workspace.root / "latest" / "reviewer-roster.json")
+    try:
+        roster_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(roster_obj, dict):
+            raise ValueError("roster JSON must be an object")
+        roster_data = cast("dict[str, object]", roster_obj)
+        assignments_obj = roster_data.get("assignments")
+        if not isinstance(assignments_obj, list):
+            raise ValueError("roster JSON must include assignments")
+        assignments = [
+            cast("dict[str, object]", item)
+            for item in cast("list[object]", assignments_obj)
+            if isinstance(item, dict)
+        ]
+        assignment_obj = next(
+            (
+                item
+                for item in assignments
+                if item.get("assignment_id") == assignment_id
+            ),
+            None,
+        )
+        if not isinstance(assignment_obj, dict):
+            raise ValueError(f"unknown assignment: {assignment_id}")
+        action = sign_reviewer_judgment(
+            assignment=ReviewerAssignment.model_validate(assignment_obj),
+            judgment=cast("Any", judgment),
+            target_ref=target_ref,
+            rationale_category=rationale_category,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "reviewer-judgment.json"),
+            action.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot record AuditOps reviewer judgment[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps reviewer judgment to {path}.")
 
 
 @auditops_app.command("authority")

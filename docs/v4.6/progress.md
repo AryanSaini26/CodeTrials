@@ -17,6 +17,8 @@
 - Phase 6 complete: fixture-mode controlled execution, no-network provenance, normalized results,
   cleanup/reproducibility metadata, and integrity proof hashes are implemented and verified with
   focused tests.
+- Phase 7 complete: evidence sampling provenance, reviewer assignments, independence findings, and
+  signed immutable reviewer judgments are implemented and verified with focused tests.
 
 ## Verification
 
