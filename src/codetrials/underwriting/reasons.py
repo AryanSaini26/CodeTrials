@@ -1,0 +1,23 @@
+"""Stable v4.7 underwriting reason codes."""
+
+from __future__ import annotations
+
+REASON_CODES: tuple[str, ...] = (
+    "UNDERWRITING_BOUNDARY_ENFORCED",
+    "UNDERWRITING_REGULATED_ACTIVITY_REJECTED",
+    "UNDERWRITING_PUBLIC_PRIVACY_CHECK_PASSED",
+    "UNDERWRITING_PUBLIC_PRIVACY_VIOLATION",
+    "UNDERWRITING_PRIVATE_WORKSPACE_REQUIRED",
+    "UNDERWRITING_FIXTURE_RESEARCH_ONLY",
+    "UNDERWRITING_COMMERCIAL_EVIDENCE_PRIVATE",
+    "UNDERWRITING_FEATURE_ALLOWED",
+    "UNDERWRITING_FEATURE_DEFERRED_BY_SCOPE",
+    "UNDERWRITING_HUMAN_EVIDENCE_REQUIRED",
+    "UNDERWRITING_TECHNICAL_FACTS_ONLY",
+)
+
+
+def all_reason_codes() -> tuple[str, ...]:
+    """Return every public underwriting reason code in deterministic order."""
+
+    return REASON_CODES

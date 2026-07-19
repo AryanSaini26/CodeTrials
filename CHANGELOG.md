@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
+
+- Added the v4.7 underwriting foundation with regulated-activity boundary enforcement,
+  source-free public-artifact privacy scanning, private commercial-evidence loading, commercial
+  state gates, feature-scope gates, reason codes, and boundary/progress documentation.
+
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 
 - Added the v4.6 AuditOps integration map, product RFC, architecture, audit-boundary,
