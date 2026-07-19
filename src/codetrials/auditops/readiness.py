@@ -34,6 +34,9 @@ _MODULES: tuple[str, ...] = (
     "frameworks/__init__.py",
     "frameworks/registry.py",
     "frameworks/updates.py",
+    "plans/__init__.py",
+    "plans/schema.py",
+    "plans/compiler.py",
 )
 
 _DOCS: tuple[str, ...] = (

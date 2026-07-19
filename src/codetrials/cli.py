@@ -517,11 +517,13 @@ auditops_engagement_app = typer.Typer(help="Create and inspect AuditOps engageme
 auditops_capabilities_app = typer.Typer(help="Scope agent capabilities for AuditOps.")
 auditops_applicability_app = typer.Typer(help="Evaluate scoped capability control applicability.")
 auditops_framework_app = typer.Typer(help="Install and compare AuditOps framework profiles.")
+auditops_plan_app = typer.Typer(help="Compile and approve AuditOps technical test plans.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
 auditops_app.add_typer(auditops_engagement_app, name="engagement")
 auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
 auditops_app.add_typer(auditops_applicability_app, name="applicability")
 auditops_app.add_typer(auditops_framework_app, name="framework")
+auditops_app.add_typer(auditops_plan_app, name="plan")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -52233,6 +52235,75 @@ def auditops_framework_migration_plan(
         error_console.print(f"[bold red]Cannot build AuditOps migration plan[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote AuditOps framework migration plan to {path}.")
+
+
+@auditops_plan_app.command("compile")
+def auditops_plan_compile(
+    controls: Annotated[
+        Path | None,
+        typer.Option("--controls", help="Applicable controls JSON."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Compile a deterministic AuditOps technical test plan."""
+    from codetrials.auditops.plans import compile_test_plan
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = controls or (workspace.root / "latest" / "applicable-controls.json")
+    try:
+        applicability_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(applicability_obj, dict):
+            raise ValueError("applicable controls JSON must be an object")
+        applicability = cast("dict[str, object]", applicability_obj)
+        plan = compile_test_plan(applicability)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "test-plan.json"),
+            plan.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot compile AuditOps plan[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps technical test plan to {path}.")
+
+
+@auditops_plan_app.command("approve")
+def auditops_plan_approve(
+    plan_path: Annotated[
+        Path | None,
+        typer.Argument(help="Plan JSON; defaults to latest/test-plan.json."),
+    ] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    role: Annotated[str, typer.Option("--role")] = "engagement-lead",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Approve an AuditOps plan; live/observed execution requires explicit approval."""
+    from codetrials.auditops.plans import approve_plan
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = plan_path or (workspace.root / "latest" / "test-plan.json")
+    try:
+        plan_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(plan_obj, dict):
+            raise ValueError("plan JSON must be an object")
+        approved = approve_plan(
+            cast("dict[str, object]", plan_obj),
+            confirm=confirm,
+            approver_role_category=role,
+        )
+        path = workspace.write_public_json_path(
+            out or source,
+            approved.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot approve AuditOps plan[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote approved AuditOps technical test plan to {path}.")
 
 
 @auditops_app.command("authority")

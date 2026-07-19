@@ -12,6 +12,8 @@
 - Phase 4 complete: public/informational framework profiles, AIUC-1/OWASP/NIST/CSA/MCP/A2A
   mappings, framework diffing, affected-test and affected-record projections, and migration plans
   are implemented and verified with focused tests.
+- Phase 5 complete: deterministic technical test-plan compilation, dependency graphing, coverage
+  analysis, and explicit human approval are implemented and verified with focused tests.
 
 ## Verification
 

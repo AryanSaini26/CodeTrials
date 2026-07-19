@@ -22,6 +22,8 @@
 - Added informational AuditOps framework profiles for public agent readiness, AIUC-1 readiness,
   OWASP Agentic, NIST AI RMF, CSA AI Controls, MCP authorization, and A2A delegation mappings plus
   `auditops framework install|diff|affected-tests|affected-records|migration-plan`.
+- Added deterministic AuditOps technical test-plan compilation, dependency/coverage analysis,
+  explicit `--confirm` human approval, and `auditops plan compile|approve`.
 - Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
   auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
   reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.
