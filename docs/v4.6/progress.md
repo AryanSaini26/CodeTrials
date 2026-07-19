@@ -22,6 +22,8 @@
 - Phase 8 complete: source-free findings, signed exception approvals, remediation plans,
   evidence-backed remediation verification, and overdue/material-risk signals are implemented and
   verified with focused tests.
+- Phase 9 complete: targeted re-testing, before/after comparison, quarterly/annual cycle artifacts,
+  and expiration checks are implemented and verified with focused tests.
 
 ## Verification
 

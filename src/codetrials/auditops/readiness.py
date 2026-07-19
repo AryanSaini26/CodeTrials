@@ -45,6 +45,8 @@ _MODULES: tuple[str, ...] = (
     "review/reviewers.py",
     "findings/__init__.py",
     "findings/workflow.py",
+    "cycles/__init__.py",
+    "cycles/workflow.py",
 )
 
 _DOCS: tuple[str, ...] = (

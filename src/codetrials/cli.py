@@ -523,6 +523,8 @@ auditops_review_app = typer.Typer(help="Sample evidence and record source-free r
 auditops_finding_app = typer.Typer(help="Manage source-free AuditOps findings.")
 auditops_exception_app = typer.Typer(help="Approve source-free AuditOps exceptions and waivers.")
 auditops_remediation_app = typer.Typer(help="Plan and verify AuditOps remediation.")
+auditops_retest_app = typer.Typer(help="Plan AuditOps targeted re-testing.")
+auditops_cycle_app = typer.Typer(help="Build AuditOps continuous testing cycle artifacts.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
 auditops_app.add_typer(auditops_engagement_app, name="engagement")
 auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
@@ -534,6 +536,8 @@ auditops_app.add_typer(auditops_review_app, name="review")
 auditops_app.add_typer(auditops_finding_app, name="finding")
 auditops_app.add_typer(auditops_exception_app, name="exception")
 auditops_app.add_typer(auditops_remediation_app, name="remediation")
+auditops_app.add_typer(auditops_retest_app, name="retest")
+auditops_app.add_typer(auditops_cycle_app, name="cycle")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -52702,6 +52706,173 @@ def auditops_finding_signals(
     console.print(f"Wrote AuditOps finding signals to {path}.")
 
 
+@auditops_retest_app.command("plan")
+def auditops_retest_plan(
+    run_path: Annotated[
+        Path | None,
+        typer.Option("--run", help="Execution run JSON; defaults to latest/test-run.json."),
+    ] = None,
+    finding_path: Annotated[
+        Path | None,
+        typer.Option("--finding", help="Finding JSON; defaults to latest/finding.json."),
+    ] = None,
+    remediation_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--remediation",
+            help="Remediation plan JSON; defaults to latest/remediation-plan.json.",
+        ),
+    ] = None,
+    material_change_tests: Annotated[
+        str | None,
+        typer.Option("--material-change-tests", help="Comma-separated changed test IDs."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free targeted re-test plan."""
+    from codetrials.auditops.cycles import build_targeted_retest_plan
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        run = _optional_json_object(run_path or (workspace.root / "latest" / "test-run.json"))
+        finding = _optional_json_object(
+            finding_path or (workspace.root / "latest" / "finding.json")
+        )
+        remediation = _optional_json_object(
+            remediation_path or (workspace.root / "latest" / "remediation-plan.json")
+        )
+        plan = build_targeted_retest_plan(
+            source_run=run,
+            findings=[finding] if finding is not None else [],
+            remediation_plans=[remediation] if remediation is not None else [],
+            material_change_test_ids=(
+                [item.strip() for item in material_change_tests.split(",") if item.strip()]
+                if material_change_tests
+                else None
+            ),
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "retest-plan.json"),
+            plan.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot create AuditOps re-test plan[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps re-test plan to {path}.")
+
+
+@auditops_cycle_app.command("quarterly")
+def auditops_cycle_quarterly(
+    artifact_hash: Annotated[
+        list[str] | None,
+        typer.Option("--artifact-hash", help="Hash of a source-free cycle artifact."),
+    ] = None,
+    current_until: Annotated[str, typer.Option("--current-until")] = "2030-01-01",
+    material_change: Annotated[bool, typer.Option("--material-change")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free quarterly or material-change testing cycle."""
+    from codetrials.auditops.cycles import build_quarterly_testing_cycle
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        cycle = build_quarterly_testing_cycle(
+            artifact_hashes=artifact_hash or ["fixture-cycle-artifact-hash"],
+            current_until=current_until,
+            material_change=material_change,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "quarterly-cycle.json"),
+            cycle.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot create AuditOps testing cycle[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps testing cycle to {path}.")
+
+
+@auditops_cycle_app.command("annual")
+def auditops_cycle_annual(
+    cycle_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--cycle",
+            help="Quarterly cycle JSON; defaults to latest/quarterly-cycle.json.",
+        ),
+    ] = None,
+    open_findings: Annotated[int, typer.Option("--open-findings")] = 0,
+    exceptions: Annotated[int, typer.Option("--exceptions")] = 0,
+    remediations: Annotated[int, typer.Option("--remediations")] = 0,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free annual audit-support package projection."""
+    from codetrials.auditops.cycles import build_annual_support_package
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = cycle_path or (workspace.root / "latest" / "quarterly-cycle.json")
+    try:
+        cycle_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(cycle_obj, dict):
+            raise ValueError("cycle JSON must be an object")
+        package = build_annual_support_package(
+            quarterly_cycles=[cast("dict[str, object]", cycle_obj)],
+            open_finding_count=open_findings,
+            exception_count=exceptions,
+            remediation_history_count=remediations,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "annual-support-package.json"),
+            package.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot create AuditOps annual support package[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps annual support package to {path}.")
+
+
+@auditops_cycle_app.command("expiration")
+def auditops_cycle_expiration(
+    subject_ref: Annotated[str, typer.Option("--subject-ref")] = "cycle-fixture",
+    valid_until: Annotated[str, typer.Option("--valid-until")] = "2030-01-01",
+    today: Annotated[str | None, typer.Option("--today")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate whether a testing cycle can still be displayed as current."""
+    from codetrials.auditops.cycles import evaluate_cycle_expiration
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        verdict = evaluate_cycle_expiration(
+            subject_ref=subject_ref,
+            valid_until=valid_until,
+            today=today,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "cycle-expiration.json"),
+            verdict.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot evaluate AuditOps cycle expiration[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps cycle expiration to {path}.")
+
+
 @auditops_app.command("authority")
 def auditops_authority(
     out: Annotated[Path | None, typer.Option("--out")] = None,
@@ -52723,6 +52894,15 @@ def _auditops_out(out: Path | None, text: str, label: str) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     console.print(f"Wrote {label} to {out}.")
+
+
+def _optional_json_object(path: Path) -> dict[str, object] | None:
+    if not path.exists():
+        return None
+    payload: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path.name} JSON must be an object")
+    return cast("dict[str, object]", payload)
 
 
 # --- v4.3 bilateral pilot lab commands --------------------------------------
