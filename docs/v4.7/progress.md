@@ -22,6 +22,9 @@
 - Phase 6 complete: source-free underwriting evidence adapters, quality scoring, evidence graph
   relationships, conflict detection, evidence-request generation, and signed Underwriting Evidence
   Packages are implemented.
+- Phase 7 complete: insurer-controlled appetite profiles, deterministic compilation findings,
+  ordered appetite evaluation, risk-selection support buckets, external human underwriter decision
+  recording, and signed Underwriting Evidence Records are implemented.
 
 ## Verification
 
@@ -47,3 +50,6 @@
 - Phase 6 focused tests cover adapter source coverage, quality dimensions, graph relationships,
   missing-evidence requests, roadmap conflict examples, signed package verification, and source-free
   privacy behavior.
+- Phase 7 focused tests cover appetite compile findings, configured-appetite recommendations,
+  outside-appetite and referral paths, human decision recording, signed record verification, and
+  source-free privacy behavior.

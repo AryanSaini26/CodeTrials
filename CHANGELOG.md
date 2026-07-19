@@ -23,6 +23,9 @@
   and signed source-free incident-history profiles.
 - Added source-free underwriting evidence adapters, evidence-quality scoring, graph relationships,
   conflict detection, evidence-request generation, and signed Underwriting Evidence Packages.
+- Added insurer-controlled appetite profiles, deterministic appetite compilation, ordered
+  risk-selection evaluation, external human underwriter decision recording, and signed Underwriting
+  Evidence Records.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 
