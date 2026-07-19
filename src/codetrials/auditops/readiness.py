@@ -37,6 +37,9 @@ _MODULES: tuple[str, ...] = (
     "plans/__init__.py",
     "plans/schema.py",
     "plans/compiler.py",
+    "execution/__init__.py",
+    "execution/results.py",
+    "execution/orchestrator.py",
 )
 
 _DOCS: tuple[str, ...] = (

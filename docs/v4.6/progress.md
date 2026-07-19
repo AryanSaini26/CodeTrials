@@ -14,6 +14,9 @@
   are implemented and verified with focused tests.
 - Phase 5 complete: deterministic technical test-plan compilation, dependency graphing, coverage
   analysis, and explicit human approval are implemented and verified with focused tests.
+- Phase 6 complete: fixture-mode controlled execution, no-network provenance, normalized results,
+  cleanup/reproducibility metadata, and integrity proof hashes are implemented and verified with
+  focused tests.
 
 ## Verification
 
