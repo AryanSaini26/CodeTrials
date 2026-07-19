@@ -18,6 +18,9 @@
 - Added source-free underwriting exposure profiles, dependency inventory and criticality
   classification, Exposure Graph projection hashes, exposure-change detection, and signed exposure
   records bound to scope and evidence hashes.
+- Added v4.7 incident and near-miss intelligence with a versioned agent-incident taxonomy,
+  incident-forensics normalization, private-loss bucket handling, contribution confidence boundaries,
+  and signed source-free incident-history profiles.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

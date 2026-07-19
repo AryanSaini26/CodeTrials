@@ -16,6 +16,9 @@
 - Phase 4 complete: source-free underwriting exposure profiles, dependency inventory and
   criticality classification, Exposure Graph projection hashes, exposure-change detection, and
   signed exposure records are implemented.
+- Phase 5 complete: versioned incident taxonomy, incident-forensics normalization, near-miss records,
+  private-loss bucket normalization, contribution confidence boundaries, and signed incident-history
+  profiles are implemented.
 
 ## Verification
 
@@ -35,3 +38,6 @@
 - Phase 4 focused tests cover exposure profile fields, dependency category coverage, criticality
   buckets, source Exposure Graph hash projection, v4.4-compatible exposure-change detection, signed
   record verification, and public privacy guard behavior.
+- Phase 5 focused tests cover taxonomy coverage, normalized incident records, near-miss required
+  fields, exact private loss handling, public impact buckets, contribution confidence statuses,
+  legal-causation boundaries, signed profile verification, and public privacy behavior.

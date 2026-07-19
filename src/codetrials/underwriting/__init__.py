@@ -36,6 +36,20 @@ from codetrials.underwriting.exposure import (
     sign_exposure_record,
     verify_exposure_record,
 )
+from codetrials.underwriting.incidents import (
+    IMPACT_BUCKETS,
+    INCIDENT_CATEGORIES,
+    INCIDENT_TAXONOMY_VERSION,
+    NearMissRecord,
+    NormalizedIncidentRecord,
+    SignedIncidentHistoryProfile,
+    build_near_miss_record,
+    build_signed_incident_history_profile,
+    incident_taxonomy,
+    normalize_incident_for_underwriting,
+    public_impact_bucket_from_private_exact,
+    verify_incident_history_profile,
+)
 from codetrials.underwriting.models import UnderwritingProfile
 from codetrials.underwriting.privacy import (
     UnderwritingPrivacyCheck,
@@ -77,6 +91,9 @@ from codetrials.underwriting.submission import (
 )
 
 __all__ = [
+    "IMPACT_BUCKETS",
+    "INCIDENT_CATEGORIES",
+    "INCIDENT_TAXONOMY_VERSION",
     "NORTH_STAR_SCENARIO",
     "REQUIRED_SUBMISSION_SECTIONS",
     "SUPPORTED_DEPLOYMENT_CATEGORIES",
@@ -88,8 +105,11 @@ __all__ = [
     "DependencyInventoryItem",
     "ExposureChange",
     "IntegrationFlowStep",
+    "NearMissRecord",
+    "NormalizedIncidentRecord",
     "ProductTerm",
     "SignedExposureRecord",
+    "SignedIncidentHistoryProfile",
     "SubmissionAttestation",
     "SubmissionBinding",
     "SubmissionComparisonResult",
@@ -112,7 +132,9 @@ __all__ = [
     "build_dependency_inventory",
     "build_fixture_submission",
     "build_integration_map",
+    "build_near_miss_record",
     "build_product_rfc",
+    "build_signed_incident_history_profile",
     "build_submission_from_auditops_import",
     "build_submission_from_trustops_import",
     "check_submission_completeness",
@@ -122,11 +144,14 @@ __all__ = [
     "detect_exposure_changes",
     "evaluate_underwriting_commercial_state",
     "evaluate_underwriting_feature_mapping",
+    "incident_taxonomy",
     "load_observed_underwriting_evidence",
     "load_submission",
+    "normalize_incident_for_underwriting",
     "overall_status",
     "parse_submission",
     "project_exposure_from_submission",
+    "public_impact_bucket_from_private_exact",
     "run_north_star_demo",
     "sign_exposure_record",
     "sign_submission_attestation",
@@ -134,6 +159,7 @@ __all__ = [
     "underwriting_readiness",
     "underwriting_readiness_summary",
     "verify_exposure_record",
+    "verify_incident_history_profile",
     "verify_submission_attestation",
     "write_north_star_demo",
 ]
