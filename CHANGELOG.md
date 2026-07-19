@@ -28,6 +28,9 @@
   results, integrity proof hashes, and `auditops execute run`.
 - Added AuditOps evidence sampling, reviewer rosters, independence checks, signed reviewer
   judgments, and `auditops review sample|assign|judge`.
+- Added source-free AuditOps findings, signed exception approval, remediation planning,
+  remediation-evidence verification, material-risk signals, and
+  `auditops finding|exception|remediation` commands.
 - Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
   auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
   reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.

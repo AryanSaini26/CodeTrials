@@ -19,6 +19,9 @@
   focused tests.
 - Phase 7 complete: evidence sampling provenance, reviewer assignments, independence findings, and
   signed immutable reviewer judgments are implemented and verified with focused tests.
+- Phase 8 complete: source-free findings, signed exception approvals, remediation plans,
+  evidence-backed remediation verification, and overdue/material-risk signals are implemented and
+  verified with focused tests.
 
 ## Verification
 

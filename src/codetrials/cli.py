@@ -520,6 +520,9 @@ auditops_framework_app = typer.Typer(help="Install and compare AuditOps framewor
 auditops_plan_app = typer.Typer(help="Compile and approve AuditOps technical test plans.")
 auditops_execute_app = typer.Typer(help="Execute approved AuditOps plans in controlled modes.")
 auditops_review_app = typer.Typer(help="Sample evidence and record source-free reviewer judgments.")
+auditops_finding_app = typer.Typer(help="Manage source-free AuditOps findings.")
+auditops_exception_app = typer.Typer(help="Approve source-free AuditOps exceptions and waivers.")
+auditops_remediation_app = typer.Typer(help="Plan and verify AuditOps remediation.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
 auditops_app.add_typer(auditops_engagement_app, name="engagement")
 auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
@@ -528,6 +531,9 @@ auditops_app.add_typer(auditops_framework_app, name="framework")
 auditops_app.add_typer(auditops_plan_app, name="plan")
 auditops_app.add_typer(auditops_execute_app, name="execute")
 auditops_app.add_typer(auditops_review_app, name="review")
+auditops_app.add_typer(auditops_finding_app, name="finding")
+auditops_app.add_typer(auditops_exception_app, name="exception")
+auditops_app.add_typer(auditops_remediation_app, name="remediation")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -52480,6 +52486,220 @@ def auditops_review_judge(
         )
         raise typer.Exit(code=1) from error
     console.print(f"Wrote AuditOps reviewer judgment to {path}.")
+
+
+@auditops_finding_app.command("create")
+def auditops_finding_create(
+    control_id: Annotated[str, typer.Option("--control")] = "ctl-fixture",
+    test_id: Annotated[str, typer.Option("--test")] = "test-fixture",
+    evidence_hash: Annotated[str, typer.Option("--evidence-hash")] = "fixture-evidence-hash",
+    severity: Annotated[str, typer.Option("--severity")] = "high",
+    due_date: Annotated[str, typer.Option("--due-date")] = "2030-01-01",
+    owner_ref: Annotated[str, typer.Option("--owner-ref")] = "owner-fixture",
+    reviewer_ref: Annotated[str, typer.Option("--reviewer-ref")] = "reviewer-fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create an explainable source-free AuditOps finding."""
+    from codetrials.auditops.findings import create_finding
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        finding = create_finding(
+            control_id=control_id,
+            test_id=test_id,
+            evidence_hash=evidence_hash,
+            severity=cast("Any", severity),
+            due_date=due_date,
+            owner_ref=owner_ref,
+            reviewer_ref=reviewer_ref,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "finding.json"),
+            finding.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot create AuditOps finding[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps finding to {path}.")
+
+
+@auditops_exception_app.command("approve")
+def auditops_exception_approve(
+    finding_path: Annotated[
+        Path | None,
+        typer.Option("--finding", help="Finding JSON; defaults to latest/finding.json."),
+    ] = None,
+    judgment_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--judgment",
+            help="Reviewer judgment JSON; defaults to latest/reviewer-judgment.json.",
+        ),
+    ] = None,
+    business_justification_category: Annotated[
+        str,
+        typer.Option("--business-justification-category"),
+    ] = "time_bound_business_need",
+    risk_owner_ref: Annotated[str, typer.Option("--risk-owner-ref")] = "risk-owner-fixture",
+    compensating_control_category: Annotated[
+        str,
+        typer.Option("--compensating-control-category"),
+    ] = "manual_review",
+    expiry_date: Annotated[str, typer.Option("--expiry-date")] = "2030-01-01",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Approve a source-free exception with a signed reviewer judgment."""
+    from codetrials.auditops.findings import approve_exception
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    finding_source = finding_path or (workspace.root / "latest" / "finding.json")
+    judgment_source = judgment_path or (workspace.root / "latest" / "reviewer-judgment.json")
+    try:
+        finding_obj: object = json.loads(finding_source.read_text(encoding="utf-8"))
+        judgment_obj: object = json.loads(judgment_source.read_text(encoding="utf-8"))
+        if not isinstance(finding_obj, dict) or not isinstance(judgment_obj, dict):
+            raise ValueError("finding and judgment JSON must be objects")
+        exception = approve_exception(
+            cast("dict[str, object]", finding_obj),
+            reviewer_judgment=cast("dict[str, object]", judgment_obj),
+            business_justification_category=business_justification_category,
+            risk_owner_ref=risk_owner_ref,
+            compensating_control_category=compensating_control_category,
+            expiry_date=expiry_date,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "exception.json"),
+            exception.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot approve AuditOps exception[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps exception to {path}.")
+
+
+@auditops_remediation_app.command("plan")
+def auditops_remediation_plan(
+    finding_path: Annotated[
+        Path | None,
+        typer.Option("--finding", help="Finding JSON; defaults to latest/finding.json."),
+    ] = None,
+    target_date: Annotated[str, typer.Option("--target-date")] = "2030-01-01",
+    action_category: Annotated[
+        str,
+        typer.Option("--action-category"),
+    ] = "implement_or_adjust_control",
+    owner_ref: Annotated[str, typer.Option("--owner-ref")] = "owner-fixture",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free remediation plan mapped to re-testing."""
+    from codetrials.auditops.findings import build_remediation_plan
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = finding_path or (workspace.root / "latest" / "finding.json")
+    try:
+        finding_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(finding_obj, dict):
+            raise ValueError("finding JSON must be an object")
+        plan = build_remediation_plan(
+            cast("dict[str, object]", finding_obj),
+            action_category=action_category,
+            owner_ref=owner_ref,
+            target_date=target_date,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "remediation-plan.json"),
+            plan.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot create AuditOps remediation plan[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps remediation plan to {path}.")
+
+
+@auditops_remediation_app.command("verify")
+def auditops_remediation_verify(
+    plan_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--plan",
+            help="Remediation plan JSON; defaults to latest/remediation-plan.json.",
+        ),
+    ] = None,
+    evidence_hash: Annotated[str | None, typer.Option("--evidence-hash")] = None,
+    text_claim_only: Annotated[bool, typer.Option("--text-claim-only")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Verify remediation evidence; text-only closure claims are rejected."""
+    from codetrials.auditops.findings import verify_remediation_evidence
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = plan_path or (workspace.root / "latest" / "remediation-plan.json")
+    try:
+        plan_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(plan_obj, dict):
+            raise ValueError("remediation plan JSON must be an object")
+        verification = verify_remediation_evidence(
+            cast("dict[str, object]", plan_obj),
+            evidence_hash=evidence_hash,
+            text_claim_only=text_claim_only,
+        )
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "remediation-verification.json"),
+            verification.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot verify AuditOps remediation evidence[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps remediation verification to {path}.")
+
+
+@auditops_finding_app.command("signals")
+def auditops_finding_signals(
+    finding_path: Annotated[
+        Path | None,
+        typer.Option("--finding", help="Finding JSON; defaults to latest/finding.json."),
+    ] = None,
+    today: Annotated[str | None, typer.Option("--today")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create source-free material-risk and overdue signals for findings."""
+    from codetrials.auditops.findings import material_risk_signals
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = finding_path or (workspace.root / "latest" / "finding.json")
+    try:
+        finding_obj: object = json.loads(source.read_text(encoding="utf-8"))
+        if not isinstance(finding_obj, dict):
+            raise ValueError("finding JSON must be an object")
+        signals = material_risk_signals([cast("dict[str, object]", finding_obj)], today=today)
+        payload = [signal.to_public_dict() for signal in signals]
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "finding-signals.json"),
+            payload,
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot create AuditOps finding signals[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps finding signals to {path}.")
 
 
 @auditops_app.command("authority")
