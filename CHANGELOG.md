@@ -32,6 +32,8 @@
 - Added source-free portfolio inventory, concentration analysis, accumulation scenarios,
   portfolio comparisons, and signed Portfolio Risk Records with non-actuarial/non-capital-model
   boundaries.
+- Added renewal comparisons, material/stale evidence requests, claims and incident evidence
+  timelines, factual causation support boundaries, and signed Claims Evidence Packages.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

@@ -31,6 +31,9 @@
 - Phase 9 complete: source-free portfolio inventory, concentration dimensions and categories,
   accumulation scenarios with controls/mitigations, portfolio comparisons, and signed Portfolio Risk
   Records are implemented.
+- Phase 10 complete: renewal comparisons, material/stale evidence requests, claims/incident
+  evidence timelines, factual causation support boundaries, Claims Evidence Packages, and
+  chain-of-custody hashes are implemented.
 
 ## Verification
 
@@ -65,3 +68,6 @@
 - Phase 9 focused tests cover portfolio inventory dimensions, concentration categories, accumulation
   scenario coverage, control gaps, portfolio comparison increases/decreases, signed risk-record
   verification, and non-actuarial/non-capital-model boundaries.
+- Phase 10 focused tests cover renewal comparison categories, request prioritization, signed
+  timelines, factual causation support boundaries, package chain-of-custody, verification, and
+  source-free privacy behavior.
