@@ -9,6 +9,9 @@
 - Phase 3 complete: engagement creation, capability scoping, scope-risk assessment,
   fixture-signed scope records, TrustOps-backed public-readiness controls, and applicability
   evaluation are implemented and verified with focused tests.
+- Phase 4 complete: public/informational framework profiles, AIUC-1/OWASP/NIST/CSA/MCP/A2A
+  mappings, framework diffing, affected-test and affected-record projections, and migration plans
+  are implemented and verified with focused tests.
 
 ## Verification
 

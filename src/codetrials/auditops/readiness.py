@@ -33,6 +33,7 @@ _MODULES: tuple[str, ...] = (
     "capabilities/applicability.py",
     "frameworks/__init__.py",
     "frameworks/registry.py",
+    "frameworks/updates.py",
 )
 
 _DOCS: tuple[str, ...] = (

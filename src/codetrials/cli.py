@@ -516,10 +516,12 @@ auditops_readiness_app = typer.Typer(help="AuditOps readiness previews and repor
 auditops_engagement_app = typer.Typer(help="Create and inspect AuditOps engagements.")
 auditops_capabilities_app = typer.Typer(help="Scope agent capabilities for AuditOps.")
 auditops_applicability_app = typer.Typer(help="Evaluate scoped capability control applicability.")
+auditops_framework_app = typer.Typer(help="Install and compare AuditOps framework profiles.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
 auditops_app.add_typer(auditops_engagement_app, name="engagement")
 auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
 auditops_app.add_typer(auditops_applicability_app, name="applicability")
+auditops_app.add_typer(auditops_framework_app, name="framework")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -52069,6 +52071,168 @@ def auditops_applicability_evaluate(
         error_console.print(f"[bold red]Cannot evaluate AuditOps applicability[/bold red]\n{error}")
         raise typer.Exit(code=1) from error
     console.print(f"Wrote AuditOps applicability report to {path}.")
+
+
+@auditops_framework_app.command("install")
+def auditops_framework_install(
+    framework: Annotated[str, typer.Option("--framework")] = "agent-readiness-public",
+    version: Annotated[str, typer.Option("--version")] = "current",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Install a source-free informational framework profile into AuditOps."""
+    from codetrials.auditops.frameworks import framework_profile
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        resolved_version = "2026-07-18" if version == "current" else version
+        profile = framework_profile(framework, framework_version=resolved_version)
+        target = out or (
+            workspace.root
+            / "frameworks"
+            / f"{profile.framework_id}-{profile.framework_version}.json"
+        )
+        path = workspace.write_public_json_path(target, profile.to_public_dict())
+        workspace.write_public_json("latest/framework-profile.json", profile.to_public_dict())
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot install AuditOps framework[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps framework profile to {path}.")
+
+
+@auditops_framework_app.command("diff")
+def auditops_framework_diff(
+    old: Annotated[str, typer.Option("--old")] = "agent-readiness-public",
+    new: Annotated[str, typer.Option("--new")] = "owasp-agentic-public",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Diff two source-free AuditOps framework profiles."""
+    from codetrials.auditops.frameworks import framework_diff
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        diff = framework_diff(old, new)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "framework-diff.json"),
+            diff,
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot diff AuditOps frameworks[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps framework diff to {path}.")
+
+
+@auditops_framework_app.command("affected-tests")
+def auditops_framework_affected_tests(
+    diff_path: Annotated[
+        Path | None,
+        typer.Option("--diff", help="Framework diff JSON; defaults to latest/framework-diff.json."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Project a framework diff into affected AuditOps test IDs."""
+    from codetrials.auditops.frameworks import affected_tests
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = diff_path or (workspace.root / "latest" / "framework-diff.json")
+    try:
+        diff = cast("dict[str, object]", json.loads(source.read_text(encoding="utf-8")))
+        payload = affected_tests(diff)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "affected-tests.json"),
+            payload,
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot compute affected AuditOps tests[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps affected tests to {path}.")
+
+
+@auditops_framework_app.command("affected-records")
+def auditops_framework_affected_records(
+    diff_path: Annotated[
+        Path | None,
+        typer.Option("--diff", help="Framework diff JSON; defaults to latest/framework-diff.json."),
+    ] = None,
+    records_path: Annotated[
+        Path | None,
+        typer.Option("--records", help="Optional source-free record index JSON."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Project a framework diff into affected source-free record hashes."""
+    from codetrials.auditops.frameworks import affected_records
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = diff_path or (workspace.root / "latest" / "framework-diff.json")
+    try:
+        diff = cast("dict[str, object]", json.loads(source.read_text(encoding="utf-8")))
+        records: list[dict[str, object]] = []
+        if records_path is not None and records_path.is_file():
+            raw_records: object = json.loads(records_path.read_text(encoding="utf-8"))
+            items: object = (
+                cast("dict[str, object]", raw_records).get("records", [])
+                if isinstance(raw_records, dict)
+                else raw_records
+            )
+            if isinstance(items, list):
+                raw_items = cast("list[object]", items)
+                records = [
+                    cast("dict[str, object]", item)
+                    for item in raw_items
+                    if isinstance(item, dict)
+                ]
+        payload = affected_records(diff, records)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "affected-records.json"),
+            payload,
+        )
+    except Exception as error:
+        error_console.print(
+            f"[bold red]Cannot compute affected AuditOps records[/bold red]\n{error}"
+        )
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps affected records to {path}.")
+
+
+@auditops_framework_app.command("migration-plan")
+def auditops_framework_migration_plan(
+    diff_path: Annotated[
+        Path | None,
+        typer.Option("--diff", help="Framework diff JSON; defaults to latest/framework-diff.json."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free framework migration plan."""
+    from codetrials.auditops.frameworks import migration_plan
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    source = diff_path or (workspace.root / "latest" / "framework-diff.json")
+    try:
+        diff = cast("dict[str, object]", json.loads(source.read_text(encoding="utf-8")))
+        payload = migration_plan(diff)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "framework-migration-plan.json"),
+            payload,
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot build AuditOps migration plan[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps framework migration plan to {path}.")
 
 
 @auditops_app.command("authority")
