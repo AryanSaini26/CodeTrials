@@ -28,6 +28,9 @@
 - Phase 8 complete: risk-control condition definitions, Continuous Assurance Contract projections,
   v4.4 signal normalization, covenant evaluation statuses, non-policy-altering impact
   recommendations, and signed Covenant Change Receipts are implemented.
+- Phase 9 complete: source-free portfolio inventory, concentration dimensions and categories,
+  accumulation scenarios with controls/mitigations, portfolio comparisons, and signed Portfolio Risk
+  Records are implemented.
 
 ## Verification
 
@@ -59,3 +62,6 @@
 - Phase 8 focused tests cover condition catalog coverage, contract-objective projections, v4.4
   signal normalization, covenant statuses, allowed recommendations, signed receipt verification, and
   source-free privacy behavior.
+- Phase 9 focused tests cover portfolio inventory dimensions, concentration categories, accumulation
+  scenario coverage, control gaps, portfolio comparison increases/decreases, signed risk-record
+  verification, and non-actuarial/non-capital-model boundaries.

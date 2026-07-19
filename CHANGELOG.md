@@ -29,6 +29,9 @@
 - Added risk-control conditions, Continuous Assurance Contract condition projections, v4.4 signal
   normalization, covenant evaluation statuses, impact recommendations, and signed Covenant Change
   Receipts.
+- Added source-free portfolio inventory, concentration analysis, accumulation scenarios,
+  portfolio comparisons, and signed Portfolio Risk Records with non-actuarial/non-capital-model
+  boundaries.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 
