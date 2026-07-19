@@ -7,6 +7,8 @@
 - Added the v4.7 underwriting foundation with regulated-activity boundary enforcement,
   source-free public-artifact privacy scanning, private commercial-evidence loading, commercial
   state gates, feature-scope gates, reason codes, and boundary/progress documentation.
+- Added the v4.7 source-free capability audit, integration map, product RFC, north-star demo
+  workflow, and deterministic demo package writer for the Agent Risk Intelligence Network.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 
