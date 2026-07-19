@@ -27,6 +27,9 @@
 - Phase 10 complete: signed Technical Testing Records, standalone offline verification,
   source-free explanations, buyer summaries, supersession links, and TrustOps/Trust Center
   publication projections are implemented and verified with focused tests.
+- Phase 11 complete: partner workspaces, tenant-isolation verdicts, enterprise portfolio views,
+  buyer verification requests, and non-fabricated partner performance metrics are implemented and
+  verified with focused tests.
 
 ## Verification
 

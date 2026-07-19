@@ -35,6 +35,8 @@
   cycle artifacts, expiration checks, and `auditops retest|cycle` commands.
 - Added signed AuditOps Technical Testing Records, offline verification, buyer-facing summaries,
   TrustOps/Trust Center publication projections, and `auditops record` commands.
+- Added source-free AuditOps partner workspaces, tenant-isolation verdicts, enterprise portfolio
+  views, buyer verification requests, and non-fabricated partner performance metrics.
 - Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
   auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
   reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.
