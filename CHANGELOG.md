@@ -40,6 +40,8 @@
 - Added source-free underwriting-ready technical-facts exports with insurance-boundary statements,
   agent exposure profiles, control-effectiveness facts, incident/near-miss exports, and signed
   evidence packages.
+- Added AuditOps conformance, adversarial, performance, and recovery fixture catalogs for
+  source-free continuous technical testing validation.
 - Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
   auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
   reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.

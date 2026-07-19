@@ -33,6 +33,9 @@
 - Phase 12 complete: source-free underwriting-ready technical-facts exports, insurance-boundary
   statements, incident/near-miss safeguards, and signed future-partner evidence packages are
   implemented and verified with focused tests.
+- Phase 13 complete: conformance scenarios, adversarial fail-closed cases, deterministic performance
+  measurements, and recovery playbooks are implemented as source-free testing catalogs with focused
+  tests.
 
 ## Verification
 
