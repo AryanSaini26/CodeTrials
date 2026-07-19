@@ -12,6 +12,9 @@
 - Added the v4.7 `underwriting` CLI foundation, managed local workspace layout, configuration
   profiles, lifecycle safety checks, retention/deletion helpers, readiness preview, and expanded
   underwriting reason-code registry.
+- Added Agent Risk Submission v1 with source-free bindings, intake normalization, completeness
+  checks, submission comparison, TrustOps/AuditOps import projections, and origin/integrity
+  attestations that do not certify truth or insurability.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

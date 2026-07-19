@@ -10,6 +10,9 @@
 - Phase 2 complete: managed underwriting workspace storage, configuration profiles, lifecycle
   safety checks, retention preview, participant deletion, readiness preview, and the top-level
   `underwriting` CLI are implemented.
+- Phase 3 complete: Agent Risk Submission v1, source-free JSON/YAML/CSV/XLSX-compatible intake,
+  TrustOps and AuditOps import projections, completeness checks, comparisons, and fixture
+  attestations are implemented.
 
 ## Verification
 
@@ -23,3 +26,6 @@
   workspace git exclusion, path traversal, symlink rejection, dry-run cleanup, confirmed cleanup,
   retention preview, participant deletion, public privacy scanning, readiness state separation, and
   CLI smoke paths.
+- Phase 3 focused tests cover required submission sections, subject/deployment binding, JSON/YAML/CSV
+  intake, XLSX placeholder handling, TrustOps/AuditOps import projections, missing category findings,
+  unsupported deployments, submission comparison categories, and attestation verification.
