@@ -15,6 +15,10 @@
 - Added v4.6 AuditOps reason codes, status vocabularies, commercial evidence gates, feature-scope
   gating, authority-boundary enforcement, public-artifact privacy scanning, safe path containment,
   private-workspace git exclusion, and explicit cleanup confirmation.
+- Added source-free AuditOps engagement creation, capability scoping, scope completeness/risk
+  assessment, fixture/dev signed scope records, TrustOps-backed public-readiness controls,
+  applicability evaluation, a coding-agent capability fixture, and the
+  `auditops engagement|capabilities|applicability` CLI workflow.
 - Added commercial and security documentation for Agent Readiness Assessments, AuditOps vendor and
   auditor workspaces, enterprise continuous testing, evidence boundaries, test-environment isolation,
   reviewer access, and audit-data deletion while preserving the “technical testing only” boundary.

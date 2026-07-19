@@ -6,6 +6,9 @@
 - Phase 1 complete: the integration map, product RFC, architecture, and boundary docs are present.
 - Phase 2 complete: AuditOps storage, privacy, CLI, readiness reports, and foundation tests are
   implemented.
+- Phase 3 complete: engagement creation, capability scoping, scope-risk assessment,
+  fixture-signed scope records, TrustOps-backed public-readiness controls, and applicability
+  evaluation are implemented and verified with focused tests.
 
 ## Verification
 

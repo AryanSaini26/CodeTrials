@@ -6,6 +6,7 @@ from codetrials.auditops.commercial import (
     evaluate_commercial_state,
     evaluate_feature_mapping,
 )
+from codetrials.auditops.engagements import AuditEngagement, create_engagement
 from codetrials.auditops.privacy import (
     AuditOpsPrivacyCheck,
     assert_auditops_public_artifact,
@@ -15,6 +16,7 @@ from codetrials.auditops.storage import AUDITOPS_DIRECTORIES, AuditOpsStatus, Au
 
 __all__ = [
     "AUDITOPS_DIRECTORIES",
+    "AuditEngagement",
     "AuditOpsCommercialEvidence",
     "AuditOpsFeatureMapping",
     "AuditOpsPrivacyCheck",
@@ -22,7 +24,7 @@ __all__ = [
     "AuditOpsWorkspace",
     "assert_auditops_public_artifact",
     "check_public_artifact_tree",
+    "create_engagement",
     "evaluate_commercial_state",
     "evaluate_feature_mapping",
 ]
-

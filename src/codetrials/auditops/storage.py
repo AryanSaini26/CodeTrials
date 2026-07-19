@@ -236,6 +236,16 @@ class AuditOpsWorkspace:
         temp_path.replace(path)
         return path
 
+    def write_public_json_path(self, path: Path, payload: object) -> Path:
+        """Write a source-free JSON artifact to a path contained in the AuditOps workspace."""
+
+        target = path if path.is_absolute() else self.repo_root / path
+        root = self.root.resolve(strict=False)
+        resolved = target.resolve(strict=False)
+        if not resolved.is_relative_to(root):
+            raise ValueError("AuditOps output path must stay under .codetrials/auditops")
+        return self.write_public_json(resolved.relative_to(root).as_posix(), payload)
+
     def safe_child(self, relative: str | Path) -> Path:
         """Resolve child path and reject traversal/symlink escapes."""
 
@@ -266,4 +276,3 @@ class AuditOpsWorkspace:
         if not isinstance(raw, dict):
             return None
         return AuditOpsConfig.model_validate(cast("dict[str, object]", raw))
-

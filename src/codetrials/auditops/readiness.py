@@ -26,6 +26,13 @@ _MODULES: tuple[str, ...] = (
     "commercial.py",
     "storage.py",
     "readiness.py",
+    "engagements/__init__.py",
+    "engagements/schema.py",
+    "capabilities/__init__.py",
+    "capabilities/model.py",
+    "capabilities/applicability.py",
+    "frameworks/__init__.py",
+    "frameworks/registry.py",
 )
 
 _DOCS: tuple[str, ...] = (

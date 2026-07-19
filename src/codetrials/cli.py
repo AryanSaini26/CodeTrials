@@ -513,7 +513,13 @@ trustops_app.add_typer(trustops_export_app, name="export")
 auditops_app = typer.Typer(
     help="Agent Assurance AuditOps: technical testing records and reviewer workflow.")
 auditops_readiness_app = typer.Typer(help="AuditOps readiness previews and reports.")
+auditops_engagement_app = typer.Typer(help="Create and inspect AuditOps engagements.")
+auditops_capabilities_app = typer.Typer(help="Scope agent capabilities for AuditOps.")
+auditops_applicability_app = typer.Typer(help="Evaluate scoped capability control applicability.")
 auditops_app.add_typer(auditops_readiness_app, name="readiness")
+auditops_app.add_typer(auditops_engagement_app, name="engagement")
+auditops_app.add_typer(auditops_capabilities_app, name="capabilities")
+auditops_app.add_typer(auditops_applicability_app, name="applicability")
 commercial_app = typer.Typer(
     help="Commercial Proof Release: source-free go-to-market assets, pilot scope, pricing "
     "hypotheses, targeting profiles, metrics scaffold, and a commercial proof pack.")
@@ -51962,6 +51968,107 @@ def auditops_readiness_preview() -> None:
         f"AuditOps readiness preview: {status} · ok {summary['ok']} · "
         f"warn {summary['warn']} · fail {summary['fail']}"
     )
+
+
+@auditops_engagement_app.command("create")
+def auditops_engagement_create(
+    profile: Annotated[str, typer.Option("--profile")] = "coding-agent-readiness",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a source-free AuditOps engagement record."""
+    from codetrials.auditops.engagements import create_engagement
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        engagement = create_engagement(profile=cast("Any", profile))
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "engagement.json"),
+            engagement.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot create AuditOps engagement[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps engagement to {path}.")
+
+
+@auditops_capabilities_app.command("scope")
+def auditops_capabilities_scope(
+    from_path: Annotated[
+        Path,
+        typer.Option("--from", help="Source-free capability JSON fixture."),
+    ],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Create a signed/versioned source-free capability scope record."""
+    from codetrials.auditops.capabilities import load_capability_scope, signed_scope_record
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    try:
+        scope = load_capability_scope(from_path)
+        record = signed_scope_record(scope)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "capability-scope.json"),
+            record,
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot scope AuditOps capabilities[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps capability scope to {path}.")
+
+
+@auditops_applicability_app.command("evaluate")
+def auditops_applicability_evaluate(
+    engagement: Annotated[
+        Path | None,
+        typer.Option("--engagement", help="AuditOps engagement JSON."),
+    ] = None,
+    capabilities: Annotated[
+        Path | None,
+        typer.Option("--capabilities", help="Capability scope or signed scope record JSON."),
+    ] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Evaluate applicability of public-readiness controls for a scoped agent."""
+    from codetrials.auditops.capabilities import CapabilityScope, evaluate_applicability
+    from codetrials.auditops.storage import AuditOpsWorkspace
+
+    repo_root = _repo_root()
+    workspace = AuditOpsWorkspace(repo_root)
+    workspace.init()
+    engagement_id = "eng-auditops-fixture-001"
+    engagement_path = engagement or (workspace.root / "latest" / "engagement.json")
+    capabilities_path = capabilities or (workspace.root / "latest" / "capability-scope.json")
+    try:
+        if engagement_path.is_file():
+            raw_engagement_obj: object = json.loads(
+                engagement_path.read_text(encoding="utf-8")
+            )
+            if isinstance(raw_engagement_obj, dict):
+                raw_engagement = cast("dict[str, object]", raw_engagement_obj)
+                engagement_id = str(raw_engagement.get("engagement_id", engagement_id))
+        raw_capabilities_obj: object = json.loads(capabilities_path.read_text(encoding="utf-8"))
+        if not isinstance(raw_capabilities_obj, dict):
+            raise ValueError("capabilities JSON must be an object")
+        raw_capabilities = cast("dict[str, object]", raw_capabilities_obj)
+        raw_scope = raw_capabilities.get("scope", raw_capabilities)
+        if not isinstance(raw_scope, dict):
+            raise ValueError("capabilities JSON must contain a scope object")
+        scope = CapabilityScope.model_validate(cast("dict[str, object]", raw_scope))
+        report = evaluate_applicability(scope, engagement_id=engagement_id)
+        path = workspace.write_public_json_path(
+            out or (workspace.root / "latest" / "applicable-controls.json"),
+            report.to_public_dict(),
+        )
+    except Exception as error:
+        error_console.print(f"[bold red]Cannot evaluate AuditOps applicability[/bold red]\n{error}")
+        raise typer.Exit(code=1) from error
+    console.print(f"Wrote AuditOps applicability report to {path}.")
 
 
 @auditops_app.command("authority")
