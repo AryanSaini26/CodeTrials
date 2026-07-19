@@ -15,6 +15,9 @@
 - Added Agent Risk Submission v1 with source-free bindings, intake normalization, completeness
   checks, submission comparison, TrustOps/AuditOps import projections, and origin/integrity
   attestations that do not certify truth or insurability.
+- Added source-free underwriting exposure profiles, dependency inventory and criticality
+  classification, Exposure Graph projection hashes, exposure-change detection, and signed exposure
+  records bound to scope and evidence hashes.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

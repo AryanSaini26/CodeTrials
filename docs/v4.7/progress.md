@@ -13,6 +13,9 @@
 - Phase 3 complete: Agent Risk Submission v1, source-free JSON/YAML/CSV/XLSX-compatible intake,
   TrustOps and AuditOps import projections, completeness checks, comparisons, and fixture
   attestations are implemented.
+- Phase 4 complete: source-free underwriting exposure profiles, dependency inventory and
+  criticality classification, Exposure Graph projection hashes, exposure-change detection, and
+  signed exposure records are implemented.
 
 ## Verification
 
@@ -29,3 +32,6 @@
 - Phase 3 focused tests cover required submission sections, subject/deployment binding, JSON/YAML/CSV
   intake, XLSX placeholder handling, TrustOps/AuditOps import projections, missing category findings,
   unsupported deployments, submission comparison categories, and attestation verification.
+- Phase 4 focused tests cover exposure profile fields, dependency category coverage, criticality
+  buckets, source Exposure Graph hash projection, v4.4-compatible exposure-change detection, signed
+  record verification, and public privacy guard behavior.
