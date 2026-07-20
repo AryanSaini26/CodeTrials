@@ -44,6 +44,12 @@ def underwriting_readiness(repo_root: Path) -> list[UnderwritingReadinessCheck]:
     integration_doc = repo_root / "docs" / "v4.7" / "integration-map.md"
     rfc_doc = repo_root / "docs" / "v4.7" / "product-rfc.md"
     demo_doc = repo_root / "docs" / "v4.7" / "north-star-demo.md"
+    data_network_doc = repo_root / "docs" / "v4.7" / "consent-data-network.md"
+    partner_doc = repo_root / "docs" / "v4.7" / "partner-workspace.md"
+    conformance_doc = repo_root / "docs" / "v4.7" / "conformance-adversarial-reliability.md"
+    api_module = repo_root / "src" / "codetrials" / "underwriting" / "api.py"
+    sdk_module = repo_root / "src" / "codetrials" / "underwriting" / "sdk.py"
+    verifier_module = repo_root / "src" / "codetrials" / "underwriting" / "verifier.py"
     checks = [
         UnderwritingReadinessCheck(
             "technical: regulated-activity boundary documented",
@@ -67,6 +73,33 @@ def underwriting_readiness(repo_root: Path) -> list[UnderwritingReadinessCheck]:
             "technical: north-star demo documented",
             "ok" if demo_doc.is_file() else "fail",
             "source-free demo doc exists" if demo_doc.is_file() else "missing demo doc",
+            "UNDERWRITING_TECHNICAL_FACTS_ONLY",
+        ),
+        UnderwritingReadinessCheck(
+            "technical: consent data network documented",
+            "ok" if data_network_doc.is_file() else "warn",
+            "consent network doc exists" if data_network_doc.is_file() else "missing consent doc",
+            "UNDERWRITING_CONSENT_MISSING",
+        ),
+        UnderwritingReadinessCheck(
+            "technical: partner workspace documented",
+            "ok" if partner_doc.is_file() else "warn",
+            "partner workspace doc exists" if partner_doc.is_file() else "missing partner doc",
+            "UNDERWRITING_TECHNICAL_FACTS_ONLY",
+        ),
+        UnderwritingReadinessCheck(
+            "technical: conformance suite documented",
+            "ok" if conformance_doc.is_file() else "warn",
+            "conformance doc exists" if conformance_doc.is_file() else "missing conformance doc",
+            "UNDERWRITING_TECHNICAL_FACTS_ONLY",
+        ),
+        UnderwritingReadinessCheck(
+            "technical: API SDK verifier modules",
+            "ok" if api_module.is_file() and sdk_module.is_file() and verifier_module.is_file()
+            else "warn",
+            "local API, SDK, and verifier modules exist"
+            if api_module.is_file() and sdk_module.is_file() and verifier_module.is_file()
+            else "missing local API, SDK, or verifier module",
             "UNDERWRITING_TECHNICAL_FACTS_ONLY",
         ),
         UnderwritingReadinessCheck(

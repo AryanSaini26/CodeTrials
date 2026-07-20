@@ -1,5 +1,11 @@
 """Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)."""
 
+from codetrials.underwriting.api import (
+    UNDERWRITING_API_AREAS,
+    UNDERWRITING_API_VERSION,
+    create_underwriting_api,
+    register_underwriting_api,
+)
 from codetrials.underwriting.appetite import (
     AppetiteCompileFinding,
     AppetiteEvaluationResult,
@@ -32,6 +38,13 @@ from codetrials.underwriting.boundaries import (
     evaluate_underwriting_feature_mapping,
     load_observed_underwriting_evidence,
     underwriting_boundary,
+)
+from codetrials.underwriting.commercial import (
+    UnderwritingCommercialOffer,
+    UnderwritingFrontendRoute,
+    build_underwriting_commercial_offers,
+    recommended_underwriting_pilot,
+    underwriting_frontend_routes,
 )
 from codetrials.underwriting.conformance import (
     ADVERSARIAL_SCENARIOS,
@@ -196,6 +209,7 @@ from codetrials.underwriting.renewal import (
     generate_renewal_evidence_requests,
     verify_claims_evidence_package,
 )
+from codetrials.underwriting.sdk import UnderwritingClient
 from codetrials.underwriting.storage import (
     UNDERWRITING_DIRECTORIES,
     UNDERWRITING_PROFILES,
@@ -222,6 +236,10 @@ from codetrials.underwriting.submission import (
     sign_submission_attestation,
     verify_submission_attestation,
 )
+from codetrials.underwriting.verifier import (
+    UnderwritingVerifierResult,
+    verify_underwriting_artifact,
+)
 
 __all__ = [
     "ACCUMULATION_SCENARIOS",
@@ -241,6 +259,8 @@ __all__ = [
     "RELIABILITY_SCENARIOS",
     "REQUIRED_SUBMISSION_SECTIONS",
     "SUPPORTED_DEPLOYMENT_CATEGORIES",
+    "UNDERWRITING_API_AREAS",
+    "UNDERWRITING_API_VERSION",
     "UNDERWRITING_BOUNDARY",
     "UNDERWRITING_DIRECTORIES",
     "UNDERWRITING_PROFILES",
@@ -303,7 +323,9 @@ __all__ = [
     "SubmissionCompletenessResult",
     "SubmissionIntakeResult",
     "UnderwritingAppetiteProfile",
+    "UnderwritingClient",
     "UnderwritingCommercialEvidence",
+    "UnderwritingCommercialOffer",
     "UnderwritingConfig",
     "UnderwritingConformanceReport",
     "UnderwritingEvidenceEdge",
@@ -312,6 +334,7 @@ __all__ = [
     "UnderwritingEvidencePackage",
     "UnderwritingExposureProfile",
     "UnderwritingFeatureMapping",
+    "UnderwritingFrontendRoute",
     "UnderwritingNorthStarDemo",
     "UnderwritingPortfolioInventory",
     "UnderwritingPrivacyCheck",
@@ -321,6 +344,7 @@ __all__ = [
     "UnderwritingStatus",
     "UnderwritingTestResult",
     "UnderwritingTestScenario",
+    "UnderwritingVerifierResult",
     "UnderwritingWorkspace",
     "WorkflowAssignment",
     "adapt_contract_objectives_to_conditions",
@@ -352,6 +376,7 @@ __all__ = [
     "build_signed_incident_history_profile",
     "build_submission_from_auditops_import",
     "build_submission_from_trustops_import",
+    "build_underwriting_commercial_offers",
     "build_underwriting_evidence_graph",
     "build_underwriting_evidence_package",
     "build_workflow_assignments",
@@ -363,6 +388,7 @@ __all__ = [
     "compare_submissions",
     "compile_appetite_profile",
     "covenant_impact_recommendation",
+    "create_underwriting_api",
     "define_default_risk_control_conditions",
     "deidentify_contribution",
     "detect_evidence_conflicts",
@@ -387,8 +413,10 @@ __all__ = [
     "parse_submission",
     "project_exposure_from_submission",
     "public_impact_bucket_from_private_exact",
+    "recommended_underwriting_pilot",
     "record_human_underwriter_decision",
     "record_source_free_collaboration",
+    "register_underwriting_api",
     "required_underwriting_evidence_kinds",
     "run_north_star_demo",
     "run_underwriting_conformance",
@@ -398,6 +426,7 @@ __all__ = [
     "sign_submission_attestation",
     "sign_underwriting_evidence_record",
     "underwriting_boundary",
+    "underwriting_frontend_routes",
     "underwriting_readiness",
     "underwriting_readiness_summary",
     "underwriting_test_scenarios",
@@ -408,6 +437,7 @@ __all__ = [
     "verify_incident_history_profile",
     "verify_portfolio_risk_record",
     "verify_submission_attestation",
+    "verify_underwriting_artifact",
     "verify_underwriting_evidence_package",
     "verify_underwriting_evidence_record",
     "withdraw_contribution",

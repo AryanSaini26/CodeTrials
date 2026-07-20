@@ -43,6 +43,9 @@
 - Added v4.7 conformance, adversarial, reliability, recovery, and privacy scenario catalogs with a
   deterministic source-free runner, reliability metrics, recovery expectations, and inline
   privacy-boundary checks.
+- Added the v4.7 release surface with a source-free local API, Python SDK facade, offline
+  underwriting verifier dispatch, focused frontend routes, commercial pilot package metadata, and
+  expanded readiness checks.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

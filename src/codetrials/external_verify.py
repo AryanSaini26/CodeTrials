@@ -67,6 +67,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     contract = _verify_contract_proof(path)
     if contract is not None:
         return contract
+    underwriting = _verify_v47_underwriting_artifact(path)
+    if underwriting is not None:
+        return underwriting
     auditops = _verify_auditops_artifact(path)
     if auditops is not None:
         return auditops
@@ -334,6 +337,32 @@ def _verify_auditops_artifact(path: Path) -> StandardVerifierResult | None:
             f"record_id: {data.get('record_id', 'unknown')}",
             "source-free: verifies hashes and signature only; no source or private evidence",
         ),
+    )
+
+
+def _verify_v47_underwriting_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify source-free v4.7 underwriting artifacts."""
+    import json
+
+    from codetrials.underwriting.verifier import verify_underwriting_artifact
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if data.get("schema_version") != "4.7":
+        return None
+    result = verify_underwriting_artifact(path)
+    if result.artifact_type == "codetrials-underwriting-unknown":
+        return None
+    return StandardVerifierResult(
+        ok=result.ok,
+        artifact_type=result.artifact_type,
+        summary=result.summary,
+        details=tuple(result.details),
     )
 
 
