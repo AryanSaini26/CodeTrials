@@ -40,6 +40,9 @@
 - Added v4.7 partner workspace primitives with role-scoped review queues, strict
   participant/portfolio isolation verdicts, workflow assignments, dashboard summaries, source-free
   collaboration records, and bucketed performance metrics without fabricated improvement claims.
+- Added v4.7 conformance, adversarial, reliability, recovery, and privacy scenario catalogs with a
+  deterministic source-free runner, reliability metrics, recovery expectations, and inline
+  privacy-boundary checks.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

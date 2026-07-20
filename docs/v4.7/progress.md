@@ -40,6 +40,9 @@
 - Phase 12 complete: partner workspace roles, strict participant/portfolio isolation verdicts,
   workflow assignments, dashboard summaries, source-free collaboration records, and bucketed
   partner performance metrics are implemented.
+- Phase 13 complete: conformance, adversarial, reliability, recovery, and privacy scenario catalogs,
+  deterministic runner reports, source-free reliability metrics, and inline privacy-boundary checks
+  are implemented.
 
 ## Verification
 
@@ -83,3 +86,6 @@
 - Phase 12 focused tests cover role catalogs, cross-participant and cross-portfolio denial,
   assignment routing, dashboard buckets, collaboration comment exclusion, and non-fabricated
   performance metric buckets.
+- Phase 13 focused tests cover required scenario coverage, fail-closed adversarial expectations,
+  category and scenario filtering, deterministic reliability buckets, recovery requirements, and
+  private/regulated privacy-boundary blocking.
