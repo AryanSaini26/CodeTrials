@@ -34,6 +34,9 @@
   boundaries.
 - Added renewal comparisons, material/stale evidence requests, claims and incident evidence
   timelines, factual causation support boundaries, and signed Claims Evidence Packages.
+- Added the opt-in v4.7 risk data network with contribution consent, exact outbound-field previews,
+  deidentification, cohort privacy thresholds, contribution provenance/signing, withdrawal records,
+  and aggregate benchmark reports.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

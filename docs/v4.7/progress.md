@@ -34,6 +34,9 @@
 - Phase 10 complete: renewal comparisons, material/stale evidence requests, claims/incident
   evidence timelines, factual causation support boundaries, Claims Evidence Packages, and
   chain-of-custody hashes are implemented.
+- Phase 11 complete: opt-in contribution consent, exact outbound-field previews,
+  deidentification, cohort privacy thresholds, contribution provenance/signing, withdrawal records,
+  and aggregate benchmark reports are implemented.
 
 ## Verification
 
@@ -71,3 +74,6 @@
 - Phase 10 focused tests cover renewal comparison categories, request prioritization, signed
   timelines, factual causation support boundaries, package chain-of-custody, verification, and
   source-free privacy behavior.
+- Phase 11 focused tests cover consent boundaries, contribution previews, deidentification counters,
+  single-participant blocking, small-cell suppression, signing verification, withdrawal semantics,
+  aggregate benchmark disclosures, and public privacy rejection.
