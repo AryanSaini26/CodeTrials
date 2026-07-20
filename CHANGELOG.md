@@ -37,6 +37,9 @@
 - Added the opt-in v4.7 risk data network with contribution consent, exact outbound-field previews,
   deidentification, cohort privacy thresholds, contribution provenance/signing, withdrawal records,
   and aggregate benchmark reports.
+- Added v4.7 partner workspace primitives with role-scoped review queues, strict
+  participant/portfolio isolation verdicts, workflow assignments, dashboard summaries, source-free
+  collaboration records, and bucketed performance metrics without fabricated improvement claims.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

@@ -37,6 +37,9 @@
 - Phase 11 complete: opt-in contribution consent, exact outbound-field previews,
   deidentification, cohort privacy thresholds, contribution provenance/signing, withdrawal records,
   and aggregate benchmark reports are implemented.
+- Phase 12 complete: partner workspace roles, strict participant/portfolio isolation verdicts,
+  workflow assignments, dashboard summaries, source-free collaboration records, and bucketed
+  partner performance metrics are implemented.
 
 ## Verification
 
@@ -77,3 +80,6 @@
 - Phase 11 focused tests cover consent boundaries, contribution previews, deidentification counters,
   single-participant blocking, small-cell suppression, signing verification, withdrawal semantics,
   aggregate benchmark disclosures, and public privacy rejection.
+- Phase 12 focused tests cover role catalogs, cross-participant and cross-portfolio denial,
+  assignment routing, dashboard buckets, collaboration comment exclusion, and non-fabricated
+  performance metric buckets.
