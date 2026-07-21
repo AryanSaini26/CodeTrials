@@ -43,9 +43,9 @@
 - Phase 13 complete: conformance, adversarial, reliability, recovery, and privacy scenario catalogs,
   deterministic runner reports, source-free reliability metrics, and inline privacy-boundary checks
   are implemented.
-- Phase 14 complete: local source-free API endpoints, Python SDK facade, offline verifier dispatch,
-  frontend route stubs, commercial pilot package metadata, and expanded readiness checks are
-  implemented.
+- Phase 14 complete: local source-free API endpoints, Python and TypeScript SDK facades, offline
+  verifier dispatch, frontend route stubs, commercial pilot package metadata, and expanded
+  readiness checks are implemented.
 
 ## Verification
 
@@ -93,5 +93,5 @@
   category and scenario filtering, deterministic reliability buckets, recovery requirements, and
   private/regulated privacy-boundary blocking.
 - Phase 14 focused tests cover API index/readiness/conformance/offer/routes/area responses, token
-  protection, SDK methods, direct and external verifier recognition, private artifact failure,
-  commercial/frontend boundary metadata, and readiness release-surface checks.
+  protection, Python and TypeScript SDK methods, direct and external verifier recognition, private
+  artifact failure, commercial/frontend boundary metadata, and readiness release-surface checks.

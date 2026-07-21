@@ -46,6 +46,8 @@
 - Added the v4.7 release surface with a source-free local API, Python SDK facade, offline
   underwriting verifier dispatch, focused frontend routes, commercial pilot package metadata, and
   expanded readiness checks.
+- Added the v4.7 TypeScript UnderwritingClient for source-free local API access and public artifact
+  payload verification.
 
 ### Agent Assurance AuditOps + Continuous Technical Testing (v4.6)
 

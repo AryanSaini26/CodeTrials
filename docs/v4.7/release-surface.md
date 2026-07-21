@@ -14,6 +14,13 @@ bearer token.
 `UnderwritingClient` is a local facade. It makes no network calls and returns source-free readiness,
 conformance, commercial-offer, pilot, frontend-route, and verifier payloads.
 
+## TypeScript SDK
+
+`frontend/lib/underwriting-client.ts` provides the matching TypeScript `UnderwritingClient` for
+browser or Node callers. It uses the same v4.7 area names as the local API, supports optional bearer
+tokens, validates source-free responses before returning them, and verifies public underwriting
+artifact payloads without reading private workspaces.
+
 ## Offline verifier
 
 `verify_underwriting_artifact(path)` recognizes signed v4.7 underwriting evidence records,
