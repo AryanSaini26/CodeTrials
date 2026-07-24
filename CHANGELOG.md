@@ -11,6 +11,8 @@
   runtime-assurance dimension and a real pilot blocker; unrelated work is deferred by scope.
 - Added the v4.8 `attestation` CLI foundation, contained atomic workspace, offline-first provider
   profiles, stable reason codes, source-free privacy checks, and confirm-gated cleanup.
+- Added content-addressed artifact identities and fail-closed SLSA v1, in-toto 1.2, OCI manifest,
+  and SBOM appraisal with signed source-free provenance-chain results.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

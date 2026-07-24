@@ -10,11 +10,14 @@ import typer
 from rich.console import Console
 
 from codetrials.attestation.privacy import check_public_tree
+from codetrials.attestation.provenance import ArtifactIdentity, verify_provenance
 from codetrials.attestation.reasons import all_reason_codes
 from codetrials.attestation.storage import AttestationWorkspace
 from codetrials.git.repo import discover_repository
 
 app = typer.Typer(help="Verifiable runtime attestation and execution receipts.")
+provenance_app = typer.Typer(help="Verify build-to-runtime provenance.")
+app.add_typer(provenance_app, name="provenance")
 console = Console()
 
 
@@ -72,3 +75,35 @@ def clean_command(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
 ) -> None:
     console.print(json.dumps(_workspace().clean(dry_run=dry_run, confirm=confirm), sort_keys=True))
+
+
+@provenance_app.command("verify")
+def provenance_verify_command(
+    artifact: Annotated[Path, typer.Option("--artifact")],
+    provenance: Annotated[Path, typer.Option("--provenance")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    expected_builder: Annotated[str | None, typer.Option("--expected-builder")] = None,
+) -> None:
+    """Appraise an artifact's SLSA/in-toto/OCI provenance projection."""
+
+    artifact_payload: object = json.loads(artifact.read_text(encoding="utf-8"))
+    provenance_payload: object = json.loads(provenance.read_text(encoding="utf-8"))
+    if not isinstance(artifact_payload, dict) or not isinstance(provenance_payload, dict):
+        raise typer.BadParameter("artifact and provenance must be JSON objects")
+    identity = ArtifactIdentity.model_validate(artifact_payload)
+    result = verify_provenance(
+        identity, cast("dict[str, object]", provenance_payload),
+        expected_builder=expected_builder,
+    )
+    payload = result.model_dump(mode="json")
+    if out is not None:
+        destination = out.resolve(strict=False)
+        repo_root = _workspace().repo_root
+        if not destination.is_relative_to(repo_root) or destination.is_symlink():
+            raise typer.BadParameter("output must be a contained non-symlink repository path")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    console.print_json(data=payload)

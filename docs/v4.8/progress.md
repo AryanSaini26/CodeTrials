@@ -19,7 +19,16 @@
 
 ## Remaining phases
 
-- [ ] Phase 2 — build-to-runtime provenance (011–017)
+## Phase 2 — build-to-runtime provenance
+
+- [x] 011 Add generic content-addressed artifact identity.
+- [x] 012 Appraise SLSA Provenance v1 structures and expected builder policy.
+- [x] 013 Appraise in-toto Attestation Framework 1.2 statements and predicate allowlists.
+- [x] 014 Validate OCI image manifest descriptors.
+- [x] 015 Link SPDX/CycloneDX SBOM evidence by digest.
+- [x] 016 Build the deterministic source-to-runtime provenance chain.
+- [x] 017 Generate a signed source-free Provenance Verification Result.
+
 - [ ] Phase 3 — Runtime Reference Manifest (018–024)
 - [ ] Phase 4 — reference values and endorsements (025–031)
 - [ ] Phase 5 — provider interface (032–037)

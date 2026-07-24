@@ -1,0 +1,37 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{
+    "name": "anonymous-agent-image",
+    "digest": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  }],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": {
+      "buildType": "https://fixtures.codetrials.invalid/build/v1",
+      "externalParameters": {},
+      "resolvedDependencies": [{
+        "uri": "git+anonymous",
+        "digest": {"sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      }]
+    },
+    "runDetails": {
+      "builder": {"id": "https://fixtures.codetrials.invalid/builder"},
+      "metadata": {"invocationId": "fixture-invocation"}
+    }
+  },
+  "oci_manifest": {
+    "schemaVersion": 2,
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "config": {
+      "mediaType": "application/vnd.oci.image.config.v1+json",
+      "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "size": 123
+    },
+    "layers": [{
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "size": 456
+    }]
+  },
+  "sbom": {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": []}
+}
