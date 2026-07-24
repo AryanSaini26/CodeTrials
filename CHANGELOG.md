@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
+
+- Added the v4.8 runtime-attestation integration map, RATS-aligned product RFC, explicit
+  source-free trust boundary, north-star modified-runtime demo, migration note, and ticket
+  progress record.
+- Added the fail-closed v4.8 feature gate so runtime-attestation work must map to an approved
+  runtime-assurance dimension and a real pilot blocker; unrelated work is deferred by scope.
+
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 
 - Added the v4.7 underwriting foundation with regulated-activity boundary enforcement,

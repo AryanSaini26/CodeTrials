@@ -1,0 +1,29 @@
+# CodeTrials v4.8 progress
+
+## Phase 0 — integration and technical scope
+
+- [x] 001 Audit existing provenance, identity, Passport, permit, signal, evidence, proof, storage,
+  policy, gateway, API, SDK, and frontend owners.
+- [x] 002 Add the integration map and compatibility contract.
+- [x] 003 Define the RATS-aligned product vocabulary and trust boundary.
+- [x] 004 Document the modified-runtime-loss-of-access north-star demo.
+- [x] 005 Add the fail-closed v4.8 feature gate.
+
+## Remaining phases
+
+- [ ] Phase 1 — attestation foundation (006–010)
+- [ ] Phase 2 — build-to-runtime provenance (011–017)
+- [ ] Phase 3 — Runtime Reference Manifest (018–024)
+- [ ] Phase 4 — reference values and endorsements (025–031)
+- [ ] Phase 5 — provider interface (032–037)
+- [ ] Phase 6 — cloud and workload adapters (038–044)
+- [ ] Phase 7 — composite attestation (045–050)
+- [ ] Phase 8 — verifier and appraisal policy (051–057)
+- [ ] Phase 9 — attested workload identity (058–064)
+- [ ] Phase 10 — attestation-gated secret release (065–071)
+- [ ] Phase 11 — Attested Execution Receipts (072–080)
+- [ ] Phase 12 — continuous re-attestation and drift (081–087)
+- [ ] Phase 13 — gateway and protocol integration (088–095)
+- [ ] Phase 14 — pilot appliance and technical demo (096–102)
+- [ ] Phase 15 — conformance, adversarial, performance, and recovery (103–108)
+- [ ] Phase 16 — API, SDKs, verifier, frontend, commercial packaging, and readiness (109–116)
