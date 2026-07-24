@@ -7,8 +7,11 @@ from pathlib import Path
 from typing import Annotated, Any, cast
 
 import typer
+import yaml
 from rich.console import Console
 
+from codetrials.attestation.manifests import RuntimeManifestInput, build_runtime_manifest
+from codetrials.attestation.manifests.runtime import ModelIdentity, ToolBundleIdentity
 from codetrials.attestation.privacy import check_public_tree
 from codetrials.attestation.provenance import ArtifactIdentity, verify_provenance
 from codetrials.attestation.reasons import all_reason_codes
@@ -17,7 +20,9 @@ from codetrials.git.repo import discover_repository
 
 app = typer.Typer(help="Verifiable runtime attestation and execution receipts.")
 provenance_app = typer.Typer(help="Verify build-to-runtime provenance.")
+manifest_app = typer.Typer(help="Build and compare Runtime Reference Manifests.")
 app.add_typer(provenance_app, name="provenance")
+app.add_typer(manifest_app, name="manifest")
 console = Console()
 
 
@@ -107,3 +112,65 @@ def provenance_verify_command(
             encoding="utf-8",
         )
     console.print_json(data=payload)
+
+
+@manifest_app.command("build")
+def manifest_build_command(
+    artifact: Annotated[Path, typer.Option("--artifact")],
+    model: Annotated[Path, typer.Option("--model")],
+    tools: Annotated[Path, typer.Option("--tools")],
+    config: Annotated[Path, typer.Option("--config")],
+    policy: Annotated[Path, typer.Option("--policy")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Build a source-free Runtime Reference Manifest from component projections."""
+
+    artifact_data = _object_file(artifact)
+    model_data = _object_file(model)
+    tools_data = _object_file(tools)
+    config_data = _object_file(config)
+    policy_data = _object_file(policy)
+    identity = ArtifactIdentity.model_validate(artifact_data)
+    bindings = config_data.pop("bindings", {})
+    if not isinstance(bindings, dict):
+        raise typer.BadParameter("config bindings must be an object")
+    binding = cast("dict[str, object]", bindings)
+    value = RuntimeManifestInput(
+        agent_identity_hash=str(binding.get("agent_identity_hash", "sha256:" + "0" * 64)),
+        artifact_digest=identity.digest,
+        model=ModelIdentity.model_validate(model_data),
+        tools=ToolBundleIdentity.model_validate(tools_data),
+        configuration=config_data,
+        policy=policy_data,
+        dependency_manifest_digest=str(
+            binding.get("dependency_manifest_digest", "sha256:" + "0" * 64)
+        ),
+        passport_hash=str(binding.get("passport_hash", "sha256:" + "0" * 64)),
+        agent_card_hash=str(binding.get("agent_card_hash", "sha256:" + "0" * 64)),
+        authority_hash=str(binding.get("authority_hash", "sha256:" + "0" * 64)),
+        expected_platform=str(binding.get("expected_platform", identity.platform_category)),
+        expected_tee=str(binding.get("expected_tee", "fixture-tee")),
+        debug_allowed=bool(binding.get("debug_allowed", False)),
+        minimum_tcb=str(binding.get("minimum_tcb", "fixture-current")),
+        valid_from=str(binding.get("valid_from", "2026-01-01T00:00:00Z")),
+        valid_until=str(binding.get("valid_until", "2026-01-01T01:00:00Z")),
+        limitations=["fixture_signing"] if out is None else [],
+    )
+    payload = build_runtime_manifest(value).model_dump(mode="json")
+    if out is not None:
+        workspace = _workspace()
+        destination = out.resolve(strict=False)
+        if not destination.is_relative_to(workspace.repo_root) or destination.is_symlink():
+            raise typer.BadParameter("output must be a contained non-symlink repository path")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+    console.print_json(data=payload)
+
+
+def _object_file(path: Path) -> dict[str, object]:
+    parsed: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        raise typer.BadParameter(f"{path.name} must contain an object")
+    return cast("dict[str, object]", parsed)

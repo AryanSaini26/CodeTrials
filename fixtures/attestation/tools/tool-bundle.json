@@ -1,0 +1,7 @@
+{
+  "descriptor_hashes": ["sha256:1111111111111111111111111111111111111111111111111111111111111111"],
+  "mcp_server_hashes": ["sha256:2222222222222222222222222222222222222222222222222222222222222222"],
+  "allowed_categories": ["source_control"],
+  "plugin_digests": [],
+  "permission_profile": "least_privilege"
+}

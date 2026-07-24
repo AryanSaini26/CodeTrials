@@ -1,0 +1,7 @@
+{
+  "provider_category": "fixture",
+  "family_category": "coding",
+  "artifact_digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "quantization_category": "unspecified",
+  "runtime_engine_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+}

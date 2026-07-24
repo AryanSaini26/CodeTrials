@@ -1,0 +1,4 @@
+profile: enterprise-strict-fixture
+require_provenance: true
+debug_allowed: false
+maximum_evidence_age_seconds: 300

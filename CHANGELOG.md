@@ -13,6 +13,8 @@
   profiles, stable reason codes, source-free privacy checks, and confirm-gated cleanup.
 - Added content-addressed artifact identities and fail-closed SLSA v1, in-toto 1.2, OCI manifest,
   and SBOM appraisal with signed source-free provenance-chain results.
+- Added signed Runtime Reference Manifest v1 generation with model/tool/configuration/policy,
+  Passport, authority, platform, TCB, validity, and deterministic drift bindings.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

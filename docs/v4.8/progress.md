@@ -29,7 +29,8 @@
 - [x] 016 Build the deterministic source-to-runtime provenance chain.
 - [x] 017 Generate a signed source-free Provenance Verification Result.
 
-- [ ] Phase 3 — Runtime Reference Manifest (018–024)
+- [x] Phase 3 — Runtime Reference Manifest (018–024): deterministic component, model, tool,
+  sanitized configuration/policy, comparison, signing, and verification support implemented.
 - [ ] Phase 4 — reference values and endorsements (025–031)
 - [ ] Phase 5 — provider interface (032–037)
 - [ ] Phase 6 — cloud and workload adapters (038–044)

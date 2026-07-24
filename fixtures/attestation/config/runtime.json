@@ -1,0 +1,17 @@
+{
+  "mode": "fixture",
+  "network_category": "restricted",
+  "bindings": {
+    "agent_identity_hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "dependency_manifest_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "passport_hash": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+    "agent_card_hash": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+    "authority_hash": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+    "expected_platform": "fixture-confidential-vm",
+    "expected_tee": "fixture-tee",
+    "debug_allowed": false,
+    "minimum_tcb": "fixture-current",
+    "valid_from": "2026-01-01T00:00:00Z",
+    "valid_until": "2026-01-01T01:00:00Z"
+  }
+}
