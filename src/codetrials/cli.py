@@ -20,6 +20,7 @@ from codetrials.analysis import (
     compare_suite,
 )
 from codetrials.analytics import OrgMetrics
+from codetrials.attestation.cli import app as attestation_app
 from codetrials.config import ConfigError, load_suite
 from codetrials.cost import CostBucket, ROIEntry
 from codetrials.db import RunRepository
@@ -1303,6 +1304,7 @@ app.add_typer(v4_6_app, name="v4.6")
 app.add_typer(auditops_app, name="auditops")
 app.add_typer(v4_7_app, name="v4.7")
 app.add_typer(underwriting_app, name="underwriting")
+app.add_typer(attestation_app, name="attestation")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")

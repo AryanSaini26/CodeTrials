@@ -9,6 +9,8 @@
   progress record.
 - Added the fail-closed v4.8 feature gate so runtime-attestation work must map to an approved
   runtime-assurance dimension and a real pilot blocker; unrelated work is deferred by scope.
+- Added the v4.8 `attestation` CLI foundation, contained atomic workspace, offline-first provider
+  profiles, stable reason codes, source-free privacy checks, and confirm-gated cleanup.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

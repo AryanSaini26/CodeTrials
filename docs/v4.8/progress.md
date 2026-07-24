@@ -9,9 +9,16 @@
 - [x] 004 Document the modified-runtime-loss-of-access north-star demo.
 - [x] 005 Add the fail-closed v4.8 feature gate.
 
+## Phase 1 — attestation foundation
+
+- [x] 006 Add the `attestation` CLI group.
+- [x] 007 Add contained managed storage and atomic public writes.
+- [x] 008 Add offline-first configuration profiles with production disabled.
+- [x] 009 Add stable attestation reason codes.
+- [x] 010 Add lifecycle, path, cleanup, and privacy tests.
+
 ## Remaining phases
 
-- [ ] Phase 1 — attestation foundation (006–010)
 - [ ] Phase 2 — build-to-runtime provenance (011–017)
 - [ ] Phase 3 — Runtime Reference Manifest (018–024)
 - [ ] Phase 4 — reference values and endorsements (025–031)
