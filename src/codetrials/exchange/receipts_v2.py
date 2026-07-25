@@ -36,6 +36,11 @@ class ReceiptSpec:
     permit_ref: str = ""
     approval_ref: str = ""
     revocation_status: str = "none"
+    runtime_manifest_hash: str = ""
+    attestation_result_hash: str = ""
+    workload_identity_hash: str = ""
+    attestation_expires_at: str = ""
+    execution_receipt_required: bool = False
 
 
 def receipt_payload(spec: ReceiptSpec) -> dict[str, object]:
@@ -56,6 +61,13 @@ def receipt_payload(spec: ReceiptSpec) -> dict[str, object]:
         "permit_ref": spec.permit_ref,
         "approval_ref": spec.approval_ref,
         "revocation_status": spec.revocation_status,
+        "runtime_evidence": {
+            "runtime_manifest_hash": spec.runtime_manifest_hash,
+            "attestation_result_hash": spec.attestation_result_hash,
+            "workload_identity_hash": spec.workload_identity_hash,
+            "attestation_expires_at": spec.attestation_expires_at,
+            "execution_receipt_required": spec.execution_receipt_required,
+        },
         "limitations": [
             "records the admission decision, not downstream execution",
             "verifiable with the relying party's public key; not a certification",

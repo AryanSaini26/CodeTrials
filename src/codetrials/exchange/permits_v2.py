@@ -38,6 +38,11 @@ class PermitClaims:
     max_use: int = 1
     cnf_thumbprint: str = ""
     receipt_ref: str = ""
+    runtime_manifest_hash: str = ""
+    attestation_result_hash: str = ""
+    workload_identity_hash: str = ""
+    attestation_expires_at: str = ""
+    execution_receipt_required: bool = False
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -47,6 +52,11 @@ class PermitClaims:
             "action_profile": self.action_profile, "resource_hash": self.resource_hash,
             "scope": sorted(self.scope), "max_use": self.max_use,
             "cnf_thumbprint": self.cnf_thumbprint, "receipt_ref": self.receipt_ref,
+            "runtime_manifest_hash": self.runtime_manifest_hash,
+            "attestation_result_hash": self.attestation_result_hash,
+            "workload_identity_hash": self.workload_identity_hash,
+            "attestation_expires_at": self.attestation_expires_at,
+            "execution_receipt_required": self.execution_receipt_required,
         }
 
 
@@ -76,6 +86,7 @@ class PermitVerification:
     reason_codes: tuple[str, ...]
     jti: str = ""
     max_use: int = 1
+    execution_receipt_required: bool = False
 
     @property
     def ok(self) -> bool:
@@ -90,6 +101,9 @@ def verify_permit(
     issuer: str,
     action_profile: str,
     resource_hash: str,
+    runtime_manifest_hash: str = "",
+    attestation_result_hash: str = "",
+    workload_identity_hash: str = "",
     now: str = "2026-08-01T12:06:00Z",
     max_skew_seconds: int = 120,
 ) -> PermitVerification:
@@ -121,22 +135,71 @@ def verify_permit(
     jti = str(claims.get("jti", ""))
     max_use = claims.get("max_use", 1)
     max_use_int = max_use if isinstance(max_use, int) and not isinstance(max_use, bool) else 1
+    receipt_required = claims.get("execution_receipt_required") is True
 
     # Binding: audience, issuer, action profile, and resource must all match.
     if (str(claims.get("aud", "")) != audience
             or str(claims.get("iss", "")) != issuer
             or str(claims.get("action_profile", "")) != action_profile
             or str(claims.get("resource_hash", "")) != resource_hash):
-        return PermitVerification("mismatch", ("EXCHANGE_RESOURCE_MISMATCH",), jti, max_use_int)
+        return PermitVerification(
+            "mismatch",
+            ("EXCHANGE_RESOURCE_MISMATCH",),
+            jti,
+            max_use_int,
+            receipt_required,
+        )
+
+    runtime_bindings = {
+        "runtime_manifest_hash": runtime_manifest_hash,
+        "attestation_result_hash": attestation_result_hash,
+        "workload_identity_hash": workload_identity_hash,
+    }
+    for claim_name, expected in runtime_bindings.items():
+        if expected and str(claims.get(claim_name, "")) != expected:
+            return PermitVerification(
+                "mismatch",
+                ("ATTESTATION_RUNTIME_BINDING_MISMATCH",),
+                jti,
+                max_use_int,
+                receipt_required,
+            )
 
     nbf = str(claims.get("nbf", "0000-01-01T00:00:00Z"))
     exp = str(claims.get("exp", "0000-01-01T00:00:00Z"))
+    attestation_exp = str(claims.get("attestation_expires_at", ""))
+    if attestation_exp and now >= attestation_exp:
+        return PermitVerification(
+            "expired",
+            ("ATTESTATION_RUNTIME_EXPIRED",),
+            jti,
+            max_use_int,
+            receipt_required,
+        )
     if now >= exp:
-        return PermitVerification("expired", ("EXCHANGE_PERMIT_EXPIRED",), jti, max_use_int)
+        return PermitVerification(
+            "expired",
+            ("EXCHANGE_PERMIT_EXPIRED",),
+            jti,
+            max_use_int,
+            receipt_required,
+        )
     if now < nbf:
-        return PermitVerification("invalid", ("EXCHANGE_PERMIT_INVALID",), jti, max_use_int)
+        return PermitVerification(
+            "invalid",
+            ("EXCHANGE_PERMIT_INVALID",),
+            jti,
+            max_use_int,
+            receipt_required,
+        )
 
-    return PermitVerification("valid", ("EXCHANGE_PERMIT_VALID",), jti, max_use_int)
+    return PermitVerification(
+        "valid",
+        ("EXCHANGE_PERMIT_VALID",),
+        jti,
+        max_use_int,
+        receipt_required,
+    )
 
 
 def permit_id(permit: object) -> str:

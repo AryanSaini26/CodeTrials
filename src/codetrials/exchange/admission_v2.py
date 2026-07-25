@@ -48,6 +48,30 @@ class AdmissionRequestV2:
 
 
 @dataclass(frozen=True, slots=True)
+class RuntimeAdmissionContext:
+    """Source-free attested-runtime facts supplied by the v4.8 verifier."""
+
+    runtime_manifest_hash: str
+    attestation_result_hash: str
+    workload_identity_hash: str
+    attestation_status: str
+    identity_status: str
+    attestation_expires_at: str
+    signature_valid: bool = True
+    binding_valid: bool = True
+    execution_receipt_required: bool = False
+
+    def evidence_refs(self) -> dict[str, object]:
+        return {
+            "runtime_manifest_hash": self.runtime_manifest_hash,
+            "attestation_result_hash": self.attestation_result_hash,
+            "workload_identity_hash": self.workload_identity_hash,
+            "attestation_expires_at": self.attestation_expires_at,
+            "execution_receipt_required": self.execution_receipt_required,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class AdmissionDecisionV2:
     decision: str
     action_profile: str
@@ -57,6 +81,11 @@ class AdmissionDecisionV2:
     passport_hash: str = ""
     evidence_manifest_hash: str = ""
     policy_hash: str = ""
+    runtime_manifest_hash: str = ""
+    attestation_result_hash: str = ""
+    workload_identity_hash: str = ""
+    attestation_expires_at: str = ""
+    execution_receipt_required: bool = False
     details: dict[str, object] = field(default_factory=dict[str, object])
 
     def to_public_dict(self) -> dict[str, object]:
@@ -66,6 +95,13 @@ class AdmissionDecisionV2:
             "action_profile": self.action_profile,
             "passport_status": self.passport_status,
             "reason_codes": list(self.reason_codes),
+            "runtime_evidence": {
+                "runtime_manifest_hash": self.runtime_manifest_hash,
+                "attestation_result_hash": self.attestation_result_hash,
+                "workload_identity_hash": self.workload_identity_hash,
+                "attestation_expires_at": self.attestation_expires_at,
+                "execution_receipt_required": self.execution_receipt_required,
+            },
             "label": "local_demo",
         }
 
@@ -92,12 +128,13 @@ def evaluate_admission(
     manifest: object,
     now: str = "2026-08-01T12:05:00Z",
     revocations: RevocationStore | None = None,
+    runtime: RuntimeAdmissionContext | None = None,
 ) -> AdmissionDecisionV2:
     """Evaluate one action end to end. Deterministic; fails closed to ``refuse`` on any error."""
     try:
         return _evaluate(request, passport_envelope=passport_envelope, bundle=bundle,
                          policy=policy, authority=authority, manifest=manifest, now=now,
-                         revocations=revocations or RevocationStore())
+                         revocations=revocations or RevocationStore(), runtime=runtime)
     except Exception:  # pragma: no cover - defensive; any surprise fails closed
         return AdmissionDecisionV2(
             "refuse", request.action_profile, ("EXCHANGE_INTERNAL_ERROR",))
@@ -106,7 +143,7 @@ def evaluate_admission(
 def _evaluate(
     request: AdmissionRequestV2, *, passport_envelope: object, bundle: TrustBundle,
     policy: RelyingPartyPolicyV2, authority: DelegatedAuthority, manifest: object, now: str,
-    revocations: RevocationStore,
+    revocations: RevocationStore, runtime: RuntimeAdmissionContext | None,
 ) -> AdmissionDecisionV2:
     decisions: list[str] = []
     reason_codes: list[str] = []
@@ -119,7 +156,14 @@ def _evaluate(
             decision=decision, action_profile=profile_id,
             reason_codes=tuple(dict.fromkeys(reason_codes)), subject_hash=subject_hash,
             passport_hash=passport_hash, evidence_manifest_hash=manifest_hash,
-            policy_hash=policy.policy_hash())
+            policy_hash=policy.policy_hash(),
+            runtime_manifest_hash=runtime.runtime_manifest_hash if runtime else "",
+            attestation_result_hash=runtime.attestation_result_hash if runtime else "",
+            workload_identity_hash=runtime.workload_identity_hash if runtime else "",
+            attestation_expires_at=runtime.attestation_expires_at if runtime else "",
+            execution_receipt_required=(
+                runtime.execution_receipt_required if runtime else False
+            ))
 
     # Audience binding.
     if request.audience != policy.audience:
@@ -189,6 +233,36 @@ def _evaluate(
     if not covers:
         decisions.append("refuse")
         reason_codes.append(cover_reason)
+
+    # Runtime attestation is an additional gate, never a replacement for
+    # identity, authority, Passport, policy, or action-profile checks.
+    if runtime is not None:
+        if not runtime.signature_valid or not runtime.binding_valid:
+            decisions.append("refuse")
+            reason_codes.append("ATTESTATION_RUNTIME_BINDING_MISMATCH")
+        elif runtime.attestation_status != "verified":
+            decisions.append(
+                "insufficient_evidence"
+                if runtime.attestation_status in {"missing", "unavailable", "expired"}
+                else "refuse"
+            )
+            reason_codes.append("ATTESTATION_RUNTIME_NOT_VERIFIED")
+        elif runtime.identity_status != "active":
+            decisions.append("refuse")
+            reason_codes.append("ATTESTATION_WORKLOAD_IDENTITY_INVALID")
+        elif not (
+            runtime.runtime_manifest_hash
+            and runtime.attestation_result_hash
+            and runtime.workload_identity_hash
+        ):
+            decisions.append("insufficient_evidence")
+            reason_codes.append("ATTESTATION_RUNTIME_EVIDENCE_MISSING")
+        elif now >= runtime.attestation_expires_at:
+            decisions.append("insufficient_evidence")
+            reason_codes.append("ATTESTATION_RUNTIME_EXPIRED")
+        else:
+            decisions.append("admit")
+            reason_codes.append("ATTESTATION_RUNTIME_VERIFIED")
 
     # Objective statuses acceptable for this profile.
     for status in result.objective_statuses.values():
