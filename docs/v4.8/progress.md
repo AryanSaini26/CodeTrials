@@ -55,5 +55,6 @@
   most-restrictive admission, MCP/A2A/GitHub/CI/HTTP adapters, and bypass detection implemented.
 - [x] Phase 14 — pilot appliance and technical demo (096–102): seven-role local lab, explicitly
   non-hardware demo, optional GCP reference, cloud/GPU fixtures, and modified-runtime flow added.
-- [ ] Phase 15 — conformance, adversarial, performance, and recovery (103–108)
+- [x] Phase 15 — conformance, adversarial, performance, and recovery (103–108): all required
+  scenarios, cross-language vector, nine-operation benchmark, recovery suite, and privacy audit.
 - [ ] Phase 16 — API, SDKs, verifier, frontend, commercial packaging, and readiness (109–116)

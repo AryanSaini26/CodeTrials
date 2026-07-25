@@ -1,0 +1,17 @@
+{
+  "artifact_type": "codetrials-attestation-golden-vector",
+  "schema_version": "4.8",
+  "vector_id": "runtime-binding-valid-1",
+  "payload": {
+    "attestation_result_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "runtime_manifest_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "status": "verified",
+    "workload_identity_hash": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "payload_hash": "1df27631b52e69a4f908d3a647bd8b3bc17639eb14259f89eb96b8a4ad702cb0",
+  "expected": {
+    "valid": true,
+    "verdict": "runtime_binding_verified"
+  },
+  "privacy": "source-free cross-language vector; hashes and status only"
+}

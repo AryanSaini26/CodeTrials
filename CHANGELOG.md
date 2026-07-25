@@ -39,6 +39,8 @@
   shared fail-closed enforcement for MCP, A2A, GitHub/CI runners, and HTTP sidecars.
 - Added a seven-role deterministic non-hardware attestation lab, modified-runtime blocking demo,
   optional GCP Confidential VM Terraform, and offline AWS, Azure, and GPU fixtures and guides.
+- Added complete v4.8 conformance, adversarial, recovery, privacy, and performance suites plus a
+  Python/TypeScript/standalone-verifier cross-language runtime-binding golden vector.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

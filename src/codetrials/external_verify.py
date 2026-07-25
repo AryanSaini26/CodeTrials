@@ -54,6 +54,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     name = path.name.lower()
     if suffixes.endswith(".zip"):
         return verify_standard_evidence(path)
+    vector = _verify_attestation_golden_vector(path)
+    if vector is not None:
+        return vector
     if "ai-sbom" in name:
         return verify_standard_ai_sbom(path)
     if "attestation" in name:
@@ -77,6 +80,39 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     if exchange is not None:
         return exchange
     return verify_standard_record(path)
+
+
+def _verify_attestation_golden_vector(
+    path: Path,
+) -> StandardVerifierResult | None:
+    """Verify the cross-language v4.8 runtime-binding vector offline."""
+    import json
+
+    from codetrials.attestation.conformance.golden import verify_golden_vector
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if data.get("artifact_type") != "codetrials-attestation-golden-vector":
+        return None
+    ok = verify_golden_vector(data)
+    return StandardVerifierResult(
+        ok=ok,
+        artifact_type="codetrials-attestation-golden-vector",
+        summary=(
+            "Attestation golden vector VERIFIED"
+            if ok
+            else "Attestation golden vector FAILED"
+        ),
+        details=(
+            f"vector_id: {data.get('vector_id', 'unknown')}",
+            "source-free: canonical SHA-256 runtime binding checked offline",
+        ),
+    )
 
 
 def _verify_envelope_v2(path: Path, public_key: str | None) -> StandardVerifierResult | None:
