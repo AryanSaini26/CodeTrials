@@ -28,6 +28,8 @@
   appraisal, no-downgrade negotiation, signed Runtime Attestation Results, and explanations.
 - Added signed attested workload identities with ephemeral workload keys, manifest/Passport/Agent
   Card/authority binding, rotation, suspension/revocation, audiences, and anti-reuse enforcement.
+- Added dry-run-first attestation-gated secret release, provider-neutral stores, sealed configuration
+  bindings, short-lived leases, drift revocation, and signed value-free release receipts.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

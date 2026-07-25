@@ -45,7 +45,8 @@
   implemented.
 - [x] Phase 9 — attested workload identity (058–064): ephemeral workload keys, signed issuance and
   verification, evidence/manifest bindings, rotation, suspension/revocation, and anti-reuse added.
-- [ ] Phase 10 — attestation-gated secret release (065–071)
+- [x] Phase 10 — attestation-gated secret release (065–071): policy, provider seam, dry-run and
+  confirmed fixture release, sealed bundles, leases, drift revocation, and receipts implemented.
 - [ ] Phase 11 — Attested Execution Receipts (072–080)
 - [ ] Phase 12 — continuous re-attestation and drift (081–087)
 - [ ] Phase 13 — gateway and protocol integration (088–095)

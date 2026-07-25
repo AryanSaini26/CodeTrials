@@ -13,6 +13,8 @@ from rich.console import Console
 from codetrials.attestation.appraisal import AppraisalPolicy, appraise_evidence
 from codetrials.attestation.appraisal.models import RuntimeAttestationResult
 from codetrials.attestation.identity import (
+    AttestedWorkloadIdentity,
+    IdentityRegistry,
     generate_ephemeral_workload_key,
     issue_workload_identity,
 )
@@ -27,6 +29,11 @@ from codetrials.attestation.provenance import ArtifactIdentity, verify_provenanc
 from codetrials.attestation.providers import AttestationEvidence
 from codetrials.attestation.reasons import all_reason_codes
 from codetrials.attestation.references import ReferenceValueSet, build_reference_values
+from codetrials.attestation.secrets import (
+    FixtureSecretStore,
+    SecretReleaseBroker,
+    SecretReleasePolicy,
+)
 from codetrials.attestation.storage import AttestationWorkspace
 from codetrials.exchange.common import hash_obj
 from codetrials.exchange.signing import FixtureProvider
@@ -37,10 +44,12 @@ provenance_app = typer.Typer(help="Verify build-to-runtime provenance.")
 manifest_app = typer.Typer(help="Build and compare Runtime Reference Manifests.")
 references_app = typer.Typer(help="Build and appraise explicit reference values.")
 identity_app = typer.Typer(help="Issue deployment-scoped attested workload identities.")
+secrets_app = typer.Typer(help="Evaluate attestation-gated secret release.")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(manifest_app, name="manifest")
 app.add_typer(references_app, name="references")
 app.add_typer(identity_app, name="identity")
+app.add_typer(secrets_app, name="secrets")
 console = Console()
 
 
@@ -289,6 +298,46 @@ def identity_bind_command(
             encoding="utf-8",
         )
     console.print_json(data=payload)
+
+
+@secrets_app.command("release")
+def secret_release_command(
+    identity: Annotated[Path, typer.Option("--identity")],
+    attestation: Annotated[Path, typer.Option("--attestation")],
+    secret: Annotated[str, typer.Option("--secret")],
+    dry_run: Annotated[bool, typer.Option("--dry-run/--real")] = True,
+) -> None:
+    """Evaluate a value-free secret release; real release is disabled by default."""
+
+    workload_identity = AttestedWorkloadIdentity.model_validate(_object_file(identity))
+    result = RuntimeAttestationResult.model_validate(_object_file(attestation))
+    registry = IdentityRegistry()
+    registry.register(workload_identity)
+    audience = workload_identity.audience[0] if workload_identity.audience else "missing"
+    policy = SecretReleasePolicy(
+        policy_id="cli-derived-dry-run",
+        secret_category="configured_reference",
+        required_runtime_policy_hash=result.policy_hash,
+        required_manifest_hash=workload_identity.runtime_manifest_hash,
+        allowed_audiences=[audience],
+        maximum_lease_seconds=300,
+    )
+    outcome = SecretReleaseBroker(
+        FixtureSecretStore({secret: b"fixture-value-never-read-in-dry-run"})
+    ).release(
+        secret,
+        workload_identity,
+        result,
+        policy,
+        registry,
+        FixtureProvider(),
+        now=workload_identity.valid_from,
+        lease_expires_at=workload_identity.valid_from,
+        dry_run=dry_run,
+    )
+    console.print_json(data=outcome.receipt.model_dump(mode="json"))
+    if outcome.receipt.decision == "denied":
+        raise typer.Exit(1)
 
 
 def _object_file(path: Path) -> dict[str, object]:
