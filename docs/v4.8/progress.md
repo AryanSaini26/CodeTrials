@@ -47,7 +47,8 @@
   verification, evidence/manifest bindings, rotation, suspension/revocation, and anti-reuse added.
 - [x] Phase 10 — attestation-gated secret release (065–071): policy, provider seam, dry-run and
   confirmed fixture release, sealed bundles, leases, drift revocation, and receipts implemented.
-- [ ] Phase 11 — Attested Execution Receipts (072–080)
+- [x] Phase 11 — Attested Execution Receipts (072–080): native tool/model/delegation receipts,
+  chaining, replay/substitution protection, offline verification, and experimental projections.
 - [ ] Phase 12 — continuous re-attestation and drift (081–087)
 - [ ] Phase 13 — gateway and protocol integration (088–095)
 - [ ] Phase 14 — pilot appliance and technical demo (096–102)

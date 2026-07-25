@@ -30,6 +30,9 @@
   Card/authority binding, rotation, suspension/revocation, audiences, and anti-reuse enforcement.
 - Added dry-run-first attestation-gated secret release, provider-neutral stores, sealed configuration
   bindings, short-lived leases, drift revocation, and signed value-free release receipts.
+- Added native signed Attested Execution Receipts for tool, model, and delegation actions with
+  workflow chaining, existing-ledger replay protection, substitution checks, offline verification,
+  and explicitly experimental inference/tool-call projections.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 
