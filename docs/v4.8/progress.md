@@ -49,7 +49,8 @@
   confirmed fixture release, sealed bundles, leases, drift revocation, and receipts implemented.
 - [x] Phase 11 — Attested Execution Receipts (072–080): native tool/model/delegation receipts,
   chaining, replay/substitution protection, offline verification, and experimental projections.
-- [ ] Phase 12 — continuous re-attestation and drift (081–087)
+- [x] Phase 12 — continuous re-attestation and drift (081–087): schedules, runtime comparison,
+  classification, v4.4 Signals, downstream enforcement, and approved recovery implemented.
 - [ ] Phase 13 — gateway and protocol integration (088–095)
 - [ ] Phase 14 — pilot appliance and technical demo (096–102)
 - [ ] Phase 15 — conformance, adversarial, performance, and recovery (103–108)

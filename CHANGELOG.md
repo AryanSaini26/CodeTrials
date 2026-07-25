@@ -33,6 +33,8 @@
 - Added native signed Attested Execution Receipts for tool, model, and delegation actions with
   workflow chaining, existing-ledger replay protection, substitution checks, offline verification,
   and explicitly experimental inference/tool-call projections.
+- Added scheduled continuous re-attestation, complete runtime drift comparison/classification,
+  v4.4 Signal events, identity/permit/secret enforcement, and approved-update recovery workflows.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 
