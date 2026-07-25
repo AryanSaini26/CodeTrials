@@ -22,6 +22,8 @@
 - Added offline-verification adapters for AWS Nitro, Google Cloud Attestation, Azure Attestation,
   SPIFFE/SPIRE, NVIDIA GPU, and Confidential Containers/Trustee with a published compatibility
   matrix and no live cloud dependency.
+- Added signed composite runtime evidence with nested-attester validation, contextual component
+  completeness, shared nonce/freshness enforcement, and deterministic weakest-link appraisal.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 
