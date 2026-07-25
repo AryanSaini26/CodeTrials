@@ -31,7 +31,8 @@
 
 - [x] Phase 3 — Runtime Reference Manifest (018–024): deterministic component, model, tool,
   sanitized configuration/policy, comparison, signing, and verification support implemented.
-- [ ] Phase 4 — reference values and endorsements (025–031)
+- [x] Phase 4 — reference values and endorsements (025–031): lifecycle, experimental CoRIM
+  projection, explicit registries, conflict detection, and signed appraisal implemented.
 - [ ] Phase 5 — provider interface (032–037)
 - [ ] Phase 6 — cloud and workload adapters (038–044)
 - [ ] Phase 7 — composite attestation (045–050)

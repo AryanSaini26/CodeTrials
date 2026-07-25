@@ -15,6 +15,8 @@
   and SBOM appraisal with signed source-free provenance-chain results.
 - Added signed Runtime Reference Manifest v1 generation with model/tool/configuration/policy,
   Passport, authority, platform, TCB, validity, and deterministic drift bindings.
+- Added versioned reference values and endorsements with explicit local trust registries, lifecycle
+  and conflict handling, experimental CoRIM projection, and signed appraisal bundles.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

@@ -10,19 +10,26 @@ import typer
 import yaml
 from rich.console import Console
 
-from codetrials.attestation.manifests import RuntimeManifestInput, build_runtime_manifest
+from codetrials.attestation.manifests import (
+    RuntimeManifestInput,
+    RuntimeReferenceManifest,
+    build_runtime_manifest,
+)
 from codetrials.attestation.manifests.runtime import ModelIdentity, ToolBundleIdentity
 from codetrials.attestation.privacy import check_public_tree
 from codetrials.attestation.provenance import ArtifactIdentity, verify_provenance
 from codetrials.attestation.reasons import all_reason_codes
+from codetrials.attestation.references import build_reference_values
 from codetrials.attestation.storage import AttestationWorkspace
 from codetrials.git.repo import discover_repository
 
 app = typer.Typer(help="Verifiable runtime attestation and execution receipts.")
 provenance_app = typer.Typer(help="Verify build-to-runtime provenance.")
 manifest_app = typer.Typer(help="Build and compare Runtime Reference Manifests.")
+references_app = typer.Typer(help="Build and appraise explicit reference values.")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(manifest_app, name="manifest")
+app.add_typer(references_app, name="references")
 console = Console()
 
 
@@ -165,6 +172,35 @@ def manifest_build_command(
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(
             json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+    console.print_json(data=payload)
+
+
+@references_app.command("build")
+def references_build_command(
+    manifest: Annotated[Path, typer.Option("--manifest")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    issuer_hash: Annotated[
+        str,
+        typer.Option("--issuer-hash"),
+    ] = "sha256:" + "0" * 64,
+) -> None:
+    """Build versioned reference values from a Runtime Reference Manifest."""
+
+    manifest_data = _object_file(manifest)
+    payload = build_reference_values(
+        RuntimeReferenceManifest.model_validate(manifest_data),
+        issuer_hash=issuer_hash,
+    ).model_dump(mode="json")
+    if out is not None:
+        workspace = _workspace()
+        destination = out.resolve(strict=False)
+        if not destination.is_relative_to(workspace.repo_root) or destination.is_symlink():
+            raise typer.BadParameter("output must be a contained non-symlink repository path")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
         )
     console.print_json(data=payload)
 
