@@ -1,0 +1,23 @@
+{
+  "certificate_chain_valid": true,
+  "confidential_computing_mode": "enabled",
+  "debug": false,
+  "device_certificate_hash": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "endorsements": [
+    {
+      "category": "nvidia_device",
+      "status": "fixture_only"
+    }
+  ],
+  "firmware_measurement": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "freshness_seconds": 5,
+  "issued_at": "2026-08-01T12:00:00Z",
+  "measurements": {
+    "gpu_firmware": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "nonce": "codetrials-cloud-fixture",
+  "platform_category": "nvidia-confidential-gpu",
+  "signature_valid": true,
+  "tcb_status": "current",
+  "workload_key_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

@@ -1,0 +1,24 @@
+{
+  "attestation_type": "sevsnpvm",
+  "certificate_chain_valid": true,
+  "debug": false,
+  "endorsements": [
+    {
+      "category": "azure_attestation",
+      "status": "fixture_only"
+    }
+  ],
+  "freshness_seconds": 5,
+  "issued_at": "2026-08-01T12:00:00Z",
+  "measurements": {
+    "launch": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "nonce": "codetrials-cloud-fixture",
+  "platform_category": "azure-sev-snp",
+  "policy_claims": {
+    "debug_disabled": "true"
+  },
+  "signature_valid": true,
+  "tcb_status": "current",
+  "workload_key_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

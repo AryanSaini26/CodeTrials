@@ -1,0 +1,22 @@
+{
+  "certificate_chain_valid": true,
+  "cose_algorithm": "ES384",
+  "debug": false,
+  "endorsements": [
+    {
+      "category": "aws_nitro_root",
+      "status": "fixture_only"
+    }
+  ],
+  "freshness_seconds": 5,
+  "issued_at": "2026-08-01T12:00:00Z",
+  "measurements": {
+    "pcr0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "nonce": "codetrials-cloud-fixture",
+  "platform_category": "aws-nitro-enclave",
+  "signature_valid": true,
+  "tcb_status": "current",
+  "user_data_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "workload_key_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

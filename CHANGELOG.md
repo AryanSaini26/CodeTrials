@@ -37,6 +37,8 @@
   v4.4 Signal events, identity/permit/secret enforcement, and approved-update recovery workflows.
 - Added runtime-bound v4.3 Action Permits and Decision Receipts, additive attested admission, and
   shared fail-closed enforcement for MCP, A2A, GitHub/CI runners, and HTTP sidecars.
+- Added a seven-role deterministic non-hardware attestation lab, modified-runtime blocking demo,
+  optional GCP Confidential VM Terraform, and offline AWS, Azure, and GPU fixtures and guides.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

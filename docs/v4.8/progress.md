@@ -53,6 +53,7 @@
   classification, v4.4 Signals, downstream enforcement, and approved recovery implemented.
 - [x] Phase 13 — gateway and protocol integration (088–095): runtime-bound permits and receipts,
   most-restrictive admission, MCP/A2A/GitHub/CI/HTTP adapters, and bypass detection implemented.
-- [ ] Phase 14 — pilot appliance and technical demo (096–102)
+- [x] Phase 14 — pilot appliance and technical demo (096–102): seven-role local lab, explicitly
+  non-hardware demo, optional GCP reference, cloud/GPU fixtures, and modified-runtime flow added.
 - [ ] Phase 15 — conformance, adversarial, performance, and recovery (103–108)
 - [ ] Phase 16 — API, SDKs, verifier, frontend, commercial packaging, and readiness (109–116)
