@@ -33,7 +33,9 @@
   sanitized configuration/policy, comparison, signing, and verification support implemented.
 - [x] Phase 4 — reference values and endorsements (025–031): lifecycle, experimental CoRIM
   projection, explicit registries, conflict detection, and signed appraisal implemented.
-- [ ] Phase 5 — provider interface (032–037)
+- [x] Phase 5 — provider interface (032–037): normalized collection/verification contract,
+  deterministic fixture and software-only providers, TPM quote adapter, capabilities, and golden
+  vectors implemented.
 - [ ] Phase 6 — cloud and workload adapters (038–044)
 - [ ] Phase 7 — composite attestation (045–050)
 - [ ] Phase 8 — verifier and appraisal policy (051–057)

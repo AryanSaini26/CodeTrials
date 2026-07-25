@@ -1,0 +1,15 @@
+{
+  "certificate_chain_valid": true,
+  "debug": false,
+  "evidence_type": "codetrials-fixture-v1",
+  "issued_at": "2026-01-01T00:00:00Z",
+  "measurements": {
+    "artifact": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "nonce": "0123456789abcdef",
+  "platform": "fixture-runtime",
+  "provider": "fixture",
+  "signature_valid": true,
+  "tcb_status": "current",
+  "workload_key_hash": null
+}
