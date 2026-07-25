@@ -40,7 +40,9 @@
   Confidential Containers/Trustee offline adapters and compatibility matrix implemented.
 - [x] Phase 7 — composite attestation (045–050): nested component evidence, conditional
   completeness, nonce/freshness checks, weakest-link evaluation, and signed results implemented.
-- [ ] Phase 8 — verifier and appraisal policy (051–057)
+- [x] Phase 8 — verifier and appraisal policy (051–057): deterministic policy compilation,
+  evidence/relying-party appraisal, explanations, no-downgrade negotiation, and signed results
+  implemented.
 - [ ] Phase 9 — attested workload identity (058–064)
 - [ ] Phase 10 — attestation-gated secret release (065–071)
 - [ ] Phase 11 — Attested Execution Receipts (072–080)

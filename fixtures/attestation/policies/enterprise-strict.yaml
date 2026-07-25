@@ -1,0 +1,19 @@
+schema_version: "1"
+policy_id: enterprise-strict-fixture
+accepted_providers:
+  - fixture
+required_evidence:
+  - codetrials-fixture-v1
+accepted_platforms:
+  - fixture-runtime
+required_tee: fixture-runtime
+reference_value_sets:
+  - fixture-reference-set
+required_endorsement_categories: []
+debug_policy: deny
+minimum_tcb: current
+maximum_evidence_age_seconds: 300
+require_provenance: true
+require_workload_identity: false
+required_components: []
+failure_behavior: deny

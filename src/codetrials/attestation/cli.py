@@ -10,6 +10,7 @@ import typer
 import yaml
 from rich.console import Console
 
+from codetrials.attestation.appraisal import AppraisalPolicy, appraise_evidence
 from codetrials.attestation.manifests import (
     RuntimeManifestInput,
     RuntimeReferenceManifest,
@@ -18,8 +19,9 @@ from codetrials.attestation.manifests import (
 from codetrials.attestation.manifests.runtime import ModelIdentity, ToolBundleIdentity
 from codetrials.attestation.privacy import check_public_tree
 from codetrials.attestation.provenance import ArtifactIdentity, verify_provenance
+from codetrials.attestation.providers import AttestationEvidence
 from codetrials.attestation.reasons import all_reason_codes
-from codetrials.attestation.references import build_reference_values
+from codetrials.attestation.references import ReferenceValueSet, build_reference_values
 from codetrials.attestation.storage import AttestationWorkspace
 from codetrials.git.repo import discover_repository
 
@@ -79,6 +81,39 @@ def privacy_command(target: Annotated[Path | None, typer.Argument()] = None) -> 
     console.print_json(data=result.to_dict())
     if result.status != "passed":
         raise typer.Exit(1)
+
+
+@app.command("verify")
+def verify_command(
+    evidence: Annotated[Path, typer.Option("--evidence")],
+    references: Annotated[Path, typer.Option("--references")],
+    policy: Annotated[Path, typer.Option("--policy")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    provenance_valid: Annotated[
+        bool,
+        typer.Option("--provenance-valid/--provenance-invalid"),
+    ] = False,
+) -> None:
+    """Appraise normalized evidence against references and policy."""
+
+    result = appraise_evidence(
+        AttestationEvidence.model_validate(_object_file(evidence)),
+        ReferenceValueSet.model_validate(_object_file(references)),
+        AppraisalPolicy.model_validate(_object_file(policy)),
+        provenance_valid=provenance_valid,
+    )
+    payload = result.model_dump(mode="json")
+    if out is not None:
+        workspace = _workspace()
+        destination = out.resolve(strict=False)
+        if not destination.is_relative_to(workspace.repo_root) or destination.is_symlink():
+            raise typer.BadParameter("output must be a contained non-symlink repository path")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    console.print_json(data=payload)
 
 
 @app.command("clean")
