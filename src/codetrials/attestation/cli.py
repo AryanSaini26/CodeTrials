@@ -11,6 +11,11 @@ import yaml
 from rich.console import Console
 
 from codetrials.attestation.appraisal import AppraisalPolicy, appraise_evidence
+from codetrials.attestation.appraisal.models import RuntimeAttestationResult
+from codetrials.attestation.identity import (
+    generate_ephemeral_workload_key,
+    issue_workload_identity,
+)
 from codetrials.attestation.manifests import (
     RuntimeManifestInput,
     RuntimeReferenceManifest,
@@ -23,15 +28,19 @@ from codetrials.attestation.providers import AttestationEvidence
 from codetrials.attestation.reasons import all_reason_codes
 from codetrials.attestation.references import ReferenceValueSet, build_reference_values
 from codetrials.attestation.storage import AttestationWorkspace
+from codetrials.exchange.common import hash_obj
+from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
 
 app = typer.Typer(help="Verifiable runtime attestation and execution receipts.")
 provenance_app = typer.Typer(help="Verify build-to-runtime provenance.")
 manifest_app = typer.Typer(help="Build and compare Runtime Reference Manifests.")
 references_app = typer.Typer(help="Build and appraise explicit reference values.")
+identity_app = typer.Typer(help="Issue deployment-scoped attested workload identities.")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(manifest_app, name="manifest")
 app.add_typer(references_app, name="references")
+app.add_typer(identity_app, name="identity")
 console = Console()
 
 
@@ -227,6 +236,48 @@ def references_build_command(
         RuntimeReferenceManifest.model_validate(manifest_data),
         issuer_hash=issuer_hash,
     ).model_dump(mode="json")
+    if out is not None:
+        workspace = _workspace()
+        destination = out.resolve(strict=False)
+        if not destination.is_relative_to(workspace.repo_root) or destination.is_symlink():
+            raise typer.BadParameter("output must be a contained non-symlink repository path")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+    console.print_json(data=payload)
+
+
+@identity_app.command("bind")
+def identity_bind_command(
+    attestation: Annotated[Path, typer.Option("--attestation")],
+    manifest: Annotated[Path, typer.Option("--manifest")],
+    passport: Annotated[Path, typer.Option("--passport")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+    audience: Annotated[str, typer.Option("--audience")] = "codetrials-runtime",
+    deployment: Annotated[str, typer.Option("--deployment")] = "local-fixture",
+) -> None:
+    """Bind fresh workload-key material to a verified runtime and Passport."""
+
+    result = RuntimeAttestationResult.model_validate(_object_file(attestation))
+    runtime_manifest = RuntimeReferenceManifest.model_validate(_object_file(manifest))
+    passport_payload = _object_file(passport)
+    if hash_obj(passport_payload) != runtime_manifest.passport_hash:
+        raise typer.BadParameter("passport hash does not match Runtime Reference Manifest")
+    identity = issue_workload_identity(
+        result,
+        runtime_manifest,
+        generate_ephemeral_workload_key(),
+        deployment_id_hash=hash_obj({"deployment": deployment}),
+        audience=[audience],
+        valid_from=runtime_manifest.valid_from,
+        valid_until=runtime_manifest.valid_until,
+        provider=FixtureProvider(),
+        attestation_verifier=FixtureProvider(),
+        manifest_verifier=FixtureProvider(),
+    )
+    payload = identity.model_dump(mode="json")
     if out is not None:
         workspace = _workspace()
         destination = out.resolve(strict=False)

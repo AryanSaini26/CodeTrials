@@ -43,7 +43,8 @@
 - [x] Phase 8 — verifier and appraisal policy (051–057): deterministic policy compilation,
   evidence/relying-party appraisal, explanations, no-downgrade negotiation, and signed results
   implemented.
-- [ ] Phase 9 — attested workload identity (058–064)
+- [x] Phase 9 — attested workload identity (058–064): ephemeral workload keys, signed issuance and
+  verification, evidence/manifest bindings, rotation, suspension/revocation, and anti-reuse added.
 - [ ] Phase 10 — attestation-gated secret release (065–071)
 - [ ] Phase 11 — Attested Execution Receipts (072–080)
 - [ ] Phase 12 — continuous re-attestation and drift (081–087)

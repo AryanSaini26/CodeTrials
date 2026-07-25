@@ -26,6 +26,8 @@
   completeness, shared nonce/freshness enforcement, and deterministic weakest-link appraisal.
 - Added deterministic Appraisal Policy v1 compilation, fail-closed evidence and relying-party
   appraisal, no-downgrade negotiation, signed Runtime Attestation Results, and explanations.
+- Added signed attested workload identities with ephemeral workload keys, manifest/Passport/Agent
+  Card/authority binding, rotation, suspension/revocation, audiences, and anti-reuse enforcement.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 
