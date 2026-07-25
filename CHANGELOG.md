@@ -19,6 +19,9 @@
   and conflict handling, experimental CoRIM projection, and signed appraisal bundles.
 - Added a provider-neutral evidence interface with deterministic fixture, explicitly software-only,
   and generic TPM quote adapters plus capability reporting and offline golden vectors.
+- Added offline-verification adapters for AWS Nitro, Google Cloud Attestation, Azure Attestation,
+  SPIFFE/SPIRE, NVIDIA GPU, and Confidential Containers/Trustee with a published compatibility
+  matrix and no live cloud dependency.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

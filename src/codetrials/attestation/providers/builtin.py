@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal, cast
 
 from codetrials.attestation.providers.models import (
     AttestationEvidence,
+    AttestationEvidenceProvider,
     EvidenceRequest,
     ProviderCapabilities,
 )
@@ -202,9 +204,12 @@ class TpmQuoteProvider(DeterministicFixtureProvider):
 
 
 def provider_compatibility(
-    providers: list[DeterministicFixtureProvider],
+    providers: Sequence[AttestationEvidenceProvider],
 ) -> list[dict[str, object]]:
     return [
         provider.capabilities().model_dump(mode="json")
-        for provider in sorted(providers, key=lambda item: item.name)
+        for provider in sorted(
+            providers,
+            key=lambda item: item.capabilities().provider,
+        )
     ]

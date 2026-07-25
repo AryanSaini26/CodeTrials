@@ -1,0 +1,17 @@
+{
+  "aws": {
+    "certificate_chain_valid": true,
+    "cose_algorithm": "ES384",
+    "debug": false,
+    "endorsements": [{"category": "cloud_provider", "status": "fixture"}],
+    "freshness_seconds": 5,
+    "issued_at": "2026-01-01T00:00:00Z",
+    "measurements": {"pcr0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    "nonce": "0123456789abcdef",
+    "platform_category": "aws-nitro-enclave",
+    "signature_valid": true,
+    "tcb_status": "current",
+    "user_data_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "workload_key_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  }
+}

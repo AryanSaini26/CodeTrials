@@ -36,7 +36,8 @@
 - [x] Phase 5 — provider interface (032–037): normalized collection/verification contract,
   deterministic fixture and software-only providers, TPM quote adapter, capabilities, and golden
   vectors implemented.
-- [ ] Phase 6 — cloud and workload adapters (038–044)
+- [x] Phase 6 — cloud and workload adapters (038–044): AWS, GCP, Azure, SPIFFE, NVIDIA GPU,
+  Confidential Containers/Trustee offline adapters and compatibility matrix implemented.
 - [ ] Phase 7 — composite attestation (045–050)
 - [ ] Phase 8 — verifier and appraisal policy (051–057)
 - [ ] Phase 9 — attested workload identity (058–064)
