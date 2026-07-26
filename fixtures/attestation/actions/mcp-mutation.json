@@ -1,0 +1,8 @@
+{
+  "action_category": "mcp_mutation",
+  "resource": {
+    "category": "source_control",
+    "operation": "create_pull_request"
+  },
+  "schema_version": "4.8"
+}

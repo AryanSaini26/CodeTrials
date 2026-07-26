@@ -1,14 +1,14 @@
 schema_version: "1"
 policy_id: enterprise-strict-fixture
 accepted_providers:
-  - fixture
+  - gcp-confidential
 required_evidence:
-  - codetrials-fixture-v1
+  - gcp-attestation-token
 accepted_platforms:
-  - fixture-runtime
-required_tee: fixture-runtime
+  - gcp-confidential-vm
+required_tee: gcp-attestation-token
 reference_value_sets:
-  - fixture-reference-set
+  - refset_c6e5c52bc345
 required_endorsement_categories: []
 debug_policy: deny
 minimum_tcb: current

@@ -41,6 +41,10 @@
   optional GCP Confidential VM Terraform, and offline AWS, Azure, and GPU fixtures and guides.
 - Added complete v4.8 conformance, adversarial, recovery, privacy, and performance suites plus a
   Python/TypeScript/standalone-verifier cross-language runtime-binding golden vector.
+- Added the final v4.8 release surface: a 13-area local attestation API, matching Python and
+  TypeScript clients, eight native standalone-verifier artifact types, operational evidence,
+  gateway, receipt, re-attestation, drift, demo, conformance, and readiness CLI workflows, ten
+  focused frontend routes, a source-free paid-pilot offer, and commercial-proof-safe readiness.
 
 ### Agent Risk Intelligence Network + Underwriting Evidence Exchange (v4.7)
 

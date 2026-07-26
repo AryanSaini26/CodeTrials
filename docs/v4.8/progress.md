@@ -57,4 +57,7 @@
   non-hardware demo, optional GCP reference, cloud/GPU fixtures, and modified-runtime flow added.
 - [x] Phase 15 — conformance, adversarial, performance, and recovery (103–108): all required
   scenarios, cross-language vector, nine-operation benchmark, recovery suite, and privacy audit.
-- [ ] Phase 16 — API, SDKs, verifier, frontend, commercial packaging, and readiness (109–116)
+- [x] Phase 16 — API, SDKs, verifier, frontend, commercial packaging, and readiness (109–116):
+  13-area local API, Python and TypeScript clients, eight-type standalone verifier, ten focused
+  frontend routes, source-free paid-pilot offer, non-overclaiming readiness states, CLI release
+  workflows, and release documentation implemented.

@@ -113,3 +113,5 @@ export * from "./contracts.js";
 export * from "./exchange.js";
 // CodeTrials AuditOps SDK exports.
 export * from "./auditops.js";
+// CodeTrials Verifiable Agent Runtime SDK exports.
+export * from "./attestation.js";

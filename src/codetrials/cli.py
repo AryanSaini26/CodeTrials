@@ -20,7 +20,12 @@ from codetrials.analysis import (
     compare_suite,
 )
 from codetrials.analytics import OrgMetrics
-from codetrials.attestation.cli import app as attestation_app
+from codetrials.attestation.cli import (
+    app as attestation_app,
+)
+from codetrials.attestation.cli import (
+    conformance_app as attestation_conformance_app,
+)
 from codetrials.config import ConfigError, load_suite
 from codetrials.cost import CostBucket, ROIEntry
 from codetrials.db import RunRepository
@@ -488,6 +493,7 @@ v4_4_1_app = typer.Typer(help="v4.4.1 readiness (Commercial Proof Pilot sprint).
 v4_5_app = typer.Typer(help="v4.5 readiness (Agent TrustOps + Security Review Exchange).")
 v4_6_app = typer.Typer(help="v4.6 readiness (Agent Assurance AuditOps).")
 v4_7_app = typer.Typer(help="v4.7 readiness (Agent Risk Intelligence + Underwriting).")
+v4_8_app = typer.Typer(help="v4.8 readiness (Verifiable Agent Runtime).")
 trustops_app = typer.Typer(
     help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
 trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
@@ -1305,6 +1311,8 @@ app.add_typer(auditops_app, name="auditops")
 app.add_typer(v4_7_app, name="v4.7")
 app.add_typer(underwriting_app, name="underwriting")
 app.add_typer(attestation_app, name="attestation")
+app.add_typer(attestation_conformance_app, name="attestation-conformance")
+app.add_typer(v4_8_app, name="v4.8")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -51902,6 +51910,54 @@ def v4_7_readiness_command(
         f"fail {summary['fail']}[/bold]"
     )
     if summary["fail"]:
+        raise typer.Exit(code=1)
+
+
+@v4_8_app.command("readiness")
+def v4_8_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run technical and human-commercial v4.8 readiness without overclaiming proof."""
+    from codetrials.attestation.readiness import (
+        attestation_readiness,
+        overall_status,
+        readiness_summary,
+    )
+
+    repo_root = _repo_root()
+    checks = attestation_readiness(repo_root)
+    summary = readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    payload: dict[str, object] = {
+        "schema_version": "4.8",
+        "status": status,
+        "summary": summary,
+        "checks": [check.to_public_dict() for check in checks],
+        "commercial_boundary": (
+            "technical completion does not prove a paid pilot, live hardware run, "
+            "annual decision, or recurring revenue"
+        ),
+    }
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote v4.8 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.8 runtime attestation readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(
+            check.name,
+            check.status,
+            "yes" if check.required else "no",
+            check.detail,
+        )
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    if any(check.status == "fail" and check.required for check in checks):
         raise typer.Exit(code=1)
 
 

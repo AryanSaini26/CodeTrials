@@ -1,5 +1,10 @@
 # CodeTrials
 
+> **v4.8 Verifiable Agent Runtime:** verify that the deployed AI-agent runtime matches the tested
+> artifact before granting identity, secrets, permits, or protected actions; issue independently
+> verifiable execution receipts; and revoke access on runtime drift. Start with the
+> [v4.8 release and pilot guide](docs/v4.8/release-and-commercialization.md).
+
 **The open-source reliability and security testing platform for AI coding agents.**
 
 CodeTrials records what AI coding agents do, runs them on real repo-specific tasks, verifies whether

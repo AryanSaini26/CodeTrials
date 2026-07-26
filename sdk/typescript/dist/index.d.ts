@@ -53,3 +53,4 @@ export * from "./assessment.js";
 export * from "./contracts.js";
 export * from "./exchange.js";
 export * from "./auditops.js";
+export * from "./attestation.js";

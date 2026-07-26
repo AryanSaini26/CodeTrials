@@ -57,6 +57,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     vector = _verify_attestation_golden_vector(path)
     if vector is not None:
         return vector
+    attestation = _verify_v48_attestation_artifact(path)
+    if attestation is not None:
+        return attestation
     if "ai-sbom" in name:
         return verify_standard_ai_sbom(path)
     if "attestation" in name:
@@ -80,6 +83,21 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     if exchange is not None:
         return exchange
     return verify_standard_record(path)
+
+
+def _verify_v48_attestation_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify native v4.8 attestation artifacts."""
+    import json
+
+    from codetrials.attestation.verifier import verify_attestation_payload
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    return verify_attestation_payload(cast("dict[str, object]", payload))
 
 
 def _verify_attestation_golden_vector(

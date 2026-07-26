@@ -572,6 +572,9 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     from codetrials.signals.api import register_signals_api
 
     register_signals_api(app, root)
+    from codetrials.attestation.api import register_attestation_api
+
+    register_attestation_api(app, root)
     return app
 
 

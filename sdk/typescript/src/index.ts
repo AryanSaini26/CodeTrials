@@ -168,3 +168,6 @@ export * from "./exchange.js";
 
 // CodeTrials Signal Exchange SDK exports.
 export * from "./signals.js";
+
+// CodeTrials Verifiable Agent Runtime SDK exports.
+export * from "./attestation.js";

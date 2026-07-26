@@ -14,7 +14,7 @@
   "freshness_seconds": 5,
   "issued_at": "2026-08-01T12:00:00Z",
   "measurements": {
-    "boot": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    "boot": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   },
   "nonce": "codetrials-cloud-fixture",
   "platform_category": "gcp-confidential-vm",

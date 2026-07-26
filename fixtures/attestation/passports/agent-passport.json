@@ -1,0 +1,6 @@
+{
+  "passport_id": "fixture-agent-passport",
+  "privacy": "anonymous deterministic fixture; not an issued production Passport",
+  "schema_version": "4.8",
+  "subject_category": "ai_agent_fixture"
+}
