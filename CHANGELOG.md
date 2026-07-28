@@ -18,6 +18,10 @@
 - Added State Variable v1, complete Resource and Environment State models, explicitly
   non-permissive unknown/uncertain values, deterministic source-free snapshots, Lamport and
   version-hash causal metadata, snapshot comparison, and expiry/model/version staleness detection.
+- Added Participant State Machine v1 and trust-preserving imports for v4.9 Participant Capability
+  Manifests and Side-Effect Contracts. Added complete Transition Contract v1, nondeterministic
+  success/failure outcomes, conservative read/write concurrency composition, participant
+  failure/recovery and environment-interference modeling, and visible completeness gaps.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

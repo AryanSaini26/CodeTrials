@@ -36,7 +36,18 @@
 - [x] 021 Add snapshot comparison for variables, resources, unknowns, and causal order.
 - [x] 022 Add expiry, model-binding, and observed-version stale-snapshot detection.
 
-- [ ] Phase 3 — Participant and transition modeling (023–031)
+## Phase 3 — Participant and transition modeling
+
+- [x] 023 Define Participant State Machine v1 with bounded lifecycle states.
+- [x] 024 Import v4.9 Participant Capability Manifests without upgrading trust.
+- [x] 025 Import and bind v4.9 Side-Effect Contracts.
+- [x] 026 Define complete Transition Contract v1 fields.
+- [x] 027 Represent successful and failure outcomes nondeterministically.
+- [x] 028 Add conservative concurrent transition composition and conflict analysis.
+- [x] 029 Add explicit participant failure and recovery transitions.
+- [x] 030 Add environment-interference transition composition.
+- [x] 031 Add completeness reports that preserve unmodeled outcomes and limitations.
+
 - [ ] Phase 4 — Model imports and extraction (032–040)
 - [ ] Phase 5 — Property specification and Operational Envelope inputs (041–050)
 - [ ] Phase 6 — Abstraction and state-space management (051–059)
