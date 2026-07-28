@@ -24,7 +24,17 @@
 - [x] 011 Add initialization, cleanup confirmation, containment, symlink, retention, and privacy
   tests.
 
-- [ ] Phase 2 — Transaction Intent and Plan compiler (012–018)
+## Phase 2 — Transaction Intent and Plan compiler
+
+- [x] 012 Define source-free Transaction Intent v1.
+- [x] 013 Bind intents to existing authority envelopes and Passport verification evidence.
+- [x] 014 Define Transaction Plan v1 with bounded retries, branches, approvals, and recovery fields.
+- [x] 015 Add a deterministic compiler that cannot invent capabilities or resource authority.
+- [x] 016 Add cycle, reachability, compensation, irreversible-order, resource-conflict,
+  approval-boundary, retry, and guarantee validation.
+- [x] 017 Add canonical plan freezing and existing-provider signing.
+- [x] 018 Add semantic plan comparison, supersession, and approval invalidation.
+
 - [ ] Phase 3 — Side-Effect Contracts and participant capabilities (019–025)
 - [ ] Phase 4 — preconditions, reservations, leases, and fencing (026–033)
 - [ ] Phase 5 — durable Transaction Journal (034–041)

@@ -8,12 +8,28 @@ from typing import Annotated, Any, cast
 import typer
 from rich.console import Console
 
+from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
+from codetrials.transactions.intents import TransactionIntent, normalize_intent, validate_intent
+from codetrials.transactions.plans import (
+    FrozenTransactionPlan,
+    PlanStep,
+    TransactionPlan,
+    compare_plans,
+    compile_plan,
+    freeze_plan,
+    validate_plan,
+    verify_frozen_plan,
+)
 from codetrials.transactions.privacy import check_public_tree
 from codetrials.transactions.reasons import reason_registry
 from codetrials.transactions.storage import TransactionWorkspace
 
 app = typer.Typer(help="Verifiable agent transactions and durable recovery.")
+intent_app = typer.Typer(help="Create and validate Transaction Intent v1 artifacts.")
+plan_app = typer.Typer(help="Compile, validate, freeze, and compare Transaction Plan v1 artifacts.")
+app.add_typer(intent_app, name="intent")
+app.add_typer(plan_app, name="plan")
 console = Console()
 
 
@@ -69,3 +85,108 @@ def clean_command(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
 ) -> None:
     console.print_json(data=_workspace().clean(dry_run=dry_run, confirm=confirm))
+
+
+def _json_object(path: Path) -> dict[str, object]:
+    import json
+
+    payload: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise typer.BadParameter(f"{path} must contain a JSON object")
+    return cast("dict[str, object]", payload)
+
+
+def _write_output(relative: str, output: Path | None, payload: object) -> Path:
+    workspace = _workspace()
+    destination = workspace.resolve_output(output) if output else workspace.safe_child(relative)
+    relative_path = destination.relative_to(workspace.root).as_posix()
+    return workspace.write_public_json(relative_path, payload)
+
+
+@intent_app.command("create")
+def intent_create_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    intent = normalize_intent(_json_object(source))
+    validation = validate_intent(intent)
+    if not validation.valid:
+        console.print_json(data=validation.to_dict())
+        raise typer.Exit(1)
+    payload = intent.model_dump(mode="json")
+    _write_output("latest/intent.json", out, payload)
+    console.print_json(data=payload)
+
+
+@plan_app.command("compile")
+def plan_compile_command(
+    intent_path: Annotated[Path, typer.Option("--intent")],
+    steps_path: Annotated[Path, typer.Option("--steps")],
+    expected_final_state: Annotated[str, typer.Option("--expected-final-state")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    intent = TransactionIntent.model_validate(_json_object(intent_path))
+    step_payload = _json_object(steps_path)
+    raw_steps = step_payload.get("steps", [])
+    if not isinstance(raw_steps, list):
+        raise typer.BadParameter("steps file must contain a steps array")
+    steps = [
+        PlanStep.model_validate(item)
+        for item in cast("list[object]", raw_steps)
+        if isinstance(item, dict)
+    ]
+    plan = compile_plan(
+        intent,
+        steps,
+        expected_final_state=expected_final_state,
+        final_step_ids=[
+            str(item) for item in cast("list[object]", step_payload.get("final_step_ids", []))
+        ] or None,
+    )
+    validation = validate_plan(plan)
+    if not validation.valid:
+        console.print_json(data=validation.to_dict())
+        raise typer.Exit(1)
+    payload = plan.model_dump(mode="json")
+    _write_output("latest/plan.json", out, payload)
+    console.print_json(data=payload)
+
+
+@plan_app.command("validate")
+def plan_validate_command(path: Annotated[Path, typer.Argument()]) -> None:
+    result = validate_plan(TransactionPlan.model_validate(_json_object(path)))
+    console.print_json(data=result.to_dict())
+    if not result.valid:
+        raise typer.Exit(1)
+
+
+@plan_app.command("freeze")
+def plan_freeze_command(
+    path: Annotated[Path, typer.Argument()],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    artifact = freeze_plan(TransactionPlan.model_validate(_json_object(path)))
+    payload = artifact.model_dump(mode="json")
+    _write_output("latest/frozen-plan.json", out, payload)
+    console.print_json(data=payload)
+
+
+@plan_app.command("verify")
+def plan_verify_command(path: Annotated[Path, typer.Argument()]) -> None:
+    artifact = FrozenTransactionPlan.model_validate(_json_object(path))
+    valid = verify_frozen_plan(artifact, FixtureProvider())
+    console.print_json(data={"schema_version": "4.9", "valid": valid})
+    if not valid:
+        raise typer.Exit(1)
+
+
+@plan_app.command("compare")
+def plan_compare_command(
+    old: Annotated[Path, typer.Option("--old")],
+    new: Annotated[Path, typer.Option("--new")],
+) -> None:
+    comparison = compare_plans(
+        TransactionPlan.model_validate(_json_object(old)),
+        TransactionPlan.model_validate(_json_object(new)),
+    )
+    console.print_json(data=comparison.to_dict())

@@ -10,6 +10,9 @@
 - Added the contained `transactions` CLI and workspace foundation, offline-first profiles,
   fail-closed transaction/step state machines, stable reason codes, source-free artifact checks,
   atomic writes, confirm-gated cleanup, and managed-path/symlink enforcement.
+- Added Transaction Intent v1 and deterministic Transaction Plan v1 compilation with existing
+  authority/Passport bindings, graph and safety validation, canonical signing/freezing, bounded
+  branches/retries, semantic comparison, and approval-invalidating supersession.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
