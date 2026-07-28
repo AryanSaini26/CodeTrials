@@ -25,6 +25,9 @@
 - Added complete-operation Idempotency Fingerprints, participant inbox deduplication,
   transactional outbox delivery states, verified cached effect results, retention/expiry,
   same-operation payload-mismatch blocking, and conformance-backed honest guarantee selection.
+- Added typed participant prepare/commit/abort protocols, expiring prepare tokens, deterministic
+  coordinator execution, dependency and safe-parallel commit batches, irreversible-last human
+  barriers, partial-commit detection, and fail-closed transaction finalization.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

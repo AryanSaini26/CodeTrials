@@ -78,7 +78,17 @@
 - [x] 047 Add duplicate and same-operation/different-payload detection.
 - [x] 048 Classify guarantees only from conformant observed participant primitives.
 
-- [ ] Phase 7 — prepare, commit, and abort protocols (049–056)
+## Phase 7 — prepare, commit, and abort protocols
+
+- [x] 049 Define the participant prepare protocol and explicit unsupported result.
+- [x] 050 Define transaction-bound commit requests and outcomes.
+- [x] 051 Define abort requests and results.
+- [x] 052 Add deterministic coordinator prepare execution.
+- [x] 053 Add dependency batches, safe parallel groups, irreversible-last order, and human barriers.
+- [x] 054 Enforce prepare-token expiry.
+- [x] 055 Detect mixed and incomplete partial commits.
+- [x] 056 Add fail-closed finalization rules for success, abort, uncertainty, and manual recovery.
+
 - [ ] Phase 8 — saga compensation and recovery (057–064)
 - [ ] Phase 9 — invariants and irreversible boundaries (065–071)
 - [ ] Phase 10 — unknown-outcome reconciliation (072–078)
