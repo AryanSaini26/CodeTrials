@@ -100,7 +100,16 @@
 - [x] 063 Add source-free manual recovery packages for residual and irreversible state.
 - [x] 064 Add signed Compensation Receipts and residual-state verification.
 
-- [ ] Phase 9 — invariants and irreversible boundaries (065–071)
+## Phase 9 — invariants and irreversible boundaries
+
+- [x] 065 Define Transaction Invariant v1 and the required source-free examples.
+- [x] 066 Add a deterministic declarative invariant compiler.
+- [x] 067 Evaluate invariants before prepare/commit/finalization and after commit/compensation.
+- [x] 068 Add step, mutation, resource, network, financial-authority, and time budgets.
+- [x] 069 Add fail-closed irreversible-action gates.
+- [x] 070 Add signed approvals bound to scope, approver, plan, steps, expiry, and conditions.
+- [x] 071 Reject approval reuse after plan changes.
+
 - [ ] Phase 10 — unknown-outcome reconciliation (072–078)
 - [ ] Phase 11 — multi-agent transaction coordination (079–085)
 - [ ] Phase 12 — protocol and participant adapters (086–095)

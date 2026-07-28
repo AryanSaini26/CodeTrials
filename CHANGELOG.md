@@ -31,6 +31,8 @@
 - Added Compensation Contract v1, dependency-aware saga compilation/execution, deterministic
   compensation idempotency, partial/expired/approval failure handling, residual-state checks,
   signed Compensation Receipts, and source-free manual-recovery packages for irreversible effects.
+- Added Transaction Invariant v1 compilation and lifecycle evaluation, source-free transaction
+  budgets, and signed, scoped, expiring, plan-bound approval gates for irreversible actions.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
