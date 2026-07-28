@@ -22,6 +22,10 @@
   Manifests and Side-Effect Contracts. Added complete Transition Contract v1, nondeterministic
   success/failure outcomes, conservative read/write concurrency composition, participant
   failure/recovery and environment-interference modeling, and visible completeness gaps.
+- Added review-required, source-free model imports for hash-checked frozen v4.9 Transaction Plans,
+  plan safety constraints, OpenAPI, AsyncAPI, MCP, A2A, approved SQL summaries, Kubernetes
+  fixtures, and trace-derived transition suggestions. Generated and observed drafts cannot
+  silently approve or redefine an Operational Twin.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

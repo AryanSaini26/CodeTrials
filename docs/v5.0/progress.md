@@ -48,7 +48,19 @@
 - [x] 030 Add environment-interference transition composition.
 - [x] 031 Add completeness reports that preserve unmodeled outcomes and limitations.
 
-- [ ] Phase 4 — Model imports and extraction (032–040)
+## Phase 4 — Model imports and extraction
+
+- [x] 032 Import and hash-check frozen v4.9 Transaction Plans.
+- [x] 033 Import resource preconditions, reservations, dependency order, approval, and retry
+  constraints from plans.
+- [x] 034 Add conservative source-free OpenAPI draft import.
+- [x] 035 Add conservative source-free AsyncAPI draft import.
+- [x] 036 Add untrusted MCP tool-model draft import.
+- [x] 037 Add untrusted A2A task/capability draft import.
+- [x] 038 Add approved SQL schema-summary import with all data values excluded.
+- [x] 039 Add bounded Kubernetes/deployment fixture import.
+- [x] 040 Add trace-derived transition drafts that cannot redefine approved models.
+
 - [ ] Phase 5 — Property specification and Operational Envelope inputs (041–050)
 - [ ] Phase 6 — Abstraction and state-space management (051–059)
 - [ ] Phase 7 — Native explicit-state explorer (060–070)

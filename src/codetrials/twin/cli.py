@@ -10,14 +10,18 @@ import typer
 from rich.console import Console
 
 from codetrials.git.repo import discover_repository
+from codetrials.transactions.plans import FrozenTransactionPlan
 from codetrials.twin.boundaries import boundary_summary
+from codetrials.twin.imports.transactions import import_frozen_transaction
 from codetrials.twin.privacy import check_public_tree
 from codetrials.twin.reasons import reason_registry
 from codetrials.twin.state.snapshots import SnapshotDraft, build_snapshot
 from codetrials.twin.storage import TwinWorkspace
 
 app = typer.Typer(help="Build and verify bounded Operational Twin models.")
+model_app = typer.Typer(help="Import, compile, and review Operational Twin models.")
 state_app = typer.Typer(help="Capture and inspect source-free operational state.")
+app.add_typer(model_app, name="model")
 app.add_typer(state_app, name="state")
 console = Console()
 
@@ -114,3 +118,21 @@ def state_snapshot_command(
     relative = destination.relative_to(workspace.root).as_posix()
     workspace.write_public_json(relative, snapshot.model_dump(mode="json"))
     console.print_json(data=snapshot.model_dump(mode="json"))
+
+
+@model_app.command("import-transaction")
+def model_import_transaction_command(
+    plan: Annotated[Path, typer.Option("--plan")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    artifact = FrozenTransactionPlan.model_validate(_json_object(plan))
+    draft = import_frozen_transaction(artifact)
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/model-draft.json")
+    )
+    relative = destination.relative_to(workspace.root).as_posix()
+    workspace.write_public_json(relative, draft.model_dump(mode="json"))
+    console.print_json(data=draft.model_dump(mode="json"))
