@@ -143,7 +143,18 @@
 - [x] 094 Add object-store ETag and generation preconditions.
 - [x] 095 Add message IDs, producer/consumer deduplication, outbox, and confirmation.
 
-- [ ] Phase 13 — durable execution backends and telemetry (096–103)
+## Phase 13 — durable execution backends and telemetry
+
+- [x] 096 Define the scheduling/recovery backend boundary and CodeTrials semantic ownership.
+- [x] 097 Add the idempotent native local fixture backend.
+- [x] 098 Map workflow identity, activity fingerprints, signals, queries, retries,
+  continue-as-new, and search attributes for Temporal.
+- [x] 099 Map Restate workflow identity while preserving participant-dependent guarantees.
+- [x] 100 Map DBOS durable workflows, queues, and Postgres requirements.
+- [x] 101 Import/export Serverless Workflow with explicit semantic gaps.
+- [x] 102 Export source-free transaction CloudEvents.
+- [x] 103 Export source-free OpenTelemetry-style spans for all required lifecycle stages.
+
 - [ ] Phase 14 — transaction-bound permits and receipts (104–112)
 - [ ] Phase 15 — chaos, conformance, performance, and recovery (113–120)
 - [ ] Phase 16 — API, SDKs, frontend, pilot, and readiness (121–129)

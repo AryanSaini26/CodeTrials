@@ -39,6 +39,8 @@
   modes, nested compensation, conflict detection, and signed combined child-receipt chains.
 - Added optional MCP/A2A transaction extensions and fixture-first HTTP, GitHub, CI, deployment,
   SQL, object-store, and messaging participant adapters with explicit transaction safeguards.
+- Added the durable-backend ownership contract, native fixture execution, Temporal/Restate/DBOS
+  mappings, Serverless Workflow projections, and source-free CloudEvents and lifecycle spans.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
