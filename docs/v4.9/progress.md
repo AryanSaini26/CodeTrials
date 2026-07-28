@@ -130,7 +130,19 @@
 - [x] 084 Detect duplicate, resource, final-state, and circular multi-agent conflicts.
 - [x] 085 Generate signed combined transaction receipt chains.
 
-- [ ] Phase 12 — protocol and participant adapters (086–095)
+## Phase 12 — protocol and participant adapters
+
+- [x] 086 Add the optional additive MCP transaction extension.
+- [x] 087 Add MCP state-handle compatibility.
+- [x] 088 Add MCP long-running transaction task compatibility.
+- [x] 089 Add parent/sub-transaction A2A task bindings.
+- [x] 090 Add conditional, idempotent, non-redirecting HTTP participant requests.
+- [x] 091 Add dry-run GitHub branch/PR/check/merge/revert previews with SHA preconditions.
+- [x] 092 Add fixture CI and deployment preview adapters.
+- [x] 093 Add fixture SQL CAS, inbox/outbox, and reconciliation primitives.
+- [x] 094 Add object-store ETag and generation preconditions.
+- [x] 095 Add message IDs, producer/consumer deduplication, outbox, and confirmation.
+
 - [ ] Phase 13 — durable execution backends and telemetry (096–103)
 - [ ] Phase 14 — transaction-bound permits and receipts (104–112)
 - [ ] Phase 15 — chaos, conformance, performance, and recovery (113–120)
