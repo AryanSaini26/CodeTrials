@@ -3,8 +3,8 @@ export interface AuditOpsOptions {
     token?: string;
 }
 export declare class AuditOpsClient {
-    private baseUrl;
-    private token?;
+    private readonly baseUrl;
+    private readonly token?;
     constructor(options: AuditOpsOptions);
     private headers;
     private get;

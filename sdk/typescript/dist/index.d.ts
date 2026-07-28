@@ -52,5 +52,7 @@ export * from "./evidence-router.js";
 export * from "./assessment.js";
 export * from "./contracts.js";
 export * from "./exchange.js";
+export * from "./signals.js";
 export * from "./auditops.js";
 export * from "./attestation.js";
+export * from "./transactions.js";

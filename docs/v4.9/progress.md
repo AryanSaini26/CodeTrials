@@ -179,4 +179,16 @@
 - [x] 119 Add reliability and fail-closed recovery assertions.
 - [x] 120 Add comprehensive source-free privacy conformance.
 
-- [ ] Phase 16 — API, SDKs, frontend, pilot, and readiness (121–129)
+## Phase 16 — API, SDKs, frontend, pilot, and readiness
+
+- [x] 121 Add all 14 source-free Transaction API areas.
+- [x] 122 Add the no-network Python `TransactionsClient`.
+- [x] 123 Add the matching TypeScript `TransactionsClient` and shared golden contract.
+- [x] 124 Extend the standalone verifier for all required transaction artifacts.
+- [x] 125 Add the 12 focused transaction frontend routes.
+- [x] 126 Add the ten-component, external-mutation-disabled pilot appliance.
+- [x] 127 Package the recommended assessment, pilot, gateway, and vendor SDK offers.
+- [x] 128 Add technical and human-commercial v4.9 readiness without overclaiming.
+- [x] 129 Complete fixtures, demos, documentation, migration guidance, and release verification.
+
+All 129 v4.9 tickets are implemented. v5.0 is not started.

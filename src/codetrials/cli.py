@@ -497,6 +497,7 @@ v4_5_app = typer.Typer(help="v4.5 readiness (Agent TrustOps + Security Review Ex
 v4_6_app = typer.Typer(help="v4.6 readiness (Agent Assurance AuditOps).")
 v4_7_app = typer.Typer(help="v4.7 readiness (Agent Risk Intelligence + Underwriting).")
 v4_8_app = typer.Typer(help="v4.8 readiness (Verifiable Agent Runtime).")
+v4_9_app = typer.Typer(help="v4.9 readiness (Verifiable Agent Transactions).")
 trustops_app = typer.Typer(
     help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
 trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
@@ -1316,6 +1317,7 @@ app.add_typer(underwriting_app, name="underwriting")
 app.add_typer(attestation_app, name="attestation")
 app.add_typer(attestation_conformance_app, name="attestation-conformance")
 app.add_typer(v4_8_app, name="v4.8")
+app.add_typer(v4_9_app, name="v4.9")
 app.add_typer(transactions_app, name="transactions")
 app.add_typer(transactions_chaos_app, name="transactions-chaos")
 app.add_typer(transactions_conformance_app, name="transactions-conformance")
@@ -51949,6 +51951,54 @@ def v4_8_readiness_command(
         out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         console.print(f"Wrote v4.8 readiness to {out}.")
     table = Table(title=f"CodeTrials v4.8 runtime attestation readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(
+            check.name,
+            check.status,
+            "yes" if check.required else "no",
+            check.detail,
+        )
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    if any(check.status == "fail" and check.required for check in checks):
+        raise typer.Exit(code=1)
+
+
+@v4_9_app.command("readiness")
+def v4_9_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run technical and human-commercial v4.9 readiness without overclaiming proof."""
+    from codetrials.transactions.readiness import (
+        overall_status,
+        readiness_summary,
+        transaction_readiness,
+    )
+
+    repo_root = _repo_root()
+    checks = transaction_readiness(repo_root)
+    summary = readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    payload: dict[str, object] = {
+        "schema_version": "4.9",
+        "status": status,
+        "summary": summary,
+        "checks": [check.to_public_dict() for check in checks],
+        "commercial_boundary": (
+            "technical completion does not prove a paid pilot, live participant mutation, "
+            "annual purchase decision, reference permission, or recurring revenue"
+        ),
+    }
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        console.print(f"Wrote v4.9 readiness to {out}.")
+    table = Table(title=f"CodeTrials v4.9 transaction readiness — {status}")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

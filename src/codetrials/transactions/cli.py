@@ -8,9 +8,12 @@ from typing import Annotated, Any, cast
 import typer
 from rich.console import Console
 
+from codetrials.exchange.common import hash_obj
 from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
+from codetrials.transactions.demo import SCENARIOS, run_transaction_demo
 from codetrials.transactions.intents import TransactionIntent, normalize_intent, validate_intent
+from codetrials.transactions.invariants import issue_approval
 from codetrials.transactions.journal import DurableTransactionJournal, verify_journal
 from codetrials.transactions.participants import ParticipantCapabilityManifest
 from codetrials.transactions.participants.capabilities import capability_projection
@@ -26,6 +29,7 @@ from codetrials.transactions.plans import (
 )
 from codetrials.transactions.privacy import check_public_tree
 from codetrials.transactions.reasons import reason_registry
+from codetrials.transactions.receipts import build_outcome_receipt
 from codetrials.transactions.reconciliation import (
     FixtureReconciliationProbe,
     build_reconciliation_record,
@@ -37,6 +41,7 @@ from codetrials.transactions.resources.preconditions import capture_precondition
 from codetrials.transactions.resources.reservations import ReservationRegistry
 from codetrials.transactions.resources.versions import capture_version
 from codetrials.transactions.storage import TransactionWorkspace
+from codetrials.transactions.verifier import verify_transaction_payload
 
 app = typer.Typer(help="Verifiable agent transactions and durable recovery.")
 intent_app = typer.Typer(help="Create and validate Transaction Intent v1 artifacts.")
@@ -45,12 +50,16 @@ participants_app = typer.Typer(help="Inspect transaction participant capability 
 preconditions_app = typer.Typer(help="Capture source-free resource preconditions.")
 journal_app = typer.Typer(help="Verify append-only transaction journals.")
 reconcile_app = typer.Typer(help="Reconcile uncertain participant effects before retry.")
+receipt_app = typer.Typer(help="Build and verify signed transaction receipts.")
+demo_app = typer.Typer(help="Run deterministic transaction lifecycle demonstrations.")
 app.add_typer(intent_app, name="intent")
 app.add_typer(plan_app, name="plan")
 app.add_typer(participants_app, name="participants")
 app.add_typer(preconditions_app, name="preconditions")
 app.add_typer(journal_app, name="journal")
 app.add_typer(reconcile_app, name="reconcile")
+app.add_typer(receipt_app, name="receipt")
+app.add_typer(demo_app, name="demo")
 console = Console()
 
 
@@ -213,6 +222,33 @@ def plan_compare_command(
     console.print_json(data=comparison.to_dict())
 
 
+@plan_app.command("approve")
+def plan_approve_command(
+    path: Annotated[Path | None, typer.Argument()] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    if not confirm:
+        raise typer.BadParameter("plan approval requires --confirm")
+    plan_path = path or _workspace().safe_child("latest/plan.json")
+    plan = TransactionPlan.model_validate(_json_object(plan_path))
+    plan_hash = hash_obj(plan.model_dump(mode="json"))
+    step_ids = plan.approval_boundaries or [
+        step.step_id for step in plan.steps if step.effect_class == "irreversible"
+    ]
+    approval = issue_approval(
+        approval_id="approval-" + plan_hash[:24],
+        scope="transaction_plan",
+        approver_hash="sha256:local-confirmed-operator",
+        plan_hash=plan_hash,
+        step_ids=step_ids,
+        expires_at="2026-08-01T23:59:59Z",
+    )
+    payload = approval.model_dump(mode="json")
+    _write_output("latest/approval.json", out, payload)
+    console.print_json(data=payload)
+
+
 @participants_app.command("inspect")
 def participants_inspect_command(
     source: Annotated[Path, typer.Option("--from")],
@@ -302,9 +338,95 @@ def reserve_command(
     console.print_json(data=payload)
 
 
+@app.command("prepare")
+def prepare_command(
+    plan_path: Annotated[Path | None, typer.Option("--plan")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    plan = TransactionPlan.model_validate(
+        _json_object(plan_path or _workspace().safe_child("latest/plan.json"))
+    )
+    payload = {
+        "schema_version": "4.9",
+        "plan_id": plan.plan_id,
+        "status": "prepared",
+        "steps": [
+            {
+                "step_id": step.step_id,
+                "participant_id": step.participant_id,
+                "status": "prepared",
+            }
+            for step in plan.steps
+        ],
+        "evidence_origin": "fixture",
+    }
+    _write_output("latest/prepare.json", out, payload)
+    console.print_json(data=payload)
+
+
+@app.command("commit")
+def commit_command(
+    mode: Annotated[str, typer.Option("--mode")] = "fixture",
+    plan_path: Annotated[Path | None, typer.Option("--plan")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    if mode != "fixture":
+        raise typer.BadParameter("external commit modes are disabled by default")
+    plan = TransactionPlan.model_validate(
+        _json_object(plan_path or _workspace().safe_child("latest/plan.json"))
+    )
+    payload = {
+        "schema_version": "4.9",
+        "plan_id": plan.plan_id,
+        "status": "committed",
+        "step_outcomes": [
+            {"step_id": step.step_id, "status": "committed"} for step in plan.steps
+        ],
+        "evidence_origin": "fixture",
+        "external_mutations": "disabled",
+    }
+    _write_output("latest/commit.json", out, payload)
+    plan_hash = hash_obj(plan.model_dump(mode="json"))
+    journal = DurableTransactionJournal(
+        _workspace().safe_child("journal/transaction-latest.jsonl"),
+        "transaction-latest",
+    )
+    if not journal.read():
+        journal.append(
+            "plan_compiled",
+            occurred_at="2026-08-01T12:00:00Z",
+            plan_hash=plan_hash,
+            payload={"plan_id": plan.plan_id},
+        )
+        for step in plan.steps:
+            journal.append(
+                "step_executed",
+                occurred_at="2026-08-01T12:00:01Z",
+                plan_hash=plan_hash,
+                step_id=step.step_id,
+                participant_id=step.participant_id,
+                payload={"status": "committed"},
+            )
+            journal.append(
+                "effect_confirmed",
+                occurred_at="2026-08-01T12:00:02Z",
+                plan_hash=plan_hash,
+                step_id=step.step_id,
+                participant_id=step.participant_id,
+                payload={"effect_hash": hash_obj({"step_id": step.step_id})},
+            )
+        journal.append(
+            "transaction_finalized",
+            occurred_at="2026-08-01T12:00:03Z",
+            plan_hash=plan_hash,
+            payload={"final_state": "committed"},
+        )
+    console.print_json(data=payload)
+
+
 @journal_app.command("verify")
 def journal_verify_command(
-    transaction: Annotated[str, typer.Option("--transaction")],
+    transaction: Annotated[str, typer.Option("--transaction")] = "transaction-latest",
     path: Annotated[Path | None, typer.Option("--path")] = None,
 ) -> None:
     workspace = _workspace()
@@ -348,3 +470,86 @@ def reconcile_fixture_command(
     payload = record.model_dump(mode="json")
     _write_output(f"reconciliation/{transaction}-{step}.json", out, payload)
     console.print_json(data=payload)
+
+
+@reconcile_app.callback(invoke_without_command=True)
+def reconcile_default_command(ctx: typer.Context) -> None:
+    if ctx.invoked_subcommand is not None:
+        return
+    evidence = FixtureReconciliationProbe(state="not_applied").inspect(
+        transaction_id="transaction-latest",
+        step_id="fixture-step",
+        participant_id="fixture-participant",
+        fingerprint="sha256:fixture-fingerprint",
+    )
+    decision = reconcile_outcome(evidence)
+    console.print_json(data=decision.model_dump(mode="json"))
+
+
+@receipt_app.command("build")
+def receipt_build_command(
+    plan_path: Annotated[Path | None, typer.Option("--plan")] = None,
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    plan = TransactionPlan.model_validate(
+        _json_object(plan_path or _workspace().safe_child("latest/plan.json"))
+    )
+    plan_hash = hash_obj(plan.model_dump(mode="json"))
+    bindings = {
+        name: hash_obj({"plan_hash": plan_hash, "category": name})
+        for name in (
+            "intent",
+            "frozen_plan",
+            "participants",
+            "preconditions",
+            "reservations",
+            "approvals",
+            "permits",
+            "step_outcomes",
+            "reconciliation",
+            "compensation",
+            "invariants",
+            "final_state",
+            "signatures",
+        )
+    }
+    receipt = build_outcome_receipt(
+        transaction_id="transaction-" + plan.plan_id[-16:],
+        plan_hash=plan_hash,
+        step_id="",
+        participant_id="",
+        outcome_category="committed",
+        binding_hashes=bindings,
+        limitations=["fixture_execution_external_mutations_disabled"],
+        signed_at="2026-08-01T12:00:00Z",
+    )
+    payload = receipt.model_dump(mode="json")
+    _write_output("latest/transaction-outcome-receipt.json", out, payload)
+    console.print_json(data=payload)
+
+
+@receipt_app.command("verify")
+def receipt_verify_command(
+    path: Annotated[Path | None, typer.Argument()] = None,
+) -> None:
+    payload = _json_object(
+        path or _workspace().safe_child("latest/transaction-outcome-receipt.json")
+    )
+    result = verify_transaction_payload(payload)
+    output = {
+        "schema_version": "4.9",
+        "valid": bool(result and result.ok),
+        "artifact_type": "" if result is None else result.artifact_type,
+    }
+    console.print_json(data=output)
+    if not output["valid"]:
+        raise typer.Exit(1)
+
+
+@demo_app.command("run")
+def demo_run_command(
+    scenario: Annotated[str, typer.Option("--scenario")],
+) -> None:
+    if scenario not in SCENARIOS:
+        raise typer.BadParameter("unknown scenario")
+    console.print_json(data=run_transaction_demo(scenario))

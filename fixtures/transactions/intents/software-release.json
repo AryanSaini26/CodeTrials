@@ -1,0 +1,36 @@
+{
+  "intent_id": "",
+  "sponsor_category": "enterprise_platform",
+  "sponsor_id_hash": "sha256:fixture-sponsor",
+  "subject_agent_hash": "sha256:fixture-agent",
+  "goal_category": "software_release",
+  "allowed_outcomes": ["released", "safely_compensated"],
+  "prohibited_outcomes": ["unapproved_publish", "duplicate_release"],
+  "resource_categories": ["release_slot", "release_record"],
+  "authority": {
+    "authority_hash": "sha256:fixture-authority",
+    "passport_hash": "sha256:fixture-passport",
+    "capability_categories": ["stage_release", "publish_release"],
+    "resource_categories": ["release_slot", "release_record"],
+    "expires_at": "2026-08-01T14:00:00Z",
+    "limitations": ["fixture_only"]
+  },
+  "budget_constraints": {
+    "max_steps": 4,
+    "max_mutations": 3,
+    "max_resources": 3,
+    "max_network_calls": 5,
+    "financial_authority_bucket": "none",
+    "time_limit_seconds": 600
+  },
+  "deadline": "2026-08-01T13:00:00Z",
+  "approval_requirements": [
+    {
+      "category": "production_release",
+      "required_before_effect_classes": ["irreversible"],
+      "approver_category": "human_operator"
+    }
+  ],
+  "limitations": ["deterministic_fixture_no_external_mutation"],
+  "evidence_origin": "fixture"
+}

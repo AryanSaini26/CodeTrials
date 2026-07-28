@@ -1,5 +1,36 @@
 # CodeTrials
 
+## Verifiable Agent Transactions (v4.9)
+
+CodeTrials can now coordinate a bounded agent workflow across independently managed systems using
+typed intents, immutable plans, per-effect guarantees, durable decisions, idempotency, resource
+preconditions, human approval boundaries, compensation, unknown-outcome reconciliation, and signed
+offline-verifiable outcome receipts. It does not claim global ACID, universal exactly-once delivery,
+or universal rollback.
+
+Start with the deterministic, external-mutation-disabled demo:
+
+```bash
+uv run codetrials transactions init
+uv run codetrials transactions intent create --from fixtures/transactions/intents/software-release.json
+uv run codetrials transactions participants inspect --from fixtures/transactions/participants/release-participants.json
+uv run codetrials transactions plan compile --intent .codetrials/transactions/latest/intent.json --steps fixtures/transactions/plans/software-release-steps.json --expected-final-state released
+uv run codetrials transactions plan approve --confirm
+uv run codetrials transactions preconditions capture --plan .codetrials/transactions/latest/plan.json
+uv run codetrials transactions reserve --plan .codetrials/transactions/latest/plan.json
+uv run codetrials transactions prepare
+uv run codetrials transactions commit --mode fixture
+uv run codetrials transactions receipt build
+uv run codetrials transactions receipt verify
+uv run codetrials transactions demo run --scenario partial-release-failure-compensates
+uv run codetrials transactions-chaos run all
+uv run codetrials transactions-conformance run all
+uv run codetrials v4.9 readiness
+```
+
+See [the v4.9 architecture](docs/v4.9/architecture.md), [threat model](docs/v4.9/threat-model.md),
+[limitations](docs/v4.9/limitations.md), and [paid pilot plan](docs/v4.9/pilot-plan.md).
+
 > **v4.8 Verifiable Agent Runtime:** verify that the deployed AI-agent runtime matches the tested
 > artifact before granting identity, secrets, permits, or protected actions; issue independently
 > verifiable execution receipts; and revoke access on runtime drift. Start with the

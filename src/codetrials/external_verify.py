@@ -57,6 +57,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     vector = _verify_attestation_golden_vector(path)
     if vector is not None:
         return vector
+    transaction = _verify_v49_transaction_artifact(path)
+    if transaction is not None:
+        return transaction
     attestation = _verify_v48_attestation_artifact(path)
     if attestation is not None:
         return attestation
@@ -83,6 +86,21 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     if exchange is not None:
         return exchange
     return verify_standard_record(path)
+
+
+def _verify_v49_transaction_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify native v4.9 transaction artifacts."""
+    import json
+
+    from codetrials.transactions.verifier import verify_transaction_payload
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    return verify_transaction_payload(cast("dict[str, object]", payload))
 
 
 def _verify_v48_attestation_artifact(path: Path) -> StandardVerifierResult | None:

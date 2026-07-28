@@ -111,7 +111,11 @@ export * from "./assessment.js";
 export * from "./contracts.js";
 // CodeTrials Agent Trust Exchange SDK exports.
 export * from "./exchange.js";
-// CodeTrials AuditOps SDK exports.
+// CodeTrials Signal Exchange SDK exports.
+export * from "./signals.js";
+// CodeTrials Agent Assurance AuditOps SDK exports.
 export * from "./auditops.js";
 // CodeTrials Verifiable Agent Runtime SDK exports.
 export * from "./attestation.js";
+// CodeTrials Verifiable Agent Transactions SDK exports.
+export * from "./transactions.js";

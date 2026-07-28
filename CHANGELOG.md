@@ -45,6 +45,9 @@
   and outcome receipts, offline verification, and bundle truncation/substitution detection.
 - Added ten transaction fault points, 14 chaos and 11 adversarial scenarios, nine conformance
   suites, cross-language golden vectors, primitive benchmarks, and recovery/privacy assertions.
+- Added the complete v4.9 product surface: 14 local API areas, Python and TypeScript clients,
+  standalone verification for transaction artifacts, 12 frontend routes, a contained pilot
+  appliance, five lifecycle demos, technical/commercial readiness, fixtures, and release docs.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

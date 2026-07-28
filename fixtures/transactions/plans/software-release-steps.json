@@ -1,0 +1,51 @@
+{
+  "steps": [
+    {
+      "step_id": "stage",
+      "participant_id": "deployment-fixture",
+      "operation_category": "stage_release",
+      "effect_class": "compensable",
+      "resource_category": "release_slot",
+      "resource_hash": "sha256:fixture-release-slot",
+      "arguments_hash": "sha256:fixture-stage-arguments",
+      "dependencies": [],
+      "precondition_ids": [],
+      "reservation_required": true,
+      "permit_required": true,
+      "retry": {
+        "max_attempts": 2,
+        "retryable_failure_categories": ["definitely_not_applied"],
+        "retry_after_unknown_outcome": false
+      },
+      "compensation_operation": "unstage_release",
+      "invariant_ids": ["ci-passed"],
+      "approval_required": false,
+      "expected_state_category": "staged",
+      "requested_guarantee": "compensable"
+    },
+    {
+      "step_id": "publish",
+      "participant_id": "release-fixture",
+      "operation_category": "publish_release",
+      "effect_class": "irreversible",
+      "resource_category": "release_record",
+      "resource_hash": "sha256:fixture-release-record",
+      "arguments_hash": "sha256:fixture-publish-arguments",
+      "dependencies": ["stage"],
+      "precondition_ids": [],
+      "reservation_required": false,
+      "permit_required": true,
+      "retry": {
+        "max_attempts": 1,
+        "retryable_failure_categories": [],
+        "retry_after_unknown_outcome": false
+      },
+      "compensation_operation": "",
+      "invariant_ids": ["ci-passed", "release-approved"],
+      "approval_required": true,
+      "expected_state_category": "published",
+      "requested_guarantee": "at_most_once"
+    }
+  ],
+  "final_step_ids": ["publish"]
+}

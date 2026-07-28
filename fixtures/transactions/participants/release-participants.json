@@ -1,0 +1,78 @@
+{
+  "participants": [
+    {
+      "schema_version": "1",
+      "participant_id": "deployment-fixture",
+      "participant_category": "deployment",
+      "manifest_version": 1,
+      "operations": [
+        {
+          "schema_version": "1",
+          "contract_id": "deployment-stage-v1",
+          "participant_id": "deployment-fixture",
+          "operation_category": "stage_release",
+          "effect_class": "compensable",
+          "resource_class": "release_slot",
+          "idempotency_support": ["fingerprint"],
+          "precondition_support": ["state_category"],
+          "reservation_support": true,
+          "prepare_support": true,
+          "commit_support": true,
+          "abort_support": true,
+          "compensation_support": true,
+          "reconciliation_support": true,
+          "irreversible": false,
+          "required_approval": false,
+          "limitations": ["fixture_only"]
+        }
+      ],
+      "supported_preconditions": ["state_category"],
+      "supports_reservations": true,
+      "supports_leases": true,
+      "supports_fencing": true,
+      "supports_prepare_commit": true,
+      "supports_reconciliation": true,
+      "health_probe_category": "fixture",
+      "conformance_status": "fixture_passed",
+      "evidence_origin": "fixture",
+      "limitations": ["no_external_mutation"]
+    },
+    {
+      "schema_version": "1",
+      "participant_id": "release-fixture",
+      "participant_category": "release_registry",
+      "manifest_version": 1,
+      "operations": [
+        {
+          "schema_version": "1",
+          "contract_id": "release-publish-v1",
+          "participant_id": "release-fixture",
+          "operation_category": "publish_release",
+          "effect_class": "irreversible",
+          "resource_class": "release_record",
+          "idempotency_support": ["fingerprint"],
+          "precondition_support": ["etag"],
+          "reservation_support": false,
+          "prepare_support": true,
+          "commit_support": true,
+          "abort_support": true,
+          "compensation_support": false,
+          "reconciliation_support": true,
+          "irreversible": true,
+          "required_approval": true,
+          "limitations": ["fixture_only", "irreversible"]
+        }
+      ],
+      "supported_preconditions": ["etag"],
+      "supports_reservations": false,
+      "supports_leases": false,
+      "supports_fencing": true,
+      "supports_prepare_commit": true,
+      "supports_reconciliation": true,
+      "health_probe_category": "fixture",
+      "conformance_status": "fixture_passed",
+      "evidence_origin": "fixture",
+      "limitations": ["no_external_mutation"]
+    }
+  ]
+}
