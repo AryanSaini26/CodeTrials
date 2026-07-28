@@ -35,7 +35,16 @@
 - [x] 017 Add canonical plan freezing and existing-provider signing.
 - [x] 018 Add semantic plan comparison, supersession, and approval invalidation.
 
-- [ ] Phase 3 — Side-Effect Contracts and participant capabilities (019–025)
+## Phase 3 — Side-Effect Contracts and participant capabilities
+
+- [x] 019 Define Side-Effect Contract v1.
+- [x] 020 Add deterministic, conservative effect classification.
+- [x] 021 Define Participant Capability Manifest v1.
+- [x] 022 Add a fail-closed participant registry and compatibility queries.
+- [x] 023 Add declaration and fixture discovery adapters; declarations remain untrusted.
+- [x] 024 Add participant health and operation/guarantee compatibility checks.
+- [x] 025 Add deterministic participant conformance reports.
+
 - [ ] Phase 4 — preconditions, reservations, leases, and fencing (026–033)
 - [ ] Phase 5 — durable Transaction Journal (034–041)
 - [ ] Phase 6 — idempotency and effect deduplication (042–048)

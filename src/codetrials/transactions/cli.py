@@ -11,6 +11,8 @@ from rich.console import Console
 from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
 from codetrials.transactions.intents import TransactionIntent, normalize_intent, validate_intent
+from codetrials.transactions.participants import ParticipantCapabilityManifest
+from codetrials.transactions.participants.capabilities import capability_projection
 from codetrials.transactions.plans import (
     FrozenTransactionPlan,
     PlanStep,
@@ -28,8 +30,10 @@ from codetrials.transactions.storage import TransactionWorkspace
 app = typer.Typer(help="Verifiable agent transactions and durable recovery.")
 intent_app = typer.Typer(help="Create and validate Transaction Intent v1 artifacts.")
 plan_app = typer.Typer(help="Compile, validate, freeze, and compare Transaction Plan v1 artifacts.")
+participants_app = typer.Typer(help="Inspect transaction participant capability manifests.")
 app.add_typer(intent_app, name="intent")
 app.add_typer(plan_app, name="plan")
+app.add_typer(participants_app, name="participants")
 console = Console()
 
 
@@ -190,3 +194,29 @@ def plan_compare_command(
         TransactionPlan.model_validate(_json_object(new)),
     )
     console.print_json(data=comparison.to_dict())
+
+
+@participants_app.command("inspect")
+def participants_inspect_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    payload = _json_object(source)
+    raw = payload.get("participants", [])
+    if not isinstance(raw, list):
+        raise typer.BadParameter("participant file must contain a participants array")
+    manifests = [
+        ParticipantCapabilityManifest.model_validate(item)
+        for item in cast("list[object]", raw)
+        if isinstance(item, dict)
+    ]
+    result = {
+        "schema_version": "4.9",
+        "participants": [capability_projection(item) for item in manifests],
+        "all_conformant": all(
+            item.conformance_status in {"fixture_passed", "observed_passed"}
+            for item in manifests
+        ),
+    }
+    _write_output("latest/participants.json", out, result)
+    console.print_json(data=result)
