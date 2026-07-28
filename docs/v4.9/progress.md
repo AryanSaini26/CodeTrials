@@ -56,7 +56,17 @@
 - [x] 032 Add concurrent resource reservation conflict detection.
 - [x] 033 Add wait-graph deadlock and lease-expiration tests.
 
-- [ ] Phase 5 — durable Transaction Journal (034–041)
+## Phase 5 — durable Transaction Journal
+
+- [x] 034 Define all required transaction journal event types.
+- [x] 035 Add exclusive-writer append-and-fsync JSONL storage.
+- [x] 036 Add sequence, duplicate-ID, transaction-binding, and hash-chain verification.
+- [x] 037 Add journal-head-bound durable snapshots.
+- [x] 038 Add deterministic replay from stored decisions with zero LLM calls.
+- [x] 039 Add fail-closed coordinator crash recovery planning.
+- [x] 040 Add non-destructive compaction records that preserve verification history.
+- [x] 041 Add corrupted-line detection and operator-confirmed recovery guidance.
+
 - [ ] Phase 6 — idempotency and effect deduplication (042–048)
 - [ ] Phase 7 — prepare, commit, and abort protocols (049–056)
 - [ ] Phase 8 — saga compensation and recovery (057–064)

@@ -19,6 +19,9 @@
 - Added source-free resource identities and all required precondition kinds, reservation
   lifecycles, bounded lease renewal, monotonic fencing tokens, stale-coordinator rejection,
   concurrent reservation conflicts, wait-graph deadlock detection, and CLI capture/reserve flows.
+- Added the append-and-fsync durable Transaction Journal with exclusive writers, sequence and
+  hash-chain integrity, snapshots, LLM-free deterministic replay, crash recovery, non-destructive
+  compaction proofs, corruption inspection, and source-free JSONL privacy enforcement.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

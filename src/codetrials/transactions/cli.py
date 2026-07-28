@@ -11,6 +11,7 @@ from rich.console import Console
 from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
 from codetrials.transactions.intents import TransactionIntent, normalize_intent, validate_intent
+from codetrials.transactions.journal import DurableTransactionJournal, verify_journal
 from codetrials.transactions.participants import ParticipantCapabilityManifest
 from codetrials.transactions.participants.capabilities import capability_projection
 from codetrials.transactions.plans import (
@@ -36,10 +37,12 @@ intent_app = typer.Typer(help="Create and validate Transaction Intent v1 artifac
 plan_app = typer.Typer(help="Compile, validate, freeze, and compare Transaction Plan v1 artifacts.")
 participants_app = typer.Typer(help="Inspect transaction participant capability manifests.")
 preconditions_app = typer.Typer(help="Capture source-free resource preconditions.")
+journal_app = typer.Typer(help="Verify append-only transaction journals.")
 app.add_typer(intent_app, name="intent")
 app.add_typer(plan_app, name="plan")
 app.add_typer(participants_app, name="participants")
 app.add_typer(preconditions_app, name="preconditions")
+app.add_typer(journal_app, name="journal")
 console = Console()
 
 
@@ -289,3 +292,18 @@ def reserve_command(
     }
     _write_output("latest/reservations.json", out, payload)
     console.print_json(data=payload)
+
+
+@journal_app.command("verify")
+def journal_verify_command(
+    transaction: Annotated[str, typer.Option("--transaction")],
+    path: Annotated[Path | None, typer.Option("--path")] = None,
+) -> None:
+    workspace = _workspace()
+    journal_path = path or workspace.safe_child(f"journal/{transaction}.jsonl")
+    result = verify_journal(
+        DurableTransactionJournal(journal_path, transaction).read()
+    )
+    console.print_json(data=result.to_dict())
+    if not result.valid:
+        raise typer.Exit(1)

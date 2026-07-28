@@ -100,7 +100,10 @@ def check_public_tree(root: Path) -> PrivacyCheck:
         files_checked += 1
         try:
             text = path.read_text(encoding="utf-8")
-            payload: object = json.loads(text) if path.suffix in {".json", ".jsonl"} else text
+            if path.suffix == ".jsonl":
+                payload = [json.loads(line) for line in text.splitlines() if line.strip()]
+            else:
+                payload = json.loads(text) if path.suffix == ".json" else text
             assert_public_artifact(payload, source=relative.as_posix())
         except (UnicodeDecodeError, ValueError, json.JSONDecodeError):
             violations.append(f"{relative.as_posix()}:private_content")
