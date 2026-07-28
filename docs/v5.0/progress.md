@@ -1,0 +1,28 @@
+# CodeTrials v5.0 progress
+
+## Phase 0 — repository audit and verification architecture
+
+- [x] 001 Audit existing state, transaction, invariant, simulation, trace, proof, and policy systems.
+- [x] 002 Add the ownership, reuse, compatibility, privacy, and test integration map.
+- [x] 003 Define the Operational Twin product vocabulary and boundaries.
+- [x] 004 Document proof, exploration, bounded checking, simulation, runtime verification, and
+  conformance claim boundaries.
+- [x] 005 Define the concurrent-agent software-release north-star scenario.
+
+## Remaining phases
+
+- [ ] Phase 1 — Twin foundation and intermediate representation (006–013)
+- [ ] Phase 2 — Operational state model and snapshots (014–022)
+- [ ] Phase 3 — Participant and transition modeling (023–031)
+- [ ] Phase 4 — Model imports and extraction (032–040)
+- [ ] Phase 5 — Property specification and Operational Envelope inputs (041–050)
+- [ ] Phase 6 — Abstraction and state-space management (051–059)
+- [ ] Phase 7 — Native explicit-state explorer (060–070)
+- [ ] Phase 8 — Formal backend adapters (071–080)
+- [ ] Phase 9 — Scenario, environment, and fault simulation (081–089)
+- [ ] Phase 10 — Counterexamples and guardrail synthesis (090–098)
+- [ ] Phase 11 — Verified Operational Envelopes and execution gates (099–106)
+- [ ] Phase 12 — Runtime trace conformance and calibration (107–116)
+- [ ] Phase 13 — Multi-agent, information-flow, and adversarial verification (117–125)
+- [ ] Phase 14 — CI, regression, conformance, and adversarial suites (126–133)
+- [ ] Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release (134–142)

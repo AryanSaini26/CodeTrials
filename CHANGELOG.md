@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
+
+- Added the v5.0 repository audit, ownership/reuse integration map, Operational Twin product RFC,
+  formal-verification honesty boundary, implementation plan, and concurrent-agent software-release
+  north-star scenario. The architecture reuses frozen v4.9 plans, participant contracts,
+  transaction journals/receipts, Action Permits, attestation, signing, Signals, APIs, SDKs, and
+  frontend surfaces without creating duplicate execution, policy, permit, evidence, or signing
+  systems.
+
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 
 - Added the v4.9 transaction architecture audit, ownership and reuse integration map, product RFC,
