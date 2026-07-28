@@ -22,6 +22,9 @@
 - Added the append-and-fsync durable Transaction Journal with exclusive writers, sequence and
   hash-chain integrity, snapshots, LLM-free deterministic replay, crash recovery, non-destructive
   compaction proofs, corruption inspection, and source-free JSONL privacy enforcement.
+- Added complete-operation Idempotency Fingerprints, participant inbox deduplication,
+  transactional outbox delivery states, verified cached effect results, retention/expiry,
+  same-operation payload-mismatch blocking, and conformance-backed honest guarantee selection.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

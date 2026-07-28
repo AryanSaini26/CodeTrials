@@ -67,7 +67,17 @@
 - [x] 040 Add non-destructive compaction records that preserve verification history.
 - [x] 041 Add corrupted-line detection and operator-confirmed recovery guidance.
 
-- [ ] Phase 6 — idempotency and effect deduplication (042–048)
+## Phase 6 — idempotency and effect deduplication
+
+- [x] 042 Add deterministic fingerprints bound to transaction, step, participant, operation,
+  resource, arguments hash, and plan version.
+- [x] 043 Add participant inbox deduplication.
+- [x] 044 Add a transactional outbox state machine.
+- [x] 045 Return only verified, unexpired cached original results for safe duplicates.
+- [x] 046 Add bounded idempotency retention and result expiry.
+- [x] 047 Add duplicate and same-operation/different-payload detection.
+- [x] 048 Classify guarantees only from conformant observed participant primitives.
+
 - [ ] Phase 7 — prepare, commit, and abort protocols (049–056)
 - [ ] Phase 8 — saga compensation and recovery (057–064)
 - [ ] Phase 9 — invariants and irreversible boundaries (065–071)
