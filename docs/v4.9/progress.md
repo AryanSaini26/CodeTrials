@@ -120,7 +120,16 @@
 - [x] 077 Generate signed Reconciliation Records.
 - [x] 078 Add operator resolution and a contained reconciliation CLI workflow.
 
-- [ ] Phase 11 — multi-agent transaction coordination (079–085)
+## Phase 11 — multi-agent transaction coordination
+
+- [x] 079 Define Transaction Delegation Records with narrowed authority and return contracts.
+- [x] 080 Add bounded parent-linked sub-transactions.
+- [x] 081 Add all-required, quorum, first-valid, optional, and human-selected joins.
+- [x] 082 Add dependency-aware nested compensation ordering.
+- [x] 083 Reject authority or resource expansion across delegation.
+- [x] 084 Detect duplicate, resource, final-state, and circular multi-agent conflicts.
+- [x] 085 Generate signed combined transaction receipt chains.
+
 - [ ] Phase 12 — protocol and participant adapters (086–095)
 - [ ] Phase 13 — durable execution backends and telemetry (096–103)
 - [ ] Phase 14 — transaction-bound permits and receipts (104–112)

@@ -35,6 +35,8 @@
   budgets, and signed, scoped, expiring, plan-bound approval gates for irreversible actions.
 - Added participant probes and conservative unknown-effect reconciliation, unsafe-retry blocking,
   deterministic repair plans, signed Reconciliation Records, and operator resolution workflows.
+- Added authority-narrowed multi-agent delegation, bounded sub-transactions, five explicit join
+  modes, nested compensation, conflict detection, and signed combined child-receipt chains.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
