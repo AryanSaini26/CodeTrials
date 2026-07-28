@@ -25,15 +25,21 @@ from codetrials.transactions.plans import (
 )
 from codetrials.transactions.privacy import check_public_tree
 from codetrials.transactions.reasons import reason_registry
+from codetrials.transactions.resources.identifiers import ResourceIdentifier
+from codetrials.transactions.resources.preconditions import capture_precondition
+from codetrials.transactions.resources.reservations import ReservationRegistry
+from codetrials.transactions.resources.versions import capture_version
 from codetrials.transactions.storage import TransactionWorkspace
 
 app = typer.Typer(help="Verifiable agent transactions and durable recovery.")
 intent_app = typer.Typer(help="Create and validate Transaction Intent v1 artifacts.")
 plan_app = typer.Typer(help="Compile, validate, freeze, and compare Transaction Plan v1 artifacts.")
 participants_app = typer.Typer(help="Inspect transaction participant capability manifests.")
+preconditions_app = typer.Typer(help="Capture source-free resource preconditions.")
 app.add_typer(intent_app, name="intent")
 app.add_typer(plan_app, name="plan")
 app.add_typer(participants_app, name="participants")
+app.add_typer(preconditions_app, name="preconditions")
 console = Console()
 
 
@@ -220,3 +226,66 @@ def participants_inspect_command(
     }
     _write_output("latest/participants.json", out, result)
     console.print_json(data=result)
+
+
+@preconditions_app.command("capture")
+def preconditions_capture_command(
+    plan_path: Annotated[Path, typer.Option("--plan")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    plan = TransactionPlan.model_validate(_json_object(plan_path))
+    preconditions: list[dict[str, object]] = []
+    for step in plan.steps:
+        resource = ResourceIdentifier(
+            resource_id=f"resource_{step.resource_hash[-12:]}",
+            resource_category=step.resource_category,
+            resource_hash=step.resource_hash,
+        )
+        version = capture_version(
+            resource,
+            "state_category",
+            {"expected": step.expected_state_category, "fixture": True},
+        )
+        preconditions.append(capture_precondition(version).model_dump(mode="json"))
+    payload = {
+        "schema_version": "4.9",
+        "plan_id": plan.plan_id,
+        "preconditions": preconditions,
+        "evidence_origin": "fixture",
+    }
+    _write_output("latest/preconditions.json", out, payload)
+    console.print_json(data=payload)
+
+
+@app.command("reserve")
+def reserve_command(
+    plan_path: Annotated[Path, typer.Option("--plan")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    plan = TransactionPlan.model_validate(_json_object(plan_path))
+    registry = ReservationRegistry()
+    reservations: list[dict[str, object]] = []
+    for step in plan.steps:
+        if not step.reservation_required:
+            continue
+        item = registry.request(
+            transaction_id=f"pending_{plan.plan_id}",
+            step_id=step.step_id,
+            participant_id=step.participant_id,
+            resource_hash=step.resource_hash,
+            now="2026-08-01T12:00:00Z",
+            expires_at="2026-08-01T12:10:00Z",
+        )
+        reservations.append(
+            registry.transition(
+                item.reservation_id, "active", now="2026-08-01T12:00:01Z"
+            ).model_dump(mode="json")
+        )
+    payload = {
+        "schema_version": "4.9",
+        "plan_id": plan.plan_id,
+        "reservations": reservations,
+        "evidence_origin": "fixture",
+    }
+    _write_output("latest/reservations.json", out, payload)
+    console.print_json(data=payload)

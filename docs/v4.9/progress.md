@@ -45,7 +45,17 @@
 - [x] 024 Add participant health and operation/guarantee compatibility checks.
 - [x] 025 Add deterministic participant conformance reports.
 
-- [ ] Phase 4 — preconditions, reservations, leases, and fencing (026–033)
+## Phase 4 — preconditions, reservations, leases, and fencing
+
+- [x] 026 Define Resource Precondition v1 for all required version/state categories.
+- [x] 027 Add source-free precondition capture and exact verification.
+- [x] 028 Define Reservation v1.
+- [x] 029 Add explicit requested/active/consumed/released/expired/invalid lifecycle enforcement.
+- [x] 030 Add lease issuance and renewal within reservation bounds.
+- [x] 031 Add monotonically increasing fencing tokens and stale-coordinator rejection.
+- [x] 032 Add concurrent resource reservation conflict detection.
+- [x] 033 Add wait-graph deadlock and lease-expiration tests.
+
 - [ ] Phase 5 — durable Transaction Journal (034–041)
 - [ ] Phase 6 — idempotency and effect deduplication (042–048)
 - [ ] Phase 7 — prepare, commit, and abort protocols (049–056)

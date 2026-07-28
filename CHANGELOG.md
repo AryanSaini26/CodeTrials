@@ -16,6 +16,9 @@
 - Added Side-Effect Contract v1, deterministic conservative effect and guarantee classification,
   Participant Capability Manifests, fail-closed registry/compatibility checks, untrusted
   declaration discovery, fixture conformance, health checks, and source-free participant reports.
+- Added source-free resource identities and all required precondition kinds, reservation
+  lifecycles, bounded lease renewal, monotonic fencing tokens, stale-coordinator rejection,
+  concurrent reservation conflicts, wait-graph deadlock detection, and CLI capture/reserve flows.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
