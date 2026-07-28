@@ -155,6 +155,18 @@
 - [x] 102 Export source-free transaction CloudEvents.
 - [x] 103 Export source-free OpenTelemetry-style spans for all required lifecycle stages.
 
-- [ ] Phase 14 — transaction-bound permits and receipts (104–112)
+## Phase 14 — transaction-bound permits and receipts
+
+- [x] 104 Add optional transaction, plan, step, participant, resource, fingerprint,
+  precondition, fencing-token, and expiry Action Permit bindings.
+- [x] 105 Reuse optional attested-runtime identity bindings for transaction permits.
+- [x] 106 Generate signed Step Execution Receipts.
+- [x] 107 Generate signed Prepare Receipts.
+- [x] 108 Generate signed Commit Receipts.
+- [x] 109 Generate Transaction Outcome Receipt v1 with every required evidence binding.
+- [x] 110 Verify all transaction receipts offline.
+- [x] 111 Export signed source-free receipt bundles.
+- [x] 112 Detect receipt-chain truncation, substitution, and signature tampering.
+
 - [ ] Phase 15 — chaos, conformance, performance, and recovery (113–120)
 - [ ] Phase 16 — API, SDKs, frontend, pilot, and readiness (121–129)

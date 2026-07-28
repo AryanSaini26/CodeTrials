@@ -43,9 +43,16 @@ class PermitClaims:
     workload_identity_hash: str = ""
     attestation_expires_at: str = ""
     execution_receipt_required: bool = False
+    transaction_id: str = ""
+    transaction_plan_hash: str = ""
+    transaction_step_id: str = ""
+    transaction_participant: str = ""
+    idempotency_fingerprint: str = ""
+    preconditions_hash: str = ""
+    lease_fencing_token: int = 0
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        result: dict[str, object] = {
             "iss": self.iss, "sub": self.sub, "aud": self.aud, "jti": self.jti,
             "iat": self.iat, "nbf": self.nbf, "exp": self.exp,
             "passport_hash": self.passport_hash, "policy_hash": self.policy_hash,
@@ -58,6 +65,22 @@ class PermitClaims:
             "attestation_expires_at": self.attestation_expires_at,
             "execution_receipt_required": self.execution_receipt_required,
         }
+        transaction_claims: dict[str, object] = {
+            "transaction_id": self.transaction_id,
+            "transaction_plan_hash": self.transaction_plan_hash,
+            "transaction_step_id": self.transaction_step_id,
+            "transaction_participant": self.transaction_participant,
+            "idempotency_fingerprint": self.idempotency_fingerprint,
+            "preconditions_hash": self.preconditions_hash,
+            "lease_fencing_token": self.lease_fencing_token,
+        }
+        if any(
+            value not in {"", 0}
+            for value in transaction_claims.values()
+            if isinstance(value, (str, int))
+        ):
+            result.update(transaction_claims)
+        return result
 
 
 def issue_permit(claims: PermitClaims, provider: SigningProvider) -> dict[str, object]:
@@ -104,6 +127,13 @@ def verify_permit(
     runtime_manifest_hash: str = "",
     attestation_result_hash: str = "",
     workload_identity_hash: str = "",
+    transaction_id: str = "",
+    transaction_plan_hash: str = "",
+    transaction_step_id: str = "",
+    transaction_participant: str = "",
+    idempotency_fingerprint: str = "",
+    preconditions_hash: str = "",
+    lease_fencing_token: int | None = None,
     now: str = "2026-08-01T12:06:00Z",
     max_skew_seconds: int = 120,
 ) -> PermitVerification:
@@ -160,6 +190,26 @@ def verify_permit(
             return PermitVerification(
                 "mismatch",
                 ("ATTESTATION_RUNTIME_BINDING_MISMATCH",),
+                jti,
+                max_use_int,
+                receipt_required,
+            )
+
+    transaction_bindings: dict[str, object] = {
+        "transaction_id": transaction_id,
+        "transaction_plan_hash": transaction_plan_hash,
+        "transaction_step_id": transaction_step_id,
+        "transaction_participant": transaction_participant,
+        "idempotency_fingerprint": idempotency_fingerprint,
+        "preconditions_hash": preconditions_hash,
+    }
+    if lease_fencing_token is not None:
+        transaction_bindings["lease_fencing_token"] = lease_fencing_token
+    for claim_name, expected in transaction_bindings.items():
+        if expected not in {"", None} and claims.get(claim_name) != expected:
+            return PermitVerification(
+                "mismatch",
+                ("TRANSACTION_PERMIT_BINDING_MISMATCH",),
                 jti,
                 max_use_int,
                 receipt_required,

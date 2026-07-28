@@ -41,6 +41,8 @@
   SQL, object-store, and messaging participant adapters with explicit transaction safeguards.
 - Added the durable-backend ownership contract, native fixture execution, Temporal/Restate/DBOS
   mappings, Serverless Workflow projections, and source-free CloudEvents and lifecycle spans.
+- Added optional transaction- and runtime-bound Action Permit claims, signed step/prepare/commit
+  and outcome receipts, offline verification, and bundle truncation/substitution detection.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
