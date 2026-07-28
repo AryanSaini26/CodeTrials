@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -12,15 +13,25 @@ from codetrials.git.repo import discover_repository
 from codetrials.twin.boundaries import boundary_summary
 from codetrials.twin.privacy import check_public_tree
 from codetrials.twin.reasons import reason_registry
+from codetrials.twin.state.snapshots import SnapshotDraft, build_snapshot
 from codetrials.twin.storage import TwinWorkspace
 
 app = typer.Typer(help="Build and verify bounded Operational Twin models.")
+state_app = typer.Typer(help="Capture and inspect source-free operational state.")
+app.add_typer(state_app, name="state")
 console = Console()
 
 
 def _workspace() -> TwinWorkspace:
     repository = discover_repository(Path.cwd(), allow_dirty=True)
     return TwinWorkspace(repository.root)
+
+
+def _json_object(path: Path) -> dict[str, object]:
+    payload: object = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise typer.BadParameter(f"{path} must contain a JSON object")
+    return cast("dict[str, object]", payload)
 
 
 @app.command("init")
@@ -75,3 +86,31 @@ def clean_command(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
 ) -> None:
     console.print_json(data=_workspace().clean(dry_run=dry_run, confirm=confirm))
+
+
+@state_app.command("snapshot")
+def state_snapshot_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    draft = SnapshotDraft.model_validate(_json_object(source))
+    snapshot = build_snapshot(
+        model_id=draft.model_id,
+        source_category=draft.source_category,
+        captured_at=draft.captured_at,
+        expires_at=draft.expires_at,
+        variables=draft.variables,
+        environment=draft.environment,
+        resources=draft.resources,
+        causal=draft.causal,
+        limitations=draft.limitations,
+    )
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/state-snapshot.json")
+    )
+    relative = destination.relative_to(workspace.root).as_posix()
+    workspace.write_public_json(relative, snapshot.model_dump(mode="json"))
+    console.print_json(data=snapshot.model_dump(mode="json"))

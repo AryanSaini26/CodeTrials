@@ -15,6 +15,9 @@
   confirm-gated cleanup. Added Operational Twin IR v1 with deterministic serialization, all
   required finite/bounded domain types, typed expressions, transition validation, and mandatory
   review state.
+- Added State Variable v1, complete Resource and Environment State models, explicitly
+  non-permissive unknown/uncertain values, deterministic source-free snapshots, Lamport and
+  version-hash causal metadata, snapshot comparison, and expiry/model/version staleness detection.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

@@ -24,7 +24,18 @@
 - [x] 012 Add the stable v5.0 reason-code registry.
 - [x] 013 Add lifecycle, cleanup, containment, symlink, retention-boundary, and privacy tests.
 
-- [ ] Phase 2 — Operational state model and snapshots (014–022)
+## Phase 2 — Operational state model and snapshots
+
+- [x] 014 Define State Variable v1 with typed values, provenance category, and version.
+- [x] 015 Enforce finite and explicitly bounded state domains.
+- [x] 016 Define complete source-free Resource State Model fields.
+- [x] 017 Define complete bounded Environment State Model fields.
+- [x] 018 Build deterministic source-free state snapshots.
+- [x] 019 Add Lamport, parent, and observed-version causal snapshot metadata.
+- [x] 020 Add non-permissive unknown and uncertainty representation.
+- [x] 021 Add snapshot comparison for variables, resources, unknowns, and causal order.
+- [x] 022 Add expiry, model-binding, and observed-version stale-snapshot detection.
+
 - [ ] Phase 3 — Participant and transition modeling (023–031)
 - [ ] Phase 4 — Model imports and extraction (032–040)
 - [ ] Phase 5 — Property specification and Operational Envelope inputs (041–050)
