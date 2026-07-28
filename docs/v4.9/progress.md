@@ -1,0 +1,31 @@
+# CodeTrials v4.9 progress
+
+## Phase 0 — repository audit and transaction architecture
+
+- [x] 001 Audit existing runtime staging, rollback planning, Action Permits, Decision Receipts,
+  replay ledgers, continuous contracts, Signals, Attestation, MCP/A2A tasks, GitHub/CI integration,
+  incident recovery, journals, and constrained plan models.
+- [x] 002 Add the ownership, reuse, compatibility, privacy, and test integration map.
+- [x] 003 Define the transaction product vocabulary and security-focused scope.
+- [x] 004 Define the honest per-effect guarantee model.
+- [x] 005 Document the partial-release, reconciliation, compensation, and manual-recovery
+  north-star scenario.
+
+## Remaining phases
+
+- [ ] Phase 1 — transaction foundation (006–011)
+- [ ] Phase 2 — Transaction Intent and Plan compiler (012–018)
+- [ ] Phase 3 — Side-Effect Contracts and participant capabilities (019–025)
+- [ ] Phase 4 — preconditions, reservations, leases, and fencing (026–033)
+- [ ] Phase 5 — durable Transaction Journal (034–041)
+- [ ] Phase 6 — idempotency and effect deduplication (042–048)
+- [ ] Phase 7 — prepare, commit, and abort protocols (049–056)
+- [ ] Phase 8 — saga compensation and recovery (057–064)
+- [ ] Phase 9 — invariants and irreversible boundaries (065–071)
+- [ ] Phase 10 — unknown-outcome reconciliation (072–078)
+- [ ] Phase 11 — multi-agent transaction coordination (079–085)
+- [ ] Phase 12 — protocol and participant adapters (086–095)
+- [ ] Phase 13 — durable execution backends and telemetry (096–103)
+- [ ] Phase 14 — transaction-bound permits and receipts (104–112)
+- [ ] Phase 15 — chaos, conformance, performance, and recovery (113–120)
+- [ ] Phase 16 — API, SDKs, frontend, pilot, and readiness (121–129)

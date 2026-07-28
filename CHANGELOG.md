@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
+
+- Added the v4.9 transaction architecture audit, ownership and reuse integration map, product RFC,
+  honest per-effect guarantee model, immutable-plan boundary, source-free privacy contract, and
+  partial-release reconciliation/compensation/manual-recovery north-star scenario.
+
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
 - Added the v4.8 runtime-attestation integration map, RATS-aligned product RFC, explicit
