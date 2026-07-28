@@ -11,7 +11,19 @@
 
 ## Remaining phases
 
-- [ ] Phase 1 — Twin foundation and intermediate representation (006–013)
+## Phase 1 — Twin foundation and intermediate representation
+
+- [x] 006 Add the `twin` CLI group and contained lifecycle commands.
+- [x] 007 Add managed storage for configuration, private inputs, models, verification artifacts,
+  conformance, calibration, reports, demos, and latest outputs.
+- [x] 008 Add all nine offline-first configuration profiles with external mutation disabled.
+- [x] 009 Define the declarative, versioned, bounded, deterministic, backend-neutral,
+  source-free, reviewable Operational Twin IR.
+- [x] 010 Implement all required finite and explicitly bounded IR type declarations.
+- [x] 011 Add typed expression and transition-reference validation.
+- [x] 012 Add the stable v5.0 reason-code registry.
+- [x] 013 Add lifecycle, cleanup, containment, symlink, retention-boundary, and privacy tests.
+
 - [ ] Phase 2 — Operational state model and snapshots (014–022)
 - [ ] Phase 3 — Participant and transition modeling (023–031)
 - [ ] Phase 4 — Model imports and extraction (032–040)

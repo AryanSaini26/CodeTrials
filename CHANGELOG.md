@@ -10,6 +10,11 @@
   transaction journals/receipts, Action Permits, attestation, signing, Signals, APIs, SDKs, and
   frontend surfaces without creating duplicate execution, policy, permit, evidence, or signing
   systems.
+- Added the `twin` CLI and contained atomic workspace, nine offline-first profiles, stable reason
+  codes, machine-readable proof/privacy boundaries, strict source-free artifact enforcement, and
+  confirm-gated cleanup. Added Operational Twin IR v1 with deterministic serialization, all
+  required finite/bounded domain types, typed expressions, transition validation, and mandatory
+  review state.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

@@ -81,6 +81,7 @@ from codetrials.trace import (
 from codetrials.transactions.chaos.cli import app as transactions_chaos_app
 from codetrials.transactions.cli import app as transactions_app
 from codetrials.transactions.conformance.cli import app as transactions_conformance_app
+from codetrials.twin.cli import app as twin_app
 
 app = typer.Typer(
     name="codetrials",
@@ -1321,6 +1322,7 @@ app.add_typer(v4_9_app, name="v4.9")
 app.add_typer(transactions_app, name="transactions")
 app.add_typer(transactions_chaos_app, name="transactions-chaos")
 app.add_typer(transactions_conformance_app, name="transactions-conformance")
+app.add_typer(twin_app, name="twin")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
