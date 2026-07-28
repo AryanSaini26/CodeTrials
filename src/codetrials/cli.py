@@ -78,7 +78,9 @@ from codetrials.trace import (
     to_otlp,
     verify_trace,
 )
+from codetrials.transactions.chaos.cli import app as transactions_chaos_app
 from codetrials.transactions.cli import app as transactions_app
+from codetrials.transactions.conformance.cli import app as transactions_conformance_app
 
 app = typer.Typer(
     name="codetrials",
@@ -1315,6 +1317,8 @@ app.add_typer(attestation_app, name="attestation")
 app.add_typer(attestation_conformance_app, name="attestation-conformance")
 app.add_typer(v4_8_app, name="v4.8")
 app.add_typer(transactions_app, name="transactions")
+app.add_typer(transactions_chaos_app, name="transactions-chaos")
+app.add_typer(transactions_conformance_app, name="transactions-conformance")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")

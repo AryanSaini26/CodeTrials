@@ -168,5 +168,15 @@
 - [x] 111 Export signed source-free receipt bundles.
 - [x] 112 Detect receipt-chain truncation, substitution, and signature tampering.
 
-- [ ] Phase 15 — chaos, conformance, performance, and recovery (113–120)
+## Phase 15 — chaos, conformance, performance, and recovery
+
+- [x] 113 Add all ten transaction fault-injection points.
+- [x] 114 Add all 14 required chaos scenarios.
+- [x] 115 Add all 11 required adversarial scenarios.
+- [x] 116 Add all nine transaction conformance suites and CLI runners.
+- [x] 117 Add Python, TypeScript, and standalone-verifier golden-vector contracts.
+- [x] 118 Measure all nine required transaction primitives.
+- [x] 119 Add reliability and fail-closed recovery assertions.
+- [x] 120 Add comprehensive source-free privacy conformance.
+
 - [ ] Phase 16 — API, SDKs, frontend, pilot, and readiness (121–129)

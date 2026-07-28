@@ -43,6 +43,8 @@
   mappings, Serverless Workflow projections, and source-free CloudEvents and lifecycle spans.
 - Added optional transaction- and runtime-bound Action Permit claims, signed step/prepare/commit
   and outcome receipts, offline verification, and bundle truncation/substitution detection.
+- Added ten transaction fault points, 14 chaos and 11 adversarial scenarios, nine conformance
+  suites, cross-language golden vectors, primitive benchmarks, and recovery/privacy assertions.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

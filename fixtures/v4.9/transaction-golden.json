@@ -1,0 +1,10 @@
+{
+  "canonical_hash": "9ca0b8cf3ad0e04e8b1c439cf1a7d586b6f799765dffa0b37af4dcccf16695cf",
+  "payload": {
+    "outcome": "committed",
+    "plan_hash": "sha256:plan-golden",
+    "schema_version": "4.9",
+    "step_id": "step-golden",
+    "transaction_id": "transaction-golden-1"
+  }
+}
