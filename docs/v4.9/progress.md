@@ -13,7 +13,17 @@
 
 ## Remaining phases
 
-- [ ] Phase 1 — transaction foundation (006–011)
+## Phase 1 — transaction foundation
+
+- [x] 006 Add the `transactions` CLI group.
+- [x] 007 Add contained managed transaction storage with atomic public writes.
+- [x] 008 Add fixture, native/backend, gateway, multi-agent, sample, and production-disabled
+  configuration profiles.
+- [x] 009 Add fail-closed transaction and step state machines.
+- [x] 010 Add the stable transaction reason-code registry.
+- [x] 011 Add initialization, cleanup confirmation, containment, symlink, retention, and privacy
+  tests.
+
 - [ ] Phase 2 — Transaction Intent and Plan compiler (012–018)
 - [ ] Phase 3 — Side-Effect Contracts and participant capabilities (019–025)
 - [ ] Phase 4 — preconditions, reservations, leases, and fencing (026–033)

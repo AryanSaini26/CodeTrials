@@ -7,6 +7,9 @@
 - Added the v4.9 transaction architecture audit, ownership and reuse integration map, product RFC,
   honest per-effect guarantee model, immutable-plan boundary, source-free privacy contract, and
   partial-release reconciliation/compensation/manual-recovery north-star scenario.
+- Added the contained `transactions` CLI and workspace foundation, offline-first profiles,
+  fail-closed transaction/step state machines, stable reason codes, source-free artifact checks,
+  atomic writes, confirm-gated cleanup, and managed-path/symlink enforcement.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 
