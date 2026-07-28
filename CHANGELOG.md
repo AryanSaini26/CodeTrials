@@ -33,6 +33,8 @@
   signed Compensation Receipts, and source-free manual-recovery packages for irreversible effects.
 - Added Transaction Invariant v1 compilation and lifecycle evaluation, source-free transaction
   budgets, and signed, scoped, expiring, plan-bound approval gates for irreversible actions.
+- Added participant probes and conservative unknown-effect reconciliation, unsafe-retry blocking,
+  deterministic repair plans, signed Reconciliation Records, and operator resolution workflows.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

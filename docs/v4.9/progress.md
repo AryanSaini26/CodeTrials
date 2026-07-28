@@ -110,7 +110,16 @@
 - [x] 070 Add signed approvals bound to scope, approver, plan, steps, expiry, and conditions.
 - [x] 071 Reject approval reuse after plan changes.
 
-- [ ] Phase 10 — unknown-outcome reconciliation (072–078)
+## Phase 10 — unknown-outcome reconciliation
+
+- [x] 072 Define every required reconciliation outcome category.
+- [x] 073 Add a participant reconciliation probe protocol and deterministic fixture.
+- [x] 074 Add a conservative reconciliation decision engine.
+- [x] 075 Block unsafe retry until the possible effect is reconciled.
+- [x] 076 Generate deterministic source-free repair actions.
+- [x] 077 Generate signed Reconciliation Records.
+- [x] 078 Add operator resolution and a contained reconciliation CLI workflow.
+
 - [ ] Phase 11 — multi-agent transaction coordination (079–085)
 - [ ] Phase 12 — protocol and participant adapters (086–095)
 - [ ] Phase 13 — durable execution backends and telemetry (096–103)

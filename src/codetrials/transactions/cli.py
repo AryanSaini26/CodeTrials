@@ -26,6 +26,12 @@ from codetrials.transactions.plans import (
 )
 from codetrials.transactions.privacy import check_public_tree
 from codetrials.transactions.reasons import reason_registry
+from codetrials.transactions.reconciliation import (
+    FixtureReconciliationProbe,
+    build_reconciliation_record,
+    build_repair_plan,
+    reconcile_outcome,
+)
 from codetrials.transactions.resources.identifiers import ResourceIdentifier
 from codetrials.transactions.resources.preconditions import capture_precondition
 from codetrials.transactions.resources.reservations import ReservationRegistry
@@ -38,11 +44,13 @@ plan_app = typer.Typer(help="Compile, validate, freeze, and compare Transaction 
 participants_app = typer.Typer(help="Inspect transaction participant capability manifests.")
 preconditions_app = typer.Typer(help="Capture source-free resource preconditions.")
 journal_app = typer.Typer(help="Verify append-only transaction journals.")
+reconcile_app = typer.Typer(help="Reconcile uncertain participant effects before retry.")
 app.add_typer(intent_app, name="intent")
 app.add_typer(plan_app, name="plan")
 app.add_typer(participants_app, name="participants")
 app.add_typer(preconditions_app, name="preconditions")
 app.add_typer(journal_app, name="journal")
+app.add_typer(reconcile_app, name="reconcile")
 console = Console()
 
 
@@ -307,3 +315,36 @@ def journal_verify_command(
     console.print_json(data=result.to_dict())
     if not result.valid:
         raise typer.Exit(1)
+
+
+@reconcile_app.command("fixture")
+def reconcile_fixture_command(
+    transaction: Annotated[str, typer.Option("--transaction")],
+    step: Annotated[str, typer.Option("--step")],
+    participant: Annotated[str, typer.Option("--participant")],
+    fingerprint: Annotated[str, typer.Option("--fingerprint")],
+    observed_state: Annotated[str, typer.Option("--observed-state")] = "unknown",
+    effect_hash: Annotated[str, typer.Option("--effect-hash")] = "",
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run a deterministic fixture probe; production adapters remain opt-in."""
+    evidence = FixtureReconciliationProbe(
+        state=observed_state,
+        effect_hash=effect_hash,
+    ).inspect(
+        transaction_id=transaction,
+        step_id=step,
+        participant_id=participant,
+        fingerprint=fingerprint,
+    )
+    decision = reconcile_outcome(evidence)
+    repair = build_repair_plan(decision)
+    record = build_reconciliation_record(
+        plan_hash="fixture:unbound",
+        decision=decision,
+        repair_plan=repair,
+        recorded_at="2026-08-01T00:00:00Z",
+    )
+    payload = record.model_dump(mode="json")
+    _write_output(f"reconciliation/{transaction}-{step}.json", out, payload)
+    console.print_json(data=payload)
