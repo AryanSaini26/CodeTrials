@@ -28,6 +28,9 @@
 - Added typed participant prepare/commit/abort protocols, expiring prepare tokens, deterministic
   coordinator execution, dependency and safe-parallel commit batches, irreversible-last human
   barriers, partial-commit detection, and fail-closed transaction finalization.
+- Added Compensation Contract v1, dependency-aware saga compilation/execution, deterministic
+  compensation idempotency, partial/expired/approval failure handling, residual-state checks,
+  signed Compensation Receipts, and source-free manual-recovery packages for irreversible effects.
 
 ### Verifiable Agent Runtime + Attested Execution Receipts (v4.8)
 

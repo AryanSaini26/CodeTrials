@@ -89,7 +89,17 @@
 - [x] 055 Detect mixed and incomplete partial commits.
 - [x] 056 Add fail-closed finalization rules for success, abort, uncertainty, and manual recovery.
 
-- [ ] Phase 8 — saga compensation and recovery (057–064)
+## Phase 8 — saga compensation and recovery
+
+- [x] 057 Define Compensation Contract v1.
+- [x] 058 Compile compensation plans from committed effects.
+- [x] 059 Add participant-based compensation execution.
+- [x] 060 Respect original dependencies and explicit constraints instead of assuming reversal.
+- [x] 061 Add deterministic compensation idempotency keys and successful-result reuse.
+- [x] 062 Add explicit partial, expired, approval-missing, and failed compensation states.
+- [x] 063 Add source-free manual recovery packages for residual and irreversible state.
+- [x] 064 Add signed Compensation Receipts and residual-state verification.
+
 - [ ] Phase 9 — invariants and irreversible boundaries (065–071)
 - [ ] Phase 10 — unknown-outcome reconciliation (072–078)
 - [ ] Phase 11 — multi-agent transaction coordination (079–085)
