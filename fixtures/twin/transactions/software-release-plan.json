@@ -1,0 +1,80 @@
+{
+  "artifact_type": "frozen_transaction_plan",
+  "frozen_at": "2026-07-28T12:00:00Z",
+  "invalidated_approval_hashes": [],
+  "plan": {
+    "approval_boundaries": ["production-deploy"],
+    "authority_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "branches": [],
+    "expected_final_state": "deployed",
+    "final_step_ids": ["deploy"],
+    "intent_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "invariant_ids": ["release-safe"],
+    "limitations": [],
+    "participant_ids": ["release-agent", "deploy-agent"],
+    "passport_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "plan_id": "software-release",
+    "plan_version": 1,
+    "precondition_ids": ["ci-fresh"],
+    "reservation_ids": ["release-lease"],
+    "schema_version": "1",
+    "status": "frozen",
+    "steps": [
+      {
+        "approval_required": true,
+        "arguments_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "compensation_operation": "",
+        "dependencies": [],
+        "effect_class": "idempotent_write",
+        "expected_state_category": "prepared",
+        "invariant_ids": ["release-safe"],
+        "operation_category": "prepare_release",
+        "participant_id": "release-agent",
+        "permit_required": true,
+        "precondition_ids": ["ci-fresh"],
+        "requested_guarantee": "best_effort",
+        "reservation_required": true,
+        "resource_category": "deployment_environment",
+        "resource_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "retry": {
+          "max_attempts": 1,
+          "retry_after_unknown_outcome": false,
+          "retryable_failure_categories": []
+        },
+        "step_id": "prepare"
+      },
+      {
+        "approval_required": true,
+        "arguments_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "compensation_operation": "rollback",
+        "dependencies": ["prepare"],
+        "effect_class": "conditionally_idempotent_write",
+        "expected_state_category": "deployed",
+        "invariant_ids": ["release-safe"],
+        "operation_category": "deploy_release",
+        "participant_id": "deploy-agent",
+        "permit_required": true,
+        "precondition_ids": ["prepared"],
+        "requested_guarantee": "best_effort",
+        "reservation_required": true,
+        "resource_category": "deployment_environment",
+        "resource_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "retry": {
+          "max_attempts": 1,
+          "retry_after_unknown_outcome": false,
+          "retryable_failure_categories": []
+        },
+        "step_id": "deploy"
+      }
+    ],
+    "supersedes_plan_hash": ""
+  },
+  "plan_hash": "c75762df49502b91309b866b2330c0810cd354ef625c851702687cb92950b14b",
+  "schema_version": "4.9",
+  "signature": "fixture:97c178251527e0a32c253aa42beefc21716bce5a91c9d3b754163709641f3484",
+  "signer": {
+    "algorithm": "fixture",
+    "independently_verifiable": false,
+    "key_id": "fixture-key"
+  }
+}

@@ -82,6 +82,7 @@ from codetrials.transactions.chaos.cli import app as transactions_chaos_app
 from codetrials.transactions.cli import app as transactions_app
 from codetrials.transactions.conformance.cli import app as transactions_conformance_app
 from codetrials.twin.cli import app as twin_app
+from codetrials.twin.cli import conformance_suite_app as twin_conformance_app
 
 app = typer.Typer(
     name="codetrials",
@@ -499,6 +500,7 @@ v4_6_app = typer.Typer(help="v4.6 readiness (Agent Assurance AuditOps).")
 v4_7_app = typer.Typer(help="v4.7 readiness (Agent Risk Intelligence + Underwriting).")
 v4_8_app = typer.Typer(help="v4.8 readiness (Verifiable Agent Runtime).")
 v4_9_app = typer.Typer(help="v4.9 readiness (Verifiable Agent Transactions).")
+v5_0_app = typer.Typer(help="v5.0 readiness (Agent Operational Digital Twin).")
 trustops_app = typer.Typer(
     help="Agent TrustOps: source-free enterprise security review answers and evidence exchange.")
 trustops_readiness_app = typer.Typer(help="TrustOps readiness previews and reports.")
@@ -1319,10 +1321,12 @@ app.add_typer(attestation_app, name="attestation")
 app.add_typer(attestation_conformance_app, name="attestation-conformance")
 app.add_typer(v4_8_app, name="v4.8")
 app.add_typer(v4_9_app, name="v4.9")
+app.add_typer(v5_0_app, name="v5.0")
 app.add_typer(transactions_app, name="transactions")
 app.add_typer(transactions_chaos_app, name="transactions-chaos")
 app.add_typer(transactions_conformance_app, name="transactions-conformance")
 app.add_typer(twin_app, name="twin")
+app.add_typer(twin_conformance_app, name="twin-conformance")
 app.add_typer(commercial_app, name="commercial")
 app.add_typer(certification_app, name="certification")
 app.add_typer(roi_app, name="roi")
@@ -52001,6 +52005,57 @@ def v4_9_readiness_command(
         out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         console.print(f"Wrote v4.9 readiness to {out}.")
     table = Table(title=f"CodeTrials v4.9 transaction readiness — {status}")
+    for column in ("Check", "Status", "Required", "Detail"):
+        table.add_column(column)
+    for check in checks:
+        table.add_row(
+            check.name,
+            check.status,
+            "yes" if check.required else "no",
+            check.detail,
+        )
+    console.print(table)
+    console.print(
+        f"[bold]overall: {status} — ok {summary['ok']}, warn {summary['warn']}, "
+        f"fail {summary['fail']}[/bold]"
+    )
+    if any(check.status == "fail" and check.required for check in checks):
+        raise typer.Exit(code=1)
+
+
+@v5_0_app.command("readiness")
+def v5_0_readiness_command(
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Run technical and human-commercial v5.0 readiness without overclaiming proof."""
+    from codetrials.twin.readiness import (
+        overall_status,
+        readiness_summary,
+        twin_readiness,
+    )
+
+    repo_root = _repo_root()
+    checks = twin_readiness(repo_root)
+    summary = readiness_summary(checks)
+    status = overall_status(repo_root, checks)
+    payload: dict[str, object] = {
+        "schema_version": "5.0",
+        "status": status,
+        "summary": summary,
+        "checks": [check.to_public_dict() for check in checks],
+        "commercial_boundary": (
+            "technical completion and fixture results do not prove a paid pilot, "
+            "live enterprise workflow, purchase decision, or recurring revenue"
+        ),
+    }
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        console.print(f"Wrote v5.0 readiness to {out}.")
+    table = Table(title=f"CodeTrials v5.0 Operational Twin readiness — {status}")
     for column in ("Check", "Status", "Required", "Detail"):
         table.add_column(column)
     for check in checks:

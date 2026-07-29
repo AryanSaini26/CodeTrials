@@ -1,5 +1,32 @@
 # CodeTrials
 
+## Agent Operational Digital Twin (v5.0)
+
+CodeTrials can now model a bounded multi-system agent workflow before execution, explore its finite
+state space, run optional formal backends, produce source-free counterexamples, synthesize
+review-required guards, bind approved results into a signed Operational Envelope, and check runtime
+journals and receipts for conformance. It does not claim that simulation is proof, that a bounded
+result establishes universal safety, or that fixture completion proves commercial adoption.
+
+Start with the contained, external-mutation-disabled workflow:
+
+```bash
+uv run codetrials twin init
+uv run codetrials twin model import-transaction --plan fixtures/twin/transactions/software-release-plan.json
+uv run codetrials twin state snapshot --from fixtures/twin/state/release-environment.json
+uv run codetrials twin model compile
+uv run codetrials twin property install --profile safe-software-release
+uv run codetrials twin model review --confirm
+uv run codetrials twin property review --confirm
+uv run codetrials twin check --backend native
+uv run codetrials twin demo run --scenario concurrent-agents-violate-release-invariant
+uv run codetrials twin-conformance run all
+uv run codetrials v5.0 readiness
+```
+
+See the [v5.0 architecture](docs/v5.0/architecture.md), [API and SDK contract](docs/v5.0/api-and-sdk.md),
+[pilot guide](docs/v5.0/pilot-guide.md), and [release notes](docs/v5.0/release-notes.md).
+
 ## Verifiable Agent Transactions (v4.9)
 
 CodeTrials can now coordinate a bounded agent workflow across independently managed systems using

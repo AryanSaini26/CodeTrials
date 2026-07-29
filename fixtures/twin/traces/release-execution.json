@@ -1,0 +1,42 @@
+{
+  "journal_events": [
+    {
+      "schema_version": "1",
+      "transaction_id": "fixture-release-transaction",
+      "sequence": 1,
+      "event_id": "fixture-event-1",
+      "event_type": "step_executed",
+      "occurred_at": "2026-07-28T12:01:00Z",
+      "plan_hash": "c75762df49502b91309b866b2330c0810cd354ef625c851702687cb92950b14b",
+      "step_id": "prepare",
+      "participant_id": "release-agent",
+      "payload": {
+        "step_state": "success",
+        "source_state_hash": "state-ready",
+        "target_state_hash": "state-prepared",
+        "duration_bucket": "fast"
+      },
+      "previous_hash": "",
+      "event_hash": "fixture-journal-event-1"
+    },
+    {
+      "schema_version": "1",
+      "transaction_id": "fixture-release-transaction",
+      "sequence": 2,
+      "event_id": "fixture-event-2",
+      "event_type": "effect_confirmed",
+      "occurred_at": "2026-07-28T12:02:00Z",
+      "plan_hash": "c75762df49502b91309b866b2330c0810cd354ef625c851702687cb92950b14b",
+      "step_id": "deploy",
+      "participant_id": "deploy-agent",
+      "payload": {
+        "step_state": "effect_confirmed",
+        "source_state_hash": "state-prepared",
+        "target_state_hash": "state-deployed",
+        "duration_bucket": "normal"
+      },
+      "previous_hash": "fixture-journal-event-1",
+      "event_hash": "fixture-journal-event-2"
+    }
+  ]
+}

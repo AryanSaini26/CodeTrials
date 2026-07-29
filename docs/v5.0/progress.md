@@ -188,4 +188,21 @@
 - [x] 132 Add fail-closed reliability and recovery suites.
 - [x] 133 Add comprehensive recursive source-free privacy tests.
 
-- [ ] Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release (134–142)
+## Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release
+
+- [x] 134 Add all 17 required local Twin API areas and dashboard registration.
+- [x] 135 Add the local/no-network Python `TwinClient`.
+- [x] 136 Add the TypeScript `TwinClient` with shared area and golden-vector semantics.
+- [x] 137 Extend standalone verification across all seven required Twin artifact families.
+- [x] 138 Add all 12 focused Operational Twin frontend views.
+- [x] 139 Add the ten-component, external-mutation-disabled v5.0 pilot appliance.
+- [x] 140 Package the source-free technical paid-verification-pilot offer.
+- [x] 141 Add 43 technical checks, private human-commercial evidence, and all readiness states.
+- [x] 142 Complete fixtures, commands, release documentation, and configured quality gates.
+
+## Milestone state
+
+All 142 v5.0 tickets are technically implemented. Commercial status remains `fixture_research`
+until human-entered evidence supports a later state. The v5.1 hard stop is active: only paying-pilot
+requirements, formal-backend compatibility corrections, observed model-fidelity issues, security
+or correctness defects, and pilot-required performance improvements are in scope.

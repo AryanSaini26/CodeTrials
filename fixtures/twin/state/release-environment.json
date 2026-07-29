@@ -1,0 +1,80 @@
+{
+  "model_id": "model-11111111111111111111111111111111",
+  "source_category": "fixture",
+  "captured_at": "2026-07-28T12:00:00Z",
+  "expires_at": "2099-01-01T00:00:00Z",
+  "causal": {
+    "lamport_counter": 1,
+    "parent_snapshot_hashes": [],
+    "observed_version_hashes": ["fixture-release-version-1"]
+  },
+  "variables": [
+    {
+      "variable_id": "release_generation",
+      "declaration": {
+        "name": "release_generation",
+        "domain_type": "bounded_integer",
+        "enum_values": [],
+        "minimum": 0,
+        "maximum": 10,
+        "max_items": null,
+        "key_domain_size": null,
+        "unknown_allowed": true
+      },
+      "value": {
+        "status": "known",
+        "value": 1,
+        "uncertainty_category": null,
+        "permissive": false
+      },
+      "source_category": "fixture",
+      "version": 1
+    }
+  ],
+  "resources": [],
+  "environment": {
+    "participant_availability": {
+      "status": "known",
+      "value": "available",
+      "uncertainty_category": null,
+      "permissive": false
+    },
+    "network_state": {
+      "status": "known",
+      "value": "reachable",
+      "uncertainty_category": null,
+      "permissive": false
+    },
+    "clock_bucket": {
+      "status": "known",
+      "value": "current",
+      "uncertainty_category": null,
+      "permissive": false
+    },
+    "queue_state": {
+      "status": "known",
+      "value": "empty",
+      "uncertainty_category": null,
+      "permissive": false
+    },
+    "dependency_status": {
+      "status": "known",
+      "value": "healthy",
+      "uncertainty_category": null,
+      "permissive": false
+    },
+    "failure_status": {
+      "status": "known",
+      "value": "none",
+      "uncertainty_category": null,
+      "permissive": false
+    },
+    "human_approval_availability": {
+      "status": "known",
+      "value": "available",
+      "uncertainty_category": null,
+      "permissive": false
+    }
+  },
+  "limitations": ["fixture_state_not_live_enterprise_observation"]
+}

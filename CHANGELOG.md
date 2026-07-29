@@ -69,6 +69,17 @@
   conformance and fail-closed adversarial scenarios, Python/TypeScript/standalone golden vectors,
   eight informational performance measurements, fail-closed recovery scenarios, and comprehensive
   recursive source-free artifact privacy auditing.
+- Added the complete v5.0 product surface: all 17 local Twin API areas, Python and TypeScript
+  clients with shared semantics/golden evidence, seven portable standalone-verifier artifact
+  families, 12 focused frontend views, dashboard API registration, and deterministic frozen-plan,
+  state, trace, simulation, and unsafe-interleaving fixtures.
+- Added model compilation plus executable native/optional-Apalache checks, simulation, demo,
+  counterexample, guard, plan-preview, envelope, gate, conformance, calibration, and assurance
+  suite CLI workflows. Added the ten-component external-mutation-disabled pilot appliance and the
+  source-free first paid verification-pilot offer.
+- Added 43 required technical readiness checks and human-commercial evidence states that never
+  infer interviews, payment, deployment, purchase decisions, or revenue. Added v5.0 API/SDK,
+  pilot, release, architecture, README, and hard-stop documentation.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

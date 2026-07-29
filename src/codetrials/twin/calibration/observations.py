@@ -6,6 +6,7 @@ from collections import Counter
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from codetrials.exchange.common import hash_obj
 from codetrials.twin.conformance.projection import RuntimeTraceProjection
 
 
@@ -29,6 +30,40 @@ class CalibrationReport(BaseModel):
     limitations: tuple[str, ...] = (
         "observed frequencies do not establish future probabilities",
         "calibration cannot weaken approved properties automatically",
+    )
+
+
+class CalibrationRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: str = "1"
+    artifact_type: str = "twin_calibration_record"
+    record_id: str
+    model_hash: str
+    report: CalibrationReport
+    observed_at: str
+    calibration_hash: str
+    review_status: str = "review_required"
+
+
+def build_calibration_record(
+    report: CalibrationReport,
+    *,
+    model_hash: str,
+    observed_at: str,
+) -> CalibrationRecord:
+    payload = {
+        "model_hash": model_hash,
+        "report": report.model_dump(mode="json"),
+        "observed_at": observed_at,
+    }
+    digest = hash_obj(payload)
+    return CalibrationRecord(
+        record_id=f"calibration-{digest[:24]}",
+        model_hash=model_hash,
+        report=report,
+        observed_at=observed_at,
+        calibration_hash=digest,
     )
 
 

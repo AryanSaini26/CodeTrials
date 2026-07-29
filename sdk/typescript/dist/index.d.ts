@@ -56,3 +56,4 @@ export * from "./signals.js";
 export * from "./auditops.js";
 export * from "./attestation.js";
 export * from "./transactions.js";
+export * from "./twin.js";

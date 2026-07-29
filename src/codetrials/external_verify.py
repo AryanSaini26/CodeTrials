@@ -60,6 +60,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     twin_vector = _verify_twin_golden_vector(path)
     if twin_vector is not None:
         return twin_vector
+    twin = _verify_twin_artifact(path)
+    if twin is not None:
+        return twin
     transaction = _verify_v49_transaction_artifact(path)
     if transaction is not None:
         return transaction
@@ -183,6 +186,24 @@ def _verify_twin_golden_vector(path: Path) -> StandardVerifierResult | None:
             "source-free canonical SHA-256 binding checked offline",
         ),
     )
+
+
+def _verify_twin_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify native v5.0 Operational Twin artifacts."""
+    import json
+
+    from codetrials.twin.verifier import is_twin_payload, verify_twin_payload
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if not is_twin_payload(data):
+        return None
+    return verify_twin_payload(data)
 
 
 def _verify_envelope_v2(path: Path, public_key: str | None) -> StandardVerifierResult | None:

@@ -177,3 +177,6 @@ export * from "./attestation.js";
 
 // CodeTrials Verifiable Agent Transactions SDK exports.
 export * from "./transactions.js";
+
+// CodeTrials Operational Twin SDK exports.
+export * from "./twin.js";
