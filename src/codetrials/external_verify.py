@@ -57,6 +57,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     vector = _verify_attestation_golden_vector(path)
     if vector is not None:
         return vector
+    twin_vector = _verify_twin_golden_vector(path)
+    if twin_vector is not None:
+        return twin_vector
     transaction = _verify_v49_transaction_artifact(path)
     if transaction is not None:
         return transaction
@@ -147,6 +150,37 @@ def _verify_attestation_golden_vector(
         details=(
             f"vector_id: {data.get('vector_id', 'unknown')}",
             "source-free: canonical SHA-256 runtime binding checked offline",
+        ),
+    )
+
+
+def _verify_twin_golden_vector(path: Path) -> StandardVerifierResult | None:
+    """Verify the cross-language v5.0 Operational Twin vector offline."""
+    import json
+
+    from codetrials.twin.assurance.golden import verify_golden_vector
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if data.get("artifact_type") != "codetrials-twin-golden-vector":
+        return None
+    ok = verify_golden_vector(data)
+    return StandardVerifierResult(
+        ok=ok,
+        artifact_type="codetrials-twin-golden-vector",
+        summary=(
+            "Operational Twin golden vector VERIFIED"
+            if ok
+            else "Operational Twin golden vector FAILED"
+        ),
+        details=(
+            f"vector_id: {data.get('vector_id', 'unknown')}",
+            "source-free canonical SHA-256 binding checked offline",
         ),
     )
 

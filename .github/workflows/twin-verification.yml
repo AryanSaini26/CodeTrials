@@ -1,0 +1,29 @@
+name: Operational Twin verification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  twin-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-groups --locked
+      - run: uv run pytest tests/test_twin_assurance.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operational-twin-verification
+          path: |
+            .codetrials/twin/latest
+            fixtures/twin/golden
+          if-no-files-found: warn

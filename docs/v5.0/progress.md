@@ -177,5 +177,15 @@
 - [x] 124 Add bounded noninterference checks over representable finite executions.
 - [x] 125 Report explicit covert, side-channel, and unmodeled-flow limitations.
 
-- [ ] Phase 14 — CI, regression, conformance, and adversarial suites (126–133)
+## Phase 14 — CI, regression, conformance, and adversarial suites
+
+- [x] 126 Trigger verification regression on all six required binding categories.
+- [x] 127 Generate portable GitHub Check and CI artifacts with minimal permissions.
+- [x] 128 Add all 12 required conformance scenarios.
+- [x] 129 Add all 12 required fail-closed adversarial scenarios.
+- [x] 130 Add Python, TypeScript, and standalone-verifier golden vectors.
+- [x] 131 Measure all eight required performance operations as observations.
+- [x] 132 Add fail-closed reliability and recovery suites.
+- [x] 133 Add comprehensive recursive source-free privacy tests.
+
 - [ ] Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release (134–142)

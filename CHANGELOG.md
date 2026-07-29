@@ -65,6 +65,10 @@
   conservation, circular-delegation detection, and shared-resource conflict verification. Added all
   seven information-flow labels, conservative source-to-sink propagation, bounded noninterference,
   and explicit limitations for covert, side-channel, and unmodeled flows.
+- Added exact verification-regression triggers, portable GitHub Check/CI artifacts, all required
+  conformance and fail-closed adversarial scenarios, Python/TypeScript/standalone golden vectors,
+  eight informational performance measurements, fail-closed recovery scenarios, and comprehensive
+  recursive source-free artifact privacy auditing.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

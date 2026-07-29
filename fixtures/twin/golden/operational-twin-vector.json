@@ -1,0 +1,17 @@
+{
+  "artifact_type": "codetrials-twin-golden-vector",
+  "canonical_hash": "c4e14b190f7df9179a65a92f4f831c4bb2fbb6786ce55432fdd202189ab58db8",
+  "payload": {
+    "artifact_type": "codetrials-twin-golden-vector",
+    "bound": 16,
+    "model_hash": "sha256:model-golden",
+    "plan_hash": "sha256:plan-golden",
+    "property_hashes": [
+      "sha256:property-a",
+      "sha256:property-b"
+    ],
+    "schema_version": "5.0",
+    "verification_status": "state_space_exhausted"
+  },
+  "vector_id": "twin-golden-v1"
+}
