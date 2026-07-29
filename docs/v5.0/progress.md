@@ -87,7 +87,20 @@
 - [x] 058 Add review-required refinement records that preserve prior history.
 - [x] 059 Add conservative state/transition upper-bound estimation before verification.
 
-- [ ] Phase 7 — Native explicit-state explorer (060–070)
+## Phase 7 — Native explicit-state explorer
+
+- [x] 060 Implement deterministic canonical state hashing.
+- [x] 061 Implement breadth-first exploration with shortest-step counterexamples.
+- [x] 062 Implement deterministic depth-first exploration.
+- [x] 063 Implement seeded bounded-random exploration without proof claims.
+- [x] 064 Add append-and-fsync visited-state persistence.
+- [x] 065 Add transition evaluation and coverage.
+- [x] 066 Add state property evaluation and concrete violation detection.
+- [x] 067 Add non-terminal deadlock detection.
+- [x] 068 Add bounded continuously-enabled starvation candidate detection.
+- [x] 069 Distinguish complete finite exhaustion from bounded exploration.
+- [x] 070 Generate source-free native counterexample traces.
+
 - [ ] Phase 8 — Formal backend adapters (071–080)
 - [ ] Phase 9 — Scenario, environment, and fault simulation (081–089)
 - [ ] Phase 10 — Counterexamples and guardrail synthesis (090–098)

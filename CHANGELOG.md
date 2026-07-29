@@ -34,6 +34,11 @@
   canonicalization, conservative partial-order reduction, state projection, explicit fidelity and
   soundness-limit reporting, history-preserving review-required refinement, and preflight
   state-space upper-bound estimation that is never presented as verification.
+- Added the native explicit-state backend with deterministic state hashing, BFS, DFS, seeded
+  bounded-random exploration, persisted visited states, transition coverage, property evaluation,
+  deadlock and bounded-starvation detection, and concrete source-free counterexample traces.
+  Complete finite exhaustion is explicitly distinguished from a no-counterexample-within-bound
+  result.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 
