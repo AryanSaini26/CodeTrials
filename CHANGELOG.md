@@ -39,6 +39,10 @@
   deadlock and bounded-starvation detection, and concrete source-free counterexample traces.
   Complete finite exhaustion is explicitly distinguished from a no-counterexample-within-bound
   result.
+- Added the formal-backend contract, deterministic TLA+/PlusCal, Alloy, SMT-LIB, and experimental
+  Maude exports, plus optional isolated TLC, Apalache, Alloy, Z3, and Maude adapters with wall-clock
+  and memory limits. Results normalize proof/bounded/counterexample/failure semantics, and any
+  backend disagreement requires review.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

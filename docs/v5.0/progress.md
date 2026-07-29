@@ -101,7 +101,20 @@
 - [x] 069 Distinguish complete finite exhaustion from bounded exploration.
 - [x] 070 Generate source-free native counterexample traces.
 
-- [ ] Phase 8 — Formal backend adapters (071–080)
+## Phase 8 — Formal backend adapters
+
+- [x] 071 Define availability, validation, compilation, limited execution, parsing, assumptions,
+  completeness, and limitations backend operations.
+- [x] 072 Add deterministic source-free TLA+ export.
+- [x] 073 Add review-required PlusCal export.
+- [x] 074 Add optional isolated TLC adapter.
+- [x] 075 Add bounded Apalache adapter with explicit length/time/memory limits.
+- [x] 076 Add bounded Alloy structural export and adapter.
+- [x] 077 Add Z3 SMT-LIB constraint and bounded-path adapter.
+- [x] 078 Add explicitly experimental optional Maude export/adapter.
+- [x] 079 Add common backend-result normalization.
+- [x] 080 Add fail-closed backend disagreement reporting.
+
 - [ ] Phase 9 — Scenario, environment, and fault simulation (081–089)
 - [ ] Phase 10 — Counterexamples and guardrail synthesis (090–098)
 - [ ] Phase 11 — Verified Operational Envelopes and execution gates (099–106)
