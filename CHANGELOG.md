@@ -30,6 +30,10 @@
   consistency, transaction, data-flow, and reliability category; explicit bounded assumptions;
   the `safe-software-release` template profile; deterministic compilation/validation; and
   hash/version-bound human model/property approval records.
+- Added bounded integer/collection abstractions, identifier and participant symmetry
+  canonicalization, conservative partial-order reduction, state projection, explicit fidelity and
+  soundness-limit reporting, history-preserving review-required refinement, and preflight
+  state-space upper-bound estimation that is never presented as verification.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

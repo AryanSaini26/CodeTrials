@@ -75,7 +75,18 @@
 - [x] 049 Add confirm-gated model and property review workflows.
 - [x] 050 Add artifact-hash/version-bound approval records.
 
-- [ ] Phase 6 — Abstraction and state-space management (051–059)
+## Phase 6 — Abstraction and state-space management
+
+- [x] 051 Implement reviewed abstraction domains and buckets.
+- [x] 052 Add bounded integer and collection abstractions.
+- [x] 053 Add deterministic identifier symmetry reduction.
+- [x] 054 Add deterministic participant symmetry reduction.
+- [x] 055 Add conservative read/write partial-order reduction.
+- [x] 056 Add property-directed state projection.
+- [x] 057 Add explicit abstraction fidelity and soundness-limit reporting.
+- [x] 058 Add review-required refinement records that preserve prior history.
+- [x] 059 Add conservative state/transition upper-bound estimation before verification.
+
 - [ ] Phase 7 — Native explicit-state explorer (060–070)
 - [ ] Phase 8 — Formal backend adapters (071–080)
 - [ ] Phase 9 — Scenario, environment, and fault simulation (081–089)
