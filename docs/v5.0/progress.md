@@ -115,7 +115,18 @@
 - [x] 079 Add common backend-result normalization.
 - [x] 080 Add fail-closed backend disagreement reporting.
 
-- [ ] Phase 9 — Scenario, environment, and fault simulation (081–089)
+## Phase 9 — Scenario, environment, and fault simulation
+
+- [x] 081 Define Scenario v1 with bounds, seed, origin, and review state.
+- [x] 082 Define all required Fault Model v1 categories.
+- [x] 083 Add deterministic scheduled scenario execution.
+- [x] 084 Add bounded environment-response models.
+- [x] 085 Add explicit stochastic transition probabilities.
+- [x] 086 Add seeded Monte Carlo simulation with sampled estimates only.
+- [x] 087 Add coverage-guided scenario draft generation.
+- [x] 088 Add ontology/policy-derived review-required scenario drafts.
+- [x] 089 Add verification-versus-simulation comparison with distinct claims.
+
 - [ ] Phase 10 — Counterexamples and guardrail synthesis (090–098)
 - [ ] Phase 11 — Verified Operational Envelopes and execution gates (099–106)
 - [ ] Phase 12 — Runtime trace conformance and calibration (107–116)

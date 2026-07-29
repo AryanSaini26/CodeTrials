@@ -43,6 +43,10 @@
   Maude exports, plus optional isolated TLC, Apalache, Alloy, Z3, and Maude adapters with wall-clock
   and memory limits. Results normalize proof/bounded/counterexample/failure semantics, and any
   backend disagreement requires review.
+- Added Scenario v1, all required fault categories, deterministic schedules, bounded environment
+  responses, explicit transition probabilities, seeded Monte Carlo estimates, coverage-guided and
+  ontology/policy-derived review-required drafts, and verification-versus-simulation comparisons
+  that never describe simulation as proof.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 
