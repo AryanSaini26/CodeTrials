@@ -26,6 +26,10 @@
   plan safety constraints, OpenAPI, AsyncAPI, MCP, A2A, approved SQL summaries, Kubernetes
   fixtures, and trace-derived transition suggestions. Generated and observed drafts cannot
   silently approve or redefine an Operational Twin.
+- Added Property Specification v1 with every required safety, temporal, authorization,
+  consistency, transaction, data-flow, and reliability category; explicit bounded assumptions;
+  the `safe-software-release` template profile; deterministic compilation/validation; and
+  hash/version-bound human model/property approval records.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

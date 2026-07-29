@@ -13,15 +13,23 @@ from codetrials.git.repo import discover_repository
 from codetrials.transactions.plans import FrozenTransactionPlan
 from codetrials.twin.boundaries import boundary_summary
 from codetrials.twin.imports.transactions import import_frozen_transaction
+from codetrials.twin.ir.schema import OperationalTwinIR
+from codetrials.twin.models import utc_now
 from codetrials.twin.privacy import check_public_tree
+from codetrials.twin.properties.review import approve_artifact
+from codetrials.twin.properties.schema import PropertyBundle
+from codetrials.twin.properties.templates import install_profile
+from codetrials.twin.properties.validation import validate_property_bundle
 from codetrials.twin.reasons import reason_registry
 from codetrials.twin.state.snapshots import SnapshotDraft, build_snapshot
 from codetrials.twin.storage import TwinWorkspace
 
 app = typer.Typer(help="Build and verify bounded Operational Twin models.")
 model_app = typer.Typer(help="Import, compile, and review Operational Twin models.")
+property_app = typer.Typer(help="Install, validate, and review property specifications.")
 state_app = typer.Typer(help="Capture and inspect source-free operational state.")
 app.add_typer(model_app, name="model")
+app.add_typer(property_app, name="property")
 app.add_typer(state_app, name="state")
 console = Console()
 
@@ -136,3 +144,78 @@ def model_import_transaction_command(
     relative = destination.relative_to(workspace.root).as_posix()
     workspace.write_public_json(relative, draft.model_dump(mode="json"))
     console.print_json(data=draft.model_dump(mode="json"))
+
+
+@property_app.command("install")
+def property_install_command(
+    profile: Annotated[str, typer.Option("--profile")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    bundle = install_profile(profile)
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/properties.json")
+    )
+    relative = destination.relative_to(workspace.root).as_posix()
+    workspace.write_public_json(relative, bundle.model_dump(mode="json"))
+    console.print_json(data=bundle.model_dump(mode="json"))
+
+
+@model_app.command("review")
+def model_review_command(
+    path: Annotated[Path | None, typer.Argument()] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    if not confirm:
+        raise typer.BadParameter("model review requires --confirm")
+    workspace = _workspace()
+    target = path or workspace.safe_child("latest/operational-model.json")
+    model = OperationalTwinIR.model_validate(_json_object(target))
+    record = approve_artifact(
+        artifact_type="operational_twin_model",
+        artifact_hash=model.digest(),
+        artifact_version=model.model_version,
+        reviewer_category="authorized_model_reviewer",
+        approved_at=utc_now(),
+        limitations=model.limitations,
+    )
+    workspace.write_public_json(
+        "latest/model-review.json", record.model_dump(mode="json")
+    )
+    console.print_json(data=record.model_dump(mode="json"))
+
+
+@property_app.command("review")
+def property_review_command(
+    path: Annotated[Path | None, typer.Argument()] = None,
+    confirm: Annotated[bool, typer.Option("--confirm")] = False,
+) -> None:
+    if not confirm:
+        raise typer.BadParameter("property review requires --confirm")
+    workspace = _workspace()
+    target = path or workspace.safe_child("latest/properties.json")
+    bundle = PropertyBundle.model_validate(_json_object(target))
+    errors = validate_property_bundle(bundle)
+    if errors:
+        raise typer.BadParameter("; ".join(errors))
+    limitations = tuple(
+        sorted({
+            limitation
+            for item in bundle.properties
+            for limitation in item.limitations
+        })
+    )
+    record = approve_artifact(
+        artifact_type="property_bundle",
+        artifact_hash=bundle.digest(),
+        artifact_version=bundle.bundle_version,
+        reviewer_category="authorized_property_reviewer",
+        approved_at=utc_now(),
+        limitations=limitations,
+    )
+    workspace.write_public_json(
+        "latest/property-review.json", record.model_dump(mode="json")
+    )
+    console.print_json(data=record.model_dump(mode="json"))

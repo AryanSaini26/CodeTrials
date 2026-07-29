@@ -61,7 +61,20 @@
 - [x] 039 Add bounded Kubernetes/deployment fixture import.
 - [x] 040 Add trace-derived transition drafts that cannot redefine approved models.
 
-- [ ] Phase 5 — Property specification and Operational Envelope inputs (041–050)
+## Phase 5 — Property specification and Operational Envelope inputs
+
+- [x] 041 Define Property Specification v1 and all required property categories.
+- [x] 042 Add safety, authorization, idempotency, approval, ordering, consistency, data-flow, and
+  ownership templates.
+- [x] 043 Add bounded reconciliation, reservation, compensation, and approval liveness templates.
+- [x] 044 Add ordering and bounded temporal templates.
+- [x] 045 Add data-flow and confidentiality property support.
+- [x] 046 Add segregation-of-duties properties.
+- [x] 047 Add multi-agent authority-conservation properties.
+- [x] 048 Define explicit, versioned, bounded assumptions.
+- [x] 049 Add confirm-gated model and property review workflows.
+- [x] 050 Add artifact-hash/version-bound approval records.
+
 - [ ] Phase 6 — Abstraction and state-space management (051–059)
 - [ ] Phase 7 — Native explicit-state explorer (060–070)
 - [ ] Phase 8 — Formal backend adapters (071–080)
