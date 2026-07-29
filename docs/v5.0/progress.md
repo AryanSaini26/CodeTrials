@@ -165,6 +165,17 @@
 - [x] 115 Emit model drift through the existing Signals event system.
 - [x] 116 Add confirm-gated approved model-update records.
 
-- [ ] Phase 13 — Multi-agent, information-flow, and adversarial verification (117–125)
+## Phase 13 — Multi-agent, information-flow, and adversarial verification
+
+- [x] 117 Compose multiple frozen Transaction Plans without mutating ownership.
+- [x] 118 Add deterministic bounded cross-plan interleaving exploration.
+- [x] 119 Add delegated-authority conservation checking.
+- [x] 120 Add shared-resource conflict verification.
+- [x] 121 Add circular delegation detection.
+- [x] 122 Add all seven required information-flow labels.
+- [x] 123 Add conservative source-to-sink propagation analysis.
+- [x] 124 Add bounded noninterference checks over representable finite executions.
+- [x] 125 Report explicit covert, side-channel, and unmodeled-flow limitations.
+
 - [ ] Phase 14 — CI, regression, conformance, and adversarial suites (126–133)
 - [ ] Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release (134–142)

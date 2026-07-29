@@ -61,6 +61,10 @@
   and six divergence severities. Added observational transition, latency, and failure calibration,
   existing-Signals drift projection, property-weakening prevention, and confirm-gated model-update
   approval.
+- Added immutable multi-plan composition, deterministic bounded interleavings, delegated-authority
+  conservation, circular-delegation detection, and shared-resource conflict verification. Added all
+  seven information-flow labels, conservative source-to-sink propagation, bounded noninterference,
+  and explicit limitations for covert, side-channel, and unmodeled flows.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 
