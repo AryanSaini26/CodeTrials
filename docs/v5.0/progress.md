@@ -127,7 +127,19 @@
 - [x] 088 Add ontology/policy-derived review-required scenario drafts.
 - [x] 089 Add verification-versus-simulation comparison with distinct claims.
 
-- [ ] Phase 10 — Counterexamples and guardrail synthesis (090–098)
+## Phase 10 — Counterexamples and guardrail synthesis
+
+- [x] 090 Define complete source-free Counterexample Record v1.
+- [x] 091 Add replay-safe minimization across steps, participants, faults, resources, and
+  assumptions.
+- [x] 092 Add deterministic model-relative causal explanations.
+- [x] 093 Add deterministic counterexample comparison.
+- [x] 094 Add all required review-required guard suggestion categories.
+- [x] 095 Add approval-boundary synthesis for irreversible transition categories.
+- [x] 096 Add optional bounded Z3 minimum-cardinality guard search.
+- [x] 097 Add Transaction Plan patch preview that never mutates or freezes its source.
+- [x] 098 Add explicit property-preservation recheck results for patch previews.
+
 - [ ] Phase 11 — Verified Operational Envelopes and execution gates (099–106)
 - [ ] Phase 12 — Runtime trace conformance and calibration (107–116)
 - [ ] Phase 13 — Multi-agent, information-flow, and adversarial verification (117–125)

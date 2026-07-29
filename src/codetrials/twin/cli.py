@@ -12,6 +12,11 @@ from rich.console import Console
 from codetrials.git.repo import discover_repository
 from codetrials.transactions.plans import FrozenTransactionPlan
 from codetrials.twin.boundaries import boundary_summary
+from codetrials.twin.counterexamples import (
+    CounterexampleRecord,
+    explain_counterexample,
+    minimize_counterexample,
+)
 from codetrials.twin.imports.transactions import import_frozen_transaction
 from codetrials.twin.ir.schema import OperationalTwinIR
 from codetrials.twin.models import utc_now
@@ -23,14 +28,25 @@ from codetrials.twin.properties.validation import validate_property_bundle
 from codetrials.twin.reasons import reason_registry
 from codetrials.twin.state.snapshots import SnapshotDraft, build_snapshot
 from codetrials.twin.storage import TwinWorkspace
+from codetrials.twin.synthesis import (
+    GuardSuggestionSet,
+    preview_transaction_plan_patch,
+    suggest_guards,
+)
 
 app = typer.Typer(help="Build and verify bounded Operational Twin models.")
 model_app = typer.Typer(help="Import, compile, and review Operational Twin models.")
 property_app = typer.Typer(help="Install, validate, and review property specifications.")
 state_app = typer.Typer(help="Capture and inspect source-free operational state.")
+counterexample_app = typer.Typer(help="Minimize and explain model counterexamples.")
+guards_app = typer.Typer(help="Synthesize review-required runtime guards.")
+plan_app = typer.Typer(help="Preview guarded Transaction Plan revisions.")
 app.add_typer(model_app, name="model")
 app.add_typer(property_app, name="property")
 app.add_typer(state_app, name="state")
+app.add_typer(counterexample_app, name="counterexample")
+app.add_typer(guards_app, name="guards")
+app.add_typer(plan_app, name="plan")
 console = Console()
 
 
@@ -219,3 +235,70 @@ def property_review_command(
         "latest/property-review.json", record.model_dump(mode="json")
     )
     console.print_json(data=record.model_dump(mode="json"))
+
+
+@counterexample_app.command("minimize")
+def counterexample_minimize_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    """Normalize a counterexample; replay-backed minimization uses the Python API."""
+
+    record = CounterexampleRecord.model_validate(_json_object(source))
+    result = minimize_counterexample(record)
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/minimal-counterexample.json")
+    )
+    workspace.write_public_json(
+        destination.relative_to(workspace.root).as_posix(),
+        result.model_dump(mode="json"),
+    )
+    console.print_json(data=result.model_dump(mode="json"))
+
+
+@counterexample_app.command("explain")
+def counterexample_explain_command(path: Annotated[Path, typer.Argument()]) -> None:
+    record = CounterexampleRecord.model_validate(_json_object(path))
+    console.print_json(data=explain_counterexample(record).model_dump(mode="json"))
+
+
+@guards_app.command("synthesize")
+def guards_synthesize_command(
+    counterexample: Annotated[Path, typer.Option("--counterexample")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    record = CounterexampleRecord.model_validate(_json_object(counterexample))
+    result = suggest_guards(record)
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/guard-suggestions.json")
+    )
+    workspace.write_public_json(
+        destination.relative_to(workspace.root).as_posix(),
+        result.model_dump(mode="json"),
+    )
+    console.print_json(data=result.model_dump(mode="json"))
+
+
+@plan_app.command("patch-preview")
+def plan_patch_preview_command(
+    plan: Annotated[Path, typer.Option("--plan")],
+    guards: Annotated[Path, typer.Option("--guards")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    artifact = FrozenTransactionPlan.model_validate(_json_object(plan))
+    suggestions = GuardSuggestionSet.model_validate(_json_object(guards))
+    preview = preview_transaction_plan_patch(artifact, suggestions)
+    if out is not None:
+        workspace = _workspace()
+        destination = workspace.resolve_output(out)
+        workspace.write_public_json(
+            destination.relative_to(workspace.root).as_posix(),
+            preview.model_dump(mode="json"),
+        )
+    console.print_json(data=preview.model_dump(mode="json"))

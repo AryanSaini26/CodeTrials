@@ -47,6 +47,10 @@
   responses, explicit transition probabilities, seeded Monte Carlo estimates, coverage-guided and
   ontology/policy-derived review-required drafts, and verification-versus-simulation comparisons
   that never describe simulation as proof.
+- Added Counterexample Record v1, replay-safe minimization, model-relative causal explanation and
+  comparison, all required review-gated guardrail suggestions, approval-boundary synthesis, and
+  optional bounded Z3 minimum-cardinality search. Added Transaction Plan patch previews that never
+  mutate their source and require an explicit bounded property-preservation recheck.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 
