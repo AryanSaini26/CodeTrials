@@ -140,7 +140,17 @@
 - [x] 097 Add Transaction Plan patch preview that never mutates or freezes its source.
 - [x] 098 Add explicit property-preservation recheck results for patch previews.
 
-- [ ] Phase 11 — Verified Operational Envelopes and execution gates (099–106)
+## Phase 11 — Verified Operational Envelopes and execution gates
+
+- [x] 099 Define complete Verified Operational Envelope v1 bindings.
+- [x] 100 Build deterministically normalized and signed Operational Envelopes.
+- [x] 101 Add independent hash, signature, validity-window, and signer verification.
+- [x] 102 Extend the existing Action Permit with an optional envelope hash binding.
+- [x] 103 Add all six fail-closed verification-gate decisions.
+- [x] 104 Invalidate envelopes on plan, property, model, participant, authority, or policy drift.
+- [x] 105 Add optional attested runtime identity binding.
+- [x] 106 Extend existing Decision Receipts with an optional envelope reference.
+
 - [ ] Phase 12 — Runtime trace conformance and calibration (107–116)
 - [ ] Phase 13 — Multi-agent, information-flow, and adversarial verification (117–125)
 - [ ] Phase 14 — CI, regression, conformance, and adversarial suites (126–133)

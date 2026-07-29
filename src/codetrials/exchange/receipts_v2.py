@@ -41,6 +41,7 @@ class ReceiptSpec:
     workload_identity_hash: str = ""
     attestation_expires_at: str = ""
     execution_receipt_required: bool = False
+    operational_envelope_ref: str = ""
 
 
 def receipt_payload(spec: ReceiptSpec) -> dict[str, object]:
@@ -60,6 +61,7 @@ def receipt_payload(spec: ReceiptSpec) -> dict[str, object]:
         "decided_at": spec.decided_at,
         "permit_ref": spec.permit_ref,
         "approval_ref": spec.approval_ref,
+        "operational_envelope_ref": spec.operational_envelope_ref,
         "revocation_status": spec.revocation_status,
         "runtime_evidence": {
             "runtime_manifest_hash": spec.runtime_manifest_hash,

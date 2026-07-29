@@ -9,6 +9,7 @@ from typing import Annotated, Any, cast
 import typer
 from rich.console import Console
 
+from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
 from codetrials.transactions.plans import FrozenTransactionPlan
 from codetrials.twin.boundaries import boundary_summary
@@ -17,6 +18,14 @@ from codetrials.twin.counterexamples import (
     explain_counterexample,
     minimize_counterexample,
 )
+from codetrials.twin.envelope import (
+    EnvelopeBindingContext,
+    OperationalEnvelope,
+    OperationalEnvelopeBuildRequest,
+    build_operational_envelope,
+    verify_operational_envelope,
+)
+from codetrials.twin.gateway import evaluate_verification_gate
 from codetrials.twin.imports.transactions import import_frozen_transaction
 from codetrials.twin.ir.schema import OperationalTwinIR
 from codetrials.twin.models import utc_now
@@ -41,12 +50,16 @@ state_app = typer.Typer(help="Capture and inspect source-free operational state.
 counterexample_app = typer.Typer(help="Minimize and explain model counterexamples.")
 guards_app = typer.Typer(help="Synthesize review-required runtime guards.")
 plan_app = typer.Typer(help="Preview guarded Transaction Plan revisions.")
+envelope_app = typer.Typer(help="Build and independently verify Operational Envelopes.")
+gate_app = typer.Typer(help="Evaluate Operational Envelope execution gates.")
 app.add_typer(model_app, name="model")
 app.add_typer(property_app, name="property")
 app.add_typer(state_app, name="state")
 app.add_typer(counterexample_app, name="counterexample")
 app.add_typer(guards_app, name="guards")
 app.add_typer(plan_app, name="plan")
+app.add_typer(envelope_app, name="envelope")
+app.add_typer(gate_app, name="gate")
 console = Console()
 
 
@@ -302,3 +315,57 @@ def plan_patch_preview_command(
             preview.model_dump(mode="json"),
         )
     console.print_json(data=preview.model_dump(mode="json"))
+
+
+@envelope_app.command("build")
+def envelope_build_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    request = OperationalEnvelopeBuildRequest.model_validate(_json_object(source))
+    result = build_operational_envelope(request)
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/operational-envelope.json")
+    )
+    workspace.write_public_json(
+        destination.relative_to(workspace.root).as_posix(),
+        result.model_dump(mode="json"),
+    )
+    console.print_json(data=result.model_dump(mode="json"))
+
+
+@envelope_app.command("verify")
+def envelope_verify_command(
+    path: Annotated[Path, typer.Argument()],
+    now: Annotated[str, typer.Option("--now")],
+) -> None:
+    envelope = OperationalEnvelope.model_validate(_json_object(path))
+    result = verify_operational_envelope(envelope, FixtureProvider(), now=now)
+    console.print_json(data=result.model_dump(mode="json"))
+    if not result.valid:
+        raise typer.Exit(1)
+
+
+@gate_app.command("evaluate")
+def gate_evaluate_command(
+    envelope_path: Annotated[Path, typer.Option("--envelope")],
+    context_path: Annotated[Path, typer.Option("--context")],
+    now: Annotated[str, typer.Option("--now")],
+) -> None:
+    envelope = OperationalEnvelope.model_validate(_json_object(envelope_path))
+    context = EnvelopeBindingContext.model_validate(_json_object(context_path))
+    result = evaluate_verification_gate(
+        envelope,
+        FixtureProvider(),
+        context,
+        now=now,
+    )
+    console.print_json(data=result.model_dump(mode="json"))
+    if result.decision not in {
+        "verified_for_execution",
+        "verified_with_runtime_guards",
+    }:
+        raise typer.Exit(1)

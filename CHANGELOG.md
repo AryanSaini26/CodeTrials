@@ -51,6 +51,11 @@
   comparison, all required review-gated guardrail suggestions, approval-boundary synthesis, and
   optional bounded Z3 minimum-cardinality search. Added Transaction Plan patch previews that never
   mutate their source and require an explicit bounded property-preservation recheck.
+- Added signed Verified Operational Envelope v1 with exact model, snapshot, property, assumption,
+  bound, plan, participant, authority, policy, backend-result, guard, approval, runtime-identity,
+  expiry, and limitation bindings. Added independent verification, drift invalidation, all six
+  fail-closed execution-gate decisions, and optional envelope references on the existing Action
+  Permit and Decision Receipt types.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 
