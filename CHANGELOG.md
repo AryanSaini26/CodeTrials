@@ -56,6 +56,11 @@
   expiry, and limitation bindings. Added independent verification, drift invalidation, all six
   fail-closed execution-gate decisions, and optional envelope references on the existing Action
   Permit and Decision Receipt types.
+- Added source-free transaction journal/receipt trace projection, complete trace-to-model
+  conformance classifications, selected-property online monitoring, signed Conformance Records,
+  and six divergence severities. Added observational transition, latency, and failure calibration,
+  existing-Signals drift projection, property-weakening prevention, and confirm-gated model-update
+  approval.
 
 ### Verifiable Agent Transactions + Durable Commit/Compensation Runtime (v4.9)
 

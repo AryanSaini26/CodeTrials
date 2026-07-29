@@ -11,8 +11,15 @@ from rich.console import Console
 
 from codetrials.exchange.signing import FixtureProvider
 from codetrials.git.repo import discover_repository
+from codetrials.transactions.journal import JournalEvent
 from codetrials.transactions.plans import FrozenTransactionPlan
 from codetrials.twin.boundaries import boundary_summary
+from codetrials.twin.conformance import (
+    ModelTraceContract,
+    RuntimeTraceProjection,
+    check_trace_conformance,
+    project_journal,
+)
 from codetrials.twin.counterexamples import (
     CounterexampleRecord,
     explain_counterexample,
@@ -52,6 +59,8 @@ guards_app = typer.Typer(help="Synthesize review-required runtime guards.")
 plan_app = typer.Typer(help="Preview guarded Transaction Plan revisions.")
 envelope_app = typer.Typer(help="Build and independently verify Operational Envelopes.")
 gate_app = typer.Typer(help="Evaluate Operational Envelope execution gates.")
+trace_app = typer.Typer(help="Project source-free runtime evidence into Twin traces.")
+conformance_app = typer.Typer(help="Compare projected runtime traces to approved models.")
 app.add_typer(model_app, name="model")
 app.add_typer(property_app, name="property")
 app.add_typer(state_app, name="state")
@@ -60,6 +69,8 @@ app.add_typer(guards_app, name="guards")
 app.add_typer(plan_app, name="plan")
 app.add_typer(envelope_app, name="envelope")
 app.add_typer(gate_app, name="gate")
+app.add_typer(trace_app, name="trace")
+app.add_typer(conformance_app, name="conformance")
 console = Console()
 
 
@@ -368,4 +379,44 @@ def gate_evaluate_command(
         "verified_for_execution",
         "verified_with_runtime_guards",
     }:
+        raise typer.Exit(1)
+
+
+@trace_app.command("ingest")
+def trace_ingest_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path | None, typer.Option("--out")] = None,
+) -> None:
+    payload = _json_object(source)
+    raw_events = payload.get("journal_events")
+    if not isinstance(raw_events, list):
+        raise typer.BadParameter("trace input requires a journal_events list")
+    events = [
+        JournalEvent.model_validate(item)
+        for item in cast("list[object]", raw_events)
+    ]
+    result = project_journal(events)
+    workspace = _workspace()
+    destination = (
+        workspace.resolve_output(out)
+        if out is not None
+        else workspace.safe_child("latest/runtime-trace.json")
+    )
+    workspace.write_public_json(
+        destination.relative_to(workspace.root).as_posix(),
+        result.model_dump(mode="json"),
+    )
+    console.print_json(data=result.model_dump(mode="json"))
+
+
+@conformance_app.command("check")
+def conformance_check_command(
+    trace: Annotated[Path, typer.Option("--trace")],
+    model: Annotated[Path, typer.Option("--model")],
+) -> None:
+    projection = RuntimeTraceProjection.model_validate(_json_object(trace))
+    contract = ModelTraceContract.model_validate(_json_object(model))
+    result = check_trace_conformance(projection, contract)
+    console.print_json(data=result.model_dump(mode="json"))
+    if result.status not in {"conforming", "conforming_with_unknowns"}:
         raise typer.Exit(1)

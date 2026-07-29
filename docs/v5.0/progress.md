@@ -151,7 +151,20 @@
 - [x] 105 Add optional attested runtime identity binding.
 - [x] 106 Extend existing Decision Receipts with an optional envelope reference.
 
-- [ ] Phase 12 — Runtime trace conformance and calibration (107–116)
+## Phase 12 — Runtime trace conformance and calibration
+
+- [x] 107 Project existing transaction journals and receipts into source-free Runtime Traces.
+- [x] 108 Detect all required modeled, alternative, unknown, missing, reordered, state, and
+  property conformance outcomes.
+- [x] 109 Add online monitors for explicitly selected runtime properties.
+- [x] 110 Add signed, independently verifiable Conformance Records.
+- [x] 111 Add all six divergence severity statuses.
+- [x] 112 Add observed transition-frequency calibration.
+- [x] 113 Add observed latency and failure-distribution calibration.
+- [x] 114 Block automatic removal or weakening of approved properties.
+- [x] 115 Emit model drift through the existing Signals event system.
+- [x] 116 Add confirm-gated approved model-update records.
+
 - [ ] Phase 13 — Multi-agent, information-flow, and adversarial verification (117–125)
 - [ ] Phase 14 — CI, regression, conformance, and adversarial suites (126–133)
 - [ ] Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release (134–142)
