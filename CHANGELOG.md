@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Verifiable Agent Memory + Causal Context Integrity Fabric (v5.1)
+
+- Added the v5.1 repository audit, ownership/reuse integration map, product RFC, implementation
+  plan, formal memory-security honesty and privacy boundary, and deterministic poisoned coding-agent
+  memory north-star scenario. The architecture introduces no memory database, RAG platform, policy
+  engine, signing system, transaction runtime, formal verifier, Signals bus, incident system, or
+  agent framework; it extends existing CodeTrials owners through source-free bindings.
+
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
 - Added the v5.0 repository audit, ownership/reuse integration map, Operational Twin product RFC,
