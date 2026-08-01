@@ -21,6 +21,10 @@
   source-channel vocabulary, an append-only hash-chained Memory Event Ledger, source-free provenance
   graphs and completeness appraisal, W3C PROV/OpenLineage-shaped projections, signed offline-
   verifiable Memory Provenance Bundles, and `memory provenance graph`.
+- Added a deterministic memory-authority lattice and minimum-dependency propagation, separate
+  storage/influence permissions, origin-preserving summary/echo/copy derivations, trusted-tool echo
+  detection, independent corroboration and Sybil grouping, controlled approver-specific elevation,
+  and signed offline-verifiable Authority Transition Records.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
