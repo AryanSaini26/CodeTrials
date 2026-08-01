@@ -9,6 +9,10 @@
   memory north-star scenario. The architecture introduces no memory database, RAG platform, policy
   engine, signing system, transaction runtime, formal verifier, Signals bus, incident system, or
   agent framework; it extends existing CodeTrials owners through source-free bindings.
+- Added the `memory` CLI foundation with a contained `.codetrials/memory` workspace, nine
+  offline-first profiles, a complete stable reason-code registry, source-free artifact enforcement,
+  traversal and symlink protection, diagnostics, idempotent initialization, retention settings, and
+  confirm-gated complete deletion.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 

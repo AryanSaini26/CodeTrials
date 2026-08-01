@@ -10,7 +10,7 @@
 
 ## Remaining phases
 
-- [ ] Phase 1 — Memory Integrity foundation (006–012)
+- [x] Phase 1 — Memory Integrity foundation (006–012)
 - [ ] Phase 2 — Typed Memory Objects (013–020)
 - [ ] Phase 3 — Origin binding, provenance, and derivation (021–030)
 - [ ] Phase 4 — Non-malleable authority and information flow (031–040)

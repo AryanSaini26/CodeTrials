@@ -38,6 +38,7 @@ from codetrials.integrations import (
     write_github_actions,
     write_github_comment,
 )
+from codetrials.memory_integrity.cli import app as memory_app
 from codetrials.mining import (
     GitHistoryError,
     GitHubError,
@@ -839,7 +840,6 @@ tools_app.add_typer(tools_policy_app, name="policy")
 tools_app.add_typer(tools_attestations_app, name="attestations")
 mcp_app = typer.Typer(help="MCP tool poisoning detection and quarantine.")
 data_flow_app = typer.Typer(help="Secret and data-flow guard.")
-memory_app = typer.Typer(help="Agent memory poisoning guard.")
 context_attack_app = typer.Typer(help="Context poisoning / MCP abuse attack packs.")
 context_attack_packs_app = typer.Typer(help="List context attack packs.")
 context_attack_app.add_typer(context_attack_packs_app, name="packs")
