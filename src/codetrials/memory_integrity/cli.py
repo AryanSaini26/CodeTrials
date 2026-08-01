@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -10,11 +11,15 @@ from rich.console import Console
 
 from codetrials.git.repo import discover_repository
 from codetrials.memory_integrity.boundaries import boundary_summary
+from codetrials.memory_integrity.objects.schema import MemoryObject
+from codetrials.memory_integrity.objects.validation import validate_memory_object
 from codetrials.memory_integrity.privacy import check_public_tree
 from codetrials.memory_integrity.reasons import reason_registry
 from codetrials.memory_integrity.storage import MemoryWorkspace
 
 app = typer.Typer(help="Protect persistent agent memory and causal context integrity.")
+object_app = typer.Typer(help="Create and verify typed Memory Object artifacts.")
+app.add_typer(object_app, name="object")
 console = Console()
 
 
@@ -75,3 +80,16 @@ def clean_command(
     confirm: Annotated[bool, typer.Option("--confirm")] = False,
 ) -> None:
     console.print_json(data=_workspace().clean(dry_run=dry_run, confirm=confirm))
+
+
+@object_app.command("verify")
+def object_verify_command(path: Annotated[Path, typer.Argument()]) -> None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        memory = MemoryObject.model_validate(payload)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise typer.BadParameter(f"invalid Memory Object: {exc}") from exc
+    result = validate_memory_object(memory)
+    console.print_json(data=result.to_dict())
+    if result.status != "verified":
+        raise typer.Exit(1)

@@ -13,6 +13,10 @@
   offline-first profiles, a complete stable reason-code registry, source-free artifact enforcement,
   traversal and symlink protection, diagnostics, idempotent initialization, retention settings, and
   confirm-gated complete deletion.
+- Added signed Memory Object v1 artifacts with deterministic serialization and IDs, controlled
+  memory/source/authority/influence/lifecycle vocabularies, anonymous tenant/scope/subject and
+  identity-evidence bindings, sensitivity and purpose restrictions, validity and retention records,
+  lifecycle invariants, fixture/Ed25519 offline verification, and `memory object verify`.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
