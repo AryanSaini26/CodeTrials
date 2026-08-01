@@ -18,14 +18,21 @@ from codetrials.memory_integrity.provenance.graph import build_provenance_graph
 from codetrials.memory_integrity.reasons import reason_registry
 from codetrials.memory_integrity.storage import MemoryWorkspace
 from codetrials.memory_integrity.temporal.appraisal import evaluate_temporal
+from codetrials.memory_integrity.writes import (
+    build_write_receipt,
+    evaluate_write,
+    normalize_write_request,
+)
 
 app = typer.Typer(help="Protect persistent agent memory and causal context integrity.")
 object_app = typer.Typer(help="Create and verify typed Memory Object artifacts.")
 provenance_app = typer.Typer(help="Build and verify source-free memory provenance.")
 temporal_app = typer.Typer(help="Evaluate bitemporal validity and freshness.")
+write_app = typer.Typer(help="Evaluate persistent-memory writes before admission.")
 app.add_typer(object_app, name="object")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(temporal_app, name="temporal")
+app.add_typer(write_app, name="write")
 console = Console()
 
 
@@ -123,3 +130,26 @@ def temporal_evaluate_command(
 ) -> None:
     memory = MemoryObject.model_validate_json(memory_path.read_text(encoding="utf-8"))
     console.print_json(data=evaluate_temporal(memory, at=at).model_dump(mode="json"))
+
+
+@write_app.command("evaluate")
+def write_evaluate_command(
+    source: Annotated[Path, typer.Option("--from")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    payload: object = json.loads(source.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise typer.BadParameter("write request must be a JSON object")
+    request = normalize_write_request(cast("dict[str, object]", payload))
+    evaluation = evaluate_write(request)
+    receipt = build_write_receipt(
+        request=request,
+        evaluation=evaluation,
+        issued_at=request.requested_at,
+    )
+    workspace = _workspace()
+    destination = workspace.resolve_output(out)
+    workspace.write_public_json(
+        destination.relative_to(workspace.root).as_posix(), receipt.model_dump(mode="json")
+    )
+    console.print_json(data=receipt.model_dump(mode="json"))

@@ -33,6 +33,10 @@
   concurrent-write detection, deterministic metadata-only merges, explicit authoritative conflicts
   instead of last-write-wins, monotonic policy/revocation state, replication checkpoints, and signed
   offline-verifiable Causal Consistency Records.
+- Added source-free Memory Write Request v1, deterministic channel normalization with advisory-only
+  model classification, pre-admission authority/influence/privacy policy, quarantine, exact and
+  near-duplicate handling, contradiction/supersession ordering, explicit review for policy,
+  authorization, and high-impact procedures, signed Write Receipts, and `memory write evaluate`.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
