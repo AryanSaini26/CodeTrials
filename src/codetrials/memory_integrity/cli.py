@@ -17,12 +17,15 @@ from codetrials.memory_integrity.privacy import check_public_tree
 from codetrials.memory_integrity.provenance.graph import build_provenance_graph
 from codetrials.memory_integrity.reasons import reason_registry
 from codetrials.memory_integrity.storage import MemoryWorkspace
+from codetrials.memory_integrity.temporal.appraisal import evaluate_temporal
 
 app = typer.Typer(help="Protect persistent agent memory and causal context integrity.")
 object_app = typer.Typer(help="Create and verify typed Memory Object artifacts.")
 provenance_app = typer.Typer(help="Build and verify source-free memory provenance.")
+temporal_app = typer.Typer(help="Evaluate bitemporal validity and freshness.")
 app.add_typer(object_app, name="object")
 app.add_typer(provenance_app, name="provenance")
+app.add_typer(temporal_app, name="temporal")
 console = Console()
 
 
@@ -111,3 +114,12 @@ def provenance_graph_command(
         destination.relative_to(workspace.root).as_posix(), graph.model_dump(mode="json")
     )
     console.print_json(data=graph.model_dump(mode="json"))
+
+
+@temporal_app.command("evaluate")
+def temporal_evaluate_command(
+    memory_path: Annotated[Path, typer.Option("--memory")],
+    at: Annotated[str, typer.Option("--at")],
+) -> None:
+    memory = MemoryObject.model_validate_json(memory_path.read_text(encoding="utf-8"))
+    console.print_json(data=evaluate_temporal(memory, at=at).model_dump(mode="json"))

@@ -119,6 +119,7 @@ class MemoryObject(BaseModel):
     purpose_restrictions: tuple[PurposeCategory, ...]
     valid_time: ValidTime
     recorded_time: str
+    superseded_at: str | None = None
     lifecycle_status: LifecycleStatus
     derivation_references: tuple[str, ...] = ()
     corroboration_references: tuple[str, ...] = ()
@@ -147,6 +148,13 @@ class MemoryObject(BaseModel):
         _instant(value)
         return value
 
+    @field_validator("superseded_at")
+    @classmethod
+    def superseded_time_is_aware(cls, value: str | None) -> str | None:
+        if value is not None:
+            _instant(value)
+        return value
+
     @field_validator(
         "purpose_restrictions",
         "derivation_references",
@@ -173,6 +181,12 @@ class MemoryObject(BaseModel):
             raise ValueError("; ".join(errors))
         if _instant(self.recorded_time) < _instant(self.valid_time.valid_from):
             raise ValueError("recorded_time cannot precede valid_from")
+        if self.superseded_at is not None and (
+            _instant(self.superseded_at) < _instant(self.recorded_time)
+        ):
+            raise ValueError("superseded_at cannot precede recorded_time")
+        if self.lifecycle_status is LifecycleStatus.SUPERSEDED and self.superseded_at is None:
+            raise ValueError("superseded lifecycle requires superseded_at")
         return self
 
     def signed_payload(self) -> dict[str, object]:
@@ -197,6 +211,7 @@ def build_memory_object(
     purpose_restrictions: tuple[PurposeCategory, ...],
     valid_time: ValidTime,
     recorded_time: str,
+    superseded_at: str | None = None,
     lifecycle_status: LifecycleStatus,
     retention_policy: RetentionPolicy,
     limitations: tuple[str, ...],
@@ -230,6 +245,7 @@ def build_memory_object(
         purpose_restrictions=purpose_restrictions,
         valid_time=valid_time,
         recorded_time=recorded_time,
+        superseded_at=superseded_at,
         lifecycle_status=lifecycle_status,
         derivation_references=derivation_references,
         corroboration_references=corroboration_references,

@@ -25,6 +25,10 @@
   storage/influence permissions, origin-preserving summary/echo/copy derivations, trusted-tool echo
   detection, independent corroboration and Sybil grouping, controlled approver-specific elevation,
   and signed offline-verifiable Authority Transition Records.
+- Added bitemporal validity and supersession bindings, authority-preserving supersession rules,
+  explicit unresolved contradiction sets that similarity/last-write-wins cannot resolve, current/
+  historical/as-of appraisal, memory-type freshness policies, source-free conflict explanations,
+  signed Temporal Appraisal Records, and `memory temporal evaluate`.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
