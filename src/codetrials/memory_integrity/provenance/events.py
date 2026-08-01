@@ -38,6 +38,8 @@ class MemoryEvent(BaseModel):
     actor_origin_id: str
     related_hashes: tuple[str, ...] = ()
     reason_codes: tuple[str, ...] = ()
+    lamport_clock: int | None = Field(default=None, ge=0)
+    version_vector: tuple[tuple[str, int], ...] = ()
     previous_hash: str
     event_hash: str
 
@@ -63,6 +65,8 @@ def append_event(
     actor_origin_id: str,
     related_hashes: tuple[str, ...] = (),
     reason_codes: tuple[str, ...] = (),
+    lamport_clock: int | None = None,
+    version_vector: tuple[tuple[str, int], ...] = (),
 ) -> MemoryEventLedger:
     sequence = len(ledger.events) + 1
     event_id = "event-" + hash_obj(
@@ -83,6 +87,8 @@ def append_event(
         actor_origin_id=actor_origin_id,
         related_hashes=related_hashes,
         reason_codes=reason_codes,
+        lamport_clock=lamport_clock,
+        version_vector=version_vector,
         previous_hash=ledger.head_hash,
         event_hash="pending",
     )

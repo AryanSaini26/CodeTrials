@@ -29,6 +29,10 @@
   explicit unresolved contradiction sets that similarity/last-write-wins cannot resolve, current/
   historical/as-of appraisal, memory-type freshness policies, source-free conflict explanations,
   signed Temporal Appraisal Records, and `memory temporal evaluate`.
+- Added Lamport clocks and canonical version vectors on memory events, causal dependencies and
+  concurrent-write detection, deterministic metadata-only merges, explicit authoritative conflicts
+  instead of last-write-wins, monotonic policy/revocation state, replication checkpoints, and signed
+  offline-verifiable Causal Consistency Records.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
