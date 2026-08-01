@@ -12,7 +12,7 @@
 
 - [x] Phase 1 — Memory Integrity foundation (006–012)
 - [x] Phase 2 — Typed Memory Objects (013–020)
-- [ ] Phase 3 — Origin binding, provenance, and derivation (021–030)
+- [x] Phase 3 — Origin binding, provenance, and derivation (021–030)
 - [ ] Phase 4 — Non-malleable authority and information flow (031–040)
 - [ ] Phase 5 — Temporal validity and contradiction handling (041–049)
 - [ ] Phase 6 — Causal consistency and shared-memory ordering (050–059)

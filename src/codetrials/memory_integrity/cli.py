@@ -14,12 +14,15 @@ from codetrials.memory_integrity.boundaries import boundary_summary
 from codetrials.memory_integrity.objects.schema import MemoryObject
 from codetrials.memory_integrity.objects.validation import validate_memory_object
 from codetrials.memory_integrity.privacy import check_public_tree
+from codetrials.memory_integrity.provenance.graph import build_provenance_graph
 from codetrials.memory_integrity.reasons import reason_registry
 from codetrials.memory_integrity.storage import MemoryWorkspace
 
 app = typer.Typer(help="Protect persistent agent memory and causal context integrity.")
 object_app = typer.Typer(help="Create and verify typed Memory Object artifacts.")
+provenance_app = typer.Typer(help="Build and verify source-free memory provenance.")
 app.add_typer(object_app, name="object")
+app.add_typer(provenance_app, name="provenance")
 console = Console()
 
 
@@ -93,3 +96,18 @@ def object_verify_command(path: Annotated[Path, typer.Argument()]) -> None:
     console.print_json(data=result.to_dict())
     if result.status != "verified":
         raise typer.Exit(1)
+
+
+@provenance_app.command("graph")
+def provenance_graph_command(
+    memory_path: Annotated[Path, typer.Option("--memory")],
+    out: Annotated[Path, typer.Option("--out")],
+) -> None:
+    workspace = _workspace()
+    memory = MemoryObject.model_validate_json(memory_path.read_text(encoding="utf-8"))
+    graph = build_provenance_graph((memory,))
+    destination = workspace.resolve_output(out)
+    workspace.write_public_json(
+        destination.relative_to(workspace.root).as_posix(), graph.model_dump(mode="json")
+    )
+    console.print_json(data=graph.model_dump(mode="json"))

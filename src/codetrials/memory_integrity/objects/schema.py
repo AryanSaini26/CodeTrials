@@ -13,7 +13,6 @@ from codetrials.exchange.signing import (
     Ed25519Provider,
     FixtureProvider,
     SigningProvider,
-    verifier_from_public_hex,
 )
 from codetrials.memory_integrity.objects.lifecycle import lifecycle_errors
 from codetrials.memory_integrity.objects.scopes import ScopeBinding, SubjectBinding
@@ -26,6 +25,7 @@ from codetrials.memory_integrity.objects.types import (
     SensitivityLabel,
     SourceCategory,
 )
+from codetrials.memory_integrity.signing import offline_provider
 
 _HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
 _OBJECT_ID = re.compile(r"^mem-[0-9a-f]{16,64}$")
@@ -241,20 +241,11 @@ def build_memory_object(
     return unsigned.model_copy(update={"signature": signer.sign(unsigned.signed_payload())})
 
 
-def _offline_provider(material: dict[str, object]) -> SigningProvider | None:
-    algorithm = str(material.get("algorithm", ""))
-    if algorithm == "fixture":
-        return FixtureProvider(key_id_value=str(material.get("key_id", "fixture-key")))
-    if algorithm == "ed25519" and isinstance(material.get("public_key_hex"), str):
-        return verifier_from_public_hex(str(material["public_key_hex"]))
-    return None
-
-
 def verify_memory_object(
     memory: MemoryObject,
     provider: SigningProvider | None = None,
 ) -> bool:
-    verifier = provider or _offline_provider(memory.signer)
+    verifier = provider or offline_provider(memory.signer)
     if verifier is None or not verifier.verify(memory.signed_payload(), memory.signature):
         return False
     expected_id = "mem-" + hash_obj(

@@ -17,6 +17,10 @@
   memory/source/authority/influence/lifecycle vocabularies, anonymous tenant/scope/subject and
   identity-evidence bindings, sensitivity and purpose restrictions, validity and retention records,
   lifecycle invariants, fixture/Ed25519 offline verification, and `memory object verify`.
+- Added signed Origin Record v1 bindings to existing identity-evidence hashes, the complete
+  source-channel vocabulary, an append-only hash-chained Memory Event Ledger, source-free provenance
+  graphs and completeness appraisal, W3C PROV/OpenLineage-shaped projections, signed offline-
+  verifiable Memory Provenance Bundles, and `memory provenance graph`.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
