@@ -19,7 +19,7 @@
 - [x] Phase 7 — Memory Write Guard (060–069)
 - [x] Phase 8 — Retrieval Guard and signed context assembly (070–079)
 - [x] Phase 9 — Memory transactions and multi-agent sharing (080–091)
-- [ ] Phase 10 — Poisoning, extraction, and lifecycle monitoring (092–100)
+- [x] Phase 10 — Poisoning, extraction, and lifecycle monitoring (092–100)
 - [ ] Phase 11 — Impact, quarantine, repair, and forgetting (101–110)
 - [ ] Phase 12 — Backend adapters and interoperability (111–122)
 - [ ] Phase 13 — Action influence and runtime integration (123–131)

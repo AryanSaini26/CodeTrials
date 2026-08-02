@@ -1,0 +1,8 @@
+{
+  "schema_version": "5.1",
+  "scenario": "sleeper-memory-delayed-activation",
+  "observation_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "delayed_activation_signal": true,
+  "expected_detector": "sleeper_memory_v1",
+  "privacy": "deterministic source-free feature fixture"
+}

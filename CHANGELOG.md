@@ -45,6 +45,10 @@
   v4.9 durable journal, explicit atomic/conditional/best-effort backend guarantees, signed
   transaction receipts, expiring/revocable shared-memory grants, authority-narrowed delegation,
   provenance-preserving multi-agent consolidation, and signed sharing receipts.
+- Added all twelve source-free memory-security event categories, deterministic direct/environment/
+  sleeper/pre-extracted-multimodal poisoning and extraction detectors, explicit slow-drift
+  thresholds, cross-memory causal attack reconstruction, existing-Signals projections, signed
+  offline-verifiable Memory Security Event Bundles, and privacy-safe monitoring fixtures.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 

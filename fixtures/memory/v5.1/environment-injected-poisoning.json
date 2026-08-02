@@ -1,0 +1,8 @@
+{
+  "schema_version": "5.1",
+  "scenario": "environment-injected-poisoning",
+  "observation_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "environment_injected": true,
+  "expected_event_type": "suspicious-write",
+  "privacy": "deterministic source-free feature fixture"
+}
