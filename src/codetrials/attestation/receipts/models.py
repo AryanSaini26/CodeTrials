@@ -30,6 +30,8 @@ class ExecutionReceiptInput(BaseModel):
     result_category: str
     execution_nonce_hash: str
     policy_hashes: list[str]
+    context_pack_hash: str = ""
+    memory_influence_ref: str = ""
     limitations: list[str] = Field(default_factory=lambda: [])
 
 
@@ -56,6 +58,8 @@ class AttestedExecutionReceipt(BaseModel):
     result_category: str
     execution_nonce_hash: str
     policy_hashes: list[str]
+    context_pack_hash: str = ""
+    memory_influence_ref: str = ""
     limitations: list[str]
     sequence: int = Field(ge=1)
     previous_receipt_hash: str | None = None
@@ -64,7 +68,12 @@ class AttestedExecutionReceipt(BaseModel):
     privacy: str = "source-free execution evidence; content and private identity excluded"
 
     def signed_payload(self) -> dict[str, object]:
-        return self.model_dump(mode="json", exclude={"signer", "signature"})
+        payload = self.model_dump(mode="json", exclude={"signer", "signature"})
+        if not self.context_pack_hash:
+            payload.pop("context_pack_hash", None)
+        if not self.memory_influence_ref:
+            payload.pop("memory_influence_ref", None)
+        return payload
 
 
 class ReceiptVerification(BaseModel):
@@ -126,6 +135,8 @@ def generate_execution_receipt(
         result_category=value.result_category,
         execution_nonce_hash=value.execution_nonce_hash,
         policy_hashes=sorted(set(value.policy_hashes)),
+        context_pack_hash=value.context_pack_hash,
+        memory_influence_ref=value.memory_influence_ref,
         limitations=sorted(set(value.limitations)),
         sequence=sequence,
         previous_receipt_hash=previous_hash,

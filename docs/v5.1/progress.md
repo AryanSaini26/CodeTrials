@@ -22,6 +22,6 @@
 - [x] Phase 10 — Poisoning, extraction, and lifecycle monitoring (092–100)
 - [x] Phase 11 — Impact, quarantine, repair, and forgetting (101–110)
 - [x] Phase 12 — Backend adapters and interoperability (111–122)
-- [ ] Phase 13 — Action influence and runtime integration (123–131)
+- [x] Phase 13 — Action influence and runtime integration (123–131)
 - [ ] Phase 14 — Security benchmarks and assurance suites (132–140)
 - [ ] Phase 15 — API, SDKs, verifier, frontend, pilot, readiness, and release (141–150)

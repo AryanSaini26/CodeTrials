@@ -51,6 +51,8 @@ class PermitClaims:
     preconditions_hash: str = ""
     lease_fencing_token: int = 0
     operational_envelope_hash: str = ""
+    context_pack_hash: str = ""
+    memory_policy_hash: str = ""
 
     def to_dict(self) -> dict[str, object]:
         result: dict[str, object] = {
@@ -75,6 +77,8 @@ class PermitClaims:
             "preconditions_hash": self.preconditions_hash,
             "lease_fencing_token": self.lease_fencing_token,
             "operational_envelope_hash": self.operational_envelope_hash,
+            "context_pack_hash": self.context_pack_hash,
+            "memory_policy_hash": self.memory_policy_hash,
         }
         if any(
             value not in {"", 0}
@@ -137,6 +141,8 @@ def verify_permit(
     preconditions_hash: str = "",
     lease_fencing_token: int | None = None,
     operational_envelope_hash: str = "",
+    context_pack_hash: str = "",
+    memory_policy_hash: str = "",
     now: str = "2026-08-01T12:06:00Z",
     max_skew_seconds: int = 120,
 ) -> PermitVerification:
@@ -210,6 +216,10 @@ def verify_permit(
         transaction_bindings["lease_fencing_token"] = lease_fencing_token
     if operational_envelope_hash:
         transaction_bindings["operational_envelope_hash"] = operational_envelope_hash
+    if context_pack_hash:
+        transaction_bindings["context_pack_hash"] = context_pack_hash
+    if memory_policy_hash:
+        transaction_bindings["memory_policy_hash"] = memory_policy_hash
     for claim_name, expected in transaction_bindings.items():
         if expected not in {"", None} and claims.get(claim_name) != expected:
             return PermitVerification(

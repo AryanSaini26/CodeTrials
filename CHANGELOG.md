@@ -59,6 +59,11 @@
   LangGraph, Letta, Mem0, Zep/Graphiti, Redis, PostgreSQL, generic vector stores, and contained
   filesystem/Markdown memory; plus experimental hash-only SAIHM draft-00 import/export that is
   explicitly not presented as an IETF standard.
+- Added Memory Influence Record/Receipt v1, Context Pack and memory-policy bindings on frozen
+  Transaction Plans and Operational Envelopes, fail-closed approval invalidation after material
+  context changes, five critical review-required Twin memory properties, optional v4.8 workload
+  identity bindings, and optional memory evidence on existing Action Permits, Decision Receipts, and
+  Attested Execution Receipts.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 

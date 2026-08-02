@@ -42,6 +42,9 @@ class ReceiptSpec:
     attestation_expires_at: str = ""
     execution_receipt_required: bool = False
     operational_envelope_ref: str = ""
+    context_pack_hash: str = ""
+    memory_policy_hash: str = ""
+    memory_influence_ref: str = ""
 
 
 def receipt_payload(spec: ReceiptSpec) -> dict[str, object]:
@@ -76,6 +79,12 @@ def receipt_payload(spec: ReceiptSpec) -> dict[str, object]:
         ],
         "label": "local_demo",
     }
+    if spec.context_pack_hash or spec.memory_policy_hash or spec.memory_influence_ref:
+        payload["memory_evidence"] = {
+            "context_pack_hash": spec.context_pack_hash,
+            "memory_policy_hash": spec.memory_policy_hash,
+            "memory_influence_ref": spec.memory_influence_ref,
+        }
     assert_exchange_public_artifact(payload, source="decision-receipt-v2.json")
     return payload
 
