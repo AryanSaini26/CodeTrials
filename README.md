@@ -1,5 +1,33 @@
 # CodeTrials
 
+## Verifiable Agent Memory Integrity (v5.1)
+
+CodeTrials now protects persistent AI-agent memory from unsafe admission through consequential
+action influence. The source-free Memory Gateway appraises origin, authority, time, causality,
+scope, purpose, and sensitivity; creates signed Context Packs; invalidates affected plans and
+permits; and verifies selective repair and forgetting without storing raw memory content.
+
+Run the deterministic, external-mutation-disabled workflow:
+
+```bash
+uv run codetrials memory init
+uv run codetrials memory backend configure --provider langgraph --mode fixture
+uv run codetrials memory write evaluate --from fixtures/memory/writes/repository-observation.json
+uv run codetrials memory write commit
+uv run codetrials memory retrieval evaluate --query fixtures/memory/queries/protected-code-change.json --purpose software-change-planning
+uv run codetrials memory context build
+uv run codetrials memory influence bind-plan
+uv run codetrials memory demo run --scenario poisoned-memory-blocks-future-transaction
+uv run codetrials memory-conformance run all
+uv run codetrials v5.1 readiness
+```
+
+Fixture completion establishes deterministic control and artifact semantics, not factual truth,
+universal poisoning prevention, live-backend effectiveness, customer adoption, or revenue. See the
+[architecture](docs/v5.1/architecture.md), [CLI guide](docs/v5.1/cli.md),
+[API/SDK contract](docs/v5.1/api-sdk.md), [privacy and security boundary](docs/v5.1/privacy-security.md),
+and [pilot guide](docs/v5.1/pilot-guide.md).
+
 ## Agent Operational Digital Twin (v5.0)
 
 CodeTrials can now model a bounded multi-system agent workflow before execution, explore its finite

@@ -121,3 +121,5 @@ export * from "./attestation.js";
 export * from "./transactions.js";
 // CodeTrials Operational Twin SDK exports.
 export * from "./twin.js";
+// CodeTrials Verifiable Agent Memory SDK exports.
+export * from "./memory-integrity.js";

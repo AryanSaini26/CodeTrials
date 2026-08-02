@@ -38,7 +38,18 @@ from codetrials.integrations import (
     write_github_actions,
     write_github_comment,
 )
-from codetrials.memory_integrity.cli import app as memory_app
+from codetrials.memory_integrity.cli import (
+    app as memory_app,
+)
+from codetrials.memory_integrity.cli import (
+    benchmark_app as memory_benchmark_app,
+)
+from codetrials.memory_integrity.cli import (
+    conformance_app as memory_conformance_app,
+)
+from codetrials.memory_integrity.cli import (
+    v5_1_app,
+)
 from codetrials.mining import (
     GitHistoryError,
     GitHubError,
@@ -1223,6 +1234,9 @@ app.add_typer(tools_app, name="tools")
 app.add_typer(mcp_app, name="mcp")
 app.add_typer(data_flow_app, name="data-flow")
 app.add_typer(memory_app, name="memory")
+app.add_typer(memory_benchmark_app, name="memory-benchmark")
+app.add_typer(memory_conformance_app, name="memory-conformance")
+app.add_typer(v5_1_app, name="v5.1")
 app.add_typer(context_attack_app, name="context-attack")
 app.add_typer(context_demo_app, name="context-demo")
 app.add_typer(v1_2_app, name="v1.2")

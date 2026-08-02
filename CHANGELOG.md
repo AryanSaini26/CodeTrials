@@ -68,6 +68,12 @@
   adversarial, and recovery catalogs; honest utility/performance buckets; Python, Node/TypeScript-
   compatible, and standalone-verifier golden-vector checks; fail-closed recovery conformance; and
   recursive privacy/tamper tests.
+- Added the complete v5.1 product surface: eighteen local Memory Integrity API areas, Python and
+  TypeScript clients, eleven portable artifact types in the standalone verifier, dashboard and
+  thirteen focused frontend views, a deterministic eleven-component pilot appliance, the exact
+  composable write/retrieval/context/influence/impact/repair/forgetting CLI workflow, lifecycle and
+  conformance entry points, honest technical/commercial readiness, paid-pilot packaging, fixtures,
+  privacy/security/limitations/migration documentation, and final cross-surface release checks.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 

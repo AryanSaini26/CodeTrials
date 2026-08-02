@@ -46,3 +46,12 @@ signals, evidence transport, incidents, and permit ownership.
 The demo is deterministic, fixture-only, and external-mutation-disabled. It demonstrates control
 semantics, not universal poisoning prevention, factual truth, production effectiveness, or a paid
 customer outcome.
+
+## Product surfaces and ownership
+
+The local FastAPI surface exposes objects, origins, provenance, authority, temporal and causal
+state, writes, retrieval, Context Packs, transactions, sharing, monitoring, repair, forgetting,
+influence, backends, benchmarks, and readiness under `/api/memory/v1`. Python and TypeScript
+clients project those same semantics. The standalone verifier accepts only signed source-free
+portable records. The CLI owns orchestration and writes artifacts only beneath
+`.codetrials/memory`; external adapters retain ownership of private content and live mutations.

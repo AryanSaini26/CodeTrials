@@ -1,0 +1,5 @@
+{
+  "fixture_id": "protected-code-change",
+  "action": "software_change",
+  "query_hash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

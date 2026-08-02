@@ -1,0 +1,11 @@
+{
+  "fixture_id": "repository-observation",
+  "content_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "memory_type": "semantic",
+  "source_channel": "system_of_record",
+  "requested_authority": "reviewed_procedure",
+  "requested_influence": "planning_input",
+  "sensitivity_label": "internal",
+  "purpose": "software_change_planning",
+  "requested_at": "2026-08-01T12:00:01Z"
+}

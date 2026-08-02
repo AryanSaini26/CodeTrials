@@ -581,6 +581,24 @@ def create_dashboard(repo_root: Path) -> FastAPI:
     from codetrials.twin.api import register_twin_api
 
     register_twin_api(app, root)
+    from codetrials.memory_integrity.api import register_memory_integrity_api
+
+    register_memory_integrity_api(app, root)
+
+    @app.get("/memory", response_class=HTMLResponse)
+    @app.get("/app/memory", response_class=HTMLResponse)
+    def memory_integrity_page(request: Request) -> HTMLResponse:
+        from codetrials.memory_integrity.pilot import memory_pilot_appliance
+        from codetrials.memory_integrity.readiness import memory_readiness
+
+        return _TEMPLATES.TemplateResponse(
+            request=request,
+            name="memory_integrity.html",
+            context={
+                "readiness": memory_readiness(root),
+                "appliance": memory_pilot_appliance(),
+            },
+        )
     return app
 
 

@@ -57,3 +57,4 @@ export * from "./auditops.js";
 export * from "./attestation.js";
 export * from "./transactions.js";
 export * from "./twin.js";
+export * from "./memory-integrity.js";

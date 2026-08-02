@@ -63,6 +63,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     memory_vector = _verify_memory_golden_vector(path)
     if memory_vector is not None:
         return memory_vector
+    memory = _verify_memory_artifact(path)
+    if memory is not None:
+        return memory
     twin = _verify_twin_artifact(path)
     if twin is not None:
         return twin
@@ -95,6 +98,27 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     if exchange is not None:
         return exchange
     return verify_standard_record(path)
+
+
+def _verify_memory_artifact(path: Path) -> StandardVerifierResult | None:
+    """Offline-verify every portable signed v5.1 Memory Integrity record."""
+    import json
+
+    from codetrials.memory_integrity.verifier import (
+        supported_artifact_types,
+        verify_memory_payload,
+    )
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if data.get("artifact_type") not in supported_artifact_types():
+        return None
+    return verify_memory_payload(data)
 
 
 def _verify_v49_transaction_artifact(path: Path) -> StandardVerifierResult | None:
