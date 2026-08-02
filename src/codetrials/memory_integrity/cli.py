@@ -16,6 +16,7 @@ from codetrials.memory_integrity.objects.validation import validate_memory_objec
 from codetrials.memory_integrity.privacy import check_public_tree
 from codetrials.memory_integrity.provenance.graph import build_provenance_graph
 from codetrials.memory_integrity.reasons import reason_registry
+from codetrials.memory_integrity.retrieval.context import ContextPack, verify_context_pack
 from codetrials.memory_integrity.storage import MemoryWorkspace
 from codetrials.memory_integrity.temporal.appraisal import evaluate_temporal
 from codetrials.memory_integrity.writes import (
@@ -29,10 +30,12 @@ object_app = typer.Typer(help="Create and verify typed Memory Object artifacts."
 provenance_app = typer.Typer(help="Build and verify source-free memory provenance.")
 temporal_app = typer.Typer(help="Evaluate bitemporal validity and freshness.")
 write_app = typer.Typer(help="Evaluate persistent-memory writes before admission.")
+context_app = typer.Typer(help="Build and verify signed source-free Context Packs.")
 app.add_typer(object_app, name="object")
 app.add_typer(provenance_app, name="provenance")
 app.add_typer(temporal_app, name="temporal")
 app.add_typer(write_app, name="write")
+app.add_typer(context_app, name="context")
 console = Console()
 
 
@@ -153,3 +156,12 @@ def write_evaluate_command(
         destination.relative_to(workspace.root).as_posix(), receipt.model_dump(mode="json")
     )
     console.print_json(data=receipt.model_dump(mode="json"))
+
+
+@context_app.command("verify")
+def context_verify_command(path: Annotated[Path, typer.Argument()]) -> None:
+    pack = ContextPack.model_validate_json(path.read_text(encoding="utf-8"))
+    result = {"status": "verified" if verify_context_pack(pack) else "failed"}
+    console.print_json(data=result)
+    if result["status"] != "verified":
+        raise typer.Exit(1)

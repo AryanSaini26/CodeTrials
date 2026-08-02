@@ -17,7 +17,7 @@
 - [x] Phase 5 — Temporal validity and contradiction handling (041–049)
 - [x] Phase 6 — Causal consistency and shared-memory ordering (050–059)
 - [x] Phase 7 — Memory Write Guard (060–069)
-- [ ] Phase 8 — Retrieval Guard and signed context assembly (070–079)
+- [x] Phase 8 — Retrieval Guard and signed context assembly (070–079)
 - [ ] Phase 9 — Memory transactions and multi-agent sharing (080–091)
 - [ ] Phase 10 — Poisoning, extraction, and lifecycle monitoring (092–100)
 - [ ] Phase 11 — Impact, quarantine, repair, and forgetting (101–110)

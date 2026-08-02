@@ -37,6 +37,10 @@
   model classification, pre-admission authority/influence/privacy policy, quarantine, exact and
   near-duplicate handling, contradiction/supersession ordering, explicit review for policy,
   authorization, and high-impact procedures, signed Write Receipts, and `memory write evaluate`.
+- Added Memory Retrieval Request v1, authority-neutral exact/vector/keyword/graph/temporal/causal
+  candidate adapters, deterministic tenant/scope/purpose/authority/influence/temporal/conflict/
+  sensitivity filtering, least-context minimization, private exclusion explanations, signed
+  source-free Context Pack v1 artifacts, and `memory context verify`.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
