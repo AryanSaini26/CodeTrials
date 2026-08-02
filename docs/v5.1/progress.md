@@ -20,7 +20,7 @@
 - [x] Phase 8 — Retrieval Guard and signed context assembly (070–079)
 - [x] Phase 9 — Memory transactions and multi-agent sharing (080–091)
 - [x] Phase 10 — Poisoning, extraction, and lifecycle monitoring (092–100)
-- [ ] Phase 11 — Impact, quarantine, repair, and forgetting (101–110)
+- [x] Phase 11 — Impact, quarantine, repair, and forgetting (101–110)
 - [ ] Phase 12 — Backend adapters and interoperability (111–122)
 - [ ] Phase 13 — Action influence and runtime integration (123–131)
 - [ ] Phase 14 — Security benchmarks and assurance suites (132–140)

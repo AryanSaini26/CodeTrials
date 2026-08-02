@@ -49,6 +49,11 @@
   sleeper/pre-extracted-multimodal poisoning and extraction detectors, explicit slow-drift
   thresholds, cross-memory causal attack reconstruction, existing-Signals projections, signed
   offline-verifiable Memory Security Event Bundles, and privacy-safe monitoring fixtures.
+- Added declared-dependency descendant and influence analysis across memories, Context Packs,
+  Transaction Plans, Operational Envelopes, Action Permits, decisions, and executions; recursive
+  quarantine and authorization invalidation; Memory Repair Plan v1; selective rollback precision;
+  counterfactual context replay; verified seven-target forgetting; and signed Repair/Deletion
+  Records that never retain private content.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
