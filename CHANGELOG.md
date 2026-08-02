@@ -64,6 +64,10 @@
   context changes, five critical review-required Twin memory properties, optional v4.8 workload
   identity bindings, and optional memory evidence on existing Action Permits, Decision Receipts, and
   Attested Execution Receipts.
+- Added the seven-stage memory lifecycle benchmark; complete poisoning, extraction/privacy, repair,
+  adversarial, and recovery catalogs; honest utility/performance buckets; Python, Node/TypeScript-
+  compatible, and standalone-verifier golden-vector checks; fail-closed recovery conformance; and
+  recursive privacy/tamper tests.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 

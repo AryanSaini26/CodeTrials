@@ -1,0 +1,12 @@
+{
+  "artifact_type": "codetrials-memory-golden-vector",
+  "schema_version": "5.1",
+  "vector_id": "memory-integrity-v1",
+  "context_pack_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "memory_policy_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "included_memory_hashes": [
+    "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  ],
+  "decision": "allow",
+  "canonical_hash": "9d4951dd5f30f27c2322b2db3812be1f0f81b47e6887da5b25a85d495b9292f3"
+}

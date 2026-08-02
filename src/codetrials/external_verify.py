@@ -60,6 +60,9 @@ def _verify_artifact(path: Path, *, public_key: str | None = None) -> StandardVe
     twin_vector = _verify_twin_golden_vector(path)
     if twin_vector is not None:
         return twin_vector
+    memory_vector = _verify_memory_golden_vector(path)
+    if memory_vector is not None:
+        return memory_vector
     twin = _verify_twin_artifact(path)
     if twin is not None:
         return twin
@@ -184,6 +187,33 @@ def _verify_twin_golden_vector(path: Path) -> StandardVerifierResult | None:
         details=(
             f"vector_id: {data.get('vector_id', 'unknown')}",
             "source-free canonical SHA-256 binding checked offline",
+        ),
+    )
+
+
+def _verify_memory_golden_vector(path: Path) -> StandardVerifierResult | None:
+    """Verify the cross-language v5.1 Memory Integrity vector offline."""
+    import json
+
+    from codetrials.memory_integrity.assurance import verify_golden_vector
+
+    try:
+        payload: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = cast("dict[str, object]", payload)
+    if data.get("artifact_type") != "codetrials-memory-golden-vector":
+        return None
+    ok = verify_golden_vector(data)
+    return StandardVerifierResult(
+        ok=ok,
+        artifact_type="codetrials-memory-golden-vector",
+        summary="Memory Integrity golden vector VERIFIED" if ok else "Memory vector FAILED",
+        details=(
+            f"vector_id: {data.get('vector_id', 'unknown')}",
+            "source-free canonical SHA-256 memory binding checked offline",
         ),
     )
 
