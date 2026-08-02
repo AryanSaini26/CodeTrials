@@ -54,6 +54,11 @@
   quarantine and authorization invalidation; Memory Repair Plan v1; selective rollback precision;
   counterfactual context replay; verified seven-target forgetting; and signed Repair/Deletion
   Records that never retain private content.
+- Added a provider-neutral memory backend contract and honest compatibility matrix; fixture/reference
+  adapters for OpenAI Agents SDK sessions, experimental OpenAI Sandbox Memory separation,
+  LangGraph, Letta, Mem0, Zep/Graphiti, Redis, PostgreSQL, generic vector stores, and contained
+  filesystem/Markdown memory; plus experimental hash-only SAIHM draft-00 import/export that is
+  explicitly not presented as an IETF standard.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
