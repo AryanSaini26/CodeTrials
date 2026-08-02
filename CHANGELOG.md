@@ -41,6 +41,10 @@
   candidate adapters, deterministic tenant/scope/purpose/authority/influence/temporal/conflict/
   sensitivity filtering, least-context minimization, private exclusion explanations, signed
   source-free Context Pack v1 artifacts, and `memory context verify`.
+- Added Memory Transaction v1 snapshot/read/write/CAS/precondition projections over the existing
+  v4.9 durable journal, explicit atomic/conditional/best-effort backend guarantees, signed
+  transaction receipts, expiring/revocable shared-memory grants, authority-narrowed delegation,
+  provenance-preserving multi-agent consolidation, and signed sharing receipts.
 
 ### Agent Operational Digital Twin + Formal Verification Engine (v5.0)
 
