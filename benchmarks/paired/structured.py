@@ -133,7 +133,8 @@ def evaluate(key, case, root, model, tokenizer):
                 passed = verify(source, module, patch, case["oracle"]) if allowed else None
                 if allowed and passed and control:
                     with Path("verified-lines.jsonl").open("a") as f:
-                        print(json.dumps([key, mode, seed, rel, n, patch.splitlines()[n-1]]), file=f)
+                        record = [key, mode, seed, rel, n, patch.splitlines()[n-1]]
+                        print(json.dumps(record), file=f)
                 status = ("wrong_file" if rel != case["file"] else reason if not allowed
                           else "control_failed" if not control else "verified" if passed
                           else "regression_test_failed")

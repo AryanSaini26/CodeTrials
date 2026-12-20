@@ -187,8 +187,9 @@ def evaluate(key, case, root, model, tokenizer):
         for seed, answer, tokens, generated, elapsed in propose(
             model, tokenizer, case["prompt"], window
         ):
-            changed, patch, reason = apply_edit(selected.read_text(), window, answer) if selected else (
-                None, None, "no_hits"
+            changed, patch, reason = (
+                apply_edit(selected.read_text(), window, answer) if selected
+                else (None, None, "no_hits")
             )
             allowed = rel == case["file"] and patch is not None
             control = verify(source, package, patch, case["control"]) if allowed else None
@@ -200,7 +201,8 @@ def evaluate(key, case, root, model, tokenizer):
                 status=("wrong_file" if rel != case["file"] else reason if not allowed
                         else "control_failed" if not control else "verified" if passed
                         else "regression_test_failed"),
-                truncated=generated == 48, allowed=allowed, regression=control is False, fixed=passed and bool(control),
+                at_token_limit=generated == 48, allowed=allowed, regression=control is False,
+                fixed=passed and bool(control),
                 prompt_tokens=tokens, output_tokens=generated, generation_s=elapsed,
                 cold_retrieval_ms=lookup_ms,
             )
