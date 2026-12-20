@@ -26,6 +26,10 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install "transformers>=4.56,<5" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-ea3f2471-v1
       - run: docker pull python:3.12-slim
       - run: python benchmarks/paired/repair.py
       - uses: actions/upload-artifact@v4

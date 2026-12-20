@@ -203,14 +203,22 @@ def evaluate(key, case, root, model, tokenizer):
 
 
 def main():
+    from huggingface_hub import hf_hub_download
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     cases = json.loads((HERE / "cases.json").read_text())
-    tokenizer = AutoTokenizer.from_pretrained(MODEL, trust_remote_code=False)
+    revision = "ea3f2471cf1b1f0db85067f1ef93848e38e88c25"
+    files = (
+        "config.json", "generation_config.json", "tokenizer.json",
+        "tokenizer_config.json", "model.safetensors",
+    )
+    for name in files:
+        path = hf_hub_download(MODEL, name, revision=revision)
+    snapshot = Path(path).parent
+    tokenizer = AutoTokenizer.from_pretrained(snapshot, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
-        MODEL, use_safetensors=True, trust_remote_code=False, dtype="float32"
+        snapshot, use_safetensors=True, local_files_only=True, dtype="float32"
     ).eval()
-    revision = model.config._commit_hash
     print("MODEL", MODEL, revision, flush=True)
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
