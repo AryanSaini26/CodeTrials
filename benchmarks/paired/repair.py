@@ -148,22 +148,22 @@ def propose(model, tokenizer, question, window):
 def apply_edit(text, window, answer):
     match = re.search(r"(?m)^\s*(\d+):[ \t]*(.+)$", answer)
     if not match:
-        return None, None
+        return None, None, "unparseable"
     n = int(match[1])
     if n not in dict(window):
-        return None, None
+        return None, None, "line_outside_context"
     lines = text.splitlines(keepends=True)
     original = lines[n - 1]
     indent = original[:len(original)-len(original.lstrip())]
     lines[n - 1] = indent + match[2].strip() + "\n"
     patch = "".join(lines)
     if patch == text:
-        return None, None
+        return None, None, "unchanged"
     try:
         ast.parse(patch)
     except (SyntaxError, ValueError):
-        return None, None
-    return n, patch
+        return None, None, "syntax"
+    return n, patch, "valid"
 
 
 def evaluate(key, case, root, model, tokenizer):
@@ -187,8 +187,8 @@ def evaluate(key, case, root, model, tokenizer):
         for seed, answer, tokens, generated, elapsed in propose(
             model, tokenizer, case["prompt"], window
         ):
-            changed, patch = apply_edit(selected.read_text(), window, answer) if selected else (
-                None, None
+            changed, patch, reason = apply_edit(selected.read_text(), window, answer) if selected else (
+                None, None, "no_hits"
             )
             allowed = rel == case["file"] and patch is not None
             control = verify(source, package, patch, case["control"]) if allowed else None
@@ -196,13 +196,17 @@ def evaluate(key, case, root, model, tokenizer):
             yield dict(
                 case=key, method="stratum" if graph else "lexical", seed=seed,
                 first_file=rel, first_line=line, located=rel == case["file"], edit=changed,
-                allowed=allowed, regression=control is False, fixed=passed and bool(control),
+                edit_status=reason, right_file=rel == case["file"],
+                status=("wrong_file" if rel != case["file"] else reason if not allowed
+                        else "control_failed" if not control else "verified" if passed
+                        else "regression_test_failed"),
+                truncated=generated == 48, allowed=allowed, regression=control is False, fixed=passed and bool(control),
                 prompt_tokens=tokens, output_tokens=generated, generation_s=elapsed,
                 cold_retrieval_ms=lookup_ms,
             )
 
 
-def main():
+def load_model():
     from huggingface_hub import hf_hub_download
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -220,6 +224,11 @@ def main():
         snapshot, use_safetensors=True, local_files_only=True, dtype="float32"
     ).eval()
     print("MODEL", MODEL, revision, flush=True)
+    return cases, model, tokenizer, revision
+
+
+def main():
+    cases, model, tokenizer, revision = load_model()
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for k, case in cases.items():

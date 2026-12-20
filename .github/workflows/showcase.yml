@@ -28,6 +28,7 @@ jobs:
           test "$status" -ne 0
           uv run codetrials compare latest
           uv run codetrials export latest --static-site "$RUNNER_TEMP/demo"
+          test -s "$RUNNER_TEMP/demo/index.html"
       - name: Open the static report using fictional fixtures
         run: |
           python -m pip install playwright
