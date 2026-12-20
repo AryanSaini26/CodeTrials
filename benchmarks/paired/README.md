@@ -1,0 +1,56 @@
+# From finding a file to fixing a bug
+
+[Historical replay run](https://github.com/AryanSaini26/CodeTrials/actions/runs/50660329019/job/156321430925) · [Cases and controls](cases.json) · [All outcomes](observations.json) · [Runner](repair.py)
+
+Ten upstream changes from more-itertools and humanize supply parent revisions and known fixes. Each parent passes a control check and fails a targeted regression assertion. Its fixed module passes both. The prompts and targeted checks were written for this experiment. The accepted changes and assertions stay out of the prompt. This tests an isolated module with a small model and a one-line edit constraint. It does not evaluate arbitrary agent workflows or the projects’ full test suites.
+
+| Outcome | Lexical line search | Stratum full text + graph |
+|---|---:|---:|
+| Correct first file, distinct cases | 5/10 | 10/10 |
+| Attempts | 30 | 30 |
+| Admissible changed lines in the intended file | 0 | 1 |
+| Failed controls among admissible edits | — | 1/1 |
+| Verified repairs | 0/30 | 0/30 |
+| Median cold retrieval per case | 22.6 ms | 350.8 ms |
+| Median model generation | 7.05 s | 7.54 s |
+| Total input / output tokens | 10,401 / 1,438 | 12,387 / 1,440 |
+
+One retrieval per case and method feeds three samples. Each sample gets only the first block. A single response on m24, seed 47, changed a permitted line but broke the control. The other 59 responses yielded no admissible edit. The output contract prevents extra file writes. A bad format, no change, a line outside the excerpt or invalid syntax can all prevent evaluation. This dataset cannot distinguish those reasons. The next experiment should record rejection reasons and compare a constrained edit format on the same cases. These results do not establish an improvement in repair rate.
+
+| Upstream fix | Target | Lexical file | Stratum file | Solves, lexical / Stratum |
+|---|---|---|---|---|
+| [m22](https://github.com/more-itertools/more-itertools/commit/af341af7fd98bd77246930eed7260ee64f83201e) | `replace` | Yes | Yes | 0 / 0 |
+| [m23](https://github.com/more-itertools/more-itertools/commit/fbd55137fe47b44f55190c3714c75f1b21bf834d) | `chunked_even` | Yes | Yes | 0 / 0 |
+| [m24](https://github.com/more-itertools/more-itertools/commit/71e070b35d8c136484e91189719c2a4eccd36fc3) | `all_unique` | Yes | Yes | 0 / 0 |
+| [m31](https://github.com/more-itertools/more-itertools/commit/67fcf640477c78605580f5ee703a54c73c1e7a8a) | `bucket` | No | Yes | 0 / 0 |
+| [m43](https://github.com/more-itertools/more-itertools/commit/6b1907de293a655fb77881bf81948f95fd15bd7c) | `seekable.peek` | Yes | Yes | 0 / 0 |
+| [p7](https://github.com/python-humanize/humanize/commit/984526c02448110a8392dde3f5e26096dfd7c729) | `intcomma` | No | Yes | 0 / 0 |
+| [p10](https://github.com/python-humanize/humanize/commit/392aef707c0e74341ab4a51420984e9ea6b566c5) | `naturaldelta` | No | Yes | 0 / 0 |
+| [p11](https://github.com/python-humanize/humanize/commit/e46732ed235019682b7bfc6c44443e247b332e95) | `metric` | No | Yes | 0 / 0 |
+| [p12](https://github.com/python-humanize/humanize/commit/08cf2c3026cfd7c553e397e1d91ea069eb2a4978) | `fractional` | Yes | Yes | 0 / 0 |
+| [p13](https://github.com/python-humanize/humanize/commit/823ad6096e1e5ba82ea876ce761fc2efebd76157) | `naturalsize` | No | Yes | 0 / 0 |
+
+## Reproduce the trial
+
+Use a disposable Linux runner with Python 3.12, Git, Docker and no personal credentials. The [workflow](../../.github/workflows/paired.yml) downloads the pinned Qwen2.5-Coder-0.5B-Instruct snapshot. The [observed environment](environment.txt) records the package versions for this run. The workflow may resolve later versions. To recreate this environment from the repository root in a new virtual environment, run the commands below.
+
+```sh
+python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r benchmarks/paired/environment.txt
+docker pull python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+docker tag python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 python:3.12-slim
+OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 HF_HUB_DISABLE_XET=1 TOKENIZERS_PARALLELISM=false python benchmarks/paired/repair.py
+```
+
+The runner samples seeds 11, 29 and 47 with up to 1,024 prompt tokens and 48 generated tokens each. Cold Stratum retrieval includes indexing. This graph-assisted full-text path is separate from the hybrid semantic benchmark. Model inference runs locally on CPU. A disposable, read-only, unprivileged Docker container with no network runs each verification check. Output goes to `paired.json`. Timings can vary across runners.
+
+## Scheduler
+
+Run `uv sync --frozen --all-groups` and `uv run python benchmarks/paired/scheduler.py`. This independent [benchmark run](https://github.com/AryanSaini26/CodeTrials/actions/runs/50660329155/job/156321431153) exercises the installed scheduler and Git worktree manager with four scripted fixtures repeated three times per batch. One warm-up per configuration is excluded. Execution order alternates. All 120 measured attempts returned their expected outcomes in plan order, leaving no extra worktrees. The timer excludes model generation, Docker, SQLite writes and HTML.
+
+| Batch time in seconds | 1 | 2 | 3 | 4 | 5 | Median |
+|---|---:|---:|---:|---:|---:|---:|
+| One worker | 1.5359 | 1.4493 | 1.4394 | 1.4616 | 1.4409 | 1.4493 |
+| Four workers | 0.5283 | 0.5621 | 0.7405 | 0.5354 | 0.6357 | 0.5621 |
+
+The end-to-end CLI demo separately validates the suite, runs twelve attempts with tracing and exports a [static report](../../docs/assets/codetrials-report.png). The intentional failures in that example produce a nonzero CLI exit.

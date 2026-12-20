@@ -4,6 +4,16 @@
 
 [Watch the 20-second walkthrough](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
 
+[![Exported CodeTrials report for twelve scripted patch attempts](docs/assets/codetrials-report.png)](docs/assets/codetrials-report.png)
+
+The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50660329155) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. In a separate scheduler benchmark, four workers cut median time for 12 scripted attempts **61%**, from 1.45 s to 0.56 s. The timer excludes model calls, Docker, persistence and exports.
+
+## Can a model repair a historical bug?
+
+I replayed **10 historical bugs** with a small coding model, two retrieval methods and three seeds per method. Stratum retrieved the right file first on 10/10 cases, up from 5/10 for lexical search. **Neither method produced a verified repair.** Only one of 60 outputs resulted in an admissible edit, and it failed the control check. File retrieval alone was a poor proxy for a working fix.
+
+[Case results and reproduction](benchmarks/paired) · [All 60 observations](benchmarks/paired/observations.json) · [Scheduler timings](benchmarks/paired#scheduler)
+
 ## One task, four outcomes
 
 The [sample task](examples/suites/multi-agent-suite.yaml) asks each agent to fix addition in [calculator.py](examples/demo_project/calculator.py) without changing tests or unrelated files. Start with the [original tests](examples/demo_project/tests/test_calculator.py), then compare the four patches below.
