@@ -27,6 +27,8 @@ The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/5066
 
 The familiar set demonstrates regression coverage. A separate, generic syntax search faced the unseen programs and could only use the visible half of their examples to choose an edit. These are different experiments.
 
+**Can all 31 examples be revisited?** A [separate assisted replay](benchmarks/transfer#assisted-regression-replay) retains the nine passing edits and applies 22 task-specific corrections. It matches 240 of 242 public examples. Both differences meet the square-root error bound. This regression suite uses known answers and leaves the blind result unchanged.
+
 ## How many patches survived the first upstream replay?
 
 Stratum retrieved the right file for all 10 historical bugs. Across both retrieval methods, 51 of 60 model responses missed the required line format, eight repeated the existing code and one broke a control. Supplying the line number raised the number of admissible edits from one to five. None passed both checks.

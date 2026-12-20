@@ -70,3 +70,19 @@ Run `python benchmarks/transfer/check_results.py` to validate the checked-in dat
 A fresh run of all 31 programs reproduced every selected edit and both overfits. One exclusion was unstable. The recursive reference for `longest_common_subsequence("thisisatest", "testing123testing")` completed in 116–119 ms on three of five isolated repeats and hit the 120 ms deadline twice. When the reference completes, the search finds no patch. The original 9/26 eligible becomes 9/27 on those runs. **9/31 attempted** is stable here. The historical file remains unchanged.
 
 Use the frozen-patch audit to check the exact edits independently of task eligibility. The audit treats timeouts as execution errors. Its generated inputs cover finite domains and use upstream code as an oracle. They cannot prove correctness outside those domains.
+
+## Assisted regression replay
+
+[Task-specific edits](regression.py) · [All results](regression-results.json) · [Pinned program sources](regression-lock.json)
+
+Can we reproduce a working fix for each of the 31 attempted programs once we know the problems? This separate regression suite retains the nine passing edits by hash. It applies 22 AI-assisted, task-specific corrections after inspection of the programs and examples, including fixes for the two overfits. Those edits do not enter the search algorithm. The runner uses a two-second limit per example. It does not retest the nine excluded graph problems.
+
+| Check | Result |
+|---|---|
+| Original example comparator, including its numerical tolerance | 240/242 examples across 30 fully matching programs and one partial match |
+| Square-root specification | Both mismatches met the specified absolute error bound |
+| Additional differential inputs for the original 11 selected tasks | 5,982/5,982 matched the upstream implementations after correcting the two overfits |
+
+For inputs 27 and 33, the Newton iterates differed from the example outputs. Absolute errors against Python's square root were approximately 0.000024 and 0.000103, below the requested 0.01 and 0.05. The [original comparator](holdout.py) still marks both mismatches. The report preserves those zero-based row indices and records the specification comparison separately. CI checks the entire report, including the mismatches, for changes.
+
+The [container replay](../../.github/workflows/transfer-audit.yml) runs both audits. The second command is `python -B /code/regression.py /tasks`. Only use the pinned sources in a disposable, offline sandbox. This measures regression coverage after assistance. It is neither an unseen repair score nor an independent human review.

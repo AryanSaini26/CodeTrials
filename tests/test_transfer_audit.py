@@ -49,3 +49,19 @@ class TestTransferAudit(unittest.TestCase):
         self.assertEqual(checked, {"visible": 46, "held_out": 40, "supplemental": 5982})
         self.assertEqual(failures, {"visible": 0, "held_out": 3, "supplemental": 264})
         self.assertEqual(passing, 9)
+
+    def test_assisted_regressions_do_not_replace_the_blind_score(self) -> None:
+        frozen = json.loads((ROOT / "holdout.json").read_text())
+        rows = json.loads((ROOT / "regression-results.json").read_text())
+        self.assertEqual(len(rows), 31)
+        for row, original in zip(rows, frozen, strict=True):
+            self.assertEqual(row["name"], original["name"])
+            self.assertEqual(row["examples"], original["train"] + original["test"])
+            self.assertEqual(row["historical"], original["status"])
+            self.assertEqual(row["origin"] == "frozen", original["status"] == "pass")
+            if row["origin"] == "frozen":
+                self.assertEqual(row["digest"], original["digest"])
+            self.assertEqual(row["mismatches"], [4, 5] if row["name"] == "sqrt" else [])
+            self.assertEqual(row["mismatches"], row["within_spec"])
+        self.assertEqual(sum(x["examples"] for x in rows), 242)
+        self.assertEqual(sum(x["supplemental"] for x in rows), 5982)

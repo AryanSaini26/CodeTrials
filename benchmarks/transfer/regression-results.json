@@ -1,0 +1,318 @@
+[
+  {
+    "name": "bitcount",
+    "historical": "no_patch",
+    "digest": "24bb1001486884324441e3fd0605c80ffffa6a7306ccf58ae950a6e4e34c6528",
+    "origin": "assisted",
+    "examples": 9,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "bucketsort",
+    "historical": "pass",
+    "digest": "82538f6a2dc48fa25496f7873986510a2a60966e1d742c9b9028e4f8db858895",
+    "origin": "frozen",
+    "examples": 7,
+    "supplemental": 364,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "find_first_in_sorted",
+    "historical": "pass",
+    "digest": "a091742d8a007c6c6d13894cfea1e122df56019e17c040305c9f5c3c3521a5f3",
+    "origin": "frozen",
+    "examples": 7,
+    "supplemental": 882,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "find_in_sorted",
+    "historical": "overfit",
+    "digest": "36b584bf56ae774a500fbfe51e7a473b7819f00723feb4b9c4651aa496f8246e",
+    "origin": "assisted",
+    "examples": 7,
+    "supplemental": 217,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "flatten",
+    "historical": "no_patch",
+    "digest": "d4933e1703965abc2ff647a553e61c7b630641d6497a3a02910fd7ef176e489a",
+    "origin": "assisted",
+    "examples": 7,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "gcd",
+    "historical": "pass",
+    "digest": "b2c366a9b3d2747a4d51f2962a38f6b41b14740a4580fc7d63afdb30cc78ebaa",
+    "origin": "frozen",
+    "examples": 6,
+    "supplemental": 621,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "get_factors",
+    "historical": "pass",
+    "digest": "c9b9978691a242c6899ee86900f20be284bff504980cf2a0818ba06be02fa0d9",
+    "origin": "frozen",
+    "examples": 11,
+    "supplemental": 118,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "hanoi",
+    "historical": "pass",
+    "digest": "79ef5a4ccec015f8da3daa7cc21828264942cdadd6cef3815a24d6edbbe2408d",
+    "origin": "frozen",
+    "examples": 8,
+    "supplemental": 35,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "is_valid_parenthesization",
+    "historical": "no_patch",
+    "digest": "199d5fef091f2092c24b2569128400887754b47490598ae45729d2dcc4054944",
+    "origin": "assisted",
+    "examples": 3,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "kheapsort",
+    "historical": "no_patch",
+    "digest": "94999c1a5e46e04ac3de1917feaeb2e1a508415aaca9e8e99875723ac13d4538",
+    "origin": "assisted",
+    "examples": 4,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "knapsack",
+    "historical": "unsupported_reference",
+    "digest": "86b48a6b5450522a3c20a51165a9a1cafab358215f24356753ab01333b9266c9",
+    "origin": "assisted",
+    "examples": 10,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "kth",
+    "historical": "no_patch",
+    "digest": "b3304a20e649afe9bca26f420bc47dab377918598dcde79768a0a7ae786c0147",
+    "origin": "assisted",
+    "examples": 7,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "lcs_length",
+    "historical": "pass",
+    "digest": "410e802e445ea53b13000128b4f06b5476c60f3456599494d27839062732dc40",
+    "origin": "frozen",
+    "examples": 9,
+    "supplemental": 961,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "levenshtein",
+    "historical": "unsupported_reference",
+    "digest": "86f40812dc99b97e58e88492463a53e609cadc3d1e95b26fe04a56110407bc71",
+    "origin": "assisted",
+    "examples": 7,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "lis",
+    "historical": "overfit",
+    "digest": "e3247dbb0b0cc00547d0bfdb7f12604f02a670cfbcca7ffd255360319d3475d3",
+    "origin": "assisted",
+    "examples": 12,
+    "supplemental": 873,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "longest_common_subsequence",
+    "historical": "unsupported_reference",
+    "digest": "3ffce1ad94c19d10423cafae17619b568ab7a68c62c0983294669b167418f64f",
+    "origin": "assisted",
+    "examples": 10,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "max_sublist_sum",
+    "historical": "no_patch",
+    "digest": "9d399bb1c5f4fd5a2f52a0f69271bb8963c3e629a7b0aff06d6167cc8a8d5d27",
+    "origin": "assisted",
+    "examples": 6,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "mergesort",
+    "historical": "no_patch",
+    "digest": "951356e1b5087d7b9a3bfd57261ff38d0178ea9809c1fd841a3fd26c9494add2",
+    "origin": "assisted",
+    "examples": 14,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "next_palindrome",
+    "historical": "no_patch",
+    "digest": "dc91fa3a2eb5752637bab6dbf98cb20e9569aef0e6f48ee901fb207410422d6d",
+    "origin": "assisted",
+    "examples": 5,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "next_permutation",
+    "historical": "pass",
+    "digest": "678c2212148899cc9c46ad3c1d14542a24e3c98c49fd83fcd81808d13d68d28e",
+    "origin": "frozen",
+    "examples": 8,
+    "supplemental": 867,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "pascal",
+    "historical": "pass",
+    "digest": "31981467df42e232ea0a8cf533f188ba42a872854254061135f9306bf165aa6e",
+    "origin": "frozen",
+    "examples": 5,
+    "supplemental": 20,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "possible_change",
+    "historical": "no_patch",
+    "digest": "75954dbf402525d188d40cb928c0f6ee888da942be3afdfbf0021bae37c838bc",
+    "origin": "assisted",
+    "examples": 10,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "powerset",
+    "historical": "no_patch",
+    "digest": "811f4f890158aee624b797066e8448a2c8cd53771e402fef12c3c7f14fb06800",
+    "origin": "assisted",
+    "examples": 5,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "quicksort",
+    "historical": "no_visible_failure",
+    "digest": "3ae270b718388212d75a645cf5b2f453ff1a42e7637ebc257a0ec615c5a584d1",
+    "origin": "assisted",
+    "examples": 13,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "rpn_eval",
+    "historical": "pass",
+    "digest": "f388e682bb33207d2a0673f6fdc60d4b79a2919ec5a26b74c37cf4a85f5e4526",
+    "origin": "frozen",
+    "examples": 6,
+    "supplemental": 1024,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "shunting_yard",
+    "historical": "no_patch",
+    "digest": "03c714174d7f89d1e2165847469968d9ceeb6eecba36d6c413aaec8198c99f1b",
+    "origin": "assisted",
+    "examples": 6,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "sieve",
+    "historical": "no_patch",
+    "digest": "fa6084cb1d69e5e81c5c1ad42c83acba2dda3aa3ecf32db8a083f10aa6e45d80",
+    "origin": "assisted",
+    "examples": 6,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "sqrt",
+    "historical": "unsupported_reference",
+    "digest": "1b41079f7db86410e2dd6e24321ee7fbc97a44dd93dee517d2ce852ddfffd59a",
+    "origin": "assisted",
+    "examples": 7,
+    "supplemental": 0,
+    "mismatches": [
+      4,
+      5
+    ],
+    "within_spec": [
+      4,
+      5
+    ]
+  },
+  {
+    "name": "subsequences",
+    "historical": "no_patch",
+    "digest": "edf1a567623d61fa8464bbea3a8e8bbe90440e555e594891bc6b7320d46b2b64",
+    "origin": "assisted",
+    "examples": 12,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "to_base",
+    "historical": "no_patch",
+    "digest": "357d91305ab8ac3b7c99dfb219d2a68721a6fc80882dc2c0695e745cfa1b5525",
+    "origin": "assisted",
+    "examples": 10,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  },
+  {
+    "name": "wrap",
+    "historical": "no_patch",
+    "digest": "6b8112b6b0318d31c0a818fd3676d5bff9416779f1e2ac82b418d3265ebf226a",
+    "origin": "assisted",
+    "examples": 5,
+    "supplemental": 0,
+    "mismatches": [],
+    "within_spec": []
+  }
+]
