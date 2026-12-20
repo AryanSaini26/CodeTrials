@@ -25,3 +25,9 @@ jobs:
       - run: uv sync --frozen --all-groups
       - run: uv run ruff check .
       - run: python3 benchmarks/paired/upstream.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-tests
+          path: |
+            durations.json
+            upstream.json

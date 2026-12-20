@@ -56,7 +56,7 @@ def verify(root, key, n, line):
             case["tests"],
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
-        print(key, name, res.returncode, res.stdout[-1300:], res.stderr[-300:], flush=True)
+        print(key, name, res.returncode, res.stdout[-2200:], res.stderr[-300:], flush=True)
         # The frozen original p10 patch is a negative control. It must reproduce
         # the two known failures. A review fix must pass every test independently.
         negative = name == "parent" or (name == "candidate" and key in REVIEWED)
@@ -75,7 +75,7 @@ def verify(root, key, n, line):
                 "print(json.dumps([humanize.naturaldelta(d(days=i),months=m) "
                 "for i in range(3651) for m in (False,True)]))"
             )
-            test = cmd[:cmd.index("-m")] + ["-c", sweep]
+            test = [*cmd[:cmd.index("-m")], "-c", sweep]
             sweeps[name] = json.loads(run(root, *test))
     for name in variants:
         assert counts[name] + counts.get(name + "_failed", 0) == counts["upstream"]
@@ -83,6 +83,7 @@ def verify(root, key, n, line):
         assert len(sweeps["upstream"]) == 7302
         assert sweeps["parent"][:1460] == sweeps["reviewed"][:1460]
         assert sweeps["upstream"] == sweeps["reviewed"]
+        Path("durations.json").write_text(json.dumps(sweeps) + "\n")
         counts["sweep"] = len(sweeps["reviewed"])
         counts["original_mismatches"] = sum(
             a != b for a, b in zip(sweeps["upstream"], sweeps["candidate"], strict=True)
@@ -102,6 +103,7 @@ def main():
             root.chmod(0o755)
             results[key] = verify(root, key, n, line)
     assert set(results) == {"m24", "m31", "p10"}
+    Path("upstream.json").write_text(json.dumps(results, indent=2) + "\n")
     print("UPSTREAM", json.dumps(results))
 
 
