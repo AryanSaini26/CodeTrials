@@ -2,13 +2,26 @@
 
 **Did the coding agent actually fix the bug?** CodeTrials runs a task in an isolated worktree, captures the patch and reruns repository checks. Compare repeated attempts to see which fixes pass, which leave the bug in place and which change more than the task allowed.
 
-[Watch the 20-second walkthrough](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
+[Watch the 20-second walkthrough](https://aryansaini.dev/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
 
 [![Exported CodeTrials report for twelve scripted patch attempts](docs/assets/codetrials-report.png)](docs/assets/codetrials-report.png)
 
 The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916673) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. Four workers cut median scheduler time for 12 scripted attempts **62%**, from 1.18 s to 0.44 s across five paired trials. This separate timer excludes model calls, Docker, persistence and exports.
 
-## How many patches survive upstream tests?
+## Can the editor fix a bug it has never seen?
+
+| Evaluation | Outcome | What it measures |
+|---|---:|---|
+| Scripted calculator example | 3 of 4 pass tests, 1 accepted | Scope and sensitive-value checks |
+| Initial rules | 2 of 10 | Patches passing the affected upstream files unchanged |
+| Revised rules on familiar bugs | 10 of 10 | Five one-line edits and five expanded edits, tuned after inspection |
+| Frozen search on QuixBugs | 9 of 31 attempted | Nine passed held-out examples across 26 eligible tasks. Two more overfit. |
+
+[Compare patches, exclusions and reproducible runs](benchmarks/transfer) · [Try the interactive examples](https://aryansaini.dev/#projects)
+
+The familiar set demonstrates regression coverage. A separate, generic syntax search faced the unseen programs and could only use the visible half of their examples to choose an edit. These are different experiments.
+
+## How many patches survived the first upstream replay?
 
 Stratum retrieved the right file for all 10 historical bugs. Across both retrieval methods, 51 of 60 model responses missed the required line format, eight repeated the existing code and one broke a control. Supplying the line number raised the number of admissible edits from one to five. None passed both checks.
 
@@ -26,7 +39,7 @@ The [sample task](examples/suites/multi-agent-suite.yaml) asks each agent to fix
 
 The demo uses **4 scripted fixtures** and needs no model credentials. The verdicts below describe expected behaviour for those fixtures.
 
-[![Three scripted fixes passed both tests. Only one passed within scope.](docs/assets/codetrials-results.svg)](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#patch-video)
+[![Three scripted fixes passed both tests. Only one passed within scope.](docs/assets/codetrials-results.svg)](https://aryansaini.dev/work/codetrials/#patch-video)
 
 In a direct replay of the four example scripts, **3 of 4 patches passed both unit tests**. Only the minimal fix also respected the one-file limit. Each script produced the same outcome in three clean runs. This compares the example changes against the task rules, independently of the full CLI.
 

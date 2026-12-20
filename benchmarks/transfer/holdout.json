@@ -1,0 +1,232 @@
+[
+  {
+    "name": "bitcount",
+    "train": 5,
+    "test": 4,
+    "status": "no_patch"
+  },
+  {
+    "name": "bucketsort",
+    "train": 4,
+    "test": 3,
+    "status": "pass",
+    "rank": 43,
+    "line": 7,
+    "after": "    for i, count in enumerate((counts)):",
+    "digest": "82538f6a2dc48fa25496f7873986510a2a60966e1d742c9b9028e4f8db858895"
+  },
+  {
+    "name": "find_first_in_sorted",
+    "train": 4,
+    "test": 3,
+    "status": "pass",
+    "rank": 11,
+    "line": 5,
+    "after": "    while (lo < hi):",
+    "digest": "a091742d8a007c6c6d13894cfea1e122df56019e17c040305c9f5c3c3521a5f3"
+  },
+  {
+    "name": "find_in_sorted",
+    "train": 4,
+    "test": 3,
+    "status": "overfit",
+    "rank": 31,
+    "line": 6,
+    "after": "        if (x != arr[mid]):",
+    "digest": "9fd36f1ed39f00f3da2622b25cfe4551c9aceb0f574f92784873a8ab404afcf0"
+  },
+  {
+    "name": "flatten",
+    "train": 4,
+    "test": 3,
+    "status": "no_patch"
+  },
+  {
+    "name": "gcd",
+    "train": 3,
+    "test": 3,
+    "status": "pass",
+    "rank": 19,
+    "line": 5,
+    "after": "        return (gcd(b, a % b))",
+    "digest": "b2c366a9b3d2747a4d51f2962a38f6b41b14740a4580fc7d63afdb30cc78ebaa"
+  },
+  {
+    "name": "get_factors",
+    "train": 6,
+    "test": 5,
+    "status": "pass",
+    "rank": 76,
+    "line": 6,
+    "after": "    for i in range(2, int((n)) + 1):",
+    "digest": "c9b9978691a242c6899ee86900f20be284bff504980cf2a0818ba06be02fa0d9"
+  },
+  {
+    "name": "hanoi",
+    "train": 4,
+    "test": 4,
+    "status": "pass",
+    "rank": 92,
+    "line": 6,
+    "after": "        steps.append((start, (end)))",
+    "digest": "79ef5a4ccec015f8da3daa7cc21828264942cdadd6cef3815a24d6edbbe2408d"
+  },
+  {
+    "name": "is_valid_parenthesization",
+    "train": 2,
+    "test": 1,
+    "status": "no_patch"
+  },
+  {
+    "name": "kheapsort",
+    "train": 2,
+    "test": 2,
+    "status": "no_patch"
+  },
+  {
+    "name": "knapsack",
+    "train": 5,
+    "test": 5,
+    "status": "unsupported_reference"
+  },
+  {
+    "name": "kth",
+    "train": 4,
+    "test": 3,
+    "status": "no_patch"
+  },
+  {
+    "name": "lcs_length",
+    "train": 5,
+    "test": 4,
+    "status": "pass",
+    "rank": 112,
+    "line": 9,
+    "after": "                dp[i, (j + 1)] = dp[i - 1, j] + 1",
+    "digest": "410e802e445ea53b13000128b4f06b5476c60f3456599494d27839062732dc40"
+  },
+  {
+    "name": "levenshtein",
+    "train": 4,
+    "test": 3,
+    "status": "unsupported_reference"
+  },
+  {
+    "name": "lis",
+    "train": 6,
+    "test": 6,
+    "status": "overfit",
+    "rank": 118,
+    "line": 12,
+    "after": "        if length == longest or (i) < arr[ends[length + 1]]:",
+    "digest": "fadd7b3a79461a8677c6c5dae782681c1e42515e9806ac86c40d5c5a87360873"
+  },
+  {
+    "name": "longest_common_subsequence",
+    "train": 5,
+    "test": 5,
+    "status": "unsupported_reference"
+  },
+  {
+    "name": "max_sublist_sum",
+    "train": 3,
+    "test": 3,
+    "status": "no_patch"
+  },
+  {
+    "name": "mergesort",
+    "train": 7,
+    "test": 7,
+    "status": "no_patch"
+  },
+  {
+    "name": "next_palindrome",
+    "train": 3,
+    "test": 2,
+    "status": "no_patch"
+  },
+  {
+    "name": "next_permutation",
+    "train": 4,
+    "test": 4,
+    "status": "pass",
+    "rank": 93,
+    "line": 6,
+    "after": "                if (perm[j] > perm[i]):",
+    "digest": "678c2212148899cc9c46ad3c1d14542a24e3c98c49fd83fcd81808d13d68d28e"
+  },
+  {
+    "name": "pascal",
+    "train": 3,
+    "test": 2,
+    "status": "pass",
+    "rank": 44,
+    "line": 6,
+    "after": "        for c in range(0, (r + 1)):",
+    "digest": "31981467df42e232ea0a8cf533f188ba42a872854254061135f9306bf165aa6e"
+  },
+  {
+    "name": "possible_change",
+    "train": 5,
+    "test": 5,
+    "status": "no_patch"
+  },
+  {
+    "name": "powerset",
+    "train": 3,
+    "test": 2,
+    "status": "no_patch"
+  },
+  {
+    "name": "quicksort",
+    "train": 7,
+    "test": 6,
+    "status": "no_visible_failure"
+  },
+  {
+    "name": "rpn_eval",
+    "train": 3,
+    "test": 3,
+    "status": "pass",
+    "rank": 63,
+    "line": 20,
+    "after": "                (op(token, b, a))",
+    "digest": "f388e682bb33207d2a0673f6fdc60d4b79a2919ec5a26b74c37cf4a85f5e4526"
+  },
+  {
+    "name": "shunting_yard",
+    "train": 3,
+    "test": 3,
+    "status": "no_patch"
+  },
+  {
+    "name": "sieve",
+    "train": 3,
+    "test": 3,
+    "status": "no_patch"
+  },
+  {
+    "name": "sqrt",
+    "train": 4,
+    "test": 3,
+    "status": "unsupported_reference"
+  },
+  {
+    "name": "subsequences",
+    "train": 6,
+    "test": 6,
+    "status": "no_patch"
+  },
+  {
+    "name": "to_base",
+    "train": 5,
+    "test": 5,
+    "status": "no_patch"
+  },
+  {
+    "name": "wrap",
+    "train": 3,
+    "test": 2,
+    "status": "no_patch"
+  }
+]

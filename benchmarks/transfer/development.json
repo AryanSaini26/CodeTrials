@@ -1,0 +1,382 @@
+[
+  {
+    "case": "m22",
+    "edit": {
+      "family": "shared-padding",
+      "line": 3487,
+      "before": "    windows = windowed(it, window_size)",
+      "after": "    windows = windowed(it, window_size, fillvalue=_marker)"
+    },
+    "digest": "f75b646f38aebf7949c20692accdb1fb02239c46cc54d98cbebcd2b81cf0fa9c",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 622,
+      "suite": "5ac90144e2b8bcb94f2fe66cb98c887616c747513fa409a066390a7d8c2deab3",
+      "passed": 621,
+      "failed": 3,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 622,
+      "suite": "5ac90144e2b8bcb94f2fe66cb98c887616c747513fa409a066390a7d8c2deab3",
+      "passed": 622,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 622,
+      "suite": "5ac90144e2b8bcb94f2fe66cb98c887616c747513fa409a066390a7d8c2deab3",
+      "passed": 622,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "m23",
+    "edit": {
+      "family": "validate-before-consumption",
+      "line": 4630,
+      "before": "    iterator = iter(iterable)",
+      "after": "    if n < 0:\n        raise ValueError('n must be at least 0')\n    if n == 0:\n        return\n    iterator = iter(iterable)"
+    },
+    "digest": "9ef4ebbdc1d3d6cbd5a7c0efb2c22025aebffb74dd5fd887cff71cb6de267489",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 622,
+      "suite": "1b8683b3c41d17db1b82ada690b29723fa3caf9ccf2f2e96d4d5a87483e05da2",
+      "passed": 620,
+      "failed": 2,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 622,
+      "suite": "1b8683b3c41d17db1b82ada690b29723fa3caf9ccf2f2e96d4d5a87483e05da2",
+      "passed": 622,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 622,
+      "suite": "1b8683b3c41d17db1b82ada690b29723fa3caf9ccf2f2e96d4d5a87483e05da2",
+      "passed": 622,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "m24",
+    "edit": {
+      "family": "presence",
+      "line": 4282,
+      "before": "    for element in map(key, iterable) if key else iterable:",
+      "after": "    for element in map(key, iterable) if key is not None else iterable:"
+    },
+    "digest": "28b9260b18a162369b35d7cff1522e60c72d2763fcb363afd2371104480f4024",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 621,
+      "suite": "6a501cf1e7d8f4e0e62a72c3e930cd47cd7eb98660cca8642e2e7d40c6aed00a",
+      "passed": 620,
+      "failed": 1,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 621,
+      "suite": "6a501cf1e7d8f4e0e62a72c3e930cd47cd7eb98660cca8642e2e7d40c6aed00a",
+      "passed": 621,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 621,
+      "suite": "6a501cf1e7d8f4e0e62a72c3e930cd47cd7eb98660cca8642e2e7d40c6aed00a",
+      "passed": 621,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "m31",
+    "edit": {
+      "family": "presence",
+      "line": 1185,
+      "before": "        self._validator = validator or (lambda x: True)",
+      "after": "        self._validator = (validator if validator is not None else (lambda x: True))"
+    },
+    "digest": "22c9cc8b7d899d16b638f3c533769a02631ca1c66d74c2f325a18a1a2cbf1e2b",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 620,
+      "suite": "e324f3965d37c1933863de14df36508406cca0b2da2ed8194b243d1eb1ef9ff7",
+      "passed": 619,
+      "failed": 1,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 620,
+      "suite": "e324f3965d37c1933863de14df36508406cca0b2da2ed8194b243d1eb1ef9ff7",
+      "passed": 620,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 620,
+      "suite": "e324f3965d37c1933863de14df36508406cca0b2da2ed8194b243d1eb1ef9ff7",
+      "passed": 620,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "m43",
+    "edit": {
+      "family": "zero-cache",
+      "line": 3128,
+      "before": "        try:",
+      "after": "        if getattr(self._cache, 'maxlen', None) == 0:\n            try:\n                item = next(self._source)\n            except StopIteration:\n                if default is _marker:\n                    raise\n                return default\n            self._source = chain((item,), self._source)\n            return item\n        try:"
+    },
+    "digest": "81e9bf48ab157f7d70c11d2e941a5edd46d067dfc42f5d6074296815796d6e84",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 604,
+      "suite": "f0b017a4a180938b65657535db65c357bad58ca905b482492582f9ac1202e228",
+      "passed": 602,
+      "failed": 2,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 604,
+      "suite": "f0b017a4a180938b65657535db65c357bad58ca905b482492582f9ac1202e228",
+      "passed": 604,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 604,
+      "suite": "f0b017a4a180938b65657535db65c357bad58ca905b482492582f9ac1202e228",
+      "passed": 604,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "p10",
+    "edit": {
+      "family": "guarded-rounding",
+      "line": 171,
+      "before": "    years = delta.days // 365",
+      "after": "    years = round(delta.days / 365) if delta.days >= 2 * 365 else delta.days // 365"
+    },
+    "digest": "8afee7b487d6a5692aae8672a9551427a25f8ed69bcb074705c0117f4f76c3d5",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 392,
+      "suite": "c6ca718baa7dc3c1b36ee9c9dc0b3b41a7533822b7ef4f4ff8c92435a4aa471b",
+      "passed": 390,
+      "failed": 2,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 392,
+      "suite": "c6ca718baa7dc3c1b36ee9c9dc0b3b41a7533822b7ef4f4ff8c92435a4aa471b",
+      "passed": 392,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 392,
+      "suite": "c6ca718baa7dc3c1b36ee9c9dc0b3b41a7533822b7ef4f4ff8c92435a4aa471b",
+      "passed": 392,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "p11",
+    "edit": {
+      "family": "significant-carry",
+      "line": 565,
+      "before": "    value_ = format(value, f\".{digits}f\")",
+      "after": "    if abs(round(value, digits)) >= 10 ** (precision - digits):\n        digits = max(0, digits - 1)\n    value_ = format(value, f\".{digits}f\")"
+    },
+    "digest": "17ead0df47c1c6bacfa2ead03523ed6d8697051390899b32ec3819cfe472b513",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 240,
+      "suite": "87d8688394fe24aaee2c6087b372aa17a5fe613b48776b531717b518ea5f3dd3",
+      "passed": 235,
+      "failed": 5,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 240,
+      "suite": "87d8688394fe24aaee2c6087b372aa17a5fe613b48776b531717b518ea5f3dd3",
+      "passed": 240,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 240,
+      "suite": "87d8688394fe24aaee2c6087b372aa17a5fe613b48776b531717b518ea5f3dd3",
+      "passed": 240,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "p12",
+    "edit": {
+      "family": "unit-denominator",
+      "line": 363,
+      "before": "    denominator = frac.denominator",
+      "after": "    denominator = frac.denominator\n    if frac.denominator == 1:\n        return str(whole_number + frac.numerator)"
+    },
+    "digest": "ba5371d3e3d29c1e1e013f52671d408d1f963da6f85a76a65b3990e1480fee0e",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 232,
+      "suite": "a0c65b7e74f3a2494fb6584f040808ae1d454f08044a6b1967b430841a77a53b",
+      "passed": 227,
+      "failed": 5,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 232,
+      "suite": "a0c65b7e74f3a2494fb6584f040808ae1d454f08044a6b1967b430841a77a53b",
+      "passed": 232,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 232,
+      "suite": "a0c65b7e74f3a2494fb6584f040808ae1d454f08044a6b1967b430841a77a53b",
+      "passed": 232,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "p13",
+    "edit": {
+      "family": "formatted-carry",
+      "line": 99,
+      "before": "    exp = int(min(log(abs_bytes, base), len(suffix)))",
+      "after": "    exp = int(min(log(abs_bytes, base), len(suffix)))\n    if exp < len(suffix):\n        try:\n            scaled = float(format % (abs_bytes / base**exp))\n        except ValueError:\n            scaled = 0\n        if scaled >= base:\n            exp += 1"
+    },
+    "digest": "d9786d77e1354a685d9d14346a3a8aec88bb77e18c91fe9b79eef58523edb751",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 76,
+      "suite": "9df1ac482507df74a1724163c60d0bf19e7a505d4ab692aa69cb7ae756137566",
+      "passed": 70,
+      "failed": 6,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 76,
+      "suite": "9df1ac482507df74a1724163c60d0bf19e7a505d4ab692aa69cb7ae756137566",
+      "passed": 76,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 76,
+      "suite": "9df1ac482507df74a1724163c60d0bf19e7a505d4ab692aa69cb7ae756137566",
+      "passed": 76,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  },
+  {
+    "case": "p7",
+    "edit": {
+      "family": "integer-fast-path",
+      "line": 163,
+      "before": "        else:",
+      "after": "        elif not isinstance(value, int):"
+    },
+    "digest": "c130dd54f4847f92e83123f8c8374eac6ff17401d4a212e0faeba45276ea2c2f",
+    "parent": {
+      "control": true,
+      "oracle": false,
+      "collected": 234,
+      "suite": "dea61881cd81cb20fabf9391bb7f159b22387f792cf2f5dae51e206a4040846e",
+      "passed": 232,
+      "failed": 2,
+      "green": false
+    },
+    "upstream": {
+      "control": true,
+      "oracle": true,
+      "collected": 234,
+      "suite": "dea61881cd81cb20fabf9391bb7f159b22387f792cf2f5dae51e206a4040846e",
+      "passed": 234,
+      "failed": 0,
+      "green": true
+    },
+    "patch": {
+      "control": true,
+      "oracle": true,
+      "collected": 234,
+      "suite": "dea61881cd81cb20fabf9391bb7f159b22387f792cf2f5dae51e206a4040846e",
+      "passed": 234,
+      "failed": 0,
+      "green": true
+    },
+    "status": "pass"
+  }
+]

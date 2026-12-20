@@ -1,8 +1,10 @@
 name: Frozen transfer benchmark
 on:
   workflow_dispatch:
-  push:
-    branches: [verify/frozen-transfer]
+  pull_request:
+    paths:
+      - "benchmarks/transfer/**"
+      - ".github/workflows/generalize.yml"
 permissions:
   contents: read
 jobs:
@@ -27,4 +29,5 @@ jobs:
           name: holdout
           path: outcomes.txt
       - uses: astral-sh/setup-uv@v6
+      - run: python3 benchmarks/transfer/check_results.py
       - run: uvx ruff check benchmarks/transfer
