@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/showcase.yml"
       - "benchmarks/paired/scheduler.py"
+      - "benchmarks/review/**"
 permissions:
   contents: read
 jobs:
@@ -20,6 +21,12 @@ jobs:
           python-version: "3.12"
       - run: uv sync --frozen --all-groups
       - run: uv run python benchmarks/paired/scheduler.py
+      - name: Compare decisions and test blind review export
+        run: |
+          uv run python benchmarks/review/evaluate.py --blind /tmp/packet
+          test "$(ls /tmp/packet/*.patch | wc -l)" -eq 12
+          if uv run python benchmarks/review/evaluate.py --labels /tmp/packet/labels.csv; then exit 1; fi
+          uv run python benchmarks/review/evaluate.py
       - run: uv run codetrials validate examples/suites/multi-agent-suite.yaml
       - name: Run twelve scripted attempts, including intentional failures
         run: |
