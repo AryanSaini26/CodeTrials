@@ -93,6 +93,8 @@ def main():
     rows = [run(case, None) for case in CASES]
     for row in rows:
         print("REVIEW", json.dumps(row))
+    if args.labels == HERE / "fixture.csv":
+        assert [r["id"] for r in rows if r["gated"]] == ["A", "E", "I", "J"]
     for mode in ("tests", "gated"):
         for decision in ("reject", "accept"):
             group = [r for r in rows if gold[r["id"]] == decision]
