@@ -1,0 +1,7 @@
+{
+  "p10": {
+    "reason": "Only round durations containing at least two complete years. Preserve the original floor for shorter durations.",
+    "original": "    years = delta.days // 365",
+    "after": "    years = round(delta.days / 365) if delta.days >= 2 * 365 else delta.days // 365"
+  }
+}
