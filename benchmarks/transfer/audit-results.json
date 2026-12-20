@@ -1,0 +1,371 @@
+{
+  "revision": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "programs": [
+    {
+      "name": "bitcount",
+      "original": "no_patch"
+    },
+    {
+      "name": "bucketsort",
+      "original": "pass",
+      "digest": "82538f6a2dc48fa25496f7873986510a2a60966e1d742c9b9028e4f8db858895",
+      "visible": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 364,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "276018bf48c1fa1d5f6af6e63b8a0776e9ceb0c184372f45b1176df778fd6cc2"
+      }
+    },
+    {
+      "name": "find_first_in_sorted",
+      "original": "pass",
+      "digest": "a091742d8a007c6c6d13894cfea1e122df56019e17c040305c9f5c3c3521a5f3",
+      "visible": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 882,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "937c9ca70984506cb6b89b892e6e6f0c4a2fd8a0dc14cbfa603b1e975c20af40"
+      }
+    },
+    {
+      "name": "find_in_sorted",
+      "original": "overfit",
+      "digest": "9fd36f1ed39f00f3da2622b25cfe4551c9aceb0f574f92784873a8ab404afcf0",
+      "visible": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 3,
+        "failed": 1,
+        "first": {
+          "args": [
+            [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14,
+              16,
+              18,
+              20
+            ],
+            18
+          ],
+          "expected": 8,
+          "actual": -1
+        }
+      },
+      "supplemental": {
+        "count": 217,
+        "failed": 15,
+        "first": {
+          "args": [
+            [
+              -2,
+              -1,
+              0
+            ],
+            0
+          ],
+          "expected": 2,
+          "actual": -1
+        },
+        "inputs_sha256": "34053b025f277f540ca108f92231a3690f7aa0abd8320135f61f8794c971e9e4"
+      }
+    },
+    {
+      "name": "flatten",
+      "original": "no_patch"
+    },
+    {
+      "name": "gcd",
+      "original": "pass",
+      "digest": "b2c366a9b3d2747a4d51f2962a38f6b41b14740a4580fc7d63afdb30cc78ebaa",
+      "visible": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 621,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "cab7f5e3e9956847822bfa454c91192aa3fe0c58b2934eeb7603f08b262e895c"
+      }
+    },
+    {
+      "name": "get_factors",
+      "original": "pass",
+      "digest": "c9b9978691a242c6899ee86900f20be284bff504980cf2a0818ba06be02fa0d9",
+      "visible": {
+        "count": 6,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 5,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 118,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "701cb7e81ab1175e78f42de02748a796d5fa6451eeb1f8b4360ad51778b7fbbf"
+      }
+    },
+    {
+      "name": "hanoi",
+      "original": "pass",
+      "digest": "79ef5a4ccec015f8da3daa7cc21828264942cdadd6cef3815a24d6edbbe2408d",
+      "visible": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 35,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "d131fc1d154cb534462205f808e1c85725ddc17f1ff649949a831d7c56b94d9f"
+      }
+    },
+    {
+      "name": "is_valid_parenthesization",
+      "original": "no_patch"
+    },
+    {
+      "name": "kheapsort",
+      "original": "no_patch"
+    },
+    {
+      "name": "knapsack",
+      "original": "unsupported_reference"
+    },
+    {
+      "name": "kth",
+      "original": "no_patch"
+    },
+    {
+      "name": "lcs_length",
+      "original": "pass",
+      "digest": "410e802e445ea53b13000128b4f06b5476c60f3456599494d27839062732dc40",
+      "visible": {
+        "count": 5,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 961,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "38de89a612e8133b6d9a6165cb54c763116e50fa4cfea2750a8704c346b5381f"
+      }
+    },
+    {
+      "name": "levenshtein",
+      "original": "unsupported_reference"
+    },
+    {
+      "name": "lis",
+      "original": "overfit",
+      "digest": "fadd7b3a79461a8677c6c5dae782681c1e42515e9806ac86c40d5c5a87360873",
+      "visible": {
+        "count": 6,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 6,
+        "failed": 2,
+        "first": {
+          "args": [
+            [
+              10,
+              22,
+              9,
+              33,
+              21,
+              50,
+              41,
+              60,
+              80
+            ]
+          ],
+          "expected": 6,
+          "actual": 5
+        }
+      },
+      "supplemental": {
+        "count": 873,
+        "failed": 249,
+        "first": {
+          "args": [
+            [
+              0,
+              -2,
+              -1
+            ]
+          ],
+          "expected": 2,
+          "actual": 1
+        },
+        "inputs_sha256": "72ab32d4fc59be61ce8657743f5af2ae3fe7695fabd8e21e8dcfcc561d8f3d36"
+      }
+    },
+    {
+      "name": "longest_common_subsequence",
+      "original": "unsupported_reference"
+    },
+    {
+      "name": "max_sublist_sum",
+      "original": "no_patch"
+    },
+    {
+      "name": "mergesort",
+      "original": "no_patch"
+    },
+    {
+      "name": "next_palindrome",
+      "original": "no_patch"
+    },
+    {
+      "name": "next_permutation",
+      "original": "pass",
+      "digest": "678c2212148899cc9c46ad3c1d14542a24e3c98c49fd83fcd81808d13d68d28e",
+      "visible": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 4,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 867,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "e4f4fd875cbffcc37b78859386ab64f87a9bc4a97a9df85a017a98e214214486"
+      }
+    },
+    {
+      "name": "pascal",
+      "original": "pass",
+      "digest": "31981467df42e232ea0a8cf533f188ba42a872854254061135f9306bf165aa6e",
+      "visible": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 2,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 20,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "9be598454078d683c9010a95284b2f797f489ba09bc34a0bc959934afa0e8903"
+      }
+    },
+    {
+      "name": "possible_change",
+      "original": "no_patch"
+    },
+    {
+      "name": "powerset",
+      "original": "no_patch"
+    },
+    {
+      "name": "quicksort",
+      "original": "no_visible_failure"
+    },
+    {
+      "name": "rpn_eval",
+      "original": "pass",
+      "digest": "f388e682bb33207d2a0673f6fdc60d4b79a2919ec5a26b74c37cf4a85f5e4526",
+      "visible": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "held_out": {
+        "count": 3,
+        "failed": 0,
+        "first": null
+      },
+      "supplemental": {
+        "count": 1024,
+        "failed": 0,
+        "first": null,
+        "inputs_sha256": "7e9fcab261a0b1fccc280a3b50e26cab90707c36a1a036c84a5619f61e1c9030"
+      }
+    },
+    {
+      "name": "shunting_yard",
+      "original": "no_patch"
+    },
+    {
+      "name": "sieve",
+      "original": "no_patch"
+    },
+    {
+      "name": "sqrt",
+      "original": "unsupported_reference"
+    },
+    {
+      "name": "subsequences",
+      "original": "no_patch"
+    },
+    {
+      "name": "to_base",
+      "original": "no_patch"
+    },
+    {
+      "name": "wrap",
+      "original": "no_patch"
+    }
+  ]
+}

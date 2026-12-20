@@ -2,6 +2,28 @@
 
 [Development workflow](https://github.com/AryanSaini26/CodeTrials/actions/runs/50671321355) · [Unseen workflow](https://github.com/AryanSaini26/CodeTrials/actions/runs/50670660257) · [All development patches](development.json) · [All transfer outcomes](holdout.json)
 
+## Cross-task verification of every selected patch
+
+[Run the verifier](../../.github/workflows/transfer-audit.yml) · [Inspect all 31 outcomes](audit-results.json) · [Review input specifications](audit.py) · [Content lock](audit-lock.json)
+
+The original search selected 11 patches across 31 programs. Each patch passed every visible example. Two broke on the withheld examples. How often would they fail on different inputs?
+
+The verifier reconstructs each candidate at the recorded AST rank. It checks the edited line and SHA-256 against the original snapshot **before** executing the candidate. The search budget and rule set are unchanged. No patch is reselected or retried. For the other 20 programs, the report verifies the original dataset and split counts and retains the original outcome. It does not claim to have executed a candidate when none was selected.
+
+| Evaluation of the 11 frozen patches | Input cases | Failing cases | Patches passing every case |
+|---|---:|---:|---:|
+| Original visible split | 46 | 0 | 11 |
+| Original withheld split | 40 | 3 | 9 |
+| Additional disjoint inputs | 5,982 | 264 | 9 |
+
+**Two counterexamples.** In `find_in_sorted`, searching for 0 in `[-2, -1, 0]` returned −1 instead of index 2. That patch failed 15 of 217 extra inputs. In `lis`, the proposed fix reported 1 for `[0, -2, -1]`, overlooking the increasing subsequence `[-2, -1]`. It failed 249 of 873 extra inputs.
+
+The supplemental domains cover short arrays, ordered searches, small integers, legal peg transfers, pairs of short strings, unique permutations, positive triangle sizes and valid postfix expressions. Binary search uses distinct values where multiple indices would otherwise be valid. The verifier removes exact inputs from both public splits before querying the pinned upstream reference implementation. It validates each reference against all original rows, stops on reference errors and records the input digest, counts and first failing example for each patch.
+
+**Limits.** These are deterministic follow-up probes designed after the original outcomes were known. They use the upstream correct programs as oracles. Shared bugs can still escape. Some tasks contribute more inputs than others. Report the program counts separately from the number of inputs. The nine complete passes do not establish correctness on all possible inputs. These patches came from a rules-based editor. This audit evaluates verification across tasks without measuring a language model.
+
+For a clean replay, dispatch **Cross-task repair verification**. It checks out the pinned QuixBugs revision, mounts it read-only and compares the replay byte-for-byte against the published report. The command inside the network-disabled Python 3.12 container is `python -B /code/audit.py /tasks`. The [workflow](../../.github/workflows/transfer-audit.yml) includes the exact container flags. Use only the pinned sources. Run `uv run pytest -q tests/test_transfer_audit.py` for a quick offline snapshot check without executing patches.
+
 ## Ten historical bugs
 
 The [previous editor](../paired) passed two affected upstream test files unchanged. The revised [scope editor](../paired/scoped.py) produced one candidate per issue using its prompt, the original source and the cached first Stratum hit. It now handles padding sentinels, validation before consumption, absent versus falsey values, empty caches, integer overflow and rounding boundaries.
@@ -42,3 +64,9 @@ The [search](search.py) enumerates up to 200 distinct single-site AST changes pe
 ## Reproduction
 
 Run `python benchmarks/transfer/check_results.py` to validate the checked-in data. For clean replays use **Actions → Frozen transfer benchmark** and **Actions → Scoped development replay**. Both workflows allow manual dispatch. The second builds the test image, then runs one job per case. Compare the raw OUT rows with the JSON snapshots. A completed workflow means the measurements ran, including any failed repairs. Preserve these snapshots when trying a new strategy. Repeated attempts on QuixBugs are no longer blind.
+
+### Timing sensitivity of the original search
+
+A fresh run of all 31 programs reproduced every selected edit and both overfits. One exclusion was unstable. The recursive reference for `longest_common_subsequence("thisisatest", "testing123testing")` completed in 116–119 ms on three of five isolated repeats and hit the 120 ms deadline twice. When the reference completes, the search finds no patch. The original 9/26 eligible becomes 9/27 on those runs. **9/31 attempted** is stable here. The historical file remains unchanged.
+
+Use the frozen-patch audit to check the exact edits independently of task eligibility. The audit treats timeouts as execution errors. Its generated inputs cover finite domains and use upstream code as an oracle. They cannot prove correctness outside those domains.

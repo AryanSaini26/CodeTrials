@@ -21,6 +21,8 @@ The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/5066
 | Revised rules on familiar bugs | 10 of 10 | Five one-line edits and five expanded edits, tuned after inspection |
 | Frozen search on QuixBugs | 9 of 31 attempted | Nine passed held-out examples across 26 eligible tasks. Two more overfit. |
 
+**Do those fixes hold up?** Replaying all 11 selected patches against upstream reference implementations exposed 264 failures across 5,982 additional inputs. Two patches caused every mismatch. Nine passed all the new checks. [Inspect the failing examples](benchmarks/transfer#cross-task-verification-of-every-selected-patch) · [Raw outcomes for all 31 programs](benchmarks/transfer/audit-results.json)
+
 [Compare patches, exclusions and reproducible runs](benchmarks/transfer) · [Try the interactive examples](https://aryansaini.dev/#projects)
 
 The familiar set demonstrates regression coverage. A separate, generic syntax search faced the unseen programs and could only use the visible half of their examples to choose an edit. These are different experiments.
