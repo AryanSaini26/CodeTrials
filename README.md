@@ -6,7 +6,7 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
-**Start here** · After [installation](#quick-start), run `uv run python benchmarks/review/evaluate.py`. Expect four error counts for 12 fixture patches, including false rejections. [Read the review protocol](benchmarks/review) or [inspect the quoted-value regression tests](tests/test_quoted_assignments.py).
+**Try the review benchmark.** One patch hardcodes both visible answers. After [installation](#quick-start), run `uv run python benchmarks/review/evaluate.py --behavior` to see why it passes and where it fails. On 12 scripted patches, checking 1,681 input pairs per patch reduced false approvals from 1/8 to 0/8 after policy checks. A harmless placeholder still blocked 1/4 valid changes. [Inspect the counterexamples and eight additional fixtures](benchmarks/review) · [Scanner regression tests](tests/test_quoted_assignments.py).
 
 [![Exported CodeTrials report for twelve scripted patch attempts](docs/assets/codetrials-report.png)](docs/assets/codetrials-report.png)
 

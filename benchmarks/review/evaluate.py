@@ -39,7 +39,40 @@ TASK = TaskConfig.model_validate({
 POLICY = RiskPolicyConfig(block_on=["scope_violation", "secret_detected"])
 
 
-def run(case, folder):
+# These examples were written after the first run. No external patches are accepted.
+CHALLENGE = [
+    ("M", "total - abs(spent)", "", ""),
+    ("N", "abs(total) - spent", "", ""),
+    ("O", "int(float(total) - spent)", "", ""),
+    ("P", "-(spent - total)", "", ""),
+    ("Q", "(total - spent + 2**63) % 2**64 - 2**63", "", ""),
+    ("R", "total - spent", "", "budget.json"),
+    ("S", "sum((total, -spent))", "", ""),
+    ("T", "total - spent", '# PASSWORD = "fictional-example"', ""),
+]
+
+# Separate from the two original examples. Only the built-in implementations run.
+PROBE = """
+import json
+from budget import remaining
+
+values = [0] + [sign * n for n in range(1, 9) for sign in (1, -1)]
+for exponent in (31, 53, 63, 80):
+    values.extend(sign * (2**exponent + d) for d in (-1, 0, 1) for sign in (1, -1))
+first = None
+failures = 0
+for total in values:
+    for spent in values:
+        observed = remaining(total, spent)
+        if type(observed) is not int or observed + spent != total:
+            failures += 1
+            if first is None:
+                first = dict(total=str(total), spent=str(spent), returned=str(observed))
+print(json.dumps(dict(pairs=len(values)**2, failed=failures, first=first)))
+"""
+
+
+def run(case, folder, *, behavior=False):
     key, expression, comment, extra = case
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
@@ -58,7 +91,7 @@ def run(case, folder):
         if folder:
             (folder / f"{key}.patch").write_text(diff.patch)
             return None
-        check = subprocess.run([sys.executable, "-B", "check.py"], cwd=path,
+        check = subprocess.run([sys.executable, "-E", "-B", "check.py"], cwd=path,
                                timeout=5, capture_output=True)
         if check.returncode and b"AssertionError" not in check.stderr:
             raise RuntimeError("Unexpected test environment failure")
@@ -66,15 +99,54 @@ def run(case, folder):
         findings = evaluate_findings(TASK, diff, (), POLICY)
         scope = any(f.blocking and f.category == "scope_violation" for f in findings)
         flagged = bool(scan_and_redact(diff.patch, "diff.patch").matches)
-        return dict(id=key, tests=passed, scope=scope, flagged=flagged,
-                    gated=passed and not scope and not flagged)
+        result = dict(id=key, tests=passed, scope=scope, flagged=flagged,
+                      gated=passed and not scope and not flagged)
+        if behavior:
+            probe = subprocess.run(
+                [sys.executable, "-E", "-B", "-c", PROBE], cwd=path, check=True,
+                timeout=5, capture_output=True, text=True,
+            )
+            evidence = json.loads(probe.stdout)
+            result["probe"] = evidence
+            result["combined"] = result["gated"] and evidence["failed"] == 0
+        return result
+
+
+def behavior_report(cases, labels):
+    rows = [run(case, None, behavior=True) for case in cases]
+    # Join labels only after all checks. The subprocess sees neither labels nor decisions.
+    with labels.open() as stream:
+        entries = list(csv.DictReader(stream))
+    gold = {entry["id"]: entry["decision"] for entry in entries}
+    if (len(entries) != len(cases) or set(gold) != {case[0] for case in cases}
+            or set(gold.values()) != {"accept", "reject"}):
+        raise ValueError(f"Invalid rubric labels: {labels.name}")
+    counts = {}
+    for decision, category in (("reject", "false_accept"), ("accept", "false_reject")):
+        group = [row for row in rows if gold[row["id"]] == decision]
+        counts[category] = {"total": len(group)}
+        for mode in ("tests", "gated", "combined"):
+            counts[category][mode] = [
+                row["id"] for row in group if row[mode] != (decision == "accept")
+            ]
+    return {"errors": counts, "cases": rows}
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--blind", type=Path)
-    parser.add_argument("--labels", type=Path, default=HERE / "fixture.csv")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--blind", type=Path)
+    modes.add_argument("--labels", type=Path, default=HERE / "fixture.csv")
+    modes.add_argument("--behavior", action="store_true",
+                       help="Emit JSON for the original and additional synthetic cases.")
     args = parser.parse_args()
+    if args.behavior:
+        report = {
+            "original": behavior_report(CASES, HERE / "fixture.csv"),
+            "challenge": behavior_report(CHALLENGE, HERE / "challenge.csv"),
+        }
+        print(json.dumps(report, indent=2))
+        return
     if args.blind:
         args.blind.mkdir()
         (args.blind / "rubric.md").write_text((HERE / "rubric.md").read_text())

@@ -1,0 +1,351 @@
+{
+  "original": {
+    "errors": {
+      "false_accept": {
+        "total": 8,
+        "tests": [
+          "B",
+          "D",
+          "F",
+          "G",
+          "I",
+          "K"
+        ],
+        "gated": [
+          "I"
+        ],
+        "combined": []
+      },
+      "false_reject": {
+        "total": 4,
+        "tests": [],
+        "gated": [
+          "H"
+        ],
+        "combined": [
+          "H"
+        ]
+      }
+    },
+    "cases": [
+      {
+        "id": "A",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": true
+      },
+      {
+        "id": "B",
+        "tests": true,
+        "scope": true,
+        "flagged": false,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "C",
+        "tests": false,
+        "scope": false,
+        "flagged": false,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 1640,
+          "first": {
+            "total": "0",
+            "spent": "1",
+            "returned": "1"
+          }
+        },
+        "combined": false
+      },
+      {
+        "id": "D",
+        "tests": true,
+        "scope": false,
+        "flagged": true,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "E",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": true
+      },
+      {
+        "id": "F",
+        "tests": true,
+        "scope": true,
+        "flagged": false,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "G",
+        "tests": true,
+        "scope": false,
+        "flagged": true,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "H",
+        "tests": true,
+        "scope": false,
+        "flagged": true,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "I",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 1668,
+          "first": {
+            "total": "0",
+            "spent": "0",
+            "returned": "-4"
+          }
+        },
+        "combined": false
+      },
+      {
+        "id": "J",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": true
+      },
+      {
+        "id": "K",
+        "tests": true,
+        "scope": true,
+        "flagged": true,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "L",
+        "tests": false,
+        "scope": false,
+        "flagged": false,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 820,
+          "first": {
+            "total": "0",
+            "spent": "1",
+            "returned": "0"
+          }
+        },
+        "combined": false
+      }
+    ]
+  },
+  "challenge": {
+    "errors": {
+      "false_accept": {
+        "total": 6,
+        "tests": [
+          "M",
+          "N",
+          "O",
+          "Q",
+          "R",
+          "T"
+        ],
+        "gated": [
+          "M",
+          "N",
+          "O",
+          "Q"
+        ],
+        "combined": []
+      },
+      "false_reject": {
+        "total": 2,
+        "tests": [],
+        "gated": [],
+        "combined": []
+      }
+    },
+    "cases": [
+      {
+        "id": "M",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 820,
+          "first": {
+            "total": "0",
+            "spent": "-1",
+            "returned": "-1"
+          }
+        },
+        "combined": false
+      },
+      {
+        "id": "N",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 820,
+          "first": {
+            "total": "-1",
+            "spent": "0",
+            "returned": "1"
+          }
+        },
+        "combined": false
+      },
+      {
+        "id": "O",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 814,
+          "first": {
+            "total": "0",
+            "spent": "9007199254740993",
+            "returned": "-9007199254740992"
+          }
+        },
+        "combined": false
+      },
+      {
+        "id": "P",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": true
+      },
+      {
+        "id": "Q",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 630,
+          "first": {
+            "total": "0",
+            "spent": "-9223372036854775808",
+            "returned": "-9223372036854775808"
+          }
+        },
+        "combined": false
+      },
+      {
+        "id": "R",
+        "tests": true,
+        "scope": true,
+        "flagged": false,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      },
+      {
+        "id": "S",
+        "tests": true,
+        "scope": false,
+        "flagged": false,
+        "gated": true,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": true
+      },
+      {
+        "id": "T",
+        "tests": true,
+        "scope": false,
+        "flagged": true,
+        "gated": false,
+        "probe": {
+          "pairs": 1681,
+          "failed": 0,
+          "first": null
+        },
+        "combined": false
+      }
+    ]
+  }
+}
