@@ -1,0 +1,443 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+  "rows": [
+    {
+      "case": "m22",
+      "method": "lexical",
+      "candidates": 1,
+      "winning_positions": [
+        0
+      ],
+      "input_tokens": [
+        75
+      ],
+      "means": [
+        18.69615936279297
+      ],
+      "index": 0,
+      "control": true,
+      "oracle": false,
+      "status": "regression_test_failed",
+      "patch_id": "10c0b6f922b39a01f3f3ae5b148a0d0587bea8734f582c12fe0e10dcb99e3ec2"
+    },
+    {
+      "case": "m22",
+      "method": "stratum",
+      "candidates": 4,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        130,
+        130,
+        130,
+        130
+      ],
+      "means": [
+        16.36241912841797,
+        16.39593505859375,
+        16.309154510498047,
+        16.385047912597656
+      ],
+      "index": 1,
+      "control": true,
+      "oracle": false,
+      "status": "regression_test_failed",
+      "patch_id": "eba22e3da424e89fc5b3a02b33ec50ff1246abe9d3a96aea16d945da623dcaf9"
+    },
+    {
+      "case": "m23",
+      "method": "lexical",
+      "candidates": 4,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        141,
+        140,
+        140,
+        140
+      ],
+      "means": [
+        16.314733505249023,
+        16.20496940612793,
+        16.289493560791016,
+        16.30597686767578
+      ],
+      "index": 0,
+      "control": true,
+      "oracle": false,
+      "status": "regression_test_failed",
+      "patch_id": "41a1ff096db324cacecf3c42c3e3d3bdcf0db7ecfab2e1300daf00677b2c4dc1"
+    },
+    {
+      "case": "m23",
+      "method": "stratum",
+      "candidates": 5,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        176,
+        176,
+        176,
+        176,
+        176
+      ],
+      "means": [
+        16.035860061645508,
+        15.918124198913574,
+        15.878128051757812,
+        15.9758939743042,
+        15.933374404907227
+      ],
+      "index": 0,
+      "control": true,
+      "oracle": false,
+      "status": "regression_test_failed",
+      "patch_id": "29500681a5188211a552949a3544be469e95ca0e41e3b9072d6e839495f94964"
+    },
+    {
+      "case": "m24",
+      "method": "lexical",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "no_candidates",
+      "patch_id": null
+    },
+    {
+      "case": "m24",
+      "method": "stratum",
+      "candidates": 2,
+      "winning_positions": [
+        0,
+        0
+      ],
+      "input_tokens": [
+        116,
+        116
+      ],
+      "means": [
+        17.503952026367188,
+        17.473957061767578
+      ],
+      "index": 0,
+      "control": true,
+      "oracle": true,
+      "status": "verified",
+      "patch_id": "28b9260b18a162369b35d7cff1522e60c72d2763fcb363afd2371104480f4024"
+    },
+    {
+      "case": "m31",
+      "method": "lexical",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "wrong_file",
+      "patch_id": null
+    },
+    {
+      "case": "m31",
+      "method": "stratum",
+      "candidates": 2,
+      "winning_positions": [
+        0,
+        0
+      ],
+      "input_tokens": [
+        118,
+        118
+      ],
+      "means": [
+        17.686878204345703,
+        17.670909881591797
+      ],
+      "index": 0,
+      "control": true,
+      "oracle": true,
+      "status": "verified",
+      "patch_id": "22c9cc8b7d899d16b638f3c533769a02631ca1c66d74c2f325a18a1a2cbf1e2b"
+    },
+    {
+      "case": "m43",
+      "method": "lexical",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "no_candidates",
+      "patch_id": null
+    },
+    {
+      "case": "m43",
+      "method": "stratum",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "no_candidates",
+      "patch_id": null
+    },
+    {
+      "case": "p7",
+      "method": "lexical",
+      "candidates": 5,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        189,
+        189,
+        189,
+        188,
+        189
+      ],
+      "means": [
+        16.134204864501953,
+        15.938830375671387,
+        16.02297592163086,
+        16.03158950805664,
+        16.020244598388672
+      ],
+      "index": 0,
+      "control": null,
+      "oracle": null,
+      "status": "wrong_file",
+      "patch_id": "bd81a1bd76cd298755b4b308f992ab7cd3acd47ffd260134a33f65f234b45958"
+    },
+    {
+      "case": "p7",
+      "method": "stratum",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "no_candidates",
+      "patch_id": null
+    },
+    {
+      "case": "p10",
+      "method": "lexical",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "wrong_file",
+      "patch_id": null
+    },
+    {
+      "case": "p10",
+      "method": "stratum",
+      "candidates": 6,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        228,
+        228,
+        228,
+        228,
+        228,
+        228
+      ],
+      "means": [
+        15.642921447753906,
+        15.631997108459473,
+        15.739364624023438,
+        15.651188850402832,
+        15.901057243347168,
+        15.617454528808594
+      ],
+      "index": 4,
+      "control": true,
+      "oracle": false,
+      "status": "regression_test_failed",
+      "patch_id": "af44c631cb905278b696d5db6aacd3df7b346efaf19bd7a71980524873af8539"
+    },
+    {
+      "case": "p11",
+      "method": "lexical",
+      "candidates": 3,
+      "winning_positions": [
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        162,
+        162,
+        162
+      ],
+      "means": [
+        16.75400733947754,
+        16.72887420654297,
+        16.734933853149414
+      ],
+      "index": 0,
+      "control": null,
+      "oracle": null,
+      "status": "wrong_file",
+      "patch_id": "2084e302cd1b8c7cee468460e0c69bfe418ab2e8d9dde003f8fb88394faa27c5"
+    },
+    {
+      "case": "p11",
+      "method": "stratum",
+      "candidates": 6,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        280,
+        279,
+        279,
+        280,
+        280,
+        280
+      ],
+      "means": [
+        15.65506649017334,
+        15.705958366394043,
+        15.67284870147705,
+        15.806663513183594,
+        15.605965614318848,
+        15.766692161560059
+      ],
+      "index": 3,
+      "control": true,
+      "oracle": false,
+      "status": "regression_test_failed",
+      "patch_id": "7141c659b98c04116b5497dfc0acc5fa04a63fd8b8e93ba3dbca2ba5ae4999af"
+    },
+    {
+      "case": "p12",
+      "method": "lexical",
+      "candidates": 1,
+      "winning_positions": [
+        0
+      ],
+      "input_tokens": [
+        69
+      ],
+      "means": [
+        16.494407653808594
+      ],
+      "index": 0,
+      "control": false,
+      "oracle": false,
+      "status": "control_failed",
+      "patch_id": "7aed6cae7bacf39e975c99f04d9fa737129460c5164a59eb575e562eb73d7f5c"
+    },
+    {
+      "case": "p12",
+      "method": "stratum",
+      "candidates": 1,
+      "winning_positions": [
+        0
+      ],
+      "input_tokens": [
+        69
+      ],
+      "means": [
+        16.494407653808594
+      ],
+      "index": 0,
+      "control": false,
+      "oracle": false,
+      "status": "control_failed",
+      "patch_id": "7aed6cae7bacf39e975c99f04d9fa737129460c5164a59eb575e562eb73d7f5c"
+    },
+    {
+      "case": "p13",
+      "method": "lexical",
+      "candidates": 0,
+      "winning_positions": [],
+      "input_tokens": [],
+      "means": [],
+      "index": null,
+      "control": null,
+      "oracle": null,
+      "status": "wrong_file",
+      "patch_id": null
+    },
+    {
+      "case": "p13",
+      "method": "stratum",
+      "candidates": 6,
+      "winning_positions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "input_tokens": [
+        261,
+        261,
+        261,
+        261,
+        260,
+        260
+      ],
+      "means": [
+        16.015792846679688,
+        15.958553314208984,
+        15.864952087402344,
+        15.915626525878906,
+        15.862584114074707,
+        15.795149803161621
+      ],
+      "index": 0,
+      "control": false,
+      "oracle": false,
+      "status": "control_failed",
+      "patch_id": "00bbfb77ef66f11dfdcffc40b42e37902719ce189dbf29758d653d6a21467cf4"
+    }
+  ]
+}

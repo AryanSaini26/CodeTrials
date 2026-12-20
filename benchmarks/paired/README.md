@@ -1,5 +1,48 @@
 # From finding a file to fixing a bug
 
+**Rules passed both checks on three historical bugs.** The two selection strategies recovered the same two edits. Neither generation strategy passed. The benchmark measures targeted regression and control assertions on isolated Python modules. It does not establish that every upstream test would pass.
+
+[Diagnostic replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916693) · [Strategy comparison](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916769) · [Order experiment](https://github.com/AryanSaini26/CodeTrials/actions/runs/50665838552) · [Cases and checks](cases.json)
+
+![Pass matrix by case and strategy](../../docs/assets/repair-matrix.svg)
+
+| Approach | Scheduled per retrieval method | Admissible edits, lexical / Stratum | Passed attempts, lexical / Stratum | Distinct bugs passed with Stratum |
+|---|---:|---:|---:|---|
+| [Numbered line](diagnostic-results.json) | 30 | 0 / 1 | 0 / 0 | None |
+| [Line supplied](structured-results.json) | 30 | 2 / 3 | 0 / 0 | None |
+| [Shuffled choice](structured-results.json) | 30 | 9 / 24 | 0 / 4 | m24, m31 |
+| [Rotated choice](rotated-results.json) | 10 | 3 / 8 | 0 / 2 | m24, m31 |
+| [Rules alone](structured-results.json) | 10 | 3 / 8 | 0 / 3 | m24, m31, p10 |
+
+There are **220 scheduled evaluations of ten bugs** across both retrieval methods. Seeds 11, 29 and 47 repeat the first three approaches. Rules and rotation give one decision per method per bug. Wrong files and missing candidates stay in the denominator. Compare distinct cases with care because three tries give more opportunities than one. Counting unique patch hashes leaves three successful edits in total.
+
+### Why the first run scored zero
+
+The [instrumented parser](repair.py) found 51 responses without a numbered change, eight unchanged lines and one changed line in the right file. That change failed a control. 59 responses reached the 48-token cap. The replay did not isolate the effect of the cap. File retrieval is an overlapping measurement. Lexical search missed five files, affecting 15 responses. Stratum retrieved all ten. Use `edit_status` for the parser outcome and `status` for the final verdict, which checks the target path first.
+
+### What changed
+
+- [Line-focused generation](structured.py) supplies a candidate line and stops at a newline. Five edits reached the verifier, up from one.
+- [The bounded editor](edits.py) proposes up to six single-line transformations. It ranks presence checks, default arguments, rounding and comparison boundaries using issue words. Only changes in the retrieved excerpt that parse and match the target file proceed to the two checks.
+- Shuffling exposed position bias. Of 60 slots, 21 had no candidates, nine had one and 30 had alternatives. Qwen chose position one in **30/30** multi-option slots. All four passing choices matched the first rule on m24 or m31, twice each.
+- [The rotation check](rotate.py) placed each edit in each position once, then averaged raw digit logits by edit. All **43/43** multi-option presentations still had position one as the raw winner. The averaged decision recovered two cases and added none. Each presentation has its own token budget, so this costs more than a single choice.
+
+### What actually passed
+
+| Case | Changed behavior | Why the control matters |
+|---|---|---|
+| m24 · all_unique | Use a falsey callable key when supplied | Preserve normal uniqueness checks |
+| m31 · bucket | Keep a falsey validator instead of using a permissive default | Preserve normal bucket lookup |
+| p10 · naturaldelta | Round 949 days to three years | 730 days must still read as two years |
+
+[Inspect the seven passing rows from the structured run](verified-lines.jsonl). The two rotated passes match existing patch hashes. The rules were designed after reviewing this small development set. They receive no known fixes, expected paths or test assertions as inputs. Each parent must first pass the control and fail the regression, and the upstream fix must pass both. Only the verifier uses those checks. Freeze these rules before evaluating unseen cases. Some bugs require larger changes than this editor can express.
+
+### Reproduce the added experiments
+
+Follow the setup below, then run `python benchmarks/paired/test_edits.py`, `python benchmarks/paired/structured.py` and `python benchmarks/paired/rotate.py` in a clean workspace with the same environment variables. The scripts write `structured.json`, `verified-lines.jsonl` and `rotated.json`. Use a fresh output directory for each trial because the line trace appends. The workflows also support manual dispatch. The JSON snapshots record the pinned model revision and each decision.
+
+## Historical baseline before diagnostics
+
 [Historical replay run](https://github.com/AryanSaini26/CodeTrials/actions/runs/50660329019/job/156321430925) · [Cases and controls](cases.json) · [All outcomes](observations.json) · [Runner](repair.py)
 
 Ten upstream changes from more-itertools and humanize supply parent revisions and known fixes. Each parent passes a control check and fails a targeted regression assertion. Its fixed module passes both. The prompts and targeted checks were written for this experiment. The accepted changes and assertions stay out of the prompt. This tests an isolated module with a small model and a one-line edit constraint. It does not evaluate arbitrary agent workflows or the projects’ full test suites.
@@ -15,7 +58,7 @@ Ten upstream changes from more-itertools and humanize supply parent revisions an
 | Median model generation | 7.05 s | 7.54 s |
 | Total input / output tokens | 10,401 / 1,438 | 12,387 / 1,440 |
 
-One retrieval per case and method feeds three samples. Each sample gets only the first block. A single response on m24, seed 47, changed a permitted line but broke the control. The other 59 responses yielded no admissible edit. The output contract prevents extra file writes. A bad format, no change, a line outside the excerpt or invalid syntax can all prevent evaluation. This dataset cannot distinguish those reasons. The next experiment should record rejection reasons and compare a constrained edit format on the same cases. These results do not establish an improvement in repair rate.
+One retrieval per case and method feeds three samples. Each sample gets only the first block. A single response on m24, seed 47, changed a permitted line but broke the control. The other 59 responses yielded no admissible edit. The output contract prevents extra file writes. A bad format, no change, a line outside the excerpt or invalid syntax can all prevent evaluation. This original snapshot lacked rejection details. The instrumented replay above recovers them.
 
 | Upstream fix | Target | Lexical file | Stratum file | Solves, lexical / Stratum |
 |---|---|---|---|---|
@@ -45,6 +88,15 @@ OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 HF_HUB_DISABLE_XET=1 TOKENIZERS_PARALLE
 The runner samples seeds 11, 29 and 47 with up to 1,024 prompt tokens and 48 generated tokens each. Cold Stratum retrieval includes indexing. This graph-assisted full-text path is separate from the hybrid semantic benchmark. Model inference runs locally on CPU. A disposable, read-only, unprivileged Docker container with no network runs each verification check. Output goes to `paired.json`. Timings can vary across runners.
 
 ## Scheduler
+
+[Latest five pairs](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916673/job/156335786593) · 12 scripted attempts per batch. The median fell **62.4%** from 1.1819 s to 0.4448 s.
+
+| Seconds | 1 | 2 | 3 | 4 | 5 | Median |
+|---|---:|---:|---:|---:|---:|---:|
+| One worker | 1.2039 | 1.1572 | 1.1634 | 1.1819 | 1.2159 | 1.1819 |
+| Four workers | 0.4448 | 0.4410 | 0.4849 | 0.4334 | 0.4460 | 0.4448 |
+
+### Earlier scheduler run and method
 
 Run `uv sync --frozen --all-groups` and `uv run python benchmarks/paired/scheduler.py`. This independent [benchmark run](https://github.com/AryanSaini26/CodeTrials/actions/runs/50660329155/job/156321431153) exercises the installed scheduler and Git worktree manager with four scripted fixtures repeated three times per batch. One warm-up per configuration is excluded. Execution order alternates. All 120 measured attempts returned their expected outcomes in plan order, leaving no extra worktrees. The timer excludes model generation, Docker, SQLite writes and HTML.
 

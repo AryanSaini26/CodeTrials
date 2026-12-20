@@ -6,13 +6,17 @@
 
 [![Exported CodeTrials report for twelve scripted patch attempts](docs/assets/codetrials-report.png)](docs/assets/codetrials-report.png)
 
-The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50660329155) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. In a separate scheduler benchmark, four workers cut median time for 12 scripted attempts **61%**, from 1.45 s to 0.56 s. The timer excludes model calls, Docker, persistence and exports.
+The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916673) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. Four workers cut median scheduler time for 12 scripted attempts **62%**, from 1.18 s to 0.44 s across five paired trials. This separate timer excludes model calls, Docker, persistence and exports.
 
-## Can a model repair a historical bug?
+## Why did a model that found every file fix zero bugs?
 
-I replayed **10 historical bugs** with a small coding model, two retrieval methods and three seeds per method. Stratum retrieved the right file first on 10/10 cases, up from 5/10 for lexical search. **Neither method produced a verified repair.** Only one of 60 outputs resulted in an admissible edit, and it failed the control check. File retrieval alone was a poor proxy for a working fix.
+Stratum retrieved the right file for all 10 historical bugs. Across both retrieval methods, 51 of 60 model responses missed the required line format, eight repeated the existing code and one broke a control. Supplying the line number raised the number of admissible edits from one to five. None passed both checks.
 
-[Case results and reproduction](benchmarks/paired) · [All 60 observations](benchmarks/paired/observations.json) · [Scheduler timings](benchmarks/paired#scheduler)
+I then generated a small set of Python edits from the syntax tree. With Stratum retrieval, **rules alone passed 3 of 10 cases**. A model selecting from the same edits passed two distinct cases. In a follow-up, the raw model picked the first option in all 43 multi-option rotations. Averaging scores across positions still gave the same two cases. I would use the simpler rules on this set.
+
+[![Five strategies on ten bugs. Rules passed three, both selectors passed two and free generation passed none.](docs/assets/repair-matrix.svg)](benchmarks/paired)
+
+[Compare all 220 evaluations](benchmarks/paired) · [Inspect passing lines](benchmarks/paired/verified-lines.jsonl) · [Scheduler timings](benchmarks/paired#scheduler)
 
 ## One task, four outcomes
 

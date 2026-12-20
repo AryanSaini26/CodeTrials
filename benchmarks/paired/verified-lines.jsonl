@@ -1,0 +1,7 @@
+["m24", "rules", 0, "more_itertools/more.py", 4282, "    for element in map(key, iterable) if key is not None else iterable:"]
+["m24", "selection", 11, "more_itertools/more.py", 4282, "    for element in map(key, iterable) if key is not None else iterable:"]
+["m24", "selection", 47, "more_itertools/more.py", 4282, "    for element in map(key, iterable) if key is not None else iterable:"]
+["m31", "rules", 0, "more_itertools/more.py", 1185, "        self._validator = (validator if validator is not None else (lambda x: True))"]
+["m31", "selection", 11, "more_itertools/more.py", 1185, "        self._validator = (validator if validator is not None else (lambda x: True))"]
+["m31", "selection", 47, "more_itertools/more.py", 1185, "        self._validator = (validator if validator is not None else (lambda x: True))"]
+["p10", "rules", 0, "src/humanize/time.py", 171, "    years = round((delta.days) / (365))"]
