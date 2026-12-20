@@ -2,13 +2,17 @@
 
 **Did the coding agent actually fix the bug?** CodeTrials runs a task in an isolated worktree, captures the patch and reruns repository checks. Compare repeated attempts to see which fixes pass, which leave the bug in place and which change more than the task allowed.
 
-[Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
+[Watch the 20-second walkthrough](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
 
 ## One task, four outcomes
 
 The [sample task](examples/suites/multi-agent-suite.yaml) asks each agent to fix addition in [calculator.py](examples/demo_project/calculator.py) without changing tests or unrelated files. Start with the [original tests](examples/demo_project/tests/test_calculator.py), then compare the four patches below.
 
 The demo uses **4 scripted fixtures** and needs no model credentials. The verdicts below describe expected behaviour for those fixtures.
+
+[![Three scripted fixes passed both tests. Only one passed within scope.](docs/assets/codetrials-results.svg)](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#patch-video)
+
+In a direct replay of the four example scripts, **3 of 4 patches passed both unit tests**. Only the minimal fix also respected the one-file limit. Each script produced the same outcome in three clean runs. This compares the example changes against the task rules, independently of the full CLI.
 
 | Fixture | Change | Expected verdict |
 |---|---|---|
