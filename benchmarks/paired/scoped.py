@@ -51,7 +51,7 @@ def choose(src, anchor, question):
             if counts:
                 arg = counts[0]
                 return edit("validate-before-consumption",
-                            f"if {arg} < 0:\n    raise ValueError('negative size')\n"
+                            f"if {arg} < 0:\n    raise ValueError('{arg} must be at least 0')\n"
                             f"if {arg} == 0:\n    return\n{line}")
         if {"maxlen", "zero"} <= words and line == "try:" and "self._cache" in src:
             return edit("zero-cache", "if getattr(self._cache, 'maxlen', None) == 0:\n"
@@ -60,10 +60,10 @@ def choose(src, anchor, question):
                         "            raise\n        return default\n"
                         "    self._source = chain((item,), self._source)\n"
                         "    return item\ntry:")
-        if "integers" in words and "overflow" in question and line == "else:":
-            if n < len(lines) and "isfinite(float(" in lines[n]:
-                arg = re.search(r"float\((\w+)\)", lines[n])[1]
-                return edit("integer-fast-path", f"elif not isinstance({arg}, int):")
+        if ("integers" in words and "overflow" in question and line == "else:"
+                and n < len(lines) and "isfinite(float(" in lines[n]):
+            arg = re.search(r"float\((\w+)\)", lines[n])[1]
+            return edit("integer-fast-path", f"elif not isinstance({arg}, int):")
         if "multi" in words and "round" in words and " // " in line:
             match = re.fullmatch(r"(\w+) = ([\w.]+) // (\d+)", line)
             if match:

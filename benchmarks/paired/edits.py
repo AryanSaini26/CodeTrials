@@ -23,9 +23,9 @@ def mutations(node, line):
         if isinstance(test, ast.Name):
             yield test, f"{test.id} is not None", "presence"
             yield test, f"{test.id} is None", "absence"
-        elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-            if isinstance(test.operand, ast.Name):
-                yield test, f"{test.operand.id} is None", "absence"
+        elif (isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not)
+              and isinstance(test.operand, ast.Name)):
+            yield test, f"{test.operand.id} is None", "absence"
     if node.end_lineno != node.lineno:
         return
     if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or) and len(node.values) == 2:

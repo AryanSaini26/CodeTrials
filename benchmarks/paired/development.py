@@ -32,6 +32,16 @@ def isolated(root, *args):
     return res
 
 
+PYTEST = """
+import pytest,sys,hashlib
+class Collection:
+    def pytest_collection_finish(self, session):
+        ids = sorted(t.nodeid for t in session.items)
+        print("COLLECTION", len(ids), hashlib.sha256(repr(ids).encode()).hexdigest())
+sys.exit(pytest.main(sys.argv[1:], plugins=[Collection()]))
+"""
+
+
 def verify(root, key):
     case = CASES[key]
     repo, fix = case["repo"], case["fix"]
@@ -60,18 +70,23 @@ def verify(root, key):
         for kind in ("control", "oracle"):
             check = "import " + module + " as x\n" + case[kind]
             checks[kind] = isolated(root, "-c", check).returncode == 0
-        res = isolated(root, "-m", "pytest", "-p", "no:cacheprovider",
+        res = isolated(root, "-c", PYTEST, "-p", "no:cacheprovider",
                        "-q", "--tb=short", case["tests"])
         if res.returncode:
             print(key, name, res.stdout[-1000:], res.stderr[-240:], flush=True)
+        collection = re.search(r"COLLECTION (\d+) ([0-9a-f]{64})", res.stdout)
+        checks["collected"] = int(collection[1])
+        checks["suite"] = collection[2]
         checks["passed"] = int(re.findall(r"(\d+) passed", res.stdout)[-1])
         checks["failed"] = sum(map(int, re.findall(r"(\d+) failed", res.stdout)))
         checks["green"] = res.returncode == 0
         result[name] = checks
     p, u, a = (result[k] for k in ("parent", "upstream", "patch"))
     calibrated = (p["control"] and not p["oracle"] and p["failed"] > 0 and u["control"]
-                  and u["oracle"] and u["green"] and p["passed"] + p["failed"] == u["passed"])
-    good = a["green"] and a["passed"] == u["passed"] and a["control"] and a["oracle"]
+                  and u["oracle"] and u["green"] and p["suite"] == u["suite"]
+                  and p["collected"] == u["passed"])
+    good = (a["green"] and a["passed"] == u["passed"] and a["control"] and a["oracle"]
+            and a["suite"] == u["suite"])
     result["status"] = "uncalibrated" if not calibrated else "pass" if good else "failed"
     return result
 
