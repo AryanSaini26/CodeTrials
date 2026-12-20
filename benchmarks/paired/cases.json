@@ -1,0 +1,122 @@
+{
+  "m22": {
+    "key": "m22",
+    "base": "4aeb4338ae1407d8da9723e86da99efeb446f719",
+    "repo": "more-itertools/more-itertools",
+    "fix": "af341af7fd98bd77246930eed7260ee64f83201e",
+    "file": "more_itertools/more.py",
+    "tests": "tests/test_more.py",
+    "symbol": "replace",
+    "prompt": "replace leaks a padding item for an empty iterable when window_size is three. Nothing should be emitted and the predicate must not be called.",
+    "oracle": "assert list(x.replace([],lambda *a:False,[],window_size=3))==[]",
+    "control": "assert list(x.replace([1,2,3],lambda i:i==2,[9]))==[1,9,3]"
+  },
+  "m23": {
+    "key": "m23",
+    "base": "4aeb4338ae1407d8da9723e86da99efeb446f719",
+    "repo": "more-itertools/more-itertools",
+    "fix": "fbd55137fe47b44f55190c3714c75f1b21bf834d",
+    "file": "more_itertools/more.py",
+    "tests": "tests/test_more.py",
+    "symbol": "chunked_even",
+    "prompt": "chunked_even should yield nothing when size is zero, without consuming the input. Reject a negative size with ValueError.",
+    "oracle": "it=iter('abc'); assert list(x.chunked_even(it,0))==[] and list(it)==list('abc')",
+    "control": "assert list(x.chunked_even([1,2],1))==[[1],[2]]"
+  },
+  "m24": {
+    "key": "m24",
+    "base": "81c21a8db1c922260cd673841257fb9b112c1318",
+    "repo": "more-itertools/more-itertools",
+    "fix": "71e070b35d8c136484e91189719c2a4eccd36fc3",
+    "file": "more_itertools/more.py",
+    "tests": "tests/test_more.py",
+    "symbol": "all_unique",
+    "prompt": "all_unique incorrectly ignores a callable key when it is falsey. Use the key whenever supplied.",
+    "oracle": "class Key(list):\n    def __call__(self,v):return v.lower()\nassert not x.all_unique(['A','a'],key=Key())",
+    "control": "assert x.all_unique([1,2]) and not x.all_unique([1,1])"
+  },
+  "m31": {
+    "key": "m31",
+    "base": "1ea82a711c69f590054987b5cb194157f8ce8ac4",
+    "repo": "more-itertools/more-itertools",
+    "fix": "67fcf640477c78605580f5ee703a54c73c1e7a8a",
+    "file": "more_itertools/more.py",
+    "tests": "tests/test_more.py",
+    "symbol": "bucket",
+    "prompt": "bucket silently discards a callable validator if its truth value is false. Preserve the supplied validator.",
+    "oracle": "class Allow(set):\n    def __call__(self,k):return k in self\nassert list(x.bucket([1],key=lambda v:v,validator=Allow())[1])==[]",
+    "control": "assert list(x.bucket([1,2,1],key=lambda v:v)[1])==[1,1]"
+  },
+  "m43": {
+    "key": "m43",
+    "base": "ca711220a6657a22655f6fa497524d006a735c5f",
+    "repo": "more-itertools/more-itertools",
+    "fix": "6b1907de293a655fb77881bf81948f95fd15bd7c",
+    "file": "more_itertools/more.py",
+    "tests": "tests/test_more.py",
+    "symbol": "seekable.peek",
+    "prompt": "seekable.peek drops an item when maxlen is zero. Repeated peeks must preserve the original sequence.",
+    "oracle": "s=x.seekable([10,20],maxlen=0);assert s.peek()==s.peek()==10 and list(s)==[10,20]",
+    "control": "s=x.seekable([4,5]);assert s.peek()==4 and list(s)==[4,5]"
+  },
+  "p7": {
+    "key": "p7",
+    "base": "14965a74953eb5119859975e7c452a04b481cdae",
+    "repo": "python-humanize/humanize",
+    "fix": "984526c02448110a8392dde3f5e26096dfd7c729",
+    "file": "src/humanize/number.py",
+    "tests": "tests/test_number.py",
+    "symbol": "intcomma",
+    "prompt": "intcomma overflows for very large Python integers. Preserve all digits and the thousands separators.",
+    "oracle": "n=10**400+123;assert x.intcomma(n)==format(n,',') and x.intcomma(-n)==format(-n,',')",
+    "control": "assert x.intcomma(1234)=='1,234' and x.intcomma(-100)=='-100'"
+  },
+  "p10": {
+    "key": "p10",
+    "base": "ca892b368a535a79cc5e2181d052245b94fd6652",
+    "repo": "python-humanize/humanize",
+    "fix": "392aef707c0e74341ab4a51420984e9ea6b566c5",
+    "file": "src/humanize/time.py",
+    "tests": "tests/test_time.py",
+    "symbol": "naturaldelta",
+    "prompt": "naturaldelta truncates multi-year periods. Round elapsed years to the nearest year for a duration of 2.6 years.",
+    "oracle": "from datetime import timedelta\nassert x.naturaldelta(timedelta(days=949))=='3 years'",
+    "control": "from datetime import timedelta\nassert x.naturaldelta(timedelta(days=730))=='2 years'"
+  },
+  "p11": {
+    "key": "p11",
+    "base": "984526c02448110a8392dde3f5e26096dfd7c729",
+    "repo": "python-humanize/humanize",
+    "fix": "e46732ed235019682b7bfc6c44443e247b332e95",
+    "file": "src/humanize/number.py",
+    "tests": "tests/test_number.py",
+    "symbol": "metric",
+    "prompt": "metric prints one extra significant digit when rounding changes the exponent. 9999 should format as 10.0 k.",
+    "oracle": "assert x.metric(9999)=='10.0 k' and x.metric(-9999)=='-10.0 k'",
+    "control": "assert x.metric(999.4)=='999'"
+  },
+  "p12": {
+    "key": "p12",
+    "base": "e1a5c7c9efe9f82edc89a2df8c2b599516a87dcb",
+    "repo": "python-humanize/humanize",
+    "fix": "08cf2c3026cfd7c553e397e1d91ea069eb2a4978",
+    "file": "src/humanize/number.py",
+    "tests": "tests/test_number.py",
+    "symbol": "fractional",
+    "prompt": "fractional emits a degenerate fraction when rounding to a whole number. Return the resulting integer as a string.",
+    "oracle": "assert x.fractional(2.9999999)=='3' and x.fractional(-2.9999999)=='-3'",
+    "control": "assert x.fractional(0.5)=='1/2' and x.fractional(2)=='2'"
+  },
+  "p13": {
+    "key": "p13",
+    "base": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+    "repo": "python-humanize/humanize",
+    "fix": "823ad6096e1e5ba82ea876ce761fc2efebd76157",
+    "file": "src/humanize/filesize.py",
+    "tests": "tests/test_filesize.py",
+    "symbol": "naturalsize",
+    "prompt": "naturalsize rounds 999999 to 1000.0 kB. Carry into the next unit and handle the binary case.",
+    "oracle": "assert x.naturalsize(999999)=='1.0 MB' and x.naturalsize(1024**2-1,True)=='1.0 MiB'",
+    "control": "assert x.naturalsize(1500)=='1.5 kB'"
+  }
+}
