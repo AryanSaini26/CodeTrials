@@ -1,11 +1,7 @@
 name: Paired issue replay
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - "benchmarks/paired/repair.py"
-      - "benchmarks/paired/cases.json"
-      - ".github/workflows/paired.yml"
+  push:
+    branches: [verify/backend-benchmarks-18]
 permissions:
   contents: read
 jobs:

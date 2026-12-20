@@ -1,0 +1,34 @@
+name: Verify runsc configuration
+on:
+  push:
+    branches: [verify/backend-benchmarks-18]
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - name: Check the runtime-unavailable case
+        run: uv run pytest tests/test_kernel_gvisor.py::test_gvisor_unavailable_raises_friendly -v
+      - name: Verify the official gVisor release in a temporary directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/gvisor"
+          cd "$RUNNER_TEMP/gvisor"
+          URL=https://storage.googleapis.com/gvisor/releases/release/latest/$(uname -m)
+          curl --fail --retry 3 -O "$URL/gvisor.tar.zstd" -O "$URL/gvisor.tar.zstd.sha512"
+          sha512sum -c gvisor.tar.zstd.sha512
+          tar --zstd -xf gvisor.tar.zstd
+          ./runsc --version
+          echo "$RUNNER_TEMP/gvisor" >> "$GITHUB_PATH"
+      - name: Verify the runtime selector with runsc available
+        run: |
+          uv run python -c 'from codetrials.kernel.backends.gvisor import runsc_available; assert runsc_available()'
+          uv run pytest tests/test_kernel_gvisor.py::test_gvisor_run_when_available tests/test_kernel_gvisor.py::test_availability_detected tests/test_kernel_gvisor.py::test_instructions_doc_generates -v

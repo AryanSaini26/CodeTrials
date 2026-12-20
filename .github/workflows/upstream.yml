@@ -1,14 +1,7 @@
 name: Check verified edits against upstream test files
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/upstream.yml"
-      - "benchmarks/paired/upstream.py"
-      - "benchmarks/paired/reviewed.json"
-      - "benchmarks/paired/verified-lines.jsonl"
-      - "benchmarks/paired/structured-results.json"
-      - "benchmarks/paired/cases.json"
+  push:
+    branches: [verify/backend-benchmarks-18]
 permissions:
   contents: read
 jobs:

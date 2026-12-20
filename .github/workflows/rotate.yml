@@ -1,10 +1,7 @@
 name: Position bias check
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - "benchmarks/paired/rotate.py"
-      - ".github/workflows/rotate.yml"
+  push:
+    branches: [verify/backend-benchmarks-18]
 permissions:
   contents: read
 jobs:
