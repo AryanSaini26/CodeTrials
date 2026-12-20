@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "benchmarks/transfer/**"
+      - "benchmarks/review/**"
       - ".github/workflows/generalize.yml"
 permissions:
   contents: read

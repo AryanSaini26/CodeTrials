@@ -4,6 +4,10 @@
 
 [Watch the 20-second walkthrough](https://aryansaini.dev/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
 
+[![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
+
+**Start here** · After [installation](#quick-start), run `uv run python benchmarks/review/evaluate.py`. Expect four error counts for 12 fixture patches, including false rejections. [Read the review protocol](benchmarks/review) or [inspect the quoted-value regression tests](tests/test_quoted_assignments.py).
+
 [![Exported CodeTrials report for twelve scripted patch attempts](docs/assets/codetrials-report.png)](docs/assets/codetrials-report.png)
 
 The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916673) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. Four workers cut median scheduler time for 12 scripted attempts **62%**, from 1.18 s to 0.44 s across five paired trials. This separate timer excludes model calls, Docker, persistence and exports.
@@ -97,12 +101,12 @@ uv run pytest
 
 [Architecture](PROJECT_REFERENCE.md#architecture) · [Suite format](PROJECT_REFERENCE.md#suite-format) · [Advanced workflows](PROJECT_REFERENCE.md) · [Apache 2.0 license](LICENSE)
 
-## Complete technical and release documentation
+## Release index
 
-The following existing release reference is retained for readers and the repository's documentation/readiness checks. The [standalone technical reference](PROJECT_REFERENCE.md) provides the same material for direct navigation. The quick start above is the simplest reproducible example; the advanced surfaces below include experimental and fixture-only workflows. Read the stated limitations before relying on them.
+[Open the technical reference](PROJECT_REFERENCE.md) for the full product history. The expandable copy preserves the version-specific commands and limitations required by the repository's release checks.
 
 <details>
-<summary>Expand technical reference, advanced workflows, and readiness documentation</summary>
+<summary>Versioned CLI commands, feature boundaries and release notes</summary>
 
 ## Verifiable Agent Memory Integrity (v5.1)
 
@@ -1538,11 +1542,7 @@ Running AI coding agents heavily and want to know which ones to trust? CodeTrial
 local benchmark on your repository and produce a reliability report comparing pass rate, cost, and
 risk across agents — with no data leaving your machine. See [docs/design-partners.md](docs/design-partners.md).
 
-> **Interested in a private benchmark report for your team?**
-> CodeTrials compares Claude, Codex, Copilot, Cursor, OpenHands, and internal agents on your real
-> engineering tasks, then tells you which agents are safe to trust. Open an issue with the
-> **`private-benchmark`** label or email **aryan.26.saini@gmail.com**.
-> See [docs/request-private-benchmark.md](docs/request-private-benchmark.md).
+For a private benchmark, run the local suite on a disposable checkout and keep source files, reports and credentials off public issue trackers.
 
 ## Roadmap
 

@@ -25,7 +25,11 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("anthropic_key", re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")),
     ("openai_key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
     ("private_key", re.compile(r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----", re.DOTALL)),
-    ("secret_assignment", re.compile(r"(?im)\b(?:API_KEY|SECRET|TOKEN|PASSWORD)\s*=\s*[^\s'\"]+")),
+    # Keep matching on one line. Quoted literals can contain spaces and escapes.
+    ("secret_assignment", re.compile(
+        r"""(?im)\b(?:API_KEY|SECRET|TOKEN|PASSWORD)[ \t]*=[ \t]*"""
+        r"""(?:"(?:[^"\\\r\n]|\\.)+"|'(?:[^'\\\r\n]|\\.)+'|[^\s'"]+)"""
+    )),
 )
 
 
