@@ -1,0 +1,24 @@
+{
+  "m24": {
+    "parent": 620,
+    "parent_failed": 1,
+    "upstream": 621,
+    "candidate": 621
+  },
+  "m31": {
+    "parent": 619,
+    "parent_failed": 1,
+    "upstream": 620,
+    "candidate": 620
+  },
+  "p10": {
+    "parent": 390,
+    "parent_failed": 2,
+    "upstream": 392,
+    "candidate": 390,
+    "candidate_failed": 2,
+    "reviewed": 392,
+    "sweep": 7302,
+    "original_mismatches": 714
+  }
+}

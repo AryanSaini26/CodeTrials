@@ -8,11 +8,13 @@
 
 The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916673) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. Four workers cut median scheduler time for 12 scripted attempts **62%**, from 1.18 s to 0.44 s across five paired trials. This separate timer excludes model calls, Docker, persistence and exports.
 
-## Why did a model that found every file fix zero bugs?
+## How many patches survive upstream tests?
 
 Stratum retrieved the right file for all 10 historical bugs. Across both retrieval methods, 51 of 60 model responses missed the required line format, eight repeated the existing code and one broke a control. Supplying the line number raised the number of admissible edits from one to five. None passed both checks.
 
 I then generated a small set of Python edits from the syntax tree. With Stratum retrieval, **rules alone passed 3 of 10 cases**. A model selecting from the same edits passed two distinct cases. In a follow-up, the raw model picked the first option in all 43 multi-option rotations. Averaging scores across positions still gave the same two cases. I would use the simpler rules on this set.
+
+**Two of the three patches passed their upstream test files unchanged.** The third passed the two targeted assertions but broke two other duration cases. A [reviewed correction](benchmarks/paired#upstream-verification) passed all 392 tests and matched the reference across 7,302 inputs. It is separate from the automatic score.
 
 [![Five strategies on ten bugs. Rules passed three, both selectors passed two and free generation passed none.](docs/assets/repair-matrix.svg)](benchmarks/paired)
 

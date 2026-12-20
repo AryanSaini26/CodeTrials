@@ -1,6 +1,6 @@
 # From finding a file to fixing a bug
 
-**Rules passed both checks on three historical bugs.** The two selection strategies recovered the same two edits. Neither generation strategy passed. The benchmark measures targeted regression and control assertions on isolated Python modules. It does not establish that every upstream test would pass.
+**Three edits passed the two targeted checks. Two survived upstream test files unchanged.** The two selection strategies recovered the same two edits. Neither generation strategy passed. The benchmark measures targeted regression and control assertions on isolated Python modules. It does not establish that every upstream test would pass.
 
 [Diagnostic replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916693) · [Strategy comparison](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916769) · [Order experiment](https://github.com/AryanSaini26/CodeTrials/actions/runs/50665838552) · [Cases and checks](cases.json)
 
@@ -37,7 +37,25 @@ The [instrumented parser](repair.py) found 51 responses without a numbered chang
 
 [Inspect the seven passing rows from the structured run](verified-lines.jsonl). The two rotated passes match existing patch hashes. The rules were designed after reviewing this small development set. They receive no known fixes, expected paths or test assertions as inputs. Each parent must first pass the control and fail the regression, and the upstream fix must pass both. Only the verifier uses those checks. Freeze these rules before evaluating unseen cases. Some bugs require larger changes than this editor can express.
 
-### Reproduce the added experiments
+## Upstream verification
+
+[Original failure](https://github.com/AryanSaini26/CodeTrials/actions/runs/50666472271) · [Successful follow-up](https://github.com/AryanSaini26/CodeTrials/actions/runs/50667075578) · [Test counts](upstream-results.json) · [Runner](upstream.py) · [Reviewed edit](reviewed.json)
+
+For each of the three passing patches, I checked out the upstream fixing commit and kept its test file. I then substituted the parent module, the known fix and the recorded candidate in fresh offline containers. The candidate must match its saved SHA-256 before any test runs. These are complete **affected test files**, not entire upstream repositories. Two more-itertools runs overlap heavily, so adding the counts would inflate coverage.
+
+| Case | Upstream test file | Parent failures | Automatic edit | Upstream fix |
+|---|---|---:|---:|---:|
+| m24 | more-itertools · test_more.py | 1 | 621/621 | 621/621 |
+| m31 | more-itertools · test_more.py | 1 | 620/620 | 620/620 |
+| p10 | humanize · test_time.py | 2 | 390/392 | 392/392 |
+
+The first rounding patch replaced floor division too early. It passed 730 and 949 days but returned “1 year, 230 days” for 230 days with month formatting disabled. It also changed a duration under two years to “2 years”. The follow-up applies rounding only after two complete years. It passed 392/392. This is a **reviewed correction** after inspecting the failure. The original automatic result remains two cases out of ten.
+
+A differential check compared each integer duration from 0 through 3,650 days, both with and without month formatting. The original candidate differed from upstream on 714 of 7,302 values. The reviewed version matched all 7,302 and preserved the parent behavior on all 1,460 inputs below two years. This checks whole days in the default locale only.
+
+[Explore durations](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#rounding-lab) · [Reproduce with GitHub Actions](../../.github/workflows/upstream.yml). The workflow builds the test image first. It runs unprivileged, offline checks using the bound source, an empty temporary directory and a local stub for the package version normally generated at build time. The original failure is kept as a negative control. Dropped tests, failed reference tests and mismatched output all fail the run. The artifact contains the counts and per-input outputs.
+
+## Reproduce the added experiments
 
 Follow the setup below, then run `python benchmarks/paired/test_edits.py`, `python benchmarks/paired/structured.py` and `python benchmarks/paired/rotate.py` in a clean workspace with the same environment variables. The scripts write `structured.json`, `verified-lines.jsonl` and `rotated.json`. Use a fresh output directory for each trial because the line trace appends. The workflows also support manual dispatch. The JSON snapshots record the pinned model revision and each decision.
 
