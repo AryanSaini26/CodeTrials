@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as d:
     gitdir = base / 'base'
     gitdir.mkdir()
     fixtures = ["agents/fake_" + f + ".py" for f in expected]
-    for elem in fixtures + ["demo_project/calculator.py", "demo_project/tests/test_calculator.py"]:
+    for elem in [*fixtures, "demo_project/calculator.py", "demo_project/tests/test_calculator.py"]:
         dest = gitdir / 'examples' / elem
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(origin / 'examples' / elem, dest)
