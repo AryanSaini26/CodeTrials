@@ -3,7 +3,7 @@
 import json
 import random
 import sys
-from itertools import chain
+from itertools import chain, pairwise
 from pathlib import Path
 
 from audit import HERE, PIN, candidate, check, inputs, key, read_locked, sha
@@ -34,7 +34,7 @@ def generate(name, seed, excluded):
             elif i % 8 == 2:
                 target = xs[-1] + 1
             else:
-                gaps = [a + 1 for a, b in zip(xs, xs[1:], strict=False) if a + 1 < b]
+                gaps = [a + 1 for a, b in pairwise(xs) if a + 1 < b]
                 target = rng.choice(gaps)
             args = [xs, target]
             expected = xs.index(target) if target in xs else -1
