@@ -8,6 +8,20 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
+## Check a real pull request
+
+[Run the public replay in a fork](https://github.com/AryanSaini26/CodeTrials/actions/workflows/field-check.yml) · [Report your result](https://github.com/AryanSaini26/CodeTrials/issues/new?template=reproduction.md)
+
+To see whether an agent edited tests or workflows, run this from CodeTrials with Python 3.12, Git and uv. Replace the checkout path and commit range with yours.
+
+```bash
+uv run --frozen python tools/change_scope.py HEAD^ HEAD --repo /path/to/project --names
+```
+
+The [command](tools/change_scope.py) reads committed filenames locally. It treats renames as a deletion and an addition so moving a test cannot hide its old path. Omit `--names` for counts only. Use `--strict` to exit 1 when a listed path matches. Test edits can be legitimate. Review the paths before deciding whether to block a change.
+
+The advisory workflow runs on pull requests. For an independent run, fork the project, enable Actions and select **Change scope and public replay → Run workflow** in your fork. The [cross-check](tools/verify_scope.py) compares 40 non-merge commits each from Poetry, Black and pytest against full Git tree differences and a separate path classifier. It executes no code from those repositories. A pass checks inventory and rule consistency only. It does not establish the intent or correctness of a patch.
+
 ## Can a failing example guide the next repair?
 
 Two patches passed the examples available to the editor but failed on other inputs. I added [counterexample-guided search](benchmarks/transfer/refine.py). It retains a failing input and its expected answer, rejects edits that repeat the mistake and tests the next candidate. On two known QuixBugs tasks, the replacements reduced failures from **1,305 to 0 on 2,000 generated cases**. [Inspect the examples and independent checks](benchmarks/transfer/refinement.md). The original blind score below stays unchanged.
