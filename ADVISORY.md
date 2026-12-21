@@ -1,0 +1,35 @@
+# Shadow review without a merge gate
+
+Choose a consenting project, an independent reviewer and a time window before running. Freeze the checks, timeout and inclusion rules. Include consecutive eligible changes, including failures to evaluate. Run the extra checks in an isolated job with no deploy credentials. Do not run unfamiliar patches on a developer workstation. The summarizer only reads a local JSON file. It never executes patches or uploads labels.
+
+1. Record normal CI and the initial review decision before showing the extra verdict. Use a stable unique case ID for each assessed revision.
+2. Record flag if the extra checks found a regression, pass for a completed negative finding and unknown for missing, incomplete or untrustworthy evidence. Measure the extra job duration. Use null for an unavailable measurement.
+3. Have the independent reviewer determine whether a regression exists, using a reproduction or an agreed reference, before disclosing the extra verdict. Preserve null for unresolved disagreements. Record a changed decision only if the reviewer confirms the advisory result affected it.
+4. Save a JSON array and run the command below. A disagreement never fails the job. An invalid input fails validation.
+
+```json
+[
+  {"case":"sample-a","verdict":"flag","regression":false,"extra_ms":1300,"decision_changed":false},
+  {"case":"sample-b","verdict":"pass","regression":true,"extra_ms":800,"decision_changed":true},
+  {"case":"sample-c","verdict":"unknown","regression":null}
+]
+```
+
+```bash
+uv run python -m codetrials.advisory observations.json
+uv run python benchmarks/official/shadow.py
+uv run python benchmarks/runtime/resident.py
+uv run python benchmarks/runtime/capture.py
+```
+
+False alarms are flags on reviewed clean cases. Misses are passes on reviewed regressions. Unreviewed and inconclusive counts can overlap. Only known pairs enter the confusion matrix. Divide extra_ms by 60,000 for measured job minutes. Always report timing and decision coverage separately. The example is fictional.
+
+## Archived check
+
+Against 500 published outcomes, the [archive](benchmarks/adjudication/audit.json) comparison found 329 matching passes, 165 matching failures, four passes where the published result failed and no flags on published passes. Two logs could not be graded. These labels describe evaluator agreement. They are not independent reviewer labels. There are no recorded human decisions or CI timing observations in this dataset.
+
+## Cancellation and memory
+
+Pass a threading.Event as the cancel keyword to CommandRunner.run. Setting it before launch skips the command. During execution the runner checks at intervals of up to 50 ms while draining output or awaiting exit. Cancellation discards partial output and returns exit 130 with cancelled true. A natural 130 remains distinct. On POSIX the process group receives SIGKILL and the leader is reaped. A detached descendant can escape. The temporary-file fallback kills only the direct child. [Tests](tests/test_cancellation.py) cover quiet, noisy, closed-pipe and inherited-pipe processes.
+
+For 32 MiB split across stdout and stderr, five fresh Linux Python 3.12 runs measured median parent peak RSS **34,196 KiB** and child peak RSS **27,784 KiB**. Parent samples were 34,196 / 34,452 / 34,196 / 34,004 / 34,164. Child samples were 27,784 / 27,784 / 27,788 / 27,784 / 27,788. Linux high-water marks can include inherited pages and occur at different times. Do not add them. The separate capture probe measures only Python parent allocations.
