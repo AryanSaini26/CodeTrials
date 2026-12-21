@@ -1,0 +1,22 @@
+name: Test paired accounting and verify static checks
+on:
+  push:
+    branches: [verify/registry-e4e8bbe]
+permissions:
+  contents: read
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run pytest tests/test_paired_report.py -q
+      - run: uv run pyright src/codetrials/paired_report.py tests/test_paired_report.py
+        if: always()
+      - run: uv run ruff check . --output-format concise
+        if: always()
