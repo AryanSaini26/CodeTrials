@@ -1,0 +1,171 @@
+{
+  "run": 50735302563,
+  "rows": [
+    {
+      "task": 22,
+      "selected": "ffb6a5da85c8513cf95595a3fc4427ad8baf48c3ce33a2dfaab02205be3eb7f0",
+      "counts": {
+        "already_agreed": 787,
+        "extra_abstain_bool_as_int": 166,
+        "new_match": 36
+      },
+      "first_index": {
+        "extra_abstain_bool_as_int": 2,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 39,
+      "selected": "4059d8934db956a4744954abc6226709200e932237536f093e7baed0e2212289",
+      "counts": {
+        "already_agreed": 1,
+        "extra_abstain_outside_reference_range": 1,
+        "new_match": 10
+      },
+      "first_index": {
+        "extra_abstain_outside_reference_range": 1,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 44,
+      "selected": "8a4ed1f07b8b14d66fc315b5dd17b0a047feea7cb4771b8298e2eb53aba83d74",
+      "counts": {
+        "already_agreed": 458,
+        "extra_mismatch": 8,
+        "new_mismatch": 8,
+        "new_match": 632
+      },
+      "first_index": {
+        "extra_mismatch": 170,
+        "new_mismatch": 0,
+        "new_match": 8
+      }
+    },
+    {
+      "task": 49,
+      "selected": "43e470cee9f7e14508288f008141f298af46ba037270004d9b8b411e57225647",
+      "counts": {
+        "already_agreed": 982,
+        "extra_mismatch": 1,
+        "new_mismatch": 1,
+        "new_match": 679
+      },
+      "first_index": {
+        "extra_mismatch": 598,
+        "new_mismatch": 0,
+        "new_match": 1
+      }
+    },
+    {
+      "task": 55,
+      "selected": "a834ca45f9cea424aa5a4e38c792f7a5c40fcc53bfb187f03289a2542940d2b3",
+      "counts": {
+        "already_agreed": 26,
+        "extra_timeout": 19,
+        "new_match": 26
+      },
+      "first_index": {
+        "extra_timeout": 9,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 76,
+      "selected": "942b6b046cbc1ecba8412840158ccad15980a0e581651a2b4042090af280bb8b",
+      "counts": {
+        "already_agreed": 894,
+        "extra_abstain_nonpositive_power_domain": 3,
+        "new_match": 512
+      },
+      "first_index": {
+        "extra_abstain_nonpositive_power_domain": 423,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 95,
+      "selected": "2de4a2dda9b281737eb32dd5f750de40ce9f6f305c9684abf8fed10f4e5992ec",
+      "counts": {
+        "already_agreed": 464,
+        "extra_abstain_json_key_type": 10,
+        "extra_mismatch": 36,
+        "new_match": 25
+      },
+      "first_index": {
+        "extra_abstain_json_key_type": 28,
+        "extra_mismatch": 43,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 111,
+      "selected": "8025ff6d5896016cdffe73bc8e094e6e42ed4fccdc0e2d9286dd848b5040ad97",
+      "counts": {
+        "already_agreed": 613,
+        "extra_match": 42,
+        "new_match": 256
+      },
+      "first_index": {
+        "extra_match": 18,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 114,
+      "selected": "40a6f253672c76f9cc287da8099c9c2284a9451c7aaa1e9c4a284fc0cad79faf",
+      "counts": {
+        "already_agreed": 999,
+        "extra_match": 1,
+        "new_match": 625
+      },
+      "first_index": {
+        "extra_match": 419,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 125,
+      "selected": "1df4e20ffe9d79b6f53641fef61cda3c0ac07d1495f7d234ddb3ce954df8528f",
+      "counts": {
+        "already_agreed": 802,
+        "extra_abstain_empty_comma_field": 2,
+        "new_match": 6,
+        "new_mismatch": 1
+      },
+      "first_index": {
+        "extra_abstain_empty_comma_field": 118,
+        "new_match": 0,
+        "new_mismatch": 4
+      }
+    },
+    {
+      "task": 147,
+      "selected": "d627d69bd5c5ef939cb7f457f836382e0613465c1a58cd182ee65244fb3bf83a",
+      "counts": {
+        "extra_match": 2,
+        "already_agreed": 113,
+        "new_match": 49
+      },
+      "first_index": {
+        "extra_match": 0,
+        "new_match": 0
+      }
+    },
+    {
+      "task": 150,
+      "selected": "4f8b4d3955b58d5d452c3252afa7f6c3aaed7552c12389ba3fcb450f57771fde",
+      "counts": {
+        "extra_mismatch": 184,
+        "already_agreed": 814,
+        "new_mismatch": 3,
+        "new_match": 201
+      },
+      "first_index": {
+        "extra_mismatch": 0,
+        "new_mismatch": 0,
+        "new_match": 3
+      }
+    }
+  ]
+}
