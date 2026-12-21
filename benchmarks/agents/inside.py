@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -15,7 +16,13 @@ for p in [sys.argv[1], "tests"]:
         applied = subprocess.run(["git", "apply", "--whitespace=nowarn", "/input/" + p])
         if applied.returncode:
             sys.exit(10)
-ids = json.loads(Path("/input/targets").read_text())
+files, functions = json.loads(Path("/input/targets").read_text())
+ids = []
+for function in functions:
+    matches = [f for f in files if re.search(rf"^def {function}\(", Path(f).read_text(), re.M)]
+    if not matches:
+        sys.exit(11)
+    ids.extend(f"{file}::{function}" for file in matches)
 if not ids or any(not s.startswith("sympy/") for s in ids):
     sys.exit(11)
 exitcode = subprocess.call(

@@ -73,6 +73,9 @@ def measure(agent):
     keys = [k for k in selection() if k not in unavailable]
     with ThreadPoolExecutor(6) as pool:
         patches = dict(zip(keys, pool.map(lambda k: patch(agent, k), keys), strict=True))
+    lock = json.loads(Path(__file__).with_name("inputs.json").read_text())
+    identities = [(key, digest(patches[key])) for key in keys]
+    assert digest(json.dumps(identities).encode()) == lock[agent], "Patch archive drift"
     weights = {key: len(value) for key, value in patches.items()}
     reference = {key: triage(value) for key, value in patches.items()}
     times = []

@@ -67,7 +67,10 @@ def exercise(row, folder):
     assert row["repo"] == "sympy/sympy" and re.fullmatch("[0-9a-f]{40}", sha)
     raw = fetch(f"https://codeload.github.com/sympy/sympy/tar.gz/{sha}")
     (folder / "source.tar.gz").write_bytes(raw)
-    (folder / "targets").write_text(row["FAIL_TO_PASS"])
+    files = re.findall(r"^\+\+\+ b/(sympy/[^\s]+\.py)$", row["test_patch"], re.M)
+    functions = json.loads(row["FAIL_TO_PASS"])
+    assert files and all(re.fullmatch(r"test_\w+", f) for f in functions)
+    (folder / "targets").write_text(json.dumps([files, functions]))
     (folder / "tests").write_text(row["test_patch"])
     (folder / "gold").write_text(row["patch"])
     info = dict(issue=key, commit=sha, image=os.environ["IMAGE_ID"],
