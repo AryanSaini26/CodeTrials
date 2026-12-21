@@ -13,6 +13,7 @@ from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 
 from codetrials.schemas.suite import Command
 
@@ -30,10 +31,11 @@ class CommandResult:
     stdout: str
     stderr: str
     timed_out: bool = False
+    cancelled: bool = False
 
     @property
     def succeeded(self) -> bool:
-        return self.exit_code == 0 and not self.timed_out
+        return self.exit_code == 0 and not self.timed_out and not self.cancelled
 
 
 class CommandRunner:
@@ -48,14 +50,21 @@ class CommandRunner:
         *,
         cwd: Path,
         timeout_seconds: int,
+        cancel: Event | None = None,
         pass_env: Iterable[str] = (),
     ) -> CommandResult:
         argv = normalize_command(command)
         environment, secret_values = _build_environment(pass_env, self._extra_env)
         started = time.monotonic()
+        cancelled = False
         try:
+            if cancel is not None and cancel.is_set():
+                raise _Cancelled
             capture = _capture_posix if hasattr(os, "killpg") else _capture_files
-            code, out, err, timed_out = capture(argv, cwd, environment, timeout_seconds)
+            code, out, err, timed_out = capture(argv, cwd, environment, timeout_seconds, cancel)
+        except _Cancelled:
+            # Abandon partial output on cancellation, including potential secrets.
+            code, out, err, timed_out, cancelled = 130, b"", b"", False, True
         except OSError as error:
             code, out, err, timed_out = 127, b"", str(error).encode(), False
         return CommandResult(
@@ -65,11 +74,34 @@ class CommandRunner:
             stdout=_render(out, secret_values),
             stderr=_render(err, secret_values),
             timed_out=timed_out,
+            cancelled=cancelled,
         )
 
 
+class _Cancelled(Exception):
+    pass
+
+
+def _interval(deadline: float, cancel: Event | None) -> float:
+    remaining = max(0.0, deadline - time.monotonic())
+    if cancel is None:
+        return remaining
+    if cancel.is_set():
+        raise _Cancelled
+    return min(remaining, 0.05)
+
+
+def _wait(process: subprocess.Popen[bytes], deadline: float, cancel: Event | None) -> int:
+    while True:
+        try:
+            return process.wait(timeout=_interval(deadline, cancel))
+        except subprocess.TimeoutExpired:
+            if time.monotonic() >= deadline:
+                raise
+
+
 def _capture_posix(
-    argv: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int
+    argv: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int, cancel: Event | None
 ) -> tuple[int, bytes, bytes, bool]:
     """Drain both pipes after the cap and keep one deadline for I/O and exit."""
     out, err = bytearray(), bytearray()
@@ -91,7 +123,7 @@ def _capture_posix(
             for fd in output:
                 selector.register(fd, selectors.EVENT_READ)
             while selector.get_map():
-                remaining = deadline - time.monotonic()
+                remaining = _interval(deadline, cancel)
                 if remaining <= 0:
                     raise subprocess.TimeoutExpired(argv, timeout)
                 for key, _ in selector.select(remaining):
@@ -102,7 +134,7 @@ def _capture_posix(
                     buf = output[key.fd]
                     # One extra byte distinguishes exact fits from truncation.
                     buf.extend(part[: _OUTPUT_LIMIT + 1 - len(buf)])
-            code = process.wait(timeout=max(0.0, deadline - time.monotonic()))
+            code = _wait(process, deadline, cancel)
             timed_out = False
         except BaseException as error:
             # Kill before reaping the leader. Its group ID cannot yet be reused.
@@ -121,17 +153,21 @@ def _capture_posix(
 
 
 def _capture_files(
-    argv: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int
+    argv: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int, cancel: Event | None
 ) -> tuple[int, bytes, bytes, bool]:
     """Windows selectors cannot monitor pipes. Spool locally and bound memory."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        try:
-            code = subprocess.run(
-                argv, cwd=cwd, env=env, stdout=out, stderr=err, timeout=timeout, check=False
-            ).returncode
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            code, timed_out = 124, True
+        deadline = time.monotonic() + timeout
+        with subprocess.Popen(argv, cwd=cwd, env=env, stdout=out, stderr=err) as process:
+            try:
+                code = _wait(process, deadline, cancel)
+                timed_out = False
+            except BaseException as error:
+                process.kill()
+                process.wait()
+                if not isinstance(error, subprocess.TimeoutExpired):
+                    raise
+                code, timed_out = 124, True
         out.seek(0)
         err.seek(0)
         return code, out.read(_OUTPUT_LIMIT + 1), err.read(_OUTPUT_LIMIT + 1), timed_out

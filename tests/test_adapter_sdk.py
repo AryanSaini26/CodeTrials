@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -14,8 +16,9 @@ from codetrials.adapters import (
     unregister_adapter,
 )
 from codetrials.agents.base import AgentContext, AgentError, AgentOutcome
-from codetrials.runtime import CommandRunner
+from codetrials.runtime import CommandResult, CommandRunner
 from codetrials.schemas import AgentConfig
+from codetrials.schemas.suite import Command
 
 
 def test_shell_adapter_is_registered() -> None:
@@ -39,8 +42,16 @@ def test_custom_adapter_round_trip(tmp_path: Path) -> None:
     calls: list[list[str]] = []
 
     class FakeRunner(CommandRunner):
-        def run(self, command, *, cwd, timeout_seconds, pass_env=()):  # type: ignore[override]
-            from codetrials.runtime import CommandResult, normalize_command
+        def run(
+            self,
+            command: Command,
+            *,
+            cwd: Path,
+            timeout_seconds: int,
+            cancel: Event | None = None,
+            pass_env: Iterable[str] = (),
+        ) -> CommandResult:
+            from codetrials.runtime import normalize_command
 
             argv = normalize_command(command)
             calls.append(list(argv))
