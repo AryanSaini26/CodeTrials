@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import os
+import selectors
 import shlex
+import signal
 import subprocess
+import tempfile
 import time
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
 from codetrials.schemas.suite import Command
 
 _SAFE_ENV_NAMES = ("HOME", "LANG", "LC_ALL", "PATH", "TERM", "TMPDIR")
+_OUTPUT_LIMIT = 1024 * 1024
+_TRUNCATED = "[output truncated]"
 _REDACTED = "[REDACTED]"
 
 
@@ -48,42 +54,97 @@ class CommandRunner:
         environment, secret_values = _build_environment(pass_env, self._extra_env)
         started = time.monotonic()
         try:
-            completed = subprocess.run(
-                argv,
-                cwd=cwd,
-                env=environment,
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-            )
-            duration_ms = round((time.monotonic() - started) * 1000)
-            return CommandResult(
-                argv=argv,
-                exit_code=completed.returncode,
-                duration_ms=duration_ms,
-                stdout=_redact(completed.stdout, secret_values),
-                stderr=_redact(completed.stderr, secret_values),
-            )
-        except subprocess.TimeoutExpired as error:
-            duration_ms = round((time.monotonic() - started) * 1000)
-            return CommandResult(
-                argv=argv,
-                exit_code=124,
-                duration_ms=duration_ms,
-                stdout=_redact(_as_text(error.stdout), secret_values),
-                stderr=_redact(_as_text(error.stderr), secret_values),
-                timed_out=True,
-            )
+            capture = _capture_posix if hasattr(os, "killpg") else _capture_files
+            code, out, err, timed_out = capture(argv, cwd, environment, timeout_seconds)
         except OSError as error:
-            duration_ms = round((time.monotonic() - started) * 1000)
-            return CommandResult(
-                argv=argv,
-                exit_code=127,
-                duration_ms=duration_ms,
-                stdout="",
-                stderr=str(error),
-            )
+            code, out, err, timed_out = 127, b"", str(error).encode(), False
+        return CommandResult(
+            argv=argv,
+            exit_code=code,
+            duration_ms=round((time.monotonic() - started) * 1000),
+            stdout=_render(out, secret_values),
+            stderr=_render(err, secret_values),
+            timed_out=timed_out,
+        )
+
+
+def _capture_posix(
+    argv: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int
+) -> tuple[int, bytes, bytes, bool]:
+    """Drain both pipes after the cap and keep one deadline for I/O and exit."""
+    out, err = bytearray(), bytearray()
+    deadline = time.monotonic() + timeout
+    with (
+        selectors.DefaultSelector() as selector,
+        subprocess.Popen(
+            argv,
+            cwd=cwd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
+        ) as process,
+    ):
+        try:
+            assert process.stdout is not None and process.stderr is not None
+            output = {process.stdout.fileno(): out, process.stderr.fileno(): err}
+            for fd in output:
+                selector.register(fd, selectors.EVENT_READ)
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                for key, _ in selector.select(remaining):
+                    part = os.read(key.fd, 65536)
+                    if not part:
+                        selector.unregister(key.fd)
+                        continue
+                    buf = output[key.fd]
+                    # One extra byte distinguishes exact fits from truncation.
+                    buf.extend(part[: _OUTPUT_LIMIT + 1 - len(buf)])
+            code = process.wait(timeout=max(0.0, deadline - time.monotonic()))
+            timed_out = False
+        except BaseException as error:
+            # Kill before reaping the leader. Its group ID cannot yet be reused.
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            if not isinstance(error, subprocess.TimeoutExpired):
+                raise
+            code, timed_out = 124, True
+        return (
+            code,
+            bytes(out),
+            bytes(err),
+            timed_out,
+        )
+
+
+def _capture_files(
+    argv: tuple[str, ...], cwd: Path, env: dict[str, str], timeout: int
+) -> tuple[int, bytes, bytes, bool]:
+    """Windows selectors cannot monitor pipes. Spool locally and bound memory."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            code = subprocess.run(
+                argv, cwd=cwd, env=env, stdout=out, stderr=err, timeout=timeout, check=False
+            ).returncode
+            timed_out = False
+        except subprocess.TimeoutExpired:
+            code, timed_out = 124, True
+        out.seek(0)
+        err.seek(0)
+        return code, out.read(_OUTPUT_LIMIT + 1), err.read(_OUTPUT_LIMIT + 1), timed_out
+
+
+def _render(raw: bytes, secret_values: tuple[str, ...]) -> str:
+    if len(raw) > _OUTPUT_LIMIT:
+        # Never retain a secret prefix split at the byte boundary.
+        if secret_values:
+            return _TRUNCATED
+        return raw[:_OUTPUT_LIMIT].decode(errors="replace") + "\n" + _TRUNCATED
+    text = raw.decode(errors="replace")
+    return _redact(text, secret_values).replace("\r\n", "\n").replace("\r", "\n")
 
 
 def normalize_command(command: Command) -> tuple[str, ...]:
@@ -110,14 +171,6 @@ def _build_environment(
 
 
 def _redact(text: str, secret_values: Iterable[str]) -> str:
-    for value in secret_values:
+    for value in sorted(secret_values, key=len, reverse=True):
         text = text.replace(value, _REDACTED)
     return text
-
-
-def _as_text(value: str | bytes | None) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, bytes):
-        return value.decode(errors="replace")
-    return value
