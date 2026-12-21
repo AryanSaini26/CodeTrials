@@ -1,0 +1,41 @@
+name: Adjudicate incomplete Python tasks
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/review-gaps]
+    paths: ["benchmarks/transfer/review_gaps.py", ".github/workflows/review-gaps.yml"]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin public corpus and separate scoring data
+        run: |
+          git init -q /tmp/octo
+          git -C /tmp/octo fetch -q --depth=1 https://github.com/bigcode-project/octopack.git e17a8f6470264286bc6a52eb8263582083bf3bf6
+          git -C /tmp/octo show FETCH_HEAD:evaluation/create/humaneval-x/data/python/data/humanevalpack.jsonl > /tmp/corpus
+          test "$(git hash-object /tmp/corpus)" = "1fabd2633a633804864444ed1b3193755f49f9f4"
+          python benchmarks/transfer/external.py split /tmp/corpus /tmp
+      - name: Compare locked selections with both references on HumanEval+ inputs
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz | gzip -dc > /tmp/plus.jsonl
+          lock=review
+            docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=1200m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            -v /tmp/scoring.json:/tests.json:ro -v /tmp/plus.jsonl:/plus.jsonl:ro \
+            python:3.12-slim python -B /code/review_gaps.py | tee $lock-audit.log
+          test "$(grep -c ^GAP review-audit.log)" = 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frozen-audit
+          path: "*-audit.log"
