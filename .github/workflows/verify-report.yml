@@ -1,0 +1,32 @@
+name: Test paired accounting and verify static checks
+on:
+  push:
+    branches: [verify/strict-e4e8bbe]
+permissions:
+  contents: read
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run pytest tests/test_paired_report.py -q
+      - run: uv run pyright src/codetrials/paired_report.py tests/test_paired_report.py
+        if: always()
+      - run: uv run ruff check . --output-format concise
+        if: always()
+      - name: Test every distinct successful patch on the original upstream test file
+        if: always()
+        run: |
+          docker build -t ct-upstream - <<'DOCKERFILE'
+          FROM python:3.12-slim
+          RUN pip install --no-cache-dir pytest==9.0.2 freezegun==1.5.5
+          DOCKERFILE
+          python benchmarks/paired/check_upstream.py benchmarks/paired/completion-results.json
+          python src/codetrials/paired_report.py benchmarks/paired/diagnostic-results.json strict.json --after few_shot
+          python src/codetrials/paired_report.py strict.json strict.json --method stratum --before shuffled --after guided
