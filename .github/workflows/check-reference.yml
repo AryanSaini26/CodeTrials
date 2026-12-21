@@ -1,0 +1,22 @@
+name: Verify navigation and reference split
+on:
+  push:
+    branches: [qa/review-gaps]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: |
+          git grep -n 'README.md' -- 'tests/*.py' | cut -c1-190 || true
+          uv run ruff check benchmarks/transfer/review_gaps.py
+      - if: always()
+        run: uv run pytest -q --tb=short > /tmp/pytest.log || { tail -110 /tmp/pytest.log | cut -c1-230; exit 1; }
