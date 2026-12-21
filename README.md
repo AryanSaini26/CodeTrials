@@ -4,6 +4,8 @@
 
 **[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
 
+**[Test the original code before accepting a fix](https://aryansaini.dev/demo/codetrials/#reliability)** · Compare assertion failures, empty suites, timeouts and missing tools. The [Linux capture benchmark](benchmarks/runtime/capture.py) measures how much memory the Python parent allocates while draining both output streams.
+
 [Watch the 20-second walkthrough](https://aryansaini.dev/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
@@ -15,6 +17,8 @@ For `expected: fail`, verification now requires exit **1** without a timeout. A 
 The runner retains the first MiB of each output stream plus a truncation marker. With explicitly forwarded secret values, a truncated stream is omitted altogether. On Linux, [the 32 MiB output probe](benchmarks/runtime/capture.py) reduced median peak Python allocations in the parent from **80.04 MiB to 5.00 MiB** over three trials per version on Python 3.12. This excludes the child and native allocations. Reproduce with `uv run python benchmarks/runtime/capture.py` and compare the same script against revision `92a4930`.
 
 On POSIX, the runner drains both pipes and kills the command group on timeout. Detached processes can outlive the group. The fallback for Windows uses temporary disk space and terminates the direct child only. Use a disposable, resource-limited environment for unfamiliar code. [Regression tests](tests/test_runner_limits.py) cover deadlines, invalid bytes, simultaneous streams, redaction at the limit and negative controls.
+
+The [CI suite](https://github.com/AryanSaini26/CodeTrials/actions/runs/50892507592/job/157092104143) passed **5,380 tests** with one optional gVisor check skipped. The browser demo uses recorded results and a local model. It does not execute submitted commands.
 
 ## Did the official evaluator agree?
 
