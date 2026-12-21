@@ -30,23 +30,22 @@ def dataset():
     import pyarrow.parquet as pq
 
     url = "https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified/"
-    revision = archive.DATA["dataset"]
-    for ref in (revision, "main"):
-        api = url.replace("/datasets/", "/api/datasets/") + "revision/" + ref
-        info = json.loads(archive.fetch(api))
-        rev = info["sha"]
-        file = next(x["rfilename"] for x in info["siblings"]
-                    if "test" in x["rfilename"] and x["rfilename"].endswith(".parquet"))
-        raw = archive.fetch(url + "resolve/" + rev + "/" + file)
-        with tempfile.TemporaryDirectory() as temp:
-            src = Path(temp) / "test.parquet"
-            src.write_bytes(raw)
-            rows = pq.read_table(src).to_pylist()
-        if "eval_script" in rows[0]:
-            if len(rows) != 500 or sorted(r["instance_id"] for r in rows) != archive.IDS:
-                raise ValueError("Verified split changed")
-            print("VERIFIED_DATASET", rev, archive.digest(raw), flush=True)
-            return {r["instance_id"]: r for r in rows}, rev
+    ref = "78f471bf655a3137b2e8a75af1501690ec009ec3"
+    api = url.replace("/datasets/", "/api/datasets/") + "revision/" + ref
+    info = json.loads(archive.fetch(api))
+    rev = info["sha"]
+    file = next(x["rfilename"] for x in info["siblings"]
+                if "test" in x["rfilename"] and x["rfilename"].endswith(".parquet"))
+    raw = archive.fetch(url + "resolve/" + rev + "/" + file)
+    with tempfile.TemporaryDirectory() as temp:
+        src = Path(temp) / "test.parquet"
+        src.write_bytes(raw)
+        rows = pq.read_table(src).to_pylist()
+    if "eval_script" in rows[0]:
+        if len(rows) != 500 or sorted(r["instance_id"] for r in rows) != archive.IDS:
+            raise ValueError("Verified split changed")
+        print("VERIFIED_DATASET", rev, archive.digest(raw), flush=True)
+        return {r["instance_id"]: r for r in rows}, rev
     raise ValueError("Missing official v5 scripts")
 
 
