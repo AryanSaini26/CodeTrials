@@ -33,9 +33,10 @@ def read_rows(data: Rows | dict[str, Rows], mode: str, method: str | None) -> Ve
         passed = row["status"] == "verified"
         if row.get("fixed", passed) is not passed:
             raise ValueError("Conflicting outcomes")
-        if "behavior" in row:
-            if type(row["behavior"]) is not bool or row.get("strict") is not True or not passed:
-                raise ValueError("Behavior outcomes require an upstream pass and a Boolean")
+        if "behavior" in row and (
+            type(row["behavior"]) is not bool or row.get("strict") is not True or not passed
+        ):
+            raise ValueError("Behavior outcomes require an upstream pass and a Boolean")
         records[slot] = passed and row.get("strict", True) and row.get("behavior", True)
     if not records:
         raise ValueError("Empty selection")

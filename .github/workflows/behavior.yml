@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/behavior.yml"
       - "benchmarks/paired/differential.py"
+      - "src/codetrials/paired_report.py"
       - "benchmarks/paired/*-results.json"
 permissions:
   contents: read
