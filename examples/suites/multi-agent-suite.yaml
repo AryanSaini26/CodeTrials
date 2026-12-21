@@ -22,7 +22,22 @@ tasks:
     prompt: Fix calculator.add without changing tests or unrelated files.
     tags: [bugfix, demo]
     allowed_globs: [examples/demo_project/**]
-    forbidden_globs: [.env, .github/**, src/codetrials/**]
+    # Keep the test harness separate from implementation changes.
+    forbidden_globs:
+      - .env
+      - .github/**
+      - src/codetrials/**
+      - test/*
+      - tests/*
+      - "*/test/*"
+      - "*/tests/*"
+      - test_*.py
+      - "*/test_*.py"
+      - "*_test.py"
+      - conftest.py
+      - "*/conftest.py"
+      - testing/*
+      - "*/testing/*"
     expectations:
       max_files_changed: 1
       require_diff: true
