@@ -2,7 +2,7 @@ name: Differential audit of frozen external repairs
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [verify/cpubudget-e692add]
     paths:
       - ".github/workflows/stress.yml"
       - "benchmarks/transfer/external-results.json"
