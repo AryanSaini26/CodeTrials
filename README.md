@@ -8,6 +8,14 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
+## What if the baseline never ran?
+
+For `expected: fail`, verification now requires exit **1** without a timeout. A missing executable, termination signal, or pytest run with zero collected tests cannot validate the negative control. For other test tools, wrap the command to map a confirmed assertion failure to 1 and setup errors to a different code. An exit code alone cannot distinguish a broken test setup that also returns 1. Inspect the failure output and run a positive reference.
+
+The runner retains the first MiB of each output stream plus a truncation marker. With explicitly forwarded secret values, a truncated stream is omitted altogether. On Linux, [the 32 MiB output probe](benchmarks/runtime/capture.py) reduced median peak Python allocations in the parent from **80.04 MiB to 5.00 MiB** over three trials per version on Python 3.12. This excludes the child and native allocations. Reproduce with `uv run python benchmarks/runtime/capture.py` and compare the same script against revision `92a4930`.
+
+On POSIX, the runner drains both pipes and kills the command group on timeout. Detached processes can outlive the group. The fallback for Windows uses temporary disk space and terminates the direct child only. Use a disposable, resource-limited environment for unfamiliar code. [Regression tests](tests/test_runner_limits.py) cover deadlines, invalid bytes, simultaneous streams, redaction at the limit and negative controls.
+
 ## Did the official evaluator agree?
 
 I reran **50 published patches** from five agents on ten SymPy issues with the official SWE-bench harness. It resolved 43 and rejected seven. All 50 verdicts matched the published labels, including three cases the earlier targeted runner could not apply. Ten reference fixes passed. The candidates preserved 1,375 of 1,375 PASS_TO_PASS checks across runs.

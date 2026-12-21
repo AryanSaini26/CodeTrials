@@ -28,7 +28,9 @@ class VerificationResult:
     def meets_expectation(self) -> bool:
         """Whether the observed outcome matches the configured expectation."""
         if self.expected == "fail":
-            return not self.command.succeeded
+            # Negative controls require the test-failure exit convention.
+            # A timeout, launch error, signal or empty suite proves nothing.
+            return self.command.exit_code == 1 and not self.command.timed_out
         return self.command.succeeded
 
     @property
