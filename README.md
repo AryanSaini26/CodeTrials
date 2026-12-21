@@ -8,6 +8,10 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
+## Can a failing example guide the next repair?
+
+Two patches passed the examples available to the editor but failed on other inputs. I added [counterexample-guided search](benchmarks/transfer/refine.py). It retains a failing input and its expected answer, rejects edits that repeat the mistake and tests the next candidate. On two known QuixBugs tasks, the replacements reduced failures from **1,305 to 0 on 2,000 generated cases**. [Inspect the examples and independent checks](benchmarks/transfer/refinement.md). The original blind score below stays unchanged.
+
 ## Frozen repair results
 
 | What changed | Result | Limit |

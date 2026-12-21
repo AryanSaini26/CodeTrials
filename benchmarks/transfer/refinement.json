@@ -1,0 +1,359 @@
+{
+  "revision": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "budget": 240,
+  "programs": [
+    {
+      "name": "bitcount",
+      "excluded": "no_patch"
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "82538f6a2dc48fa25496f7873986510a2a60966e1d742c9b9028e4f8db858895",
+      "line": 7,
+      "after": "    for i, count in enumerate((counts)):",
+      "name": "bucketsort",
+      "original": "82538f6a2dc48fa25496f7873986510a2a60966e1d742c9b9028e4f8db858895",
+      "calibration": 182,
+      "withheld": 3,
+      "probes": 182,
+      "probe_hash": "518cd163671b0a70d6cb4e06ca0d0a38951f2227ad9ebe4eeba000e2fb424139",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "a091742d8a007c6c6d13894cfea1e122df56019e17c040305c9f5c3c3521a5f3",
+      "line": 5,
+      "after": "    while (lo < hi):",
+      "name": "find_first_in_sorted",
+      "original": "a091742d8a007c6c6d13894cfea1e122df56019e17c040305c9f5c3c3521a5f3",
+      "calibration": 441,
+      "withheld": 3,
+      "probes": 441,
+      "probe_hash": "2351fbe1e2be2e4c7e6170265ec0575b71a27d7767af4f8ebfde578599651c6f",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "tried": 191,
+      "learned": [
+        [
+          [
+            [
+              -2,
+              1,
+              2
+            ],
+            2
+          ],
+          2
+        ],
+        [
+          [
+            [],
+            -3
+          ],
+          -1
+        ],
+        [
+          [
+            [
+              -2,
+              -1,
+              1
+            ],
+            0
+          ],
+          -1
+        ]
+      ],
+      "selected": "d1192fb5f4f9c852250e4540bc24386ec24ac42c12bfa3e3770272abce1bb5ad",
+      "line": 9,
+      "after": "            return binsearch((mid + 1), end)",
+      "name": "find_in_sorted",
+      "original": "9fd36f1ed39f00f3da2622b25cfe4551c9aceb0f574f92784873a8ab404afcf0",
+      "calibration": 109,
+      "withheld": 3,
+      "probes": 108,
+      "probe_hash": "2de1f97a6df878c255cebe67c2e4d5a03c0b1d353f495f243ce202959ca21509",
+      "before": {
+        "public_failures": 1,
+        "probe_failures": 8
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "name": "flatten",
+      "excluded": "no_patch"
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "b2c366a9b3d2747a4d51f2962a38f6b41b14740a4580fc7d63afdb30cc78ebaa",
+      "line": 5,
+      "after": "        return (gcd(b, a % b))",
+      "name": "gcd",
+      "original": "b2c366a9b3d2747a4d51f2962a38f6b41b14740a4580fc7d63afdb30cc78ebaa",
+      "calibration": 311,
+      "withheld": 3,
+      "probes": 310,
+      "probe_hash": "a6765b41ea52e64ef4c42c41f2dc6d196612bbc765e45249f0ed1cdc799814f2",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "c9b9978691a242c6899ee86900f20be284bff504980cf2a0818ba06be02fa0d9",
+      "line": 6,
+      "after": "    for i in range(2, int((n)) + 1):",
+      "name": "get_factors",
+      "original": "c9b9978691a242c6899ee86900f20be284bff504980cf2a0818ba06be02fa0d9",
+      "calibration": 59,
+      "withheld": 5,
+      "probes": 59,
+      "probe_hash": "bbc29f9b37d8a86d5f430a5c519397b4c5ee38d136a681e4fc393ffd8fa14522",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "79ef5a4ccec015f8da3daa7cc21828264942cdadd6cef3815a24d6edbbe2408d",
+      "line": 6,
+      "after": "        steps.append((start, (end)))",
+      "name": "hanoi",
+      "original": "79ef5a4ccec015f8da3daa7cc21828264942cdadd6cef3815a24d6edbbe2408d",
+      "calibration": 18,
+      "withheld": 4,
+      "probes": 17,
+      "probe_hash": "3cf13a9b127959c4582a7f9e4c7490c2ebd552cb5390e89c54af01bdf8aec2d6",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "name": "is_valid_parenthesization",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "kheapsort",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "knapsack",
+      "excluded": "unsupported_reference"
+    },
+    {
+      "name": "kth",
+      "excluded": "no_patch"
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "410e802e445ea53b13000128b4f06b5476c60f3456599494d27839062732dc40",
+      "line": 9,
+      "after": "                dp[i, (j + 1)] = dp[i - 1, j] + 1",
+      "name": "lcs_length",
+      "original": "410e802e445ea53b13000128b4f06b5476c60f3456599494d27839062732dc40",
+      "calibration": 481,
+      "withheld": 4,
+      "probes": 480,
+      "probe_hash": "ac64208d69fca2da8a06cbb622bcc21a161ceb45b073a3f71eb1b315e4ff4ae6",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "name": "levenshtein",
+      "excluded": "unsupported_reference"
+    },
+    {
+      "tried": 7,
+      "learned": [
+        [
+          [
+            [
+              1,
+              -2,
+              0,
+              -1
+            ]
+          ],
+          2
+        ]
+      ],
+      "selected": "e3247dbb0b0cc00547d0bfdb7f12604f02a670cfbcca7ffd255360319d3475d3",
+      "line": 14,
+      "after": "            longest = max(longest, length + 1)",
+      "name": "lis",
+      "original": "fadd7b3a79461a8677c6c5dae782681c1e42515e9806ac86c40d5c5a87360873",
+      "calibration": 437,
+      "withheld": 6,
+      "probes": 436,
+      "probe_hash": "f407099f121958b4920be177ca8b9f7d4f86f43a290e0be0893abb05154cb124",
+      "before": {
+        "public_failures": 2,
+        "probe_failures": 168
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "name": "longest_common_subsequence",
+      "excluded": "unsupported_reference"
+    },
+    {
+      "name": "max_sublist_sum",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "mergesort",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "next_palindrome",
+      "excluded": "no_patch"
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "678c2212148899cc9c46ad3c1d14542a24e3c98c49fd83fcd81808d13d68d28e",
+      "line": 6,
+      "after": "                if (perm[j] > perm[i]):",
+      "name": "next_permutation",
+      "original": "678c2212148899cc9c46ad3c1d14542a24e3c98c49fd83fcd81808d13d68d28e",
+      "calibration": 434,
+      "withheld": 4,
+      "probes": 433,
+      "probe_hash": "dd2fd5ec67e420561ccb8972ea5a5378cf97865d360d8523f6cbf93a49e83e5e",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "31981467df42e232ea0a8cf533f188ba42a872854254061135f9306bf165aa6e",
+      "line": 6,
+      "after": "        for c in range(0, (r + 1)):",
+      "name": "pascal",
+      "original": "31981467df42e232ea0a8cf533f188ba42a872854254061135f9306bf165aa6e",
+      "calibration": 10,
+      "withheld": 2,
+      "probes": 10,
+      "probe_hash": "6109b09e1549d0cf942095d9228e5a74cbb9d7c25afec82312df2ee0b03adb1d",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "name": "possible_change",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "powerset",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "quicksort",
+      "excluded": "no_visible_failure"
+    },
+    {
+      "tried": 1,
+      "learned": [],
+      "selected": "f388e682bb33207d2a0673f6fdc60d4b79a2919ec5a26b74c37cf4a85f5e4526",
+      "line": 20,
+      "after": "                (op(token, b, a))",
+      "name": "rpn_eval",
+      "original": "f388e682bb33207d2a0673f6fdc60d4b79a2919ec5a26b74c37cf4a85f5e4526",
+      "calibration": 512,
+      "withheld": 3,
+      "probes": 512,
+      "probe_hash": "bd5dba398c51d269d9a6eebf3e927b3341c4de7b4fe2fb6e1e9ded917faefd08",
+      "before": {
+        "public_failures": 0,
+        "probe_failures": 0
+      },
+      "after_search": {
+        "public_failures": 0,
+        "probe_failures": 0
+      }
+    },
+    {
+      "name": "shunting_yard",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "sieve",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "sqrt",
+      "excluded": "unsupported_reference"
+    },
+    {
+      "name": "subsequences",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "to_base",
+      "excluded": "no_patch"
+    },
+    {
+      "name": "wrap",
+      "excluded": "no_patch"
+    }
+  ]
+}
