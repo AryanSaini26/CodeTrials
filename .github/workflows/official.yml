@@ -45,3 +45,20 @@ jobs:
         with:
           name: comparison
           path: comparison.json
+  archived-logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/SWE-bench/SWE-bench.git@02e7a74ffd0b707aab73d203fe87bdc7c76afc8e"
+      - run: python benchmarks/official/regrade.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: archived-logs
+          path: audit.json

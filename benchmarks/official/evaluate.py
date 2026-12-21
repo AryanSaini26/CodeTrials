@@ -34,6 +34,8 @@ def dataset():
     api = url.replace("/datasets/", "/api/datasets/") + "revision/" + ref
     info = json.loads(archive.fetch(api))
     rev = info["sha"]
+    if rev != ref:
+        raise ValueError("Unexpected dataset revision")
     file = next(x["rfilename"] for x in info["siblings"]
                 if "test" in x["rfilename"] and x["rfilename"].endswith(".parquet"))
     raw = archive.fetch(url + "resolve/" + rev + "/" + file)
@@ -135,15 +137,36 @@ def score():
     Path("comparison.json").write_text(json.dumps({"counts": counts, "runs": reports}, indent=2))
 
 
+def full_report():
+    rows = []
+    for key in archive.IDS:
+        control, candidate = json.loads(Path(f"official-{key}.json").read_text())
+        if (control["agent"] != "reference" or control["verdict"] != "resolved"
+                or candidate["agent"] != "candidate" or candidate["issue"] != key
+                or control["issue"] != key or control["image_id"] != candidate["image_id"]
+                or control["dataset"] != candidate["dataset"]):
+            raise ValueError(f"Invalid reference or submission for {key}")
+        rows.append(candidate)
+    if len({r["dataset"] for r in rows}) != 1:
+        raise ValueError("Mixed revisions")
+    counts = Counter(r["verdict"] for r in rows)
+    print("FULL", dict(counts), "resolved fraction", counts["resolved"] / 500)
+    Path("verified.json").write_text(json.dumps({"counts": counts, "runs": rows}, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser()
     options = parser.add_mutually_exclusive_group(required=True)
     options.add_argument("--lane", type=int, choices=range(10))
+    options.add_argument("--full-report", action="store_true")
     options.add_argument("--score", action="store_true")
     options.add_argument("--predictions", type=Path)
     parser.add_argument("--shards", type=int, default=1)
     parser.add_argument("--shard", type=int, default=0)
     args = parser.parse_args()
+    if args.full_report:
+        full_report()
+        return
     if args.score:
         score()
         return
@@ -166,7 +189,10 @@ def main():
         parser.error("Provide one JSONL prediction for every Verified task")
     for r in sorted(entries, key=lambda r: r["instance_id"])[args.shard::args.shards]:
         task = tasks[r["instance_id"]]
-        evaluate(task, revision, [("candidate", r["model_patch"])])
+        change = r["model_patch"]
+        if not isinstance(change, str) or not change.strip():
+            parser.error("A full submission requires a nonempty patch for each instance")
+        evaluate(task, revision, [("candidate", change)])
 
 
 if __name__ == "__main__":

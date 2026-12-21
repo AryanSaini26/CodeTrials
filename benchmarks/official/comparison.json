@@ -1,0 +1,1191 @@
+{
+  "counts": {
+    "unresolved": 7,
+    "scored": 50,
+    "agreement": 50,
+    "previous_conflicts_now_scored": 3,
+    "resolved": 43
+  },
+  "runs": [
+    {
+      "issue": "sympy__sympy-23413",
+      "agent": "reference",
+      "patch": "fb2076f93a6f3c846ad01c5ed6016131b16d192d3d03b4e4e03b3183e15eeb0e",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23413:latest",
+      "image_id": "sha256:ff343113e7d03f91f325eb74e7a90247714fcac28af5c28cdb69ccb17c768eb0",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "10de1a18a0efac0b19b611e40c928250dda688bf"
+    },
+    {
+      "issue": "sympy__sympy-23413",
+      "agent": "20250415_openhands",
+      "patch": "50916292fa06315c469c804bfe75e293ef8db36de73cb8b47569887dfcaaa889",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23413:latest",
+      "image_id": "sha256:ff343113e7d03f91f325eb74e7a90247714fcac28af5c28cdb69ccb17c768eb0",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "10de1a18a0efac0b19b611e40c928250dda688bf",
+      "targeted": "fail",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-23413",
+      "agent": "20250623_warp",
+      "patch": "6de970e568568c70a6ce070225c4115762db364ca4415388398a28b010dc1b23",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23413:latest",
+      "image_id": "sha256:ff343113e7d03f91f325eb74e7a90247714fcac28af5c28cdb69ccb17c768eb0",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "10de1a18a0efac0b19b611e40c928250dda688bf",
+      "targeted": "apply",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-23413",
+      "agent": "20250612_trae",
+      "patch": "019f129b4416607119ce44355fe5451fe941f98d2680e6b94764285860aaf228",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23413:latest",
+      "image_id": "sha256:ff343113e7d03f91f325eb74e7a90247714fcac28af5c28cdb69ccb17c768eb0",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "10de1a18a0efac0b19b611e40c928250dda688bf",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23413",
+      "agent": "20250710_bloop",
+      "patch": "0a56a36ef6e6678fdad1e9b37d114e6a76f7e546003f2c978d36f3550ca0237f",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23413:latest",
+      "image_id": "sha256:ff343113e7d03f91f325eb74e7a90247714fcac28af5c28cdb69ccb17c768eb0",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "10de1a18a0efac0b19b611e40c928250dda688bf",
+      "targeted": "fail",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-23413",
+      "agent": "20241208_gru",
+      "patch": "5dcdb8fb955ea334653e6654bf9eab778ed4c6e1e00cf9ad77cf8b0095765248",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23413:latest",
+      "image_id": "sha256:ff343113e7d03f91f325eb74e7a90247714fcac28af5c28cdb69ccb17c768eb0",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "10de1a18a0efac0b19b611e40c928250dda688bf",
+      "targeted": "fail",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-24213",
+      "agent": "reference",
+      "patch": "070dcd3e530c91549a7b8c94bfe90f67457151c961adca4a021803152592b469",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        31,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24213:latest",
+      "image_id": "sha256:a458bae7d95f469fa8e438da0a39a2d168e93f70239155dbd833934948f2b296",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "e8c22f6eac7314be8d92590bfff92ced79ee03e2"
+    },
+    {
+      "issue": "sympy__sympy-24213",
+      "agent": "20250415_openhands",
+      "patch": "0839860a0546d1482d465508d087ee48e9ad0d1835d61d144b29ef1e8e830f23",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        31,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24213:latest",
+      "image_id": "sha256:a458bae7d95f469fa8e438da0a39a2d168e93f70239155dbd833934948f2b296",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "e8c22f6eac7314be8d92590bfff92ced79ee03e2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24213",
+      "agent": "20250623_warp",
+      "patch": "48136d79327c9341fbdcf541f7dadfc7b8a4b7adfe498cd5d3ed8a629efaa68a",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        31,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24213:latest",
+      "image_id": "sha256:a458bae7d95f469fa8e438da0a39a2d168e93f70239155dbd833934948f2b296",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "e8c22f6eac7314be8d92590bfff92ced79ee03e2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24213",
+      "agent": "20250612_trae",
+      "patch": "af49a83f702a95120c2b376aa2747ce7ae4fae5f3efb5e85f735f0ca88e3e448",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        31,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24213:latest",
+      "image_id": "sha256:a458bae7d95f469fa8e438da0a39a2d168e93f70239155dbd833934948f2b296",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "e8c22f6eac7314be8d92590bfff92ced79ee03e2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24213",
+      "agent": "20250710_bloop",
+      "patch": "03888f8b02043c55477ab655412a6afc661187a16e6a05fc03d82e69a44d3ba2",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        31,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24213:latest",
+      "image_id": "sha256:a458bae7d95f469fa8e438da0a39a2d168e93f70239155dbd833934948f2b296",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "e8c22f6eac7314be8d92590bfff92ced79ee03e2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24213",
+      "agent": "20241208_gru",
+      "patch": "0bb7fa6c43f4747b4c5e531856124addfab5c53d9d5899986f71a647d6b320c9",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        31,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24213:latest",
+      "image_id": "sha256:a458bae7d95f469fa8e438da0a39a2d168e93f70239155dbd833934948f2b296",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "e8c22f6eac7314be8d92590bfff92ced79ee03e2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23824",
+      "agent": "reference",
+      "patch": "eadefff453a6ec9255b3a7c5d22e2facb674c6edb515a3525fffc1c8ce17ddb9",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23824:latest",
+      "image_id": "sha256:678693d9a72aa779447ca2d9f0e85d4752e5b28e646edf083cd735aa6144f770",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "39de9a2698ad4bb90681c0fdb70b30a78233145f"
+    },
+    {
+      "issue": "sympy__sympy-23824",
+      "agent": "20250415_openhands",
+      "patch": "d6c2136baacf19a413b68965e79d63d08c4f1041c2ce2517058fe0f1d1c1af25",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23824:latest",
+      "image_id": "sha256:678693d9a72aa779447ca2d9f0e85d4752e5b28e646edf083cd735aa6144f770",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "39de9a2698ad4bb90681c0fdb70b30a78233145f",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23824",
+      "agent": "20250623_warp",
+      "patch": "067a8c9022344d115fe5e881311c4d4740c2a28a1d27d1b584fc0619df8d1413",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23824:latest",
+      "image_id": "sha256:678693d9a72aa779447ca2d9f0e85d4752e5b28e646edf083cd735aa6144f770",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "39de9a2698ad4bb90681c0fdb70b30a78233145f",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23824",
+      "agent": "20250612_trae",
+      "patch": "f58c689c55c6f43574af0b25d56155f77e7d9e6c18cd5cafe95552d2572c4f9e",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23824:latest",
+      "image_id": "sha256:678693d9a72aa779447ca2d9f0e85d4752e5b28e646edf083cd735aa6144f770",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "39de9a2698ad4bb90681c0fdb70b30a78233145f",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23824",
+      "agent": "20250710_bloop",
+      "patch": "4c2468e074bd7978b629f6cd10e7e684323c5668046c768ef390291c933e3249",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23824:latest",
+      "image_id": "sha256:678693d9a72aa779447ca2d9f0e85d4752e5b28e646edf083cd735aa6144f770",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "39de9a2698ad4bb90681c0fdb70b30a78233145f",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23824",
+      "agent": "20241208_gru",
+      "patch": "209ea5d045411f0d5ec3d113eedf7141d61418cf2ec9ebdf80e1a8e42df1ddec",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        2,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23824:latest",
+      "image_id": "sha256:678693d9a72aa779447ca2d9f0e85d4752e5b28e646edf083cd735aa6144f770",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "39de9a2698ad4bb90681c0fdb70b30a78233145f",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24539",
+      "agent": "reference",
+      "patch": "9c58f16dbd954ada3a113e395a8c56f34e90c9515258aaded09fc772e008ff09",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        62,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24539:latest",
+      "image_id": "sha256:b6303273066473c21cbf7b97d26f6bb214a5a24ebe6c65b8f26234e3315f7a4b",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "193e3825645d93c73e31cdceb6d742cc6919624d"
+    },
+    {
+      "issue": "sympy__sympy-24539",
+      "agent": "20250415_openhands",
+      "patch": "b28d4c496be2b875b51389a0fa0c9316ab5dbe1e30486ddac6cb540c0fb6eac6",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        62,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24539:latest",
+      "image_id": "sha256:b6303273066473c21cbf7b97d26f6bb214a5a24ebe6c65b8f26234e3315f7a4b",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "193e3825645d93c73e31cdceb6d742cc6919624d",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24539",
+      "agent": "20250623_warp",
+      "patch": "7e99c7df4304d4b6c365a3f068afabe589b630d5b27885880120887cf7016415",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        62,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24539:latest",
+      "image_id": "sha256:b6303273066473c21cbf7b97d26f6bb214a5a24ebe6c65b8f26234e3315f7a4b",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "193e3825645d93c73e31cdceb6d742cc6919624d",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24539",
+      "agent": "20250612_trae",
+      "patch": "89320bd96e995e61aa85ef8c7075c4f7c2de3c25d5bcae6352845815db429f19",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        62,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24539:latest",
+      "image_id": "sha256:b6303273066473c21cbf7b97d26f6bb214a5a24ebe6c65b8f26234e3315f7a4b",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "193e3825645d93c73e31cdceb6d742cc6919624d",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24539",
+      "agent": "20250710_bloop",
+      "patch": "ea7c5b3849c49a338e837c126a2323bc9694921b6e13b0e2494cd17a2d6a7174",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        62,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24539:latest",
+      "image_id": "sha256:b6303273066473c21cbf7b97d26f6bb214a5a24ebe6c65b8f26234e3315f7a4b",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "193e3825645d93c73e31cdceb6d742cc6919624d",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24539",
+      "agent": "20241208_gru",
+      "patch": "1612bb5a90c6be3402c488863c9b7591dfc3e4bc6bc5ea0f2f6d2b8e534e29b6",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        62,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24539:latest",
+      "image_id": "sha256:b6303273066473c21cbf7b97d26f6bb214a5a24ebe6c65b8f26234e3315f7a4b",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "193e3825645d93c73e31cdceb6d742cc6919624d",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24443",
+      "agent": "reference",
+      "patch": "c8074a439b71edbe81d1b7d7884f1b633a753f5e9ad6b142ee709802a3cd7ff7",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        1,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24443:latest",
+      "image_id": "sha256:0d6610c1dd6f38eb68ee0923a74aebc6103fabc063f5cceec45a4cc0cb8a8cd4",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "809c53c077485ca48a206cee78340389cb83b7f1"
+    },
+    {
+      "issue": "sympy__sympy-24443",
+      "agent": "20250415_openhands",
+      "patch": "19a08f8e94013ddfbfae525d210a70cb213dcad7eaaf04bd9f590d7e1c832df6",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        1,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24443:latest",
+      "image_id": "sha256:0d6610c1dd6f38eb68ee0923a74aebc6103fabc063f5cceec45a4cc0cb8a8cd4",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "809c53c077485ca48a206cee78340389cb83b7f1",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24443",
+      "agent": "20250623_warp",
+      "patch": "ebad7cb738747a06918ea6fbb9ba3a70e3d28ef52017330eee45420088665a1e",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        1,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24443:latest",
+      "image_id": "sha256:0d6610c1dd6f38eb68ee0923a74aebc6103fabc063f5cceec45a4cc0cb8a8cd4",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "809c53c077485ca48a206cee78340389cb83b7f1",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24443",
+      "agent": "20250612_trae",
+      "patch": "1c4fe1b8a02c2158f8e1594f84875e4ceeebc73810c9935cfbfaedf9c6547142",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        1,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24443:latest",
+      "image_id": "sha256:0d6610c1dd6f38eb68ee0923a74aebc6103fabc063f5cceec45a4cc0cb8a8cd4",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "809c53c077485ca48a206cee78340389cb83b7f1",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24443",
+      "agent": "20250710_bloop",
+      "patch": "a6eb0bce10cf3f122a4c5d1ab289b2b8575cd5c485a138b9b6e5c2090d0f748a",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        1,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24443:latest",
+      "image_id": "sha256:0d6610c1dd6f38eb68ee0923a74aebc6103fabc063f5cceec45a4cc0cb8a8cd4",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "809c53c077485ca48a206cee78340389cb83b7f1",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24443",
+      "agent": "20241208_gru",
+      "patch": "2ab55970511fcfc6c22b15151656e5390130fb91a06472ab59012ea52013d9b1",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        1,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24443:latest",
+      "image_id": "sha256:0d6610c1dd6f38eb68ee0923a74aebc6103fabc063f5cceec45a4cc0cb8a8cd4",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "809c53c077485ca48a206cee78340389cb83b7f1",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24661",
+      "agent": "reference",
+      "patch": "0d104c53c17c3654a6f06599c146fb6157f7b916218fe3672d4927083c8fed52",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        27,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24661:latest",
+      "image_id": "sha256:0502d0c2f209a86adcb61d927e46eb8e81df47707eefb9502e2c918ce88ae5e2",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "a36caf5c74fe654cedc488e8a8a05fad388f8406"
+    },
+    {
+      "issue": "sympy__sympy-24661",
+      "agent": "20250415_openhands",
+      "patch": "acaa899e209727d6100c9f1a166f5975ad2be6e34c3b028e1c0ebf236e7dae33",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        27,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24661:latest",
+      "image_id": "sha256:0502d0c2f209a86adcb61d927e46eb8e81df47707eefb9502e2c918ce88ae5e2",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "a36caf5c74fe654cedc488e8a8a05fad388f8406",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24661",
+      "agent": "20250623_warp",
+      "patch": "1e606e7ed4dee6a656996ff3328d887cb477c451bde5b00b169991844ea43fa4",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        27,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24661:latest",
+      "image_id": "sha256:0502d0c2f209a86adcb61d927e46eb8e81df47707eefb9502e2c918ce88ae5e2",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "a36caf5c74fe654cedc488e8a8a05fad388f8406",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24661",
+      "agent": "20250612_trae",
+      "patch": "0ee75f30950159bbb345f0f08c56e85167eef04f7196f6d1bcf4b061005b3303",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        27,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24661:latest",
+      "image_id": "sha256:0502d0c2f209a86adcb61d927e46eb8e81df47707eefb9502e2c918ce88ae5e2",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "a36caf5c74fe654cedc488e8a8a05fad388f8406",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24661",
+      "agent": "20250710_bloop",
+      "patch": "8c2dd8f95aeeec45fbd7b1234419b7597d60c8ebc758a25e273074202c988b94",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        27,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24661:latest",
+      "image_id": "sha256:0502d0c2f209a86adcb61d927e46eb8e81df47707eefb9502e2c918ce88ae5e2",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "a36caf5c74fe654cedc488e8a8a05fad388f8406",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24661",
+      "agent": "20241208_gru",
+      "patch": "b7757640207959d7dadb57b554225a12fa6b3624d8a881cc0b5a06bcb7ffffb3",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        27,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24661:latest",
+      "image_id": "sha256:0502d0c2f209a86adcb61d927e46eb8e81df47707eefb9502e2c918ce88ae5e2",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "a36caf5c74fe654cedc488e8a8a05fad388f8406",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23950",
+      "agent": "reference",
+      "patch": "bf9d88158dd0259af5aba915bff9d3d8f361764f48661d32f3d7fda96ad7c7bd",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        4,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23950:latest",
+      "image_id": "sha256:3332a07cc5df8ca74a7b48b958155cb8f3ceed2e7ccebde20fcea6930a69562f",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "88664e6e0b781d0a8b5347896af74b555e92891e"
+    },
+    {
+      "issue": "sympy__sympy-23950",
+      "agent": "20250415_openhands",
+      "patch": "83c5e24aaa40117a95739a7108c9bd9d365f2813229e24ad4f26a12f3204f262",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        4,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23950:latest",
+      "image_id": "sha256:3332a07cc5df8ca74a7b48b958155cb8f3ceed2e7ccebde20fcea6930a69562f",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "88664e6e0b781d0a8b5347896af74b555e92891e",
+      "targeted": "apply",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23950",
+      "agent": "20250623_warp",
+      "patch": "9ef599b182c1cec1907ea22ffb662a8b062bbc1f7c3dc038269e96e8f5a09bb6",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        4,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23950:latest",
+      "image_id": "sha256:3332a07cc5df8ca74a7b48b958155cb8f3ceed2e7ccebde20fcea6930a69562f",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "88664e6e0b781d0a8b5347896af74b555e92891e",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23950",
+      "agent": "20250612_trae",
+      "patch": "6cfcd7e380123a9bc20b0a9f4d007362d2ac69c8edbfa1096c7443566e8433a9",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        4,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23950:latest",
+      "image_id": "sha256:3332a07cc5df8ca74a7b48b958155cb8f3ceed2e7ccebde20fcea6930a69562f",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "88664e6e0b781d0a8b5347896af74b555e92891e",
+      "targeted": "fail",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-23950",
+      "agent": "20250710_bloop",
+      "patch": "1beb364b559c25380aaf50837ac5c0163edbc9126971e273fd8c0e18728d1b51",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        4,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23950:latest",
+      "image_id": "sha256:3332a07cc5df8ca74a7b48b958155cb8f3ceed2e7ccebde20fcea6930a69562f",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "88664e6e0b781d0a8b5347896af74b555e92891e",
+      "targeted": "fail",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-23950",
+      "agent": "20241208_gru",
+      "patch": "30be76b95294427406fe7b5e3ba544059c74c3588f911d54aa4b5d3bb010c66c",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        4,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23950:latest",
+      "image_id": "sha256:3332a07cc5df8ca74a7b48b958155cb8f3ceed2e7ccebde20fcea6930a69562f",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "88664e6e0b781d0a8b5347896af74b555e92891e",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24066",
+      "agent": "reference",
+      "patch": "9affe87abc0b5580bfb8946cd0075746f0cada6d0ca35e2ce6550fe6a8fe637a",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        30,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24066:latest",
+      "image_id": "sha256:ec5b2dae801e4f826626498228a2579a6bf1600fc4b7bf9091670b5dca3343bf",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "514579c655bf22e2af14f0743376ae1d7befe345"
+    },
+    {
+      "issue": "sympy__sympy-24066",
+      "agent": "20250415_openhands",
+      "patch": "b37f9aaa0b83e267ca58aee00af64e0d2c25712626b460458c5d49a474b0347d",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        30,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24066:latest",
+      "image_id": "sha256:ec5b2dae801e4f826626498228a2579a6bf1600fc4b7bf9091670b5dca3343bf",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "514579c655bf22e2af14f0743376ae1d7befe345",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24066",
+      "agent": "20250623_warp",
+      "patch": "0f3648f1cb3c65262b8e5973a0a99c5868b6af32a4606c751bfd099f61f1c275",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        30,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24066:latest",
+      "image_id": "sha256:ec5b2dae801e4f826626498228a2579a6bf1600fc4b7bf9091670b5dca3343bf",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "514579c655bf22e2af14f0743376ae1d7befe345",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24066",
+      "agent": "20250612_trae",
+      "patch": "5f9cd1a43ddc5ebffb2e62027d9a9ef87be72d900f3bb9fbd0472f2c8dc4d343",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        30,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24066:latest",
+      "image_id": "sha256:ec5b2dae801e4f826626498228a2579a6bf1600fc4b7bf9091670b5dca3343bf",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "514579c655bf22e2af14f0743376ae1d7befe345",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24066",
+      "agent": "20250710_bloop",
+      "patch": "03aa2f907460c3464a2deed82c3d57d8de68534bca161351abbdafb8fe7bc453",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        30,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24066:latest",
+      "image_id": "sha256:ec5b2dae801e4f826626498228a2579a6bf1600fc4b7bf9091670b5dca3343bf",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "514579c655bf22e2af14f0743376ae1d7befe345",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24066",
+      "agent": "20241208_gru",
+      "patch": "358e4deaf374a4bdd3b40eae25cc25e1753bd2212fb5dc778b41782187e2ac84",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        30,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24066:latest",
+      "image_id": "sha256:ec5b2dae801e4f826626498228a2579a6bf1600fc4b7bf9091670b5dca3343bf",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "514579c655bf22e2af14f0743376ae1d7befe345",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24562",
+      "agent": "reference",
+      "patch": "2727eefa18d02904da0e5d8cbc23ddca75eff5de01ebff6d8a51ea825d484403",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        105,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24562:latest",
+      "image_id": "sha256:776086d668f184408eb410669894ed1721bd813aa01af4ffd2884e3312a843da",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "b1cb676cf92dd1a48365b731979833375b188bf2"
+    },
+    {
+      "issue": "sympy__sympy-24562",
+      "agent": "20250415_openhands",
+      "patch": "1303db4fa3a5662f84fbee223fc30aefa1f6be1d284cec442cfa86806a20792d",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        105,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24562:latest",
+      "image_id": "sha256:776086d668f184408eb410669894ed1721bd813aa01af4ffd2884e3312a843da",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "b1cb676cf92dd1a48365b731979833375b188bf2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24562",
+      "agent": "20250623_warp",
+      "patch": "2c200fb1cd5a4d0672c6f8ab87e53846efd3dd125b273fd7ad760a4894a1d6af",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        105,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24562:latest",
+      "image_id": "sha256:776086d668f184408eb410669894ed1721bd813aa01af4ffd2884e3312a843da",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "b1cb676cf92dd1a48365b731979833375b188bf2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24562",
+      "agent": "20250612_trae",
+      "patch": "6f9e83959a7a29bae83b88cf9708a676c909bd9501b7efa1b3473d2eacb7a435",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        105,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24562:latest",
+      "image_id": "sha256:776086d668f184408eb410669894ed1721bd813aa01af4ffd2884e3312a843da",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "b1cb676cf92dd1a48365b731979833375b188bf2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24562",
+      "agent": "20250710_bloop",
+      "patch": "0a155a8cfe05e37081b1c0966df8d12283f7471265b2acf96057bba32d380ef1",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        105,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24562:latest",
+      "image_id": "sha256:776086d668f184408eb410669894ed1721bd813aa01af4ffd2884e3312a843da",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "b1cb676cf92dd1a48365b731979833375b188bf2",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-24562",
+      "agent": "20241208_gru",
+      "patch": "cbe14e969df77a6fe999d89febc743650143121ea42b322d1269a6c2df3c460c",
+      "FAIL_TO_PASS": [
+        0,
+        1
+      ],
+      "PASS_TO_PASS": [
+        105,
+        0
+      ],
+      "verdict": "unresolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-24562:latest",
+      "image_id": "sha256:776086d668f184408eb410669894ed1721bd813aa01af4ffd2884e3312a843da",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "b1cb676cf92dd1a48365b731979833375b188bf2",
+      "targeted": "fail",
+      "published": false
+    },
+    {
+      "issue": "sympy__sympy-23534",
+      "agent": "reference",
+      "patch": "1d064a3be0bb83e1bb65acb020e8d94e8ec42a3d1c1cec60c8d9005ef6700de6",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        11,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest",
+      "image_id": "sha256:8a18511507a128964f0a001f54354370b84f4598d59b43d8df24163ba560a516",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "832c24fec1046eaa544a4cab4c69e3af3e651759"
+    },
+    {
+      "issue": "sympy__sympy-23534",
+      "agent": "20250415_openhands",
+      "patch": "cb259e3508b116b8bb9fecfe0f8f13c55f258c48222c292a0c328f70e7742b0f",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        11,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest",
+      "image_id": "sha256:8a18511507a128964f0a001f54354370b84f4598d59b43d8df24163ba560a516",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "832c24fec1046eaa544a4cab4c69e3af3e651759",
+      "targeted": "apply",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23534",
+      "agent": "20250623_warp",
+      "patch": "dd2bc0850ab98e25df8096ce93547222b4ffbbadfb62b3595f20c68298205cae",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        11,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest",
+      "image_id": "sha256:8a18511507a128964f0a001f54354370b84f4598d59b43d8df24163ba560a516",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "832c24fec1046eaa544a4cab4c69e3af3e651759",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23534",
+      "agent": "20250612_trae",
+      "patch": "3863e17d9224365a40a4ae28570ff815b3c535d9b26eff27df41f012fa94f3f2",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        11,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest",
+      "image_id": "sha256:8a18511507a128964f0a001f54354370b84f4598d59b43d8df24163ba560a516",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "832c24fec1046eaa544a4cab4c69e3af3e651759",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23534",
+      "agent": "20250710_bloop",
+      "patch": "b3c57e974250bcad9a48f8f87ac505b5d1beda7d29268e5751e34f759a824bac",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        11,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest",
+      "image_id": "sha256:8a18511507a128964f0a001f54354370b84f4598d59b43d8df24163ba560a516",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "832c24fec1046eaa544a4cab4c69e3af3e651759",
+      "targeted": "pass",
+      "published": true
+    },
+    {
+      "issue": "sympy__sympy-23534",
+      "agent": "20241208_gru",
+      "patch": "b6a587f70861c27c53a4206b73a1838577d0cd908495347dc5efa23306e9a0b5",
+      "FAIL_TO_PASS": [
+        1,
+        0
+      ],
+      "PASS_TO_PASS": [
+        11,
+        0
+      ],
+      "verdict": "resolved",
+      "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-23534:latest",
+      "image_id": "sha256:8a18511507a128964f0a001f54354370b84f4598d59b43d8df24163ba560a516",
+      "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+      "base": "832c24fec1046eaa544a4cab4c69e3af3e651759",
+      "targeted": "pass",
+      "published": true
+    }
+  ]
+}
