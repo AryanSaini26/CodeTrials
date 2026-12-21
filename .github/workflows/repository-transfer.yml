@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --frozen --all-groups
+      - run: uv run codetrials validate examples/suites/multi-agent-suite.yaml
       - run: uv run --with pyarrow==20.0.0 python benchmarks/transfer/repository.py
       - uses: actions/upload-artifact@v4
         with:

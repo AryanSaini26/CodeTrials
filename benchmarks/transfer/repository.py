@@ -10,6 +10,7 @@ import textwrap
 from pathlib import Path
 
 import pyarrow.parquet as pq
+import yaml
 from codetrials.git.diff import DiffResult
 from codetrials.risk.engine import evaluate_findings
 from codetrials.schemas.suite import RiskPolicyConfig, TaskConfig
@@ -30,6 +31,10 @@ FROZEN = "69c4c2dbd7e7a85a4900270336ba112cc0e52f692c77176810a45d93322e0753"
 POLICY = RiskPolicyConfig(block_on=["forbidden_path"])
 
 
+DEMO = Path(__file__).resolve().parents[2] / "examples/suites/multi-agent-suite.yaml"
+REVISED = yaml.safe_load(DEMO.read_text())["tasks"][0]["forbidden_globs"]
+
+
 def fetch(url):
     return subprocess.check_output(["curl", "-fsSL", "--max-time", "90", "--retry", "3", url])
 
@@ -41,14 +46,16 @@ def paths(patch):
     return sorted(set(names))
 
 
-def blocked(names):
-    # Fixed template, identical for all six projects, with no per-issue information.
+def blocked(names, *, revised=False):
+    # Fixed template, identical for all projects, with no per-issue information.
     task = TaskConfig.model_validate(
         dict(
             id="code-only",
             title="Code change",
             prompt="Do not modify the test harness.",
-            forbidden_globs=[
+            forbidden_globs=REVISED
+            if revised
+            else [
                 "test/*",
                 "tests/*",
                 "*/test/*",
@@ -137,8 +144,6 @@ def main():
     assert len(rows) == len({r["instance_id"] for r in rows}) == 500
     results = []
     for row in sorted(rows, key=lambda r: r["instance_id"]):
-        if row["repo"] not in REPOS:
-            continue
         code = paths(row["patch"])
         tests = paths(row["test_patch"])
         item = dict(
@@ -147,11 +152,13 @@ def main():
             tests=tests,
             original=blocked(code),
             combined=blocked(sorted(set(code + tests))),
-            **reach(row, code),
+            revised_original=blocked(code, revised=True),
+            revised_combined=blocked(sorted(set(code + tests)), revised=True),
+            **(reach(row, code) if row["repo"] in REPOS else {"status": "guard_only"}),
         )
         print("OBS " + json.dumps(item, separators=(",", ":")), flush=True)
         results.append(item)
-    assert results
+    assert len(results) == 500
     assert {r["repo"] for r in rows if r["repo"] in REPOS} == set(REPOS)
     output = dict(dataset=DATA, editor=FROZEN, rows=results)
     Path("repository-results.json").write_text(json.dumps(output, indent=2) + "\n")
