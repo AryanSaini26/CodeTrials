@@ -6,6 +6,8 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
+**Would the fix survive more inputs?** Expanding a syntax search raised test-passing repairs from **68 to 82 of 164** Python tasks with the same model ranker. Of those 82, 65 passed every added input, four failed and 13 had incomplete reference coverage. [Inspect a patch that failed 49 times](benchmarks/transfer/external.md) · [Compare generation and selection on ten repository bugs](benchmarks/paired).
+
 **Try the review benchmark.** One patch hardcodes both visible answers. After [installation](#quick-start), run `uv run python benchmarks/review/evaluate.py --behavior` to see why it passes and where it fails. On 12 scripted patches, checking 1,681 input pairs per patch reduced false approvals from 1/8 to 0/8 after policy checks. A harmless placeholder still blocked 1/4 valid changes. [Inspect the counterexamples and eight additional fixtures](benchmarks/review) · [Scanner regression tests](tests/test_quoted_assignments.py).
 
 [![Exported CodeTrials report for twelve scripted patch attempts](docs/assets/codetrials-report.png)](docs/assets/codetrials-report.png)

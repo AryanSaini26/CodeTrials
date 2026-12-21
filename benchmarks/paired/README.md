@@ -1,6 +1,32 @@
 # From finding a file to fixing a bug
 
-**Three edits passed the two targeted checks. Two survived upstream test files unchanged.** The two selection strategies recovered the same two edits. Neither generation strategy passed. The benchmark measures targeted regression and control assertions on isolated Python modules. It does not establish that every upstream test would pass.
+## Can a small model generate a useful change?
+
+I replayed ten known bugs using two retrieval methods and three seeds. Direct generation gets 60 attempts. The separate selector uses only Stratum, so it gets 30. Each attempt counts once regardless of how many tests the patch passes. The table counts only patches that also passed the unchanged affected upstream test file.
+
+| Approach | 0.5B attempts | Bugs fixed | 1.5B attempts | Bugs fixed |
+|---|---:|---:|---:|---:|
+| Original numbered-line generation | 0/60 | 0 | Unmeasured | — |
+| Prefix completion with local context | 0/60 | 0 | 0/60 | 0 |
+| Prefix completion with four examples | **3/60** | 1 | **4/60** | 2 |
+| Shuffled selection | 4/30 | 2 | 5/30 | 2 |
+| Selection plus semantic rules | **6/30** | 2 | **6/30** | 2 |
+| Same rules without model scores | 6/30 | 2 | 6/30 | 2 |
+
+**Generation.** The original parser could not read 51 responses. The [new editor](completion.py) supplies the line number and preserves the existing left-hand side or expression prefix. With [four worked examples](demonstrations.py), the smaller model repaired a false-valued key (m24) in all three Stratum trials. The larger model repaired a false-valued validator (m31) three times and year rounding (p10) once. The new examples and hints were developed with knowledge of the ten issues. Each decode still gets 48 new tokens. Input length and the choice of edit location changed.
+
+**Selection.** Shuffling exposed a strong preference for the first option. Adding a fixed score for presence checks or rounding made the two callback fixes stable across seeds. The same rule without model scores matched the result. The larger guided selector passed eight targeted checks, but two proposals broke two existing duration tests each. Both were rejected. The accepted generated p10 patch passed all 392 tests in its file.
+
+**Verification.** Generate the proposals before checking the target and tests for each case. Reconstruct each distinct successful patch by SHA-256 from the pinned parent file. At the fix revision, substitute the parent, reference and candidate versions of that module in turn. Require a failing parent, a green reference and identical collected test IDs. The [strict checker](check_upstream.py) runs the affected test file offline. Conclusions are limited to that file and the targeted checks. No human or independent model judged these patches.
+
+- [0.5B generation](https://github.com/AryanSaini26/CodeTrials/actions/runs/50706312757) · [210 rows and upstream outcomes](completion-results.json). The first verification job passed both test files but failed a separate lint check, fixed in the next revision.
+- [1.5B generation](https://github.com/AryanSaini26/CodeTrials/actions/runs/50707277806) · [Upstream replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50709728799) · [210 rows and upstream outcomes](larger-results.json).
+- Run `PYTHONPATH=src python benchmarks/paired/check_completion.py` to recompute both tables offline. Dispatch [the workflow](../../.github/workflows/completion.yml) to repeat generation at either size. [Compare against the external 164-task search](../transfer/external.md).
+
+## Original development benchmark
+
+
+**Three edits passed the two targeted checks. Two survived upstream test files unchanged.** The two selection strategies recovered the same two edits. Neither original generation strategy passed. The benchmark measures targeted regression and control assertions on isolated Python modules. It does not establish that every upstream test would pass.
 
 [Diagnostic replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916693) · [Strategy comparison](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916769) · [Order experiment](https://github.com/AryanSaini26/CodeTrials/actions/runs/50665838552) · [Cases and checks](cases.json)
 
