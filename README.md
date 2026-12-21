@@ -12,6 +12,10 @@
 
 The [full CLI demo](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916673) ran each fixture three times. **3 attempts passed, 3 failed and 6 were blocked** as expected. Four workers cut median scheduler time for 12 scripted attempts **62%**, from 1.18 s to 0.44 s across five paired trials. This separate timer excludes model calls, Docker, persistence and exports.
 
+**Follow-up scheduler run.** The same five-pair protocol measured [1.14 s to 0.43 s](https://github.com/AryanSaini26/CodeTrials/actions/runs/50682224541). Both timings measure scheduling alone.
+
+**One-command offline experiment** · `python benchmarks/transfer/boundaries.py` compares two input strategies on 150 off-by-one mutations and 150 equivalent rewrites derived from ten Python packages. Testing the boundary found 45 misses left by fixed probes. [Read the assumptions and counterexamples](benchmarks/transfer/boundaries.md).
+
 ## Can the editor fix a bug it has never seen?
 
 | Evaluation | Outcome | What it measures |

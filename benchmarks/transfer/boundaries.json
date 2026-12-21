@@ -1,0 +1,1052 @@
+[
+  {
+    "site": "numpy:numpy/lib/_npyio_impl.py:2313:7",
+    "version": "2.3.5",
+    "digest": "92e71acf00ae7e1e26370102c99c447abc6ca9afc6c50333d6462e65444323cb",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/lib/_function_base_impl.py:1477:7",
+    "version": "2.3.5",
+    "digest": "0191b2376f44730e0b46e5354cd51c3c2edc5473bdc9ee1b27d15023b9ff1b07",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/_core/records.py:646:7",
+    "version": "2.3.5",
+    "digest": "8685c20ecc0cea16f2b6219d6069214484b34239ea2265dc21d1a536e3940d7e",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/polynomial/legendre.py:818:15",
+    "version": "2.3.5",
+    "digest": "b0c25398675ec0d85c72b2bd0b27cd208151833998f80247860a3acf1b4662fa",
+    "op": "Gt",
+    "limit": 1
+  },
+  {
+    "site": "numpy:numpy/lib/_stride_tricks_impl.py:309:14",
+    "version": "2.3.5",
+    "digest": "cb7531a778c5cc3c26210d77ecddb36a9efebd6fe338d5109979db7eaaeceb40",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/polynomial/legendre.py:677:7",
+    "version": "2.3.5",
+    "digest": "b0c25398675ec0d85c72b2bd0b27cd208151833998f80247860a3acf1b4662fa",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/lib/_function_base_impl.py:1818:52",
+    "version": "2.3.5",
+    "digest": "0191b2376f44730e0b46e5354cd51c3c2edc5473bdc9ee1b27d15023b9ff1b07",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/f2py/symbolic.py:837:19",
+    "version": "2.3.5",
+    "digest": "52e16ce35d56612a91ec97dbb2ec8dbfffc80bdc0aab14005a85910de28f71dc",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/lib/_format_impl.py:224:20",
+    "version": "2.3.5",
+    "digest": "cdc437c57c4f7fb7a992db18adc7416c83ee38287d38f575837801ea085fe2b1",
+    "op": "Gt",
+    "limit": 255
+  },
+  {
+    "site": "numpy:numpy/_core/einsumfunc.py:672:19",
+    "version": "2.3.5",
+    "digest": "85e15e0a210a8e2faa7d593ccc06756f96ca9be31430bcc2113310ef2c870617",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/lib/_arraypad_impl.py:342:7",
+    "version": "2.3.5",
+    "digest": "cf9fbe5d3f344dc9c365ecc756b7716ae252637c82e2f30375dec994efa1df3c",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/lib/_function_base_impl.py:4553:18",
+    "version": "2.3.5",
+    "digest": "0191b2376f44730e0b46e5354cd51c3c2edc5473bdc9ee1b27d15023b9ff1b07",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "numpy:numpy/lib/_npyio_impl.py:1969:11",
+    "version": "2.3.5",
+    "digest": "92e71acf00ae7e1e26370102c99c447abc6ca9afc6c50333d6462e65444323cb",
+    "op": "Lt",
+    "limit": 1
+  },
+  {
+    "site": "numpy:numpy/f2py/crackfortran.py:2437:9",
+    "version": "2.3.5",
+    "digest": "bdb02f5a3e97b332d2fa75349ce79d68d36dc2daaf92433c82a6403fd32f3c12",
+    "op": "Lt",
+    "limit": 19
+  },
+  {
+    "site": "numpy:numpy/polynomial/polynomial.py:523:7",
+    "version": "2.3.5",
+    "digest": "f88202a2c6f68fc0a5b087d73c35a05ea2f1e96ba153aa25a1c538264c4dee42",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/frame.py:5945:19",
+    "version": "2.2.3",
+    "digest": "9b813159606b62af03bfe76a7089da282d2d6091f308cf2f4d90dd0661a01105",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/window/ewm.py:90:11",
+    "version": "2.2.3",
+    "digest": "9e788e3a186baf1f3cc14775886d82dafca14fa99f77537851b0ede2963517bf",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/plotting/_matplotlib/core.py:1674:14",
+    "version": "2.2.3",
+    "digest": "db4a13817670cd34037ea058ea0fc74fd0ac19dd5192e36d9eed1813eaed3b95",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/sample.py:69:8",
+    "version": "2.2.3",
+    "digest": "4043f36c599e311331008a9f911ac92e7223519812ba96cff185047b35be3dcc",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/strings/object_array.py:174:21",
+    "version": "2.2.3",
+    "digest": "982028ea5c7a575fd46a8c5c1963a088057437edfcd6b29cc8092a50727d9227",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/_numba/kernels/mean_.py:39:11",
+    "version": "2.2.3",
+    "digest": "05eb2a6358301573c87ae5c042d0efbc3059b9e82cb331554e797897182e5c40",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/nanops.py:1283:11",
+    "version": "2.2.3",
+    "digest": "909a58a9683813e0fcf4739772e7eab991f4feb3c545b81b9990142f28290e75",
+    "op": "Lt",
+    "limit": 3
+  },
+  {
+    "site": "pandas:pandas/plotting/_matplotlib/tools.py:105:29",
+    "version": "2.2.3",
+    "digest": "ed8ad5dc1f9b5d59ba008f907a4702e0248a44b07d64cedf6a410ece6e609b59",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/groupby/grouper.py:801:26",
+    "version": "2.2.3",
+    "digest": "badc72512eccfac4d86a259e93db916886801c79b48da4db22a0d7f868c41d81",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/nanops.py:1381:15",
+    "version": "2.2.3",
+    "digest": "909a58a9683813e0fcf4739772e7eab991f4feb3c545b81b9990142f28290e75",
+    "op": "Lt",
+    "limit": 4
+  },
+  {
+    "site": "pandas:pandas/plotting/_matplotlib/converter.py:498:9",
+    "version": "2.2.3",
+    "digest": "11c7606aa40f3aa6083b69e807ee89db190e0ec0700136a6bb0037d794825688",
+    "op": "Lt",
+    "limit": 20
+  },
+  {
+    "site": "pandas:pandas/core/array_algos/transforms.py:40:7",
+    "version": "2.2.3",
+    "digest": "4cfa523d7e4289e3d5193154c278a6a5c0b961e04eb6300f2b6d3042f1bdd902",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/generic.py:8657:22",
+    "version": "2.2.3",
+    "digest": "504217660fbe1aa74ff98b31bea093bd9043cd61c35aba272073464f38e46f22",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/core/sample.py:96:11",
+    "version": "2.2.3",
+    "digest": "4043f36c599e311331008a9f911ac92e7223519812ba96cff185047b35be3dcc",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pandas:pandas/io/html.py:511:23",
+    "version": "2.2.3",
+    "digest": "138add653e8355c31149e0da71e06c3295ab73e03d68012f179b1b5b80ecb488",
+    "op": "Gt",
+    "limit": 1
+  },
+  {
+    "site": "matplotlib:matplotlib/backends/_backend_tk.py:809:39",
+    "version": "3.10.8",
+    "digest": "cf1f4665882b7264f00e0513deb3ef53b6205bbf6c51b248590f9226d12c1f9b",
+    "op": "Gt",
+    "limit": 24
+  },
+  {
+    "site": "matplotlib:matplotlib/axes/_axes.py:3433:46",
+    "version": "3.10.8",
+    "digest": "0b0054161e1f225245e0a9bcd1aa45787f6c3d5062fb738f4ce9f1a8abde6794",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/widgets.py:3549:28",
+    "version": "3.10.8",
+    "digest": "cd474d43fba7a872e1efab9c0b12ca1515060e2141d588bc326128779226e47f",
+    "op": "LtE",
+    "limit": 45
+  },
+  {
+    "site": "matplotlib:matplotlib/axes/_base.py:3019:36",
+    "version": "3.10.8",
+    "digest": "7976ab5c8924d5289044f6bb45dbbf47a803807766da5eb41e1d913ed3d37fb1",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/axes/_base.py:2078:25",
+    "version": "3.10.8",
+    "digest": "7976ab5c8924d5289044f6bb45dbbf47a803807766da5eb41e1d913ed3d37fb1",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/patches.py:4670:29",
+    "version": "3.10.8",
+    "digest": "b977b0d7d6d27a0275bf154885932199ff1fe175f207bc0a2308009c53dfc279",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/ticker.py:842:14",
+    "version": "3.10.8",
+    "digest": "628209c96565624dc32196c197ec3a7f392e5444b78f574de27c9ff921ca5438",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/path.py:820:11",
+    "version": "3.10.8",
+    "digest": "42241148c8c76ca081a635b227728f20980ad44ab4eea5d462350b6831e0b798",
+    "op": "LtE",
+    "limit": 16
+  },
+  {
+    "site": "matplotlib:matplotlib/cbook.py:474:11",
+    "version": "3.10.8",
+    "digest": "9c5da1342febca225c79ce7c0a7a7fd26006483d0b7ec9e36f352e087e29f8eb",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:mpl_toolkits/mplot3d/art3d.py:37:7",
+    "version": "3.10.8",
+    "digest": "a2fca09025783fb750f7122271ccdb272c806da132d82d47627ce3b95dc23aeb",
+    "op": "Gt",
+    "limit": 90
+  },
+  {
+    "site": "matplotlib:matplotlib/colors.py:1622:24",
+    "version": "3.10.8",
+    "digest": "875615e7dcb85afb2d38f0b4c7c799cf01d822d6a5ed58e355cc954b79e26923",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/lines.py:531:47",
+    "version": "3.10.8",
+    "digest": "046df1853bb3603163cdffa4e4271073f57b5b81e5425e022fb442410cf4102f",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/cbook.py:475:35",
+    "version": "3.10.8",
+    "digest": "9c5da1342febca225c79ce7c0a7a7fd26006483d0b7ec9e36f352e087e29f8eb",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "matplotlib:matplotlib/gridspec.py:588:48",
+    "version": "3.10.8",
+    "digest": "b3a4645c49383915ac3078d790af7c66fa2c6790feaa07a754d934848bccc0ec",
+    "op": "Lt",
+    "limit": 1
+  },
+  {
+    "site": "matplotlib:matplotlib/dates.py:1436:45",
+    "version": "3.10.8",
+    "digest": "c5f70563783702c5bd8ac9c420a1468f8817ab45dea31a31ff77f13420d0d357",
+    "op": "Lt",
+    "limit": 1000
+  },
+  {
+    "site": "scipy:scipy/stats/_distribution_infrastructure.py:2000:11",
+    "version": "1.17.0",
+    "digest": "79a416f5728c1b0cc3331e016e6ddc22bb77f5721c2bd0cfe404b1a8b3689593",
+    "op": "Gt",
+    "limit": 1
+  },
+  {
+    "site": "scipy:scipy/_lib/_util.py:1176:53",
+    "version": "1.17.0",
+    "digest": "a9fefbc04d605f88abb7b905a72a2e510ad42223fdcfe049a4ea12c9455b89a2",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/special/_basic.py:2123:8",
+    "version": "1.17.0",
+    "digest": "8ee1ad832a11c7ece028c1f4d3315ba2fe7bfb56507590c7d356d1e46996255f",
+    "op": "LtE",
+    "limit": 1
+  },
+  {
+    "site": "scipy:scipy/stats/_resampling.py:1654:32",
+    "version": "1.17.0",
+    "digest": "4ef9a44edbaa2a51f83b55df26b58fe65f1936298a06559f91dd716104b2abf1",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/special/_basic.py:2250:49",
+    "version": "1.17.0",
+    "digest": "8ee1ad832a11c7ece028c1f4d3315ba2fe7bfb56507590c7d356d1e46996255f",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/stats/_continuous_distns.py:8524:44",
+    "version": "1.17.0",
+    "digest": "2a4787eab27d2188b13210e8e4db2f3f22d739c99c039392844af3312e708c01",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/stats/_mstats_basic.py:2257:25",
+    "version": "1.17.0",
+    "digest": "61e0e32a29c083b49abf74ee93c30d14ef917fd972fb77b1d61588ad42e94722",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/sparse/_construct.py:430:11",
+    "version": "1.17.0",
+    "digest": "ffe3b86e75146b5889079b0cb70532ad1afe86225aceacda8727a5c7575d224b",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/_lib/pyprima/common/preproc.py:261:19",
+    "version": "1.17.0",
+    "digest": "19ed12c91c72ddfe3bb9fd5a9d7f169858df90e770f3673390c802f05943889b",
+    "op": "GtE",
+    "limit": 3
+  },
+  {
+    "site": "scipy:scipy/stats/_discrete_distns.py:1068:15",
+    "version": "1.17.0",
+    "digest": "2ab0c09aa7efaad43dc299ef0fb1bd0879c9c65d676709d9b3ee7d195935bd47",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/stats/_continuous_distns.py:10367:20",
+    "version": "1.17.0",
+    "digest": "2a4787eab27d2188b13210e8e4db2f3f22d739c99c039392844af3312e708c01",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/sparse/_compressed.py:627:26",
+    "version": "1.17.0",
+    "digest": "d8d847ceb10469b91dc2f64e2be7ec3af04e1a099db9fbb91fb32526f860dc0f",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/stats/_resampling.py:1647:41",
+    "version": "1.17.0",
+    "digest": "4ef9a44edbaa2a51f83b55df26b58fe65f1936298a06559f91dd716104b2abf1",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/optimize/_trustregion_constr/qp_subproblem.py:598:11",
+    "version": "1.17.0",
+    "digest": "0282f03080d43113a578c18095d5c7de022da32cc9eaa453a4d843ae28f2bcd0",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "scipy:scipy/stats/_stats_mstats_common.py:204:15",
+    "version": "1.17.0",
+    "digest": "d8216b5b23f38ac3d92db523a66af74793457bf348a49099c07981f37705356d",
+    "op": "Gt",
+    "limit": 1
+  },
+  {
+    "site": "pydantic:pydantic/v1/_hypothesis_plugin.py:372:11",
+    "version": "2.13.4",
+    "digest": "e444b9c56bb0d45400b3298b7b3cbc4209d5cf466955f5378e4993ef81f6ed54",
+    "op": "GtE",
+    "limit": 2
+  },
+  {
+    "site": "pydantic:pydantic/v1/_hypothesis_plugin.py:369:28",
+    "version": "2.13.4",
+    "digest": "e444b9c56bb0d45400b3298b7b3cbc4209d5cf466955f5378e4993ef81f6ed54",
+    "op": "Gt",
+    "limit": 2
+  },
+  {
+    "site": "pydantic:pydantic/v1/schema.py:523:15",
+    "version": "2.13.4",
+    "digest": "6aa06e03ef9cabc8005648a6e4124f140487cce67c745b66157fdf346afa8a9e",
+    "op": "GtE",
+    "limit": 1
+  },
+  {
+    "site": "pydantic:pydantic/deprecated/json.py:48:37",
+    "version": "2.13.4",
+    "digest": "1e55821b7e5146bc72cee4d2e8b4d089907046198365699ea901fcacb5bac00f",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "pydantic:pydantic/v1/datetime_parse.py:149:11",
+    "version": "2.13.4",
+    "digest": "e10cb5910a6adeb3556497881de48f0e9b92d81be1a7528fb73246d71bbe1f4d",
+    "op": "GtE",
+    "limit": 86400
+  },
+  {
+    "site": "pydantic:pydantic/v1/types.py:704:11",
+    "version": "2.13.4",
+    "digest": "07397e45c9e2b4f0479eac308fd8afec98c7b8dd46a67587db874a905de5f5ef",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "pydantic:pydantic/types.py:1984:15",
+    "version": "2.13.4",
+    "digest": "7e961c1a702770ae108da166de366da98c31258cc1eeb2493df025f3d7a6cf24",
+    "op": "Gt",
+    "limit": 9
+  },
+  {
+    "site": "pydantic:pydantic/_internal/_utils.py:229:43",
+    "version": "2.13.4",
+    "digest": "80de3c06c47e143ac90e26c29a8ebdb6d420ebb59bb85addcbfd4d40bddcbcb2",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pydantic:pydantic/v1/_hypothesis_plugin.py:250:24",
+    "version": "2.13.4",
+    "digest": "e444b9c56bb0d45400b3298b7b3cbc4209d5cf466955f5378e4993ef81f6ed54",
+    "op": "Gt",
+    "limit": 2
+  },
+  {
+    "site": "pydantic:pydantic/dataclasses.py:379:9",
+    "version": "2.13.4",
+    "digest": "e17f567b48e3d4a2f006dbd84a40055cda27e3aceba4199164035fe0b7f06d78",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pydantic:pydantic/v1/_hypothesis_plugin.py:253:7",
+    "version": "2.13.4",
+    "digest": "e444b9c56bb0d45400b3298b7b3cbc4209d5cf466955f5378e4993ef81f6ed54",
+    "op": "GtE",
+    "limit": 2
+  },
+  {
+    "site": "pydantic:pydantic/v1/types.py:1028:15",
+    "version": "2.13.4",
+    "digest": "07397e45c9e2b4f0479eac308fd8afec98c7b8dd46a67587db874a905de5f5ef",
+    "op": "Gt",
+    "limit": 9
+  },
+  {
+    "site": "pydantic:pydantic/main.py:672:13",
+    "version": "2.13.4",
+    "digest": "35b842cfe92ef300e060b40c062ef93afee1cb075cf0b7b0037a1434867c2554",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pydantic:pydantic/json_schema.py:1006:15",
+    "version": "2.13.4",
+    "digest": "75ade143dbd03cb1213ecac39d49628df4357ee0825621959d4cceac064b803b",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pydantic:pydantic/type_adapter.py:384:13",
+    "version": "2.13.4",
+    "digest": "4f4e60f1641ccc1b1553fdf945d2b1823222ed8ecb222a7aee9177348ed7e061",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pillow:PIL/TgaImagePlugin.py:222:7",
+    "version": "13.0.0",
+    "digest": "eeb961e08ffd2e8a5e5d31a66fef4404a498e7874942e5b7f1c6e698880e8296",
+    "op": "Gt",
+    "limit": 255
+  },
+  {
+    "site": "pillow:PIL/QoiImagePlugin.py:163:11",
+    "version": "13.0.0",
+    "digest": "40ce66160adbd3bc0f5abf5c831de81b23b2851e4fbeb28e9e88bf97e40972ee",
+    "op": "GtE",
+    "limit": 128
+  },
+  {
+    "site": "pillow:PIL/Image.py:4271:35",
+    "version": "13.0.0",
+    "digest": "04050c2d4dd67931ce8c3cfdbc49ac4a6944d379d037c8f1d5eeeb67fba29a10",
+    "op": "Gt",
+    "limit": 4
+  },
+  {
+    "site": "pillow:PIL/PngImagePlugin.py:757:11",
+    "version": "13.0.0",
+    "digest": "67608f9c458e2d1350997580bb6604a3ca4f351b3103f78430393b3c23d5e50d",
+    "op": "Lt",
+    "limit": 4
+  },
+  {
+    "site": "pillow:PIL/PpmImagePlugin.py:140:33",
+    "version": "13.0.0",
+    "digest": "1a6b4dcb85493f97b2dca8ec4069cd66cb4947e6e1b30905404604e7be14e3e9",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pillow:PIL/PngImagePlugin.py:465:11",
+    "version": "13.0.0",
+    "digest": "67608f9c458e2d1350997580bb6604a3ca4f351b3103f78430393b3c23d5e50d",
+    "op": "Lt",
+    "limit": 13
+  },
+  {
+    "site": "pillow:PIL/PngImagePlugin.py:585:11",
+    "version": "13.0.0",
+    "digest": "67608f9c458e2d1350997580bb6604a3ca4f351b3103f78430393b3c23d5e50d",
+    "op": "Lt",
+    "limit": 9
+  },
+  {
+    "site": "pillow:PIL/PpmImagePlugin.py:280:19",
+    "version": "13.0.0",
+    "digest": "1a6b4dcb85493f97b2dca8ec4069cd66cb4947e6e1b30905404604e7be14e3e9",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pillow:PIL/ImageFile.py:736:10",
+    "version": "13.0.0",
+    "digest": "55a48a69263e4b4d52fc3b419103c92836cf259a4f6383f93d65e1f22aab0c04",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pillow:PIL/AvifImagePlugin.py:168:39",
+    "version": "13.0.0",
+    "digest": "7d5c9addebc40cdbb6d9d7643e303c388bb9fd302838a750319565f6090dddb9",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pillow:PIL/FliImagePlugin.py:132:41",
+    "version": "13.0.0",
+    "digest": "fdec8e67a3019152ab5365234d60686524f4c3bebbafb946bf1cf72ced6cda19",
+    "op": "Gt",
+    "limit": 255
+  },
+  {
+    "site": "pillow:PIL/Jpeg2KImagePlugin.py:340:15",
+    "version": "13.0.0",
+    "digest": "f50e79ef315d2fb9b14a70225082373e5a3905e15646aa8c4c781a943a1360df",
+    "op": "Lt",
+    "limit": 2
+  },
+  {
+    "site": "pillow:PIL/FliImagePlugin.py:132:30",
+    "version": "13.0.0",
+    "digest": "fdec8e67a3019152ab5365234d60686524f4c3bebbafb946bf1cf72ced6cda19",
+    "op": "Gt",
+    "limit": 255
+  },
+  {
+    "site": "pillow:PIL/PngImagePlugin.py:541:11",
+    "version": "13.0.0",
+    "digest": "67608f9c458e2d1350997580bb6604a3ca4f351b3103f78430393b3c23d5e50d",
+    "op": "Lt",
+    "limit": 4
+  },
+  {
+    "site": "pillow:PIL/ImageFile.py:566:15",
+    "version": "13.0.0",
+    "digest": "55a48a69263e4b4d52fc3b419103c92836cf259a4f6383f93d65e1f22aab0c04",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/platypus/para.py:570:27",
+    "version": "4.4.10",
+    "digest": "b4371bfd65371fdbd1c173703ea9dac5cbb5a8764f7ca72fec52508515280b48",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/graphics/barcode/qrencoder.py:60:13",
+    "version": "4.4.10",
+    "digest": "d604f2d1352562d4a5857ba5e54ee5635364c3b3d2f8f2b26a6b6b60cf0c6a99",
+    "op": "Lt",
+    "limit": 27
+  },
+  {
+    "site": "reportlab:reportlab/platypus/para.py:2014:23",
+    "version": "4.4.10",
+    "digest": "b4371bfd65371fdbd1c173703ea9dac5cbb5a8764f7ca72fec52508515280b48",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/lib/normalDate.py:487:11",
+    "version": "4.4.10",
+    "digest": "9469f7ab0630e7a271524dfae62c810d1a2f2162abe30d2f74aeb3349dca6683",
+    "op": "Lt",
+    "limit": 1
+  },
+  {
+    "site": "reportlab:reportlab/lib/colors.py:746:7",
+    "version": "4.4.10",
+    "digest": "bdc6196157256c13f6df04841778477ff650beaf97b668ee11788dbbfa88056f",
+    "op": "LtE",
+    "limit": 1
+  },
+  {
+    "site": "reportlab:reportlab/graphics/svgpath.py:181:19",
+    "version": "4.4.10",
+    "digest": "cf4eca559df0628c9fa9bbdec47ea7315bf6aee44b17968ada630e708b95fa0f",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/lib/pdfencrypt.py:131:11",
+    "version": "4.4.10",
+    "digest": "ad7b11cb3f8a807a4f03a83cd2f9880b3181e01e9a90425a01c5e362200c76a0",
+    "op": "GtE",
+    "limit": 10
+  },
+  {
+    "site": "reportlab:reportlab/graphics/widgets/grids.py:443:7",
+    "version": "4.4.10",
+    "digest": "2194ae6f1588a9e5c8e1bca81384595befa41d1b07d432d57ddc8a965b618bd1",
+    "op": "Gt",
+    "limit": 1
+  },
+  {
+    "site": "reportlab:reportlab/graphics/barcode/ecc200datamatrix.py:123:48",
+    "version": "4.4.10",
+    "digest": "59942ff705b0ca7fa8bc452bb9d93768c9c7231d8ae29ae9dc98ec16c622ec13",
+    "op": "GtE",
+    "limit": 65
+  },
+  {
+    "site": "reportlab:reportlab/graphics/barcode/common.py:765:11",
+    "version": "4.4.10",
+    "digest": "7522d785a43dbb8e790b92c93764edee576f9120b6e7ae0661ee52198c5797fe",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/graphics/barcode/qrencoder.py:776:14",
+    "version": "4.4.10",
+    "digest": "d604f2d1352562d4a5857ba5e54ee5635364c3b3d2f8f2b26a6b6b60cf0c6a99",
+    "op": "GtE",
+    "limit": 256
+  },
+  {
+    "site": "reportlab:reportlab/platypus/tables.py:1019:15",
+    "version": "4.4.10",
+    "digest": "1378f909574847273d11167d11a8903f81c71c5cb2f19f32126427d51c0516b1",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/graphics/charts/doughnut.py:154:19",
+    "version": "4.4.10",
+    "digest": "1aaebf51a180c799818e478e51232a47600fcc3cfc687fcdc86e3681bd8724cc",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/graphics/renderPS.py:447:11",
+    "version": "4.4.10",
+    "digest": "30a56380a627613c85b3ec584578726ac64b5ad2560c06ef5eb2c07970ebe14f",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "reportlab:reportlab/pdfbase/pdfutils.py:291:11",
+    "version": "4.4.10",
+    "digest": "594ee319f1d685fa49b286d9956bdf26957309daf97fcb6073570be76503dcfb",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/generic/_image_inline.py:361:7",
+    "version": "6.21.4",
+    "digest": "a708cc06e98c88b0972a6367e6513282b0fd35599c8429c26ff0573a0058f7cc",
+    "op": "Gt",
+    "limit": 3
+  },
+  {
+    "site": "pypdf:pypdf/_encryption.py:222:11",
+    "version": "6.21.4",
+    "digest": "342c3ee9fd8cca74bf4be3fe3cb60cc9651aac6025b38f34820321bef85c29fa",
+    "op": "GtE",
+    "limit": 3
+  },
+  {
+    "site": "pypdf:pypdf/_utils.py:442:11",
+    "version": "6.21.4",
+    "digest": "cfaea0f7eadfda43798adaba2bcdf91e804ee11c12c772e11e6591f39be78e50",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_writer.py:1507:15",
+    "version": "6.21.4",
+    "digest": "1e95f388a3d6d716fc31045c31a5c9a6f17538325823c4ca4a17431d39163f03",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_writer.py:3427:11",
+    "version": "6.21.4",
+    "digest": "1e95f388a3d6d716fc31045c31a5c9a6f17538325823c4ca4a17431d39163f03",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/generic/_data_structures.py:617:11",
+    "version": "6.21.4",
+    "digest": "a2c0ee0c3bac0d584659177263e2e26e4222e5315d7e72838e9f0eb001d7c79f",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_page_labels.py:306:33",
+    "version": "6.21.4",
+    "digest": "874759c0ee0376c6924b629f553528f21024ac9c14a71987012546907d89115d",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_writer.py:766:33",
+    "version": "6.21.4",
+    "digest": "1e95f388a3d6d716fc31045c31a5c9a6f17538325823c4ca4a17431d39163f03",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_utils.py:92:7",
+    "version": "6.21.4",
+    "digest": "cfaea0f7eadfda43798adaba2bcdf91e804ee11c12c772e11e6591f39be78e50",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_encryption.py:412:11",
+    "version": "6.21.4",
+    "digest": "342c3ee9fd8cca74bf4be3fe3cb60cc9651aac6025b38f34820321bef85c29fa",
+    "op": "GtE",
+    "limit": 3
+  },
+  {
+    "site": "pypdf:pypdf/_text_extraction/_layout_mode/_fixed_width_page.py:463:15",
+    "version": "6.21.4",
+    "digest": "99734328472c3bdd10cafb4a0caf2fb92b2f61953ba2f63287bfcb5e68994605",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/generic/_utils.py:105:23",
+    "version": "6.21.4",
+    "digest": "33c8bde72a42e65d9eef5d74f157aaf74bdb6d4b65427beefbe256fc0b32c793",
+    "op": "Gt",
+    "limit": 255
+  },
+  {
+    "site": "pypdf:pypdf/_writer.py:1576:15",
+    "version": "6.21.4",
+    "digest": "1e95f388a3d6d716fc31045c31a5c9a6f17538325823c4ca4a17431d39163f03",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/generic/_data_structures.py:1467:15",
+    "version": "6.21.4",
+    "digest": "a2c0ee0c3bac0d584659177263e2e26e4222e5315d7e72838e9f0eb001d7c79f",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "pypdf:pypdf/_encryption.py:609:15",
+    "version": "6.21.4",
+    "digest": "342c3ee9fd8cca74bf4be3fe3cb60cc9651aac6025b38f34820321bef85c29fa",
+    "op": "GtE",
+    "limit": 64
+  },
+  {
+    "site": "fonttools:fontTools/tfmLib.py:197:15",
+    "version": "4.61.1",
+    "digest": "50c6e433bdc95d12554bdb7607e049735deb4a322669606ecc2a1e84bc07161b",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "fonttools:fontTools/ttLib/tables/_c_m_a_p.py:470:19",
+    "version": "4.61.1",
+    "digest": "afcf9b07f1341108798784c65f99d39c39f04d4b57b910778aea840e837f20e3",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "fonttools:fontTools/otlLib/builder.py:2094:27",
+    "version": "4.61.1",
+    "digest": "0c48666f2573b0f170083af18088df39a65221c29c5660b0ae0f4a331924b04b",
+    "op": "Lt",
+    "limit": 8
+  },
+  {
+    "site": "fonttools:fontTools/pens/ttGlyphPen.py:94:16",
+    "version": "4.61.1",
+    "digest": "c8bb41f84e694d0479f4e2956324adb5606ed710b6bd1f1ecd269184832d5708",
+    "op": "Gt",
+    "limit": 2
+  },
+  {
+    "site": "fonttools:fontTools/feaLib/builder.py:533:11",
+    "version": "4.61.1",
+    "digest": "388dec951ded4e51f52f25861c9303c378e89793f3bd177cfd3e63d7ad37c593",
+    "op": "GtE",
+    "limit": 2
+  },
+  {
+    "site": "fonttools:fontTools/ttLib/tables/otTables.py:1155:15",
+    "version": "4.61.1",
+    "digest": "d94d38a2dff6213941671d90b699c83ad0467ed3c5b3d657d8559fcf8bf3d46d",
+    "op": "LtE",
+    "limit": 65535
+  },
+  {
+    "site": "fonttools:fontTools/ufoLib/validators.py:301:7",
+    "version": "4.61.1",
+    "digest": "31606a70b4e11b2629b2deb5428b6103f05295cea319584fbc589acbea686c26",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "fonttools:fontTools/ttLib/tables/_h_m_t_x.py:100:19",
+    "version": "4.61.1",
+    "digest": "adbc6bddccbdfbd266d070862164225fa7c61f98aeeb2a23a7d91f816ad6d8ab",
+    "op": "LtE",
+    "limit": 1
+  },
+  {
+    "site": "fonttools:fontTools/ttLib/woff2.py:1488:7",
+    "version": "4.61.1",
+    "digest": "e8b3c849e050d5db9bcca8d6ad47189bfbe01130b8e814cb6385e41b9daabd20",
+    "op": "Lt",
+    "limit": 253
+  },
+  {
+    "site": "fonttools:fontTools/ttLib/tables/_n_a_m_e.py:542:20",
+    "version": "4.61.1",
+    "digest": "f3aff47d4780e7f73e198e599e4a942348f25b0321d669fac9539fe8a2aa2255",
+    "op": "GtE",
+    "limit": 32
+  },
+  {
+    "site": "fonttools:fontTools/ufoLib/filenames.py:280:11",
+    "version": "4.61.1",
+    "digest": "868c94873cd030369e7244fb51dade21200dab8fa02d1da31b2939c80c98b4e0",
+    "op": "GtE",
+    "limit": 999999999999999
+  },
+  {
+    "site": "fonttools:fontTools/cffLib/specializer.py:271:11",
+    "version": "4.61.1",
+    "digest": "bec38f911fe31cd7bab444901239a6d22efacbbb1623930aa376ec4e6237b0d3",
+    "op": "Lt",
+    "limit": 4
+  },
+  {
+    "site": "fonttools:fontTools/ttLib/tables/otConverters.py:578:11",
+    "version": "4.61.1",
+    "digest": "8a113f58c48a00a49a05b32f9c56038f678cc5fecfbd130c6bccc6c1fa18b987",
+    "op": "GtE",
+    "limit": 0
+  },
+  {
+    "site": "fonttools:fontTools/pens/basePen.py:435:11",
+    "version": "4.61.1",
+    "digest": "7881922ab2a6eb0e0b2c7b86e97268419dde39bb68295e4fe9a178813e2c93b5",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "fonttools:fontTools/misc/psOperators.py:509:15",
+    "version": "4.61.1",
+    "digest": "f522e5e4f3c1ba52e8d17c60fddaa524c8ad34805d88629d91784e5ac3526191",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/polys/specialpolys.py:78:7",
+    "version": "1.14.0",
+    "digest": "076be28e5ef9ce050a5136351c2aa307d0530c57f714cf2e83090a19307cdd70",
+    "op": "LtE",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/sets/handlers/functions.py:247:15",
+    "version": "1.14.0",
+    "digest": "8d8485a85347ea65db2853e0bc8008198f0185b2cfa35740bdc360e0cc6609a2",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/external/ntheory.py:281:7",
+    "version": "1.14.0",
+    "digest": "8e79b5dca188235a7a5f8d93faeda356807188e09767c5c6c63ce10ae597b611",
+    "op": "Lt",
+    "limit": 1
+  },
+  {
+    "site": "sympy:sympy/solvers/ode/riccati.py:558:7",
+    "version": "1.14.0",
+    "digest": "dd9ae40b2dee7d70b20b1f2025f02ec7208e81b38b107b6f4e1d95809840ecc9",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/polys/densearith.py:649:7",
+    "version": "1.14.0",
+    "digest": "eb007a0c958a341d1103b4dd83b8cc81120446365db40a77d8e421210eb0995e",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/functions/special/bessel.py:1664:11",
+    "version": "1.14.0",
+    "digest": "afe8c911304ba7c6b824e295f5d5b9116affcaf1112f41cc9f4b2edf6f1bba0f",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/categories/diagram_drawing.py:1690:36",
+    "version": "1.14.0",
+    "digest": "95f476f5fe905feacaf9c080a26fb6991278c4bca18b9e5c87dd42c843c25c04",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/solvers/diophantine/diophantine.py:3957:7",
+    "version": "1.14.0",
+    "digest": "9fbe17acc216e99c2b01f695564b3b9f0074d460a523449876f4dee4af742677",
+    "op": "Lt",
+    "limit": 1
+  },
+  {
+    "site": "sympy:sympy/geometry/line.py:455:15",
+    "version": "1.14.0",
+    "digest": "630f27b3fc3cae7e8511a93a3267ec75c72034d8cc4078687438a4d945fb8c93",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/printing/str.py:314:11",
+    "version": "1.14.0",
+    "digest": "7532bf09d4fe326ff346838bf8cc1be2870103ffe1db004500083a56f02279b4",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/functions/elementary/exponential.py:394:11",
+    "version": "1.14.0",
+    "digest": "1a80e55013dc9a946361e85164ea281746c84922bfa31a49964a9a13f28d4de4",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/matrices/common.py:1273:15",
+    "version": "1.14.0",
+    "digest": "bff8cc8c7f6dea6ac797b679425ba13be1b4ed051a2527628a8176602d719616",
+    "op": "GtE",
+    "limit": 1
+  },
+  {
+    "site": "sympy:sympy/external/ntheory.py:223:27",
+    "version": "1.14.0",
+    "digest": "8e79b5dca188235a7a5f8d93faeda356807188e09767c5c6c63ce10ae597b611",
+    "op": "Lt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/integrals/trigonometry.py:144:11",
+    "version": "1.14.0",
+    "digest": "88ea010c6143671f0f35b80bdd779911df3423cae8d16022ccdb82e0ffaef31d",
+    "op": "Gt",
+    "limit": 0
+  },
+  {
+    "site": "sympy:sympy/functions/combinatorial/numbers.py:1009:27",
+    "version": "1.14.0",
+    "digest": "3dc5b8aef590eba3ce77515c2fc4896afda25261afd88a7f55b6e9ff7a982006",
+    "op": "Lt",
+    "limit": 0
+  }
+]
