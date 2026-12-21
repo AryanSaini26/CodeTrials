@@ -1,0 +1,60 @@
+name: Python repair transfer on HumanEvalPack
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/external-e4e8bbe]
+    paths:
+      - ".github/workflows/external.yml"
+      - "benchmarks/transfer/*external.py"
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HF_HUB_DISABLE_XET: "1"
+      OMP_NUM_THREADS: "4"
+      TOKENIZERS_PARALLELISM: "false"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin public corpus and separate scoring data
+        run: |
+          git init -q /tmp/octo
+          git -C /tmp/octo fetch -q --depth=1 https://github.com/bigcode-project/octopack.git e17a8f6470264286bc6a52eb8263582083bf3bf6
+          git -C /tmp/octo show FETCH_HEAD:evaluation/create/humaneval-x/data/python/data/humanevalpack.jsonl > /tmp/corpus
+          test "$(git hash-object /tmp/corpus)" = "1fabd2633a633804864444ed1b3193755f49f9f4"
+          python benchmarks/transfer/external.py split /tmp/corpus /tmp
+      - name: Propose edits from buggy programs and examples only
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=900m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            python:3.12-slim python -B /code/external.py propose /examples.json > shortlist.jsonl
+          test "$(wc -l <shortlist.jsonl)" = 164
+      - run: python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install "transformers==4.57.6" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-ea3f2471-v1
+      - name: Record both independent choices before scoring
+        run: PYTHONPATH=benchmarks/paired python benchmarks/transfer/rank_external.py shortlist.jsonl
+      - name: Check reference, broken baseline and frozen selections offline
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=900m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            -v /tmp/scoring.json:/tests.json:ro -v "$PWD/frozen.json:/frozen.json:ro" \
+            python:3.12-slim python -B /code/external.py score /examples.json /tests.json /frozen.json > scored.jsonl
+          python benchmarks/transfer/report_external.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transfer-report
+          path: external.json
