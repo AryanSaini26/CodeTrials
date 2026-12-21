@@ -31,7 +31,10 @@ def main():
     assert counts["extra_timeout"] == 19
     assert sum(v for k, v in counts.items() if k.startswith("extra_abstain")) == 182
     assert counts["new_match"] == 3057 and counts["new_mismatch"] == 13
-    print("12 frozen hashes, 476 gaps and 3,070 extra checks reconciled")
+    total = sum(v for k, v in counts.items() if k.startswith("extra_"))
+    assert total == 475
+    assert f"on {total} inputs" in (ROOT / "gaps.md").read_text()
+    print(f"12 frozen hashes, {total} gaps and 3,070 extra checks reconciled")
 
 
 if __name__ == "__main__":

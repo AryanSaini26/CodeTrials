@@ -1,6 +1,6 @@
 # What happened to the twelve inconclusive repairs?
 
-Two references disagreed, failed, or timed out on 476 inputs across twelve passing patches. The original audit still reports 67 passes, three failures and twelve incomplete tasks. This separate evaluation freezes those twelve patch hashes and applies explicit alternative contracts. It never reselects a patch.
+Two references disagreed, failed, or timed out on 475 inputs across twelve passing patches. The original audit still reports 67 passes, three failures and twelve incomplete tasks. This separate evaluation freezes those twelve patch hashes and applies explicit alternative contracts. It never reselects a patch.
 
 | Task | Original gap | Follow-up | New checks |
 | --- | --- | --- | ---: |
@@ -17,7 +17,7 @@ Two references disagreed, failed, or timed out on 476 inputs across twelve passi
 | 147 · triple counts | Reference disagreement | Two matches using residue counts | 49 |
 | 150 · choose by primality | Non-prime boundary cases | 184 mismatches under the usual definition | 204 |
 
-**Original gaps.** The additional contracts scored 274 inputs, with 45 matches and 229 mismatches. Another 19 timed out and 182 remained ambiguous or outside the specified domain. Tasks 111, 114 and 147 matched every previously disputed input under these rules. Cases with ambiguous wording or data types remain unresolved.
+**Original gaps.** The additional contracts scored 274 of 475 inputs, with 45 matches and 229 mismatches. Another 19 timed out and 182 remained ambiguous or outside the specified domain. Tasks 111, 114 and 147 matched every previously disputed input under these rules. Cases with ambiguous wording or data types remain unresolved.
 
 **Independent input generation.** The same patch versions matched 3,057 of 3,070 checks from bounded grids and edge examples. Thirteen differences occurred in four tasks. This suite was designed after seeing the tasks. Its purpose is to diagnose failures, not estimate general repair accuracy. Some values can overlap the earlier data. These are additional calls, not a count of unique new inputs.
 
