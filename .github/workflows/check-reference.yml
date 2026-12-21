@@ -13,6 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          grep -inE 'readme' $(find src/codetrials -name '*readiness*.py') src/codetrials/release/*.py | cut -c 1-190
-          grep -n 'README.md' tests/test_pilot_appliance_readiness.py -A8
-          grep -n -Ei 'README.md missing|: README"' -B9 src/codetrials/*/*readiness*.py | cut -c1-170
+          cd src/codetrials/release
+          grep -A8 -hE 'def _readme_check|_contains_check\(repo_root, "README"|^[[:space:]]+"README.md",|readme-cta' *.py
+          grep -iE "readme|private benchmark" check.py v1*.py || true
+          grep -rni 'readme' ../*/*readiness*.py |cut -c1-200 || true
