@@ -33,7 +33,25 @@ jobs:
           name: verified-${{ matrix.agent }}
           path: ${{ matrix.agent }}.json
           if-no-files-found: error
+  dataset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pyarrow==20.0.0
+          PYTHONPATH=benchmarks/agents python -c 'import execute; execute.download()'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression-input
+          path: verified.parquet
+          retention-days: 1
   regression:
+    needs: dataset
     runs-on: ubuntu-latest
     timeout-minutes: 32
     strategy:
@@ -47,6 +65,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: regression-input
       - run: |
           python -m pip install pyarrow==20.0.0
           docker build -t ct-regression benchmarks/agents

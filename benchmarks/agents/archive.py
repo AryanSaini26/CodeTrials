@@ -35,7 +35,7 @@ def digest(raw):
 
 def fetch(url):
     return subprocess.check_output(
-        ["curl", "-fsSL", "--retry", "3", "--max-time", "90", url]
+        ["curl", "-fsSL", "--retry", "6", "--max-time", "90", url]
     )
 
 
@@ -111,6 +111,8 @@ def reduce():
     for item in reports:
         valid = item["baseline"] == "fail" and item["gold"] == "pass"
         metrics["valid_controls"] += int(valid)
+        if valid and "mutant" in item:
+            metrics["mutant_" + item["mutant"]] += 1
         for agent, row in item["tests"].items():
             trials = row["trials"]
             if not valid:

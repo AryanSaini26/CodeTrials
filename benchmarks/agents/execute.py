@@ -1,6 +1,5 @@
 """Run a frozen subset of real patches. Use only disposable Docker runners."""
 
-import io
 import json
 import os
 import re
@@ -16,16 +15,22 @@ BASE = "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/"
 REV = DATA["dataset"]
 
 
-def targets():
+def download():
     meta = json.loads(fetch(BASE.replace("/datasets/", "/api/datasets/") + "revision/" + REV))
     assert meta["sha"] == REV
     for file in meta["siblings"]:
         name = file["rfilename"]
         if "test" in name and name.endswith(".parquet"):
             raw = fetch(BASE + "resolve/" + REV + "/" + name)
-            for row in pq.read_table(io.BytesIO(raw)).to_pylist():
-                if row["instance_id"] in REPLAY:
-                    yield row
+            Path("verified.parquet").write_bytes(raw)
+            return
+    raise ValueError("Missing split")
+
+
+def targets():
+    for row in pq.read_table("verified.parquet").to_pylist():
+        if row["instance_id"] in REPLAY:
+            yield row
 
 
 def test(path, filename):
@@ -35,14 +40,14 @@ def test(path, filename):
             "--pids-limit=96", "--cpus=2", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "-v", f"{path}:/input:ro", "ct-regression", filename]
     try:
-        status = subprocess.call(args, timeout=45, stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL)
+        log = None if filename == "gold" else subprocess.DEVNULL
+        status = subprocess.call(args, timeout=45, stdout=log, stderr=log)
     except subprocess.TimeoutExpired:
         subprocess.run(["docker", "rm", "-f", name], check=False)
         return "timeout"
     if status in (125, 126, 127):
         raise RuntimeError(f"Cannot start container ({status})")
-    return {0: "pass", 1: "fail", 10: "apply", 11: "collection"}.get(status, "error")
+    return {0: "pass", 20: "fail", 10: "apply", 11: "collection"}.get(status, "error")
 
 
 def mutate(text):
@@ -90,4 +95,7 @@ if __name__ == "__main__":
     assert sorted(selected) == REPLAY
     for issue in REPLAY[int(os.environ["LANE"])::5]:
         with tempfile.TemporaryDirectory() as tmp:
-            exercise(selected[issue], Path(tmp))
+            folder = Path(tmp) / "input"
+            folder.mkdir(mode=0o755)
+            folder.chmod(0o755)
+            exercise(selected[issue], folder)
