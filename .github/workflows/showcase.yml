@@ -1,6 +1,10 @@
 name: Demo verification
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/showcase.yml"
   pull_request:
     paths:
       - ".github/workflows/showcase.yml"
@@ -26,7 +30,8 @@ jobs:
           uv run python benchmarks/review/evaluate.py --blind /tmp/packet
           test "$(ls /tmp/packet/*.patch | wc -l)" -eq 12
           if uv run python benchmarks/review/evaluate.py --labels /tmp/packet/labels.csv; then exit 1; fi
-          uv run python benchmarks/review/evaluate.py
+          uv run python benchmarks/review/evaluate.py --behavior
+          python benchmarks/transfer/boundaries.py | diff -u benchmarks/transfer/boundary-results.json -
       - run: uv run codetrials validate examples/suites/multi-agent-suite.yaml
       - name: Run twelve scripted attempts, including intentional failures
         run: |

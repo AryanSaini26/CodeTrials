@@ -1,6 +1,10 @@
 name: Paired issue replay
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/paired.yml"
   pull_request:
     paths:
       - "benchmarks/paired/repair.py"

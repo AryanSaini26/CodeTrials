@@ -3,6 +3,10 @@ name: Operational Twin verification
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/twin-verification.yml"
 
 permissions:
   contents: read

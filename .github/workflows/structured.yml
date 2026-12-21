@@ -1,6 +1,10 @@
 name: Constrained repair comparison
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/structured.yml"
   pull_request:
     paths:
       - "benchmarks/paired/repair.py"
