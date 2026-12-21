@@ -1,0 +1,209 @@
+[
+  {
+    "job": "https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952/job/156926983752",
+    "reports": [
+      {
+        "issue": "astropy__astropy-7336",
+        "agent": "reference",
+        "patch": "11f006a6ea5c6b90a0dfd5687f096bf7263c1c6adc9fe3c15874733983f3bc8a",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          339,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7336:latest",
+        "image_id": "sha256:7cc2c89f47d69a8dae0b20eb543336b8f25917ca8d54c77c3e625543238cfcc6",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "732d89c2940156bdc0e200bb36dc38b5e424bcba",
+        "timeout_seconds": 300
+      },
+      {
+        "issue": "astropy__astropy-7336",
+        "agent": "20250415_openhands",
+        "patch": "7a4d9a6ed21259db75fe3083f553ad9459e33a859573aaa6d9951d95df3f388e",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          339,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7336:latest",
+        "image_id": "sha256:7cc2c89f47d69a8dae0b20eb543336b8f25917ca8d54c77c3e625543238cfcc6",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "732d89c2940156bdc0e200bb36dc38b5e424bcba",
+        "timeout_seconds": 300
+      }
+    ]
+  },
+  {
+    "job": "https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952/job/156926984050",
+    "reports": [
+      {
+        "issue": "astropy__astropy-7671",
+        "agent": "reference",
+        "patch": "42828c5c129810409cbbf1882df2b6c7f82d613261b8c9da70cb2ac67a184ab3",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          3,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7671:latest",
+        "image_id": "sha256:ea67d17c5e1832979ba972feb18531110a4ae0bb86e8cbaf951d34aae99598e3",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "a7141cd90019b62688d507ae056298507678c058",
+        "timeout_seconds": 300
+      },
+      {
+        "issue": "astropy__astropy-7671",
+        "agent": "20250415_openhands",
+        "patch": "3e040fca6a0f0d503e604c6976cf2db221767678856a8c71cb267e933bb662b1",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          3,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7671:latest",
+        "image_id": "sha256:ea67d17c5e1832979ba972feb18531110a4ae0bb86e8cbaf951d34aae99598e3",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "a7141cd90019b62688d507ae056298507678c058",
+        "timeout_seconds": 300
+      }
+    ]
+  },
+  {
+    "job": "https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952/job/156926984112",
+    "reports": [
+      {
+        "issue": "sympy__sympy-19040",
+        "agent": "reference",
+        "patch": "3a7f145f79e8da83930e4d87530f8da0db412b4ef593369d8eef6dd8eb251a5d",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          148,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-19040:latest",
+        "image_id": "sha256:2238ea21e03d1548e7f3e5345fb924aba8459c99f8697270f8e04aa3661136b4",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "b9179e80d2daa1bb6cba1ffe35ca9e6612e115c9",
+        "timeout_seconds": 300
+      },
+      {
+        "issue": "sympy__sympy-19040",
+        "agent": "20250415_openhands",
+        "patch": "f11d71d12fb96c3affc66848183071778009359084094c865fe00e6ab4aa2feb",
+        "verdict": "timeout",
+        "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-19040:latest",
+        "image_id": "sha256:2238ea21e03d1548e7f3e5345fb924aba8459c99f8697270f8e04aa3661136b4",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "b9179e80d2daa1bb6cba1ffe35ca9e6612e115c9",
+        "timeout_seconds": 300
+      }
+    ]
+  },
+  {
+    "job": "https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952/job/156926984414",
+    "reports": [
+      {
+        "issue": "astropy__astropy-7606",
+        "agent": "reference",
+        "patch": "af5731a54158ba6516ce223c9e7e42bf9c2e2c761d5f3fdce3701179886ce114",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          240,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7606:latest",
+        "image_id": "sha256:45c4f681fac75f6fe1a6e8d17220f60b4ae64d3d19e637501b0dd1f9ef61b6c7",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "3cedd79e6c121910220f8e6df77c54a0b344ea94",
+        "timeout_seconds": 300
+      },
+      {
+        "issue": "astropy__astropy-7606",
+        "agent": "20250415_openhands",
+        "patch": "a2718bce388bbf33e8da98bc838c6fb57b78a89e3c95fa0ffc005eaad9243b17",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          240,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7606:latest",
+        "image_id": "sha256:45c4f681fac75f6fe1a6e8d17220f60b4ae64d3d19e637501b0dd1f9ef61b6c7",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "3cedd79e6c121910220f8e6df77c54a0b344ea94",
+        "timeout_seconds": 300
+      }
+    ]
+  },
+  {
+    "job": "https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952/job/156926984505",
+    "reports": [
+      {
+        "issue": "astropy__astropy-7166",
+        "agent": "reference",
+        "patch": "b720439fe90e5673cf5d75523a36c25927c9f78f785f280508433447293be578",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          6,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7166:latest",
+        "image_id": "sha256:4b46c92697326df9440868e8990289755954dd739a1ff27a4ad1371da6a63ce2",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "26d147868f8a891a6009a25cd6a8576d2e1bd747",
+        "timeout_seconds": 300
+      },
+      {
+        "issue": "astropy__astropy-7166",
+        "agent": "20250415_openhands",
+        "patch": "2479e10eead77b2046fb361c79dae752eb73a6ed08e454560b032c3ccf8f272b",
+        "FAIL_TO_PASS": [
+          1,
+          0
+        ],
+        "PASS_TO_PASS": [
+          6,
+          0
+        ],
+        "verdict": "resolved",
+        "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-7166:latest",
+        "image_id": "sha256:4b46c92697326df9440868e8990289755954dd739a1ff27a4ad1371da6a63ce2",
+        "dataset": "78f471bf655a3137b2e8a75af1501690ec009ec3",
+        "base": "26d147868f8a891a6009a25cd6a8576d2e1bd747",
+        "timeout_seconds": 300
+      }
+    ]
+  }
+]

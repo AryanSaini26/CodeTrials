@@ -8,13 +8,29 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
+## Did the official evaluator agree?
+
+I reran **50 published patches** from five agents on ten SymPy issues with the official SWE-bench harness. It resolved 43 and rejected seven. All 50 verdicts matched the published labels, including three cases the earlier targeted runner could not apply. Ten reference fixes passed. The candidates preserved 1,375 of 1,375 PASS_TO_PASS checks across runs.
+
+[Official replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50839520354) · [Per-patch results](benchmarks/official/comparison.json) · [Run all 500 with your own predictions](benchmarks/official/README.md)
+
+### Does the same agreement hold on a broader set?
+
+I separately re-graded the [archived test output for a 500-issue OpenHands submission](https://github.com/AryanSaini26/CodeTrials/actions/runs/50841430036). Of 498 scorable logs, 494 verdicts matched the published results. One log was unavailable and one did not parse. All four differences involved Astropy.
+
+The original results marked those four patches unresolved. In a [fresh Docker replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952), all four patches and their reference fixes passed the target checks and 588 regression checks per group. The difference warrants comparing the original and current environments before revising any labels.
+
+For SymPy #19040, the missing verdict had a different outcome. The reference passed 149 checks. The submitted patch [timed out after 20 minutes](https://github.com/AryanSaini26/CodeTrials/actions/runs/50842164480/job/156916905863) and [timed out again at five minutes](https://github.com/AryanSaini26/CodeTrials/actions/runs/50845052952/job/156926984112). I recorded a timeout separately from a completed test failure.
+
+[All 500 archived outcomes](benchmarks/adjudication/audit.json) · [Five fresh comparisons with image IDs](benchmarks/adjudication/replay.json) · [Repeat the diagnostic runs](.github/workflows/discrepancies.yml)
+
 ## Can a scope check tell whether an agent fixed a bug?
 
 Of **747 published patches across 12 repositories**, 425 cleared the implementation-only file rules. **141 of those 425 still failed to resolve the issue** in the published SWE-bench Verified results. Conversely, 225 patches flagged for review resolved the issue. A filename can tell us who should review an edit. It cannot establish that the fix works.
 
 [Run the evaluation](https://github.com/AryanSaini26/CodeTrials/actions/workflows/agent-replay.yml) · [Sampling and controls](benchmarks/agents/README.md) · [Public submissions](https://github.com/SWE-bench/experiments/tree/40f164d5b8f1d249bf95a6df8b74b577fd8e519d/evaluation/verified)
 
-Five CI workers check submissions from OpenHands, Warp, TRAE, Bloop and Gru. Five separate workers run 50 selected SymPy patches three times each in fresh network-disabled containers. Every issue has both an unpatched and a reference-fix control. The report separates inconsistent outcomes, application errors, timeouts and test failures. See the **score** job and its JSON artifact for the exact confusion matrix. These targeted regression tests cover a subset of the official harness.
+Five CI workers check submissions from OpenHands, Warp, TRAE, Bloop and Gru. Five separate workers run 50 selected SymPy patches three times each in fresh network-disabled containers. Every issue has both an unpatched and a reference-fix control. The report separates inconsistent outcomes, application errors, timeouts and test failures. See the **score** job and its JSON artifact for the exact confusion matrix. The separate official run above measures what this shortcut missed.
 
 ## Check a real pull request
 
