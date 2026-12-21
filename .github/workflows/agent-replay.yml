@@ -1,6 +1,7 @@
 name: Verified agent evaluation
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [bench/agent-replay]
 permissions:
