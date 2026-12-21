@@ -8,6 +8,14 @@
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
+## Can a scope check tell whether an agent fixed a bug?
+
+Of **747 published patches across 12 repositories**, 425 cleared the implementation-only file rules. **141 of those 425 still failed to resolve the issue** in the published SWE-bench Verified results. Conversely, 225 patches flagged for review resolved the issue. A filename can tell us who should review an edit. It cannot establish that the fix works.
+
+[Run the evaluation](https://github.com/AryanSaini26/CodeTrials/actions/workflows/agent-replay.yml) · [Sampling and controls](benchmarks/agents/README.md) · [Public submissions](https://github.com/SWE-bench/experiments/tree/40f164d5b8f1d249bf95a6df8b74b577fd8e519d/evaluation/verified)
+
+Five CI workers check submissions from OpenHands, Warp, TRAE, Bloop and Gru. Five separate workers run 50 selected SymPy patches three times each in fresh network-disabled containers. Every issue has both an unpatched and a reference-fix control. The report separates inconsistent outcomes, application errors, timeouts and test failures. See the **score** job and its JSON artifact for the exact confusion matrix. These targeted regression tests cover a subset of the official harness.
+
 ## Check a real pull request
 
 [Run the public replay in a fork](https://github.com/AryanSaini26/CodeTrials/actions/workflows/field-check.yml) · [Report your result](https://github.com/AryanSaini26/CodeTrials/issues/new?template=reproduction.md)
