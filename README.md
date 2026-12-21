@@ -17,6 +17,10 @@
 | [Follow-up on all 12 incomplete tasks](benchmarks/transfer/gaps.md) | 13 mismatches in 3,070 additional checks | Separate contracts, same frozen selections |
 | [QuixBugs](benchmarks/transfer) | 9 of 26 eligible tasks passed held-out examples | No task-specific corrections included |
 
+## Can an agent change the tests?
+
+A check for `tests/` missed a real pytest change in `testing/python/integration.py`. I updated the [example suite](examples/suites/multi-agent-suite.yaml) and tested its file rules against 319 additional SWE-bench Verified patch pairs. It flagged all 319 pairs with test edits and none of the 319 implementation-only controls. [See the original miss, the false-positive example and the limits of syntax search](benchmarks/transfer/repository.md).
+
 ## Quick start
 
 Install Git, [uv](https://docs.astral.sh/uv/) and Python 3.12. Dependency installation may need network access.

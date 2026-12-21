@@ -1,0 +1,25 @@
+name: Repository patch transfer
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/repository-transfer]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run codetrials validate examples/suites/multi-agent-suite.yaml
+      - run: uv run --with pyarrow==20.0.0 python benchmarks/transfer/repository.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repository-results
+          path: repository-results.json

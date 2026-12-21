@@ -26,3 +26,4 @@ jobs:
           uv run python benchmarks/paired/check_completion.py
           uv run python benchmarks/transfer/check_external.py
           uv run python benchmarks/transfer/check_gaps.py
+          uv run python benchmarks/transfer/check_repository.py
