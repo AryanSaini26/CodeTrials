@@ -14,11 +14,13 @@ on:
       - "benchmarks/paired/completion.py"
       - "benchmarks/paired/demonstrations.py"
       - "benchmarks/paired/check_upstream.py"
+      - "benchmarks/paired/differential.py"
   pull_request:
     paths:
       - "benchmarks/paired/completion.py"
       - "benchmarks/paired/demonstrations.py"
       - "benchmarks/paired/check_upstream.py"
+      - "benchmarks/paired/differential.py"
       - "benchmarks/paired/cases.json"
       - ".github/workflows/completion.yml"
 permissions:

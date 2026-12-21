@@ -9,7 +9,9 @@ from pathlib import Path
 from development import CASES, PYTEST, isolated, run
 
 
-def target(root, key, row):
+def target(root, key, row, tests=True):
+    from differential import PROBES, compare, sweep
+
     case = CASES[key]
     module = case["file"]
     assert row["file"] == module and case["repo"] in {
@@ -32,9 +34,13 @@ def target(root, key, row):
     lines[number] = change + "\n"
     patched = "".join(lines)
     assert hashlib.sha256(patched.encode()).hexdigest() == row["sha"]
-    results = {}
+    results, probes = {}, {}
     for name, source in (("parent", parent), ("reference", reference), ("candidate", patched)):
         path.write_text(source)
+        if key in PROBES:
+            probes[name] = sweep(root, key)
+        if not tests:
+            continue
         result = isolated(root, "-c", PYTEST, "-p", "no:cacheprovider",
                           "-q", "--tb=short", case["tests"])
         collection = re.search(r"COLLECTION (\d+) ([0-9a-f]{64})", result.stdout)
@@ -44,12 +50,15 @@ def target(root, key, row):
         failed = sum(map(int, re.findall(r"(\d+) failed", result.stdout)))
         results[name] = dict(n=int(collection[1]), ids=collection[2], passed=passed,
                              failed=failed, green=result.returncode == 0)
+    summary = compare(key, probes) if probes else None
+    if not tests:
+        return dict(case=key, sha=row["sha"], probes=summary)
     parent, ref, candidate = (results[k] for k in ("parent", "reference", "candidate"))
     assert ref["green"] and ref["n"] == ref["passed"] and parent["failed"]
     assert parent["ids"] == ref["ids"] and parent["passed"] + parent["failed"] == ref["n"]
     good = (candidate["green"] and candidate["ids"] == ref["ids"]
             and candidate["passed"] == ref["n"])
-    return dict(case=key, sha=row["sha"], strict=good, **results)
+    return dict(case=key, sha=row["sha"], strict=good, probes=summary, **results)
 
 
 def main():
@@ -67,6 +76,8 @@ def main():
                 print("STRICT", json.dumps(report), flush=True)
                 checks[identity] = report
         row["strict"] = checks[identity]["strict"]
+        if row["strict"] and checks[identity]["probes"] is not None:
+            row["behavior"] = checks[identity]["probes"]["candidate_misses"] == 0
     data["checks"] = list(checks.values())
     Path("strict.json").write_text(json.dumps(data, indent=2) + "\n")
 

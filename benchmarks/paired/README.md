@@ -2,20 +2,22 @@
 
 ## Can a small model generate a useful change?
 
-I replayed ten known bugs using two retrieval methods and three seeds. Direct generation gets 60 attempts. The separate selector uses only Stratum, so it gets 30. Each attempt counts once regardless of how many tests the patch passes. The table counts only patches that also passed the unchanged affected upstream test file.
+I replayed ten known bugs using two retrieval methods and three seeds. Direct generation gets 60 attempts. The separate selector uses only Stratum, so it gets 30. Each attempt counts once regardless of how many tests the patch passes. The table counts only patches that also passed the unchanged affected upstream test file and all added behavior checks.
 
 | Approach | 0.5B attempts | Bugs fixed | 1.5B attempts | Bugs fixed |
 |---|---:|---:|---:|---:|
 | Original numbered-line generation | 0/60 | 0 | Unmeasured | — |
 | Prefix completion with local context | 0/60 | 0 | 0/60 | 0 |
-| Prefix completion with four examples | **3/60** | 1 | **4/60** | 2 |
+| Prefix completion with four examples | **3/60** | 1 | **3/60** | 1 |
 | Shuffled selection | 4/30 | 2 | 5/30 | 2 |
 | Selection plus semantic rules | **6/30** | 2 | **6/30** | 2 |
 | Same rules without model scores | 6/30 | 2 | 6/30 | 2 |
 
-**Generation.** The original parser could not read 51 responses. The [new editor](completion.py) supplies the line number and preserves the existing left-hand side or expression prefix. With [four worked examples](demonstrations.py), the smaller model repaired a false-valued key (m24) in all three Stratum trials. The larger model repaired a false-valued validator (m31) three times and year rounding (p10) once. The new examples and hints were developed with knowledge of the ten issues. Each decode still gets 48 new tokens. Input length and the choice of edit location changed.
+**Generation.** The original parser could not read 51 responses. The [new editor](completion.py) supplies the line number and preserves the existing left-hand side or expression prefix. With [four worked examples](demonstrations.py), the smaller model repaired a false-valued key (m24) in all three Stratum trials. The larger model repaired a false-valued validator (m31) three times. Its fourth apparent success failed the additional checks. The new examples and hints were developed with knowledge of the ten issues. Each decode still gets 48 new tokens. Input length and the choice of edit location changed.
 
-**Selection.** Shuffling exposed a strong preference for the first option. Adding a fixed score for presence checks or rounding made the two callback fixes stable across seeds. The same rule without model scores matched the result. The larger guided selector passed eight targeted checks, but two proposals broke two existing duration tests each. Both were rejected. The accepted generated p10 patch passed all 392 tests in its file.
+**Selection.** Shuffling exposed a strong preference for the first option. Adding a fixed score for presence checks or rounding made the two callback fixes stable across seeds. The same rule without model scores matched the result. The larger guided selector passed eight targeted checks, but two proposals broke two existing duration tests each. Both were rejected. A different, generated p10 patch passed all 392 tests in its file and still broke existing behavior.
+
+**Counterexample.** At 548 days, with month formatting off, the larger model returned “2 years” instead of “1 year, 183 days”. The [behavior sweep](https://github.com/AryanSaini26/CodeTrials/actions/runs/50710561460) found 350 mismatches in 7,302 day and formatting combinations. The same checker compared output and callback arguments for each accepted callback patch. The m24 fix matched all 2,904 comparisons. Both versions of m31 matched all 3,872 comparisons each. The checks are specific to those behaviors. [Reproduce the sweep](differential.py).
 
 **Verification.** Generate the proposals before checking the target and tests for each case. Reconstruct each distinct successful patch by SHA-256 from the pinned parent file. At the fix revision, substitute the parent, reference and candidate versions of that module in turn. Require a failing parent, a green reference and identical collected test IDs. The [strict checker](check_upstream.py) runs the affected test file offline. Conclusions are limited to that file and the targeted checks. No human or independent model judged these patches.
 

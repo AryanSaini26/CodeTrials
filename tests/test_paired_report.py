@@ -38,3 +38,11 @@ def test_missing_coverage_is_never_scored() -> None:
         compare(other, other)
     with pytest.raises(ValueError, match="Mismatched"):
         compare(full, other)
+
+
+def test_additional_counterexample_vetoes_passing_tests() -> None:
+    row = dict(case="p10", method="graph", seed=11, status="verified", strict=True)
+    assert not any(read_rows([dict(row, behavior=False)], "direct", None).values())
+    assert all(read_rows([dict(row, behavior=True)], "direct", None).values())
+    with pytest.raises(ValueError, match="upstream pass"):
+        read_rows([dict(row, strict=False, behavior=True)], "direct", None)

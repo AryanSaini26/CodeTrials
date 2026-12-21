@@ -30,6 +30,11 @@ def report(filename):
         assert base["passed"] + base["failed"] == ref["n"]
         expected = patch["green"] and patch["ids"] == ref["ids"] and patch["passed"] == ref["n"]
         assert row["strict"] is check["strict"] is expected
+        if expected:
+            probes = check["probes"]
+            assert probes["count"] >= probes["parent_misses"] > 0
+            assert 0 <= probes["candidate_misses"] <= probes["count"]
+            assert row["behavior"] is (probes["candidate_misses"] == 0)
     direct = read_rows(read("diagnostic-results.json"), "direct", None)
     shuffled = read_rows(read("structured-results.json"), "selection", "stratum")
     assert set(direct) == set(product(read("cases.json"), ("lexical", "stratum"), (11, 29, 47)))
