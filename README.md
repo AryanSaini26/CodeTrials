@@ -4,7 +4,11 @@
 
 **[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
 
-**[Test the original code before accepting a fix](https://aryansaini.dev/demo/codetrials/#reliability)** · Compare assertion failures, empty suites, timeouts and missing tools. The [Linux capture benchmark](benchmarks/runtime/capture.py) measures how much memory the Python parent allocates while draining both output streams.
+## What can the runner verify?
+
+**[Test the original code before accepting a fix](https://aryansaini.dev/demo/codetrials/#reliability)** · Compare assertion failures, empty suites, timeouts and missing tools.
+
+**93.8% lower median peak Python allocations in the parent process.** When a patch printed 32 MiB, the runner drained both output streams concurrently and retained up to 1 MiB per stream. Median peak Python allocations fell from 80.04 to 5.00 MiB across three runs per version. This excludes child processes and native memory. [Linux benchmark](benchmarks/runtime/capture.py) · [Method and limits](EXPERIMENTS.md)
 
 **Standard tests missed wrong answers in three patches.** Of 82 standard passes, 67 passed every added check and 12 had incomplete evidence. Three accounted for 723 incorrect outputs across 60,913 extra inputs checked against two agreeing references. [Expanded study](benchmarks/transfer/expanded-audit.json) · [All experiments](EXPERIMENTS.md)
 
