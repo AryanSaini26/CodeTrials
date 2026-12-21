@@ -13,6 +13,7 @@ import subprocess
 import uuid
 from collections.abc import Iterable
 from pathlib import Path
+from threading import Event
 
 from codetrials.runtime import CommandResult, CommandRunner, normalize_command
 from codetrials.sandbox.network import network_arguments
@@ -64,6 +65,7 @@ class DockerCommandRunner(CommandRunner):
         *,
         cwd: Path,
         timeout_seconds: int,
+        cancel: Event | None = None,
         pass_env: Iterable[str] = (),
     ) -> CommandResult:
         argv = normalize_command(command)
@@ -75,8 +77,9 @@ class DockerCommandRunner(CommandRunner):
             cwd=self.mount,
             timeout_seconds=timeout_seconds,
             pass_env=forwarded,
+            cancel=cancel,
         )
-        if result.timed_out:
+        if result.timed_out or result.cancelled:
             self._force_remove(container)
         return result
 
