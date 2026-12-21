@@ -2,11 +2,13 @@
 
 **Did the coding agent actually fix the bug?** CodeTrials runs a task in an isolated worktree, captures the patch and reruns repository checks. Compare repeated attempts to see which fixes pass, which leave the bug in place and which change more than the task allowed.
 
+**[Try the browser demo](https://aryansaini.dev/#try-codetrials)** · Compare patches 3 and 4. Both pass the example tests. Only one clears the scope and sensitive-value checks.
+
 [Watch the 20-second walkthrough](https://aryansaini.dev/work/codetrials/#patch-video) · [Try the demo](#quick-start) · [Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](#development)
 
 [![Of four scripted changes, three pass tests. Only one passes scope and sensitive data checks.](docs/assets/walkthrough.gif)](https://aryansaini.dev/work/codetrials/#patch-video)
 
-**Would the fix survive more inputs?** Expanding a syntax search raised test-passing repairs from **68 to 82 of 164** Python tasks with the same model ranker. Of those 82, 67 passed every added input, three failed and 12 had incomplete reference coverage. [Inspect a patch that failed 49 times](benchmarks/transfer/external.md) · [Compare generation and selection on ten repository bugs](benchmarks/paired).
+**Would the fix survive more inputs?** Expanding a syntax search raised test-passing repairs from **68 to 82 of 164** Python tasks with the same model ranker. Of those 82, 67 passed every added input, three failed and 12 had incomplete reference coverage. Three patches produced 723 wrong answers in [60,913 comparisons](benchmarks/transfer/expanded-audit.json). [Inspect a patch that failed 49 times](benchmarks/transfer/external.md) · [Compare generation and selection on ten repository bugs](benchmarks/paired).
 
 **Try the review benchmark.** One patch hardcodes both visible answers. After [installation](#quick-start), run `uv run python benchmarks/review/evaluate.py --behavior` to see why it passes and where it fails. On 12 scripted patches, checking 1,681 input pairs per patch reduced false approvals from 1/8 to 0/8 after policy checks. A harmless placeholder still blocked 1/4 valid changes. [Inspect the counterexamples and eight additional fixtures](benchmarks/review) · [Scanner regression tests](tests/test_quoted_assignments.py).
 
