@@ -1,0 +1,22 @@
+name: Verified agent evaluation
+on:
+  workflow_dispatch:
+  push:
+    branches: [bench/agent-replay]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check availability of public Verified submissions
+        run: |
+          for agent in 20250415_openhands 20250623_warp 20250612_trae 20250710_bloop 20241208_gru; do
+            a="https://swe-bench-submissions.s3.amazonaws.com/verified/$agent"
+            curl -sSL "$a/logs/astropy__astropy-12907/patch.diff" -o "$RUNNER_TEMP/patch" -w "$agent patch %{response_code} %{size_download}\n"
+            curl -sSL "$a/all_preds.jsonl" -o "$RUNNER_TEMP/sub" -w "$agent predictions %{response_code} %{size_download}\n"
+            curl -sSL "https://swe-bench-submissions.s3.amazonaws.com/?list-type=2&prefix=verified/$agent/logs/astropy__astropy-12907/" | grep -oE '<Key>[^<]+' | head -6 || true
+          done
