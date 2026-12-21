@@ -28,4 +28,4 @@ if not ids or any(not s.startswith("sympy/") for s in ids):
 exitcode = subprocess.call(
     [sys.executable, "-m", "pytest", "-q", "--disable-warnings", *ids]
 )
-sys.exit({0: 0, 1: 1}.get(exitcode, 11))
+sys.exit({0: 0, 1: 20}.get(exitcode, 11))

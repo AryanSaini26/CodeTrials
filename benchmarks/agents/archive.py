@@ -133,7 +133,16 @@ def reduce():
             else:
                 label = "resolved" if ref["resolved"] else "unresolved"
                 metrics[trials[0] + "_" + label] += 1
+    true_pos = metrics["pass_resolved"]
+    false_pos = metrics["pass_unresolved"]
+    true_neg = metrics["fail_unresolved"]
+    false_neg = metrics["fail_resolved"]
+    scored = true_pos + true_neg + false_pos + false_neg
     print("BEHAVIOR", dict(metrics))
+    print("SCORED", scored, "agreement", (true_pos + true_neg) / max(1, scored))
+    assert scored >= 30, "Too few valid trials to interpret"
+    assert not metrics["error"], "Container error"
+    assert sum(len(item["tests"]) for item in reports) == 50
     assert metrics["valid_controls"] >= 8
     Path("summary.json").write_text(json.dumps({
         "archive": PIN, "policy": dict(counts), "behavior": dict(metrics),
