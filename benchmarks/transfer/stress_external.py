@@ -25,12 +25,14 @@ def function(text, name):
 
 def call(fn, args):
     random.seed(0)
-    signal.setitimer(signal.ITIMER_REAL, 0.25)
+    signal.setitimer(signal.ITIMER_REAL, 8.0)
+    signal.setitimer(signal.ITIMER_PROF, 2.0)
     try:
         return True, fn(*copy.deepcopy(args))
     except (Exception, SystemExit) as exc:
         return False, type(exc).__name__
     finally:
+        signal.setitimer(signal.ITIMER_PROF, 0)
         signal.setitimer(signal.ITIMER_REAL, 0)
 
 
@@ -59,15 +61,18 @@ def audit(row, task, check, plus):
         if digest in select:
             patches[digest] = function(code, name)
     assert set(patches) == select
-    stats = {p: dict(mismatches=0, errors=0) for p in patches}
+    stats = {p: dict(mismatches=0, errors=0, timeouts=0) for p in patches}
     inputs = plus["plus_input"]
     controls = 0
+    ref_timeouts = 0
     atol = plus["atol"]
     for i, args in enumerate(inputs):
         ok, answer = call(expected, args)
         other_ok, other = call(alternate, args)
         if not (ok and other_ok and equal(answer, other, atol)):
             controls += 1
+            ref_timeouts += int((not ok and answer == "TimeoutError") or
+                                (not other_ok and other == "TimeoutError"))
             continue
         for digest, fn in patches.items():
             valid, result = call(fn, args)
@@ -76,8 +81,9 @@ def audit(row, task, check, plus):
                 stat.setdefault("first_bad_input", i)
                 stat["mismatches"] += 1
                 stat["errors"] += int(not valid)
+                stat["timeouts"] += int(not valid and result == "TimeoutError")
     report = dict(task_id=row["task_id"], total=len(inputs), uncalibrated=controls,
-                  compared=len(inputs)-controls, patches=stats)
+                  compared=len(inputs)-controls, ref_timeouts=ref_timeouts, patches=stats)
     for k in ("first", "model"):
         if row[k + "_pass"]:
             mismatch = stats[row[k]]["mismatches"]
@@ -89,6 +95,7 @@ def audit(row, task, check, plus):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGALRM, timed_out)
+    signal.signal(signal.SIGPROF, timed_out)
     records = json.loads(Path(sys.argv[4]).read_text())["rows"]
     examples, scoring = (json.loads(Path(p).read_text()) for p in sys.argv[1:3])
     raw = Path(sys.argv[3]).read_bytes()

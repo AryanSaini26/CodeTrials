@@ -41,7 +41,9 @@ def validate(name):
             selected.add(r[mode])
             a = audit[key]
             assert 0 <= a["compared"] <= a["total"] == a["compared"] + a["uncalibrated"]
+            assert 0 <= a["ref_timeouts"] <= a["uncalibrated"]
             patch = a["patches"][r[mode]]
+            assert 0 <= patch["timeouts"] <= patch["errors"]
             assert 0 <= patch["errors"] <= patch["mismatches"] <= a["compared"]
             verdict = "failed" if patch["mismatches"] else (
                 "incomplete" if a["uncalibrated"] or not a["total"] else "passed"

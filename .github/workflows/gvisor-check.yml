@@ -1,0 +1,44 @@
+name: Check optional gVisor launch configuration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/gvisor-check.yml"
+      - "tests/test_kernel_gvisor.py"
+      - "src/codetrials/kernel/backends/gvisor.py"
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - name: Test unavailable path before installing optional binary
+        run: |
+          if command -v runsc; then exit 1; fi
+          uv run pytest -q tests/test_kernel_gvisor.py -k 'not test_gvisor_run_when_available'
+      - name: Retrieve the official package in a temporary directory
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/gvisor"
+          cd "$RUNNER_TEMP/gvisor"
+          url="https://storage.googleapis.com/gvisor/releases/release/latest/$(uname -m)"
+          for file in gvisor.tar.zstd gvisor.tar.zstd.sha512; do
+            curl --fail --silent --show-error --retry 3 "$url/$file" -o "$file"
+          done
+          sha512sum -c gvisor.tar.zstd.sha512
+          tar --zstd -xf gvisor.tar.zstd
+          ./runsc --version
+          echo "$RUNNER_TEMP/gvisor" >> "$GITHUB_PATH"
+      - name: Verify runtime detection and recorded configuration
+        run: |
+          uv run python -c 'from codetrials.kernel.backends.gvisor import runsc_available; assert runsc_available()'
+          uv run pytest -q tests/test_kernel_gvisor.py -k 'not test_gvisor_unavailable_raises_friendly'
