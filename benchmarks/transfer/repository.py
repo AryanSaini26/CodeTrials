@@ -10,11 +10,12 @@ import textwrap
 from pathlib import Path
 
 import yaml
+from expand_external import fallback
+from search import proposals
+
 from codetrials.git.diff import DiffResult
 from codetrials.risk.engine import evaluate_findings
 from codetrials.schemas.suite import RiskPolicyConfig, TaskConfig
-from expand_external import fallback
-from search import proposals
 
 DATA = "c104f840cc67f8b6eec6f759ebc8b2693d585d4a"
 BASE = "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/"

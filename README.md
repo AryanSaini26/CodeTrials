@@ -101,5 +101,14 @@ Prefix CLI commands with `uv run` in a source checkout. The [technical reference
 | Paid Pilot Appliance | `codetrials assessment --help` | [Guide](PROJECT_REFERENCE.md) |
 | Continuous Assurance | `codetrials contract --help` | [Guide](PROJECT_REFERENCE.md) |
 | Agent Trust Exchange | `codetrials exchange --help` | [Guide](PROJECT_REFERENCE.md) |
+| Commercial Proof | `codetrials commercial --help` | [Guide](PROJECT_REFERENCE.md) |
+
+For local fixtures, MCP Trust does not perform unauthorized live MCP scanning. Read the [MCP Trust architecture](docs/architecture/mcp-trust-fabric.md), [privacy boundaries](docs/security/mcp-trust-privacy-boundaries.md) and [demo script](docs/demo/mcp-trust-demo-script.md) before using these commands.
+
+```bash
+uv run codetrials mcp-trust benchmark run all
+uv run codetrials mcp-trust privacy check --target .codetrials/mcp-trust/latest
+uv run codetrials mcp-trust demo pack trusted-local-github --out mcp-trust-demo/
+```
 
 </details>
