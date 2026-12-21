@@ -15,7 +15,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "agents"))
 import archive  # noqa: E402
 
-
 REVISION = "78f471bf655a3137b2e8a75af1501690ec009ec3"
 
 
