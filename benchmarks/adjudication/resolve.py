@@ -21,4 +21,6 @@ tasks, revision = dataset()
 if revision != audit["revision"] or agent != "20250415_openhands":
     raise ValueError("Re-grade and replay must use identical revisions")
 print("AUDIT", issue, case["status"], case["published"])
-evaluate(tasks[issue], revision, [(agent, archive.patch(agent, issue).decode())])
+# Give both sides the same five-minute budget on these diagnostic reruns.
+patch = archive.patch(agent, issue).decode()
+evaluate(tasks[issue], revision, [(agent, patch)], timeout=300)

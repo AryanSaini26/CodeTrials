@@ -19,4 +19,12 @@ Use each shard number 0 through 499 on a fresh runner with the same input file. 
 python /path/to/CodeTrials/benchmarks/official/evaluate.py --full-report
 ```
 
-Incomplete sets fail closed. Never combine submissions. Missing reports or infrastructure errors stop scoring. Application failures count in the denominator. The 500-ID archive audit separately re-parses existing test logs of one public submission. It does not start 500 new containers. It retains absent, unparsed and unavailable cases, and never counts them as passing.
+Each shard checks the entire JSONL file before starting Docker. A SHA-256 digest binds the sorted issue IDs and patch hashes together. Aggregation recomputes this digest and rejects mixed submissions, unknown outcomes, missing issues, mismatched images and failed references. It removes an earlier output before recomputing so a failed attempt cannot leave an old score in place.
+
+The standard limit is 1,200 seconds per evaluation. Candidate application failures and timeouts stay in the denominator as separate outcomes. A timeout requires both the upstream run log and its test-output marker. Other missing reports and infrastructure errors stop scoring. Run `python benchmarks/official/test_report.py` for offline tests with simulated reports.
+
+## Comparing archived and fresh results
+
+The five diagnostic reruns use an equal 300-second test budget for reference and submitted patches. They are separate from the 50-patch comparison and full submissions. A timed-out submission is inconclusive about correctness. Its reference must still pass.
+
+ The 500-ID archive audit separately re-parses existing test logs of one public submission. It does not start 500 new containers. It retains absent, unparsed and unavailable cases, and never counts them as passing.

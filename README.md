@@ -16,7 +16,7 @@ I reran **50 published patches** from five agents on ten SymPy issues with the o
 
 ### Does the same agreement hold on a broader set?
 
-I separately re-graded the [archived test output for a 500-issue OpenHands submission](https://github.com/AryanSaini26/CodeTrials/actions/runs/50841430036). Of 498 scorable logs, 494 verdicts matched the published results. One log was unavailable and one did not parse. The four differences were all Astropy cases. [Inspect the audit](benchmarks/adjudication/audit.json) or [repeat the five disputed or unparsed cases in fresh containers](.github/workflows/discrepancies.yml). Re-parsing archived logs does not re-execute code. A disagreement alone does not establish which label is correct.
+I separately re-graded the [archived test output for a 500-issue OpenHands submission](https://github.com/AryanSaini26/CodeTrials/actions/runs/50841430036). Of 498 scorable logs, 494 verdicts matched the published results. One log was unavailable and one did not parse. All four differences involved Astropy. On fresh runners, [the four submitted patches and their reference fixes](https://github.com/AryanSaini26/CodeTrials/actions/runs/50842164480) passed the target checks and 588 regression checks per group. The archive marked the submissions unresolved. I would compare the original and current environments before revising any labels. [Inspect the audit](benchmarks/adjudication/audit.json) or [repeat the five disputed or unparsed cases in fresh containers](.github/workflows/discrepancies.yml). Re-parsing archived logs does not re-execute code. A disagreement alone does not establish which label is correct.
 
 ## Can a scope check tell whether an agent fixed a bug?
 

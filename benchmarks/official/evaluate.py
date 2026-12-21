@@ -16,6 +16,9 @@ sys.path.insert(0, str(HERE.parent / "agents"))
 import archive  # noqa: E402
 
 
+REVISION = "78f471bf655a3137b2e8a75af1501690ec009ec3"
+
+
 def controls():
     with (HERE / "controls.csv").open() as stream:
         rows = list(csv.DictReader(stream))
@@ -30,7 +33,7 @@ def dataset():
     import pyarrow.parquet as pq
 
     url = "https://huggingface.co/datasets/SWE-bench/SWE-bench_Verified/"
-    ref = "78f471bf655a3137b2e8a75af1501690ec009ec3"
+    ref = REVISION
     api = url.replace("/datasets/", "/api/datasets/") + "revision/" + ref
     info = json.loads(archive.fetch(api))
     rev = info["sha"]
@@ -51,7 +54,21 @@ def dataset():
     raise ValueError("Missing official v5 scripts")
 
 
-def runner(row, predictions, name):
+def missing_report(directory, harness, timeout):
+    log = (directory / harness.LOG_INSTANCE).read_text(errors="replace")
+    output = directory / harness.LOG_TEST_OUTPUT
+    if output.exists():
+        marker = f"Timeout error: {timeout} seconds exceeded.".encode()
+        with output.open("rb") as stream:
+            stream.seek(max(0, output.stat().st_size - len(marker)))
+            if stream.read() == marker and f"Test timed out after {timeout} seconds." in log:
+                return "timeout"
+    elif harness.APPLY_PATCH_FAIL in log:
+        return "apply"
+    raise RuntimeError(f"Missing official report in {directory}")
+
+
+def runner(row, predictions, name, timeout):
     from docker.models.containers import ContainerCollection
     from swebench.harness import run_evaluation as harness
 
@@ -70,14 +87,12 @@ def runner(row, predictions, name):
     with patch.object(ContainerCollection, "create", restricted):
         harness.main(dataset_name="task.json", split="test", instance_ids=[issue],
                      predictions_path="candidate.json", max_workers=1, open_file_limit=4096,
-                     run_id=name, timeout=1200, rewrite_reports=False, modal=False)
+                     run_id=name, timeout=timeout, rewrite_reports=False, modal=False)
     directory = harness.RUN_EVALUATION_LOG_DIR / name / name / issue
     path = directory / harness.LOG_REPORT
     data = {"issue": issue, "agent": name, "patch": archive.digest(predictions.encode())}
     if not path.exists():
-        if harness.APPLY_PATCH_FAIL in (directory / harness.LOG_INSTANCE).read_text():
-            return dict(data, verdict="apply")
-        raise RuntimeError(f"Missing official report for {issue} {name}")
+        return dict(data, verdict=missing_report(directory, harness, timeout))
     report = json.loads(path.read_text())[issue]
     if report.get("infra_failure") or not report.get("tests_status"):
         raise RuntimeError(f"No test result for {issue} {name}")
@@ -87,8 +102,10 @@ def runner(row, predictions, name):
     return dict(data, verdict="resolved" if report["resolved"] else "unresolved")
 
 
-def evaluate(task, revision, candidates):
+def evaluate(task, revision, candidates, *, submission=None, timeout=1200):
     issue = task["instance_id"]
+    result = Path(f"official-{issue}.json")
+    result.unlink(missing_ok=True)
     image = task["image"]
     subprocess.run(["docker", "pull", image], check=True)
     image_id = subprocess.check_output(
@@ -100,15 +117,18 @@ def evaluate(task, revision, candidates):
             before = Path.cwd()
             try:
                 os.chdir(work)
-                report = runner(task, change, name)
+                report = runner(task, change, name, timeout)
             finally:
                 os.chdir(before)
         if name == "reference" and report["verdict"] != "resolved":
             raise RuntimeError("Gold reference failed")
         report.update(image=image, image_id=image_id, dataset=revision, base=task["base_commit"])
+        report["timeout_seconds"] = timeout
+        if submission is not None:
+            report["submission"] = submission
         reports.append(report)
         print("OFFICIAL", json.dumps(report), flush=True)
-    Path(f"official-{issue}.json").write_text(json.dumps(reports, indent=2))
+    result.write_text(json.dumps(reports, indent=2))
 
 
 def score():
@@ -128,30 +148,56 @@ def score():
         counts[r["verdict"]] += 1
         r["targeted"] = old["attempt1"]
         r["published"] = old["published_resolved"] == "1"
-        if r["verdict"] != "apply":
+        if r["verdict"] in ("resolved", "unresolved"):
             counts["scored"] += 1
             counts["agreement"] += int((r["verdict"] == "resolved") == r["published"])
         if r["targeted"] == "apply":
-            counts["previous_conflicts_now_scored"] += int(r["verdict"] != "apply")
+            counts["previous_conflicts_now_scored"] += int(
+                r["verdict"] in ("resolved", "unresolved")
+            )
     print("RESULT", dict(counts))
     Path("comparison.json").write_text(json.dumps({"counts": counts, "runs": reports}, indent=2))
 
 
+def fingerprint(pairs):
+    return archive.digest(json.dumps(sorted(pairs), separators=(",", ":")).encode())
+
+
+def submission_rows(path):
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    if sorted(r["instance_id"] for r in rows) != archive.IDS:
+        raise ValueError("Provide one JSONL prediction for every Verified task")
+    for r in rows:
+        if not isinstance(r["model_patch"], str) or not r["model_patch"].strip():
+            raise ValueError("A full submission requires a nonempty patch for each instance")
+    digest = fingerprint((r["instance_id"], archive.digest(r["model_patch"].encode()))
+                         for r in rows)
+    return sorted(rows, key=lambda r: r["instance_id"]), digest
+
+
 def full_report():
+    output = Path("verified.json")
+    output.unlink(missing_ok=True)
     rows = []
     for key in archive.IDS:
         control, candidate = json.loads(Path(f"official-{key}.json").read_text())
         if (control["agent"] != "reference" or control["verdict"] != "resolved"
                 or candidate["agent"] != "candidate" or candidate["issue"] != key
                 or control["issue"] != key or control["image_id"] != candidate["image_id"]
-                or control["dataset"] != candidate["dataset"]):
+                or control["dataset"] != REVISION or candidate["dataset"] != REVISION
+                or control["base"] != candidate["base"]
+                or control["submission"] != candidate["submission"]
+                or control["timeout_seconds"] != 1200 or candidate["timeout_seconds"] != 1200
+                or candidate["verdict"] not in ("resolved", "unresolved", "apply", "timeout")):
             raise ValueError(f"Invalid reference or submission for {key}")
         rows.append(candidate)
-    if len({r["dataset"] for r in rows}) != 1:
-        raise ValueError("Mixed revisions")
+    digest = fingerprint((r["issue"], r["patch"]) for r in rows)
+    if any(r["submission"] != digest for r in rows):
+        raise ValueError("Mixed submissions or changed patches")
     counts = Counter(r["verdict"] for r in rows)
     print("FULL", dict(counts), "resolved fraction", counts["resolved"] / 500)
-    Path("verified.json").write_text(json.dumps({"counts": counts, "runs": rows}, indent=2))
+    result = {"submission": digest, "counts": counts, "runs": rows}
+    output.write_text(json.dumps(result, indent=2))
 
 
 def main():
@@ -170,8 +216,8 @@ def main():
     if args.score:
         score()
         return
-    tasks, revision = dataset()
     if args.lane is not None:
+        tasks, revision = dataset()
         issue = archive.REPLAY[args.lane]
         candidates = []
         for c in controls():
@@ -184,15 +230,11 @@ def main():
         return
     if not 0 <= args.shard < args.shards <= 500:
         parser.error("Use zero-based shards between 0 and shards - 1")
-    entries = [json.loads(line) for line in args.predictions.read_text().splitlines()]
-    if sorted(r["instance_id"] for r in entries) != archive.IDS:
-        parser.error("Provide one JSONL prediction for every Verified task")
-    for r in sorted(entries, key=lambda r: r["instance_id"])[args.shard::args.shards]:
+    entries, submission = submission_rows(args.predictions)
+    tasks, revision = dataset()
+    for r in entries[args.shard::args.shards]:
         task = tasks[r["instance_id"]]
-        change = r["model_patch"]
-        if not isinstance(change, str) or not change.strip():
-            parser.error("A full submission requires a nonempty patch for each instance")
-        evaluate(task, revision, [("candidate", change)])
+        evaluate(task, revision, [("candidate", r["model_patch"])], submission=submission)
 
 
 if __name__ == "__main__":
