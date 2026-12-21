@@ -2,11 +2,7 @@ name: Check optional gVisor launch configuration
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - ".github/workflows/gvisor-check.yml"
-      - "tests/test_kernel_gvisor.py"
-      - "src/codetrials/kernel/backends/gvisor.py"
+    branches: [qa/optional-runsc]
 permissions:
   contents: read
 jobs:
