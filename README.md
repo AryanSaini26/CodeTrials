@@ -68,6 +68,8 @@ For a private benchmark, run the suite on a disposable checkout. Keep credential
 
 [Complete CLI reference](CLI_REFERENCE.md)
 
+For the [Product Experience](frontend/), run `npm ci` and `npm run dev` in `frontend/`. Run `npm test` for UI tests.
+
 <details>
 <summary>Versioned commands for release checks</summary>
 

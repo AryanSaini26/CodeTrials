@@ -13,8 +13,9 @@ def _flat(path: str) -> str:
     return " ".join(_text(path).split())
 
 
-def test_readme_documents_mcp_trust_surface_and_boundaries() -> None:
-    text = _text("README.md")
+def test_linked_cli_reference_documents_mcp_trust_surface_and_boundaries() -> None:
+    assert "](CLI_REFERENCE.md)" in _text("README.md")
+    text = _text("CLI_REFERENCE.md")
 
     for phrase in (
         "MCP Trust Fabric + Tool Posture Scanner",
