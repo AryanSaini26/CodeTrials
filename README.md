@@ -4,6 +4,14 @@
 
 **[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
 
+## Did switching selectors break anything?
+
+[Compare the same 164 Python tasks](https://aryansaini.dev/demo/codetrials/#decision) · [Paired review CLI](src/codetrials/paired_review.py) · [Replay test](tests/test_paired_review.py)
+
+The model ranked existing patches. Full passes rose from 61 to 67, but that net gain of six hides eight gains and **two regressions**. On Python/40 the selected patch failed 49 extra inputs. On Python/53 it failed standard tests. Twelve tasks had incomplete evidence for at least one selector. The two selectors chose identical patches on some tasks, so the underlying audit already shares those checks. This is a retrospective comparison on one set of generated candidates.
+
+Run `uv run pytest -qs tests/test_paired_review.py -k frozen` for the full transition table. For your own runs, use `uv run python -m codetrials.paired_review before.json after.json`. Each file is a JSON array like `[{"case":"example","suite":"frozen-v1","status":"passed"}]`. Set the suite identifier to the same frozen inputs and scorer version for both runs. Other states are `failed`, `standard_failed`, `incomplete` and `absent`. Missing IDs, duplicates or changed suite identifiers invalidate a comparison. Add `--fail-on-loss` to exit 1 on any lost pass, including lost coverage. The default only reports results.
+
 ## What can the runner verify?
 
 **[Test the original code before accepting a fix](https://aryansaini.dev/demo/codetrials/#reliability)** · Compare assertion failures, empty suites, timeouts and missing tools.
