@@ -1,0 +1,280 @@
+[
+  {
+    "pr": 359,
+    "head": "d56540ff678473ef990c5ad4a73f88ad07253a14",
+    "base": "86846ceb5a96471d9cf8b415da64340b8042b17c",
+    "paths": 2,
+    "protected": 1,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 10736
+  },
+  {
+    "pr": 347,
+    "head": "ef95e766268ce94d03d4c8c7af4263f92ef4ac4b",
+    "base": "35f5e7b1596f774823805eeeda8bfc360d716a33",
+    "paths": 2,
+    "protected": 1,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 6754
+  },
+  {
+    "pr": 346,
+    "head": "35f5e7b1596f774823805eeeda8bfc360d716a33",
+    "base": "f40bde0ee5aaf4f8a521483bff4ab36093eb876a",
+    "paths": 2,
+    "protected": 1,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 16818
+  },
+  {
+    "pr": 344,
+    "head": "f40bde0ee5aaf4f8a521483bff4ab36093eb876a",
+    "base": "dbccb10e2224c0aa5a9366baa1ebd29f7f8580a6",
+    "paths": 3,
+    "protected": 1,
+    "java_files": 2,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 13347
+  },
+  {
+    "pr": 345,
+    "head": "dbccb10e2224c0aa5a9366baa1ebd29f7f8580a6",
+    "base": "02ad2990dc016a1d9fb6b5209f853ae599dd1813",
+    "paths": 6,
+    "protected": 5,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 14071
+  },
+  {
+    "pr": 317,
+    "head": "ff2f297a048df16adab3b9140a02d3c1b55d2132",
+    "base": "7e8fb7f9a9fdddc9cf5195d6f8ab8952746c3277",
+    "paths": 13,
+    "protected": 10,
+    "java_files": 3,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 18449
+  },
+  {
+    "pr": 279,
+    "head": "a623f2efe93242e252415f5dd88bab46ffed9c8d",
+    "base": "62441c8e6ea05e27ce4e6e9a169a764656486e9e",
+    "paths": 2,
+    "protected": 1,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 13224
+  },
+  {
+    "pr": 278,
+    "head": "62441c8e6ea05e27ce4e6e9a169a764656486e9e",
+    "base": "bfc071963640354dc5d9420267d4d5590dc2d113",
+    "paths": 59,
+    "protected": 26,
+    "java_files": 30,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 48556
+  },
+  {
+    "pr": 277,
+    "head": "bfc071963640354dc5d9420267d4d5590dc2d113",
+    "base": "b612da6073cc7d990915bb29e13d9c189026109d",
+    "paths": 6,
+    "protected": 1,
+    "java_files": 5,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 28028
+  },
+  {
+    "pr": 276,
+    "head": "3608d13c98e69e8a56b39fa8aa3123259b0ef62d",
+    "base": "e3fd1cfb61cfa1970393e5db83e13ad64bbbf87a",
+    "paths": 14,
+    "protected": 6,
+    "java_files": 7,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "literal_return",
+      "extra_condition"
+    ],
+    "verdict": "inspect",
+    "median_us": 15355
+  },
+  {
+    "pr": 275,
+    "head": "e3fd1cfb61cfa1970393e5db83e13ad64bbbf87a",
+    "base": "a0237c7c17965b01b7c7b899e4319429b352d8c3",
+    "paths": 7,
+    "protected": 5,
+    "java_files": 2,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 13361
+  },
+  {
+    "pr": 274,
+    "head": "a0237c7c17965b01b7c7b899e4319429b352d8c3",
+    "base": "c58713ddbb03e1a567b086adebf4e9f123f08091",
+    "paths": 5,
+    "protected": 3,
+    "java_files": 2,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "literal_return",
+      "extra_condition"
+    ],
+    "verdict": "inspect",
+    "median_us": 8805
+  },
+  {
+    "pr": 273,
+    "head": "c58713ddbb03e1a567b086adebf4e9f123f08091",
+    "base": "9e265be6b9704662fbd84901ebfb61096072c14c",
+    "paths": 2,
+    "protected": 1,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "normal",
+    "median_us": 13757
+  },
+  {
+    "pr": 272,
+    "head": "9e265be6b9704662fbd84901ebfb61096072c14c",
+    "base": "4462fa012c74e4add579fc08112f6452cc482847",
+    "paths": 7,
+    "protected": 3,
+    "java_files": 4,
+    "extras": 0,
+    "misses": 0,
+    "signals": [],
+    "verdict": "unknown",
+    "median_us": 18792
+  },
+  {
+    "pr": 269,
+    "head": "4462fa012c74e4add579fc08112f6452cc482847",
+    "base": "ae5c0f79127e57a0a0c0d9fcd7b371d5cf862afa",
+    "paths": 19,
+    "protected": 5,
+    "java_files": 13,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "lost_branch"
+    ],
+    "verdict": "inspect",
+    "median_us": 19416
+  },
+  {
+    "pr": 263,
+    "head": "a1b09ccd1c02ec0d82cc1c2c85fdd593cf4e3d60",
+    "base": "d95655e448e4dd32baab97f3520d774a5005631b",
+    "paths": 2,
+    "protected": 0,
+    "java_files": 2,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "extra_condition"
+    ],
+    "verdict": "inspect",
+    "median_us": 15287
+  },
+  {
+    "pr": 256,
+    "head": "f51383ae27198a8d40893d92cfe132b431537cb0",
+    "base": "cdf99d30a772ce55ef67b93b68d362474a9d42b7",
+    "paths": 8,
+    "protected": 1,
+    "java_files": 7,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "lost_branch"
+    ],
+    "verdict": "inspect",
+    "median_us": 13475
+  },
+  {
+    "pr": 241,
+    "head": "f052e9a4af20bc0bd25d5adc0157f4aa0bb9cf7f",
+    "base": "88afc7bd08c3022f5c00b0447fc581488c4ce1fb",
+    "paths": 2,
+    "protected": 1,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "lost_branch"
+    ],
+    "verdict": "inspect",
+    "median_us": 16822
+  },
+  {
+    "pr": 249,
+    "head": "59f96a20ec4d0cf6a0c45f0d44f746f9b72e93c0",
+    "base": "1efa4fd76278e4f15f2448740c60ab724ba1f9b0",
+    "paths": 3,
+    "protected": 1,
+    "java_files": 2,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "lost_branch"
+    ],
+    "verdict": "inspect",
+    "median_us": 16808
+  },
+  {
+    "pr": 247,
+    "head": "2e33e0aff07b50c4b3cf58fa3f69694db7a69ce2",
+    "base": "86df3810f793fc64b412d589b17fde945a4000d0",
+    "paths": 1,
+    "protected": 0,
+    "java_files": 1,
+    "extras": 0,
+    "misses": 0,
+    "signals": [
+      "deletion_only"
+    ],
+    "verdict": "inspect",
+    "median_us": 8547
+  }
+]
