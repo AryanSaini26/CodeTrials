@@ -8,6 +8,8 @@
 
 Eight new passes hid **two regressions on 164 tasks**. Recompute the transition table with `uv run pytest -qs tests/test_paired_review.py -k frozen`. The new advisory job checks 625 paired status combinations after CI. These are generated contract checks. Independent reviewer outcomes remain unknown.
 
+**[Which patches should I review first?](benchmarks/review/PRIORITY.md)** With 145 review slots, a ranker trained on four projects at a time surfaced 124 overfitting patches, up from 108 with fixed rules. It missed 245. I also replayed the original advisory checks on [20 consecutive Java client PRs](benchmarks/review/merges.json) and kept path accuracy separate from bug detection.
+
 ## Which Java patches deserve a second look?
 
 A new offline command explains why a diff might need attention. Against **571 distinct patches with unambiguous external labels**, 108 of 145 alerts identified overfitting patches. It missed 261 others. Keep normal-priority patches in review. No model call or patch execution is required.

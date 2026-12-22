@@ -1,0 +1,56 @@
+{
+  "Chart": {
+    "tie_low": 18,
+    "tie_high": 18,
+    "samples": 87,
+    "actual": 53,
+    "alerts": 19,
+    "baseline": 14,
+    "ranked": 18
+  },
+  "Closure": {
+    "tie_low": 5,
+    "tie_high": 5,
+    "samples": 45,
+    "actual": 27,
+    "alerts": 8,
+    "baseline": 3,
+    "ranked": 5
+  },
+  "Lang": {
+    "tie_low": 29,
+    "tie_high": 29,
+    "samples": 150,
+    "actual": 92,
+    "alerts": 34,
+    "baseline": 22,
+    "ranked": 29
+  },
+  "Math": {
+    "tie_low": 67,
+    "tie_high": 67,
+    "samples": 265,
+    "actual": 179,
+    "alerts": 78,
+    "baseline": 64,
+    "ranked": 67
+  },
+  "Time": {
+    "tie_low": 5,
+    "tie_high": 5,
+    "samples": 24,
+    "actual": 18,
+    "alerts": 6,
+    "baseline": 5,
+    "ranked": 5
+  },
+  "total": {
+    "tie_low": 124,
+    "tie_high": 124,
+    "samples": 571,
+    "actual": 369,
+    "alerts": 145,
+    "baseline": 108,
+    "ranked": 124
+  }
+}

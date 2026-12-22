@@ -22,6 +22,7 @@ jobs:
       - run: uv run pyright
       - run: uv run pytest
       - run: uv run python tools/check_shadow.py
+      - run: uv run python benchmarks/review/check_priority.py
       - name: Verify published repair evidence and full denominators
         run: |
           uv run python benchmarks/paired/check_completion.py
