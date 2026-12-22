@@ -66,7 +66,7 @@ Look for the difference between a patch passing its tests and a patch passing th
 
 For a private benchmark, run the suite on a disposable checkout. Keep credentials, source and reports off public issue trackers.
 
-[Complete CLI reference](CLI_REFERENCE.md)
+[Complete CLI reference](CLI_REFERENCE.md) · [Continuous Agent Assurance](PROJECT_REFERENCE.md)
 
 For the [Product Experience](frontend/), run `npm ci` and `npm run dev` in `frontend/`. Run `npm test` for UI tests.
 

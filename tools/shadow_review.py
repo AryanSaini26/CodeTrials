@@ -119,7 +119,22 @@ def aggregate(files):
         for row, r in zip(rows, reports, strict=True)
     ):
         raise ValueError("expected complete CI artifacts")
-    return summarize(rows)
+    summary = summarize(rows)
+    for field in ("reproduced", "ci_job_ms"):
+        for report in reports:
+            value = report.get(field)
+            if value is None:
+                continue
+            if field == "reproduced" and type(value) is not bool:
+                raise ValueError("expected reproduction boolean")
+            if field == "ci_job_ms" and (type(value) is not int or value < 0):
+                raise ValueError("expected nonnegative duration")
+    summary["reproduction_attempts"] = sum(r.get("reproduced") is not None for r in reports)
+    summary["reproduced"] = sum(r.get("reproduced") is True for r in reports)
+    summary["jobs_timed"] = sum(r.get("ci_job_ms") is not None for r in reports)
+    summary["ci_job_ms"] = sum(r.get("ci_job_ms") or 0 for r in reports)
+    summary["normal_ci_failed"] = sum(r["normal_ci"] == "failure" for r in reports)
+    return summary
 
 
 if __name__ == "__main__":

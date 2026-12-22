@@ -32,7 +32,15 @@ with TemporaryDirectory() as directory:
             )
         )
     )
-    assert aggregate([path])["unreviewed"] == 1
+    result = aggregate([path])
+    assert result["unreviewed"] == 1
+    assert result["reproduction_attempts"] == result["jobs_timed"] == 0
+    report = json.loads(path.read_text())
+    report.update(reproduced=False, ci_job_ms=9000)
+    path.write_text(json.dumps(report))
+    result = aggregate([path])
+    assert result["reproduction_attempts"] == 1 and result["reproduced"] == 0
+    assert result["jobs_timed"] == 1 and result["ci_job_ms"] == 9000
     try:
         aggregate([path, path])
     except ValueError:
