@@ -37,3 +37,10 @@ uv run codetrials mcp-trust benchmark run all
 uv run codetrials mcp-trust privacy check --target .codetrials/mcp-trust/latest
 uv run codetrials mcp-trust demo pack trusted-local-github --out mcp-trust-demo/
 ```
+
+## Review one selector change
+
+1. Prepare a baseline and a candidate report with the same suite and task IDs. Use the [record format](README.md#did-switching-selectors-break-anything).
+2. Run `uv run python -m codetrials.paired_review before.json after.json`. Read observed_regressions first, then inspect lost_pass for dropped coverage and incomplete_either for missing evidence.
+3. Run `uv run --frozen python tools/shadow_review.py` to check transition accounting against the separate decision table. If the job reports an example, reproduce that input using its case number at the same revision. Each case checks the accounting logic, not the underlying patch.
+4. Compare the results with the normal test output. Keep missing labels null when [recording a review](ADVISORY.md#live-pilot-on-codetrials).
