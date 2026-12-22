@@ -4,6 +4,10 @@
 
 **[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
 
+**[30-second review](https://aryansaini.dev/demo/codetrials/#decision)** · [CI](https://github.com/AryanSaini26/CodeTrials/actions/workflows/ci.yml) · [Shadow protocol](ADVISORY.md)
+
+Eight new passes hid **two regressions on 164 tasks**. Recompute the transition table with `uv run pytest -qs tests/test_paired_review.py -k frozen`. The new advisory job checks 625 paired status combinations after CI. These are generated contract checks. Independent reviewer outcomes remain unknown.
+
 ## Which Java patches deserve a second look?
 
 A new offline command explains why a diff might need attention. Against **571 distinct patches with unambiguous external labels**, 108 of 145 alerts identified overfitting patches. It missed 261 others. Keep normal-priority patches in review. No model call or patch execution is required.
@@ -62,45 +66,39 @@ Look for the difference between a patch passing its tests and a patch passing th
 
 For a private benchmark, run the suite on a disposable checkout. Keep credentials, source and reports off public issue trackers.
 
+[Complete CLI reference](CLI_REFERENCE.md) · [Continuous Agent Assurance](PROJECT_REFERENCE.md)
+
+For the [Product Experience](frontend/), run `npm ci` and `npm run dev` in `frontend/`. Run `npm test` for UI tests.
+
 <details>
-<summary>CLI reference by feature and release</summary>
+<summary>Versioned commands for release checks</summary>
 
-Prefix CLI commands with `uv run` in a source checkout. The [technical reference](PROJECT_REFERENCE.md) covers setup, release boundaries and Continuous Agent Assurance. For the Product Experience, see [frontend/](frontend/) and use `npm run` there to list available scripts.
+Use the [full guide](CLI_REFERENCE.md) for setup and examples. The release checks verify these command names in the README.
 
-| Component | Command help | Release check or guide |
-| --- | --- | --- |
-| AI Change Incident Forensics and Recovery | `codetrials incident ingest --help` | `codetrials v1.7 readiness` |
-| AgentOps Control Plane | `codetrials agentops --help` | `codetrials v1.8 readiness` |
-| Rollout Intelligence | `codetrials rollout --help` | `codetrials v1.9 readiness` |
-| WorkGraph | `codetrials workgraph --help` | `codetrials v2.0 readiness` |
-| Skillchain | `codetrials skillchain --help` | `codetrials v2.1 readiness` |
-| Agent Access Gateway | `codetrials gateway --help` | `codetrials v2.2 readiness` |
-| Enterprise Agent Security Gateway | `codetrials enterprise --help` | `codetrials v2.3 readiness` |
-| Continuous Agent Red Team | `codetrials redteam --help` | `codetrials v2.4 readiness` |
-| Agent Detection & Response | `codetrials adr --help` | `codetrials v2.5 readiness` |
-| Agent Trust Center | `codetrials trust --help` | `codetrials v2.6 readiness` |
-| Agent Telemetry Sensor Runtime | `codetrials sensor --help` | `codetrials v2.8 readiness` |
-| Unified Console | `codetrials console --help` | `codetrials v2.9 readiness` |
-| Design Partner Launch Kit | `codetrials launch demo-pack --help` | `codetrials v3.0 readiness` |
-| Public Launch Surface | `codetrials market demo-pack --help` | `codetrials v3.1 readiness` |
-| Agentic Change Assurance | `codetrials change --help` | `codetrials v3.3 readiness` |
-| Live GitHub App + CI Pilot Bridge | `codetrials live --help` | `codetrials v3.4 readiness` |
-| MCP Trust Fabric + Tool Posture Scanner | `codetrials mcp-trust --help` | [Guide](PROJECT_REFERENCE.md) |
-| Agent Identity & Authorization Fabric | `codetrials identity --help` | [Guide](PROJECT_REFERENCE.md) |
-| Agentic Exposure Management | `codetrials exposure --help` | [Guide](PROJECT_REFERENCE.md) |
-| Continuous Agentic Exposure Management | `codetrials control-tower --help` | [Guide](PROJECT_REFERENCE.md) |
-| Enterprise Evidence Router | `codetrials evidence-router --help` | [Guide](PROJECT_REFERENCE.md) |
-| Paid Pilot Appliance | `codetrials assessment --help` | [Guide](PROJECT_REFERENCE.md) |
-| Continuous Assurance | `codetrials contract --help` | [Guide](PROJECT_REFERENCE.md) |
-| Agent Trust Exchange | `codetrials exchange --help` | [Guide](PROJECT_REFERENCE.md) |
-| Commercial Proof | `codetrials commercial --help` | [Guide](PROJECT_REFERENCE.md) |
-
-For local fixtures, MCP Trust does not perform unauthorized live MCP scanning. Read the [MCP Trust architecture](docs/architecture/mcp-trust-fabric.md), [privacy boundaries](docs/security/mcp-trust-privacy-boundaries.md) and [demo script](docs/demo/mcp-trust-demo-script.md) before using these commands.
-
-```bash
-uv run codetrials mcp-trust benchmark run all
-uv run codetrials mcp-trust privacy check --target .codetrials/mcp-trust/latest
-uv run codetrials mcp-trust demo pack trusted-local-github --out mcp-trust-demo/
-```
+- AI Change Incident Forensics and Recovery · `codetrials incident ingest --help` · `codetrials v1.7 readiness`
+- AgentOps Control Plane · `codetrials agentops --help` · `codetrials v1.8 readiness`
+- Rollout Intelligence · `codetrials rollout --help` · `codetrials v1.9 readiness`
+- WorkGraph · `codetrials workgraph --help` · `codetrials v2.0 readiness`
+- Skillchain · `codetrials skillchain --help` · `codetrials v2.1 readiness`
+- Agent Access Gateway · `codetrials gateway --help` · `codetrials v2.2 readiness`
+- Enterprise Agent Security Gateway · `codetrials enterprise --help` · `codetrials v2.3 readiness`
+- Continuous Agent Red Team · `codetrials redteam --help` · `codetrials v2.4 readiness`
+- Agent Detection & Response · `codetrials adr --help` · `codetrials v2.5 readiness`
+- Agent Trust Center · `codetrials trust --help` · `codetrials v2.6 readiness`
+- Agent Telemetry Sensor Runtime · `codetrials sensor --help` · `codetrials v2.8 readiness`
+- Unified Console · `codetrials console --help` · `codetrials v2.9 readiness`
+- Design Partner Launch Kit · `codetrials launch demo-pack --help` · `codetrials v3.0 readiness`
+- Public Launch Surface · `codetrials market demo-pack --help` · `codetrials v3.1 readiness`
+- Agentic Change Assurance · `codetrials change --help` · `codetrials v3.3 readiness`
+- Live GitHub App + CI Pilot Bridge · `codetrials live --help` · `codetrials v3.4 readiness`
+- MCP Trust Fabric + Tool Posture Scanner · `codetrials mcp-trust --help`
+- Agent Identity & Authorization Fabric · `codetrials identity --help`
+- Agentic Exposure Management · `codetrials exposure --help`
+- Continuous Agentic Exposure Management · `codetrials control-tower --help`
+- Enterprise Evidence Router · `codetrials evidence-router --help`
+- Paid Pilot Appliance · `codetrials assessment --help`
+- Continuous Assurance · `codetrials contract --help`
+- Agent Trust Exchange · `codetrials exchange --help`
+- Commercial Proof · `codetrials commercial --help`
 
 </details>

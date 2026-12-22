@@ -33,3 +33,18 @@ Against 500 published outcomes, the [archive](benchmarks/adjudication/audit.json
 Pass a threading.Event as the cancel keyword to CommandRunner.run. Setting it before launch skips the command. During execution the runner checks at intervals of up to 50 ms while draining output or awaiting exit. Cancellation discards partial output and returns exit 130 with cancelled true. A natural 130 remains distinct. On POSIX the process group receives SIGKILL and the leader is reaped. A detached descendant can escape. The temporary-file fallback kills only the direct child. [Tests](tests/test_cancellation.py) cover quiet, noisy, closed-pipe and inherited-pipe processes.
 
 For 32 MiB split across stdout and stderr, five fresh Linux Python 3.12 runs measured median parent peak RSS **34,196 KiB** and child peak RSS **27,784 KiB**. Parent samples were 34,196 / 34,452 / 34,196 / 34,004 / 34,164. Child samples were 27,784 / 27,784 / 27,788 / 27,784 / 27,788. Linux high-water marks can include inherited pages and occur at different times. Do not add them. The separate capture probe measures only Python parent allocations.
+
+## Live pilot on CodeTrials
+
+The [CI shadow job](.github/workflows/ci.yml) waits for ordinary checks. It records their status before running [a separate decision table](tools/shadow_review.py) against the PR revision. It runs on a fresh read-only runner without persisted credentials, deployment secrets or merge authority. It uploads shadow.json and writes the first disagreement to the job summary with input, expected decisions, actual decisions and a replay command. A missing artifact counts as missing evidence, never a pass.
+
+The probe checks every pair of two-task status vectors (5 × 5 choices on each side), reversing the candidate order to exercise ID alignment. The 625 cases cover accounting in the paired selector API only. A green probe says nothing about arbitrary patch correctness. A separate [seeded control](tools/check_shadow.py) deliberately suppresses reported regressions. That breaks 96 combinations, including case 1, where the second task moves from a pass to a standard test failure. The real implementation reported all 625 correctly in the local run. The control never contributes to pilot outcomes.
+
+~~~sh
+uv run --frozen python tools/shadow_review.py --case 1
+uv run --frozen python tools/check_shadow.py
+~~~
+
+Starting with the PR that introduces this job, take the first 20 consecutive distinct PR numbers targeting main with a checks run. Keep the earliest assessed head per PR, even if the job fails. For each, retain the normal result, head SHA, run URL, artifact, probe milliseconds, and the job's full elapsed time from Actions (including setup). Download artifacts before 90 days. List skipped jobs and cancelled or missing artifacts separately as unknown, with null timings when unavailable. Never substitute a later successful revision.
+
+An independent reviewer should record an initial judgment before opening the advisory job, check the behavior at the recorded SHA and record whether the result changed that decision. Preserve a copy of the original artifact. In the review copy fill observation.regression and observation.decision_changed only with confirmed booleans. Set top-level reproduced to true, false or null and ci_job_ms to the full job duration in milliseconds or null. Include the supporting link separately. Divide total ci_job_ms by 60,000 for measured job minutes. Leave conflicts unresolved. Run `uv run python tools/summarize_shadow.py reviews/*.json` for counts, mistakes and probe time on collected artifacts. Reconcile against all 20 PRs before reporting coverage, elapsed CI minutes, reproducibility or rates. No reviewer studies have been completed.
