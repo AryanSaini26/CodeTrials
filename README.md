@@ -4,6 +4,16 @@
 
 **[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
 
+## Which Java patches deserve a second look?
+
+A new offline command explains why a diff might need attention. Against **571 distinct patches with unambiguous external labels**, 108 of 145 alerts identified overfitting patches. It missed 261 others. Keep normal-priority patches in review. No model call or patch execution is required.
+
+[Inspect errors](https://aryansaini.dev/demo/codetrials/?reading=3#decision) · [Data, timings and reproduction](benchmarks/review/TRIAGE.md) · [Run the scorer](src/codetrials/triage.py)
+
+```sh
+uv run python -m codetrials.triage change.patch
+```
+
 ## Did switching selectors break anything?
 
 [Compare the same 164 Python tasks](https://aryansaini.dev/demo/codetrials/#decision) · [Paired review CLI](src/codetrials/paired_review.py) · [Replay test](tests/test_paired_review.py)
