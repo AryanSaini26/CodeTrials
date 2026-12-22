@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from codetrials.kernel.benchmark import (
     BENCHMARK_METRICS,
     benchmark_attack_suite,
@@ -14,8 +16,10 @@ from codetrials.kernel.benchmark import (
 
 
 def test_startup_skips_unavailable_backends() -> None:
-    results = {b.backend_id: b for b in benchmark_startup(
-        ["local-sim", "gvisor-runsc", "firecracker-microvm"])}
+    # The optional runtime may actually be installed on a developer machine.
+    with patch("codetrials.kernel.backends.availability._which", return_value=None):
+        results = {b.backend_id: b for b in benchmark_startup(
+            ["local-sim", "gvisor-runsc", "firecracker-microvm"])}
     assert results["local-sim"].available
     assert results["local-sim"].startup_ms >= 0
     # Optional backends are skipped, not failed.
