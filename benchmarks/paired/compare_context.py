@@ -10,20 +10,52 @@ from pathlib import Path
 HERE = Path(__file__).parent
 
 
+MODES = ("rg", "bm25", "fused", "adaptive")
+
+
+def paired_changes(rows):
+    """Join by issue, never by line number. Keep these checks active under python -O."""
+    groups = defaultdict(dict)
+    for r in rows:
+        key = r["repo"], r["issue"]
+        if not all(key) or r["mode"] not in MODES or r["mode"] in groups[key]:
+            raise ValueError(f"Invalid or duplicate pair for {key}")
+        if not 0 < int(r["bytes"]) <= 8192 or int(r["pack_propose_us"]) < 0:
+            raise ValueError(f"Invalid byte count or duration for {key}")
+        flags = ("eligible", "visible", "proposed", "on_line", "exact_file")
+        if any(r[f] not in ("0", "1") for f in flags):
+            raise ValueError(f"Invalid outcome for {key}")
+        if (
+            not r["on_line"] <= r["visible"] <= r["eligible"]
+            or max(r["on_line"], r["exact_file"]) > r["proposed"]
+        ):
+            raise ValueError(f"Contradictory outcome for {key}")
+        groups[key][r["mode"]] = r
+    if not groups:
+        raise ValueError("Empty comparison")
+    outcomes = Counter()
+    for key, batch in groups.items():
+        if batch.keys() != set(MODES):
+            raise ValueError(f"Incomplete modes for {key}")
+        for field in ("base", "fix", "query_sha256", "eligible"):
+            if not batch["fused"][field] or len({r[field] for r in batch.values()}) != 1:
+                raise ValueError(f"Mismatched {field} for {key}")
+        if batch["fused"]["eligible"] == "0":
+            outcomes["unscored"] += 1
+            continue
+        pair = batch["fused"]["visible"] + batch["adaptive"]["visible"]
+        outcomes[{"01": "gain", "10": "loss", "11": "both", "00": "miss"}[pair]] += 1
+    return outcomes
+
+
 def audit():
     with (HERE / "context-results.csv").open() as f:
         rows = list(csv.DictReader(f))
-    groups = defaultdict(list)
-    for r in rows:
-        assert 0 < int(r["bytes"]) <= 8192
-        assert int(r["on_line"]) <= int(r["visible"]) <= int(r["eligible"])
-        groups[r["repo"], r["issue"]].append(r)
-    assert len(groups) == 100 and len({k[0] for k in groups}) == 6
-    modes = ["rg", "bm25", "fused", "adaptive"]
-    for batch in groups.values():
-        assert Counter(r["mode"] for r in batch) == Counter(modes)
-        for key in ["base", "fix", "query_sha256", "eligible"]:
-            assert len({r[key] for r in batch}) == 1
+    counts = paired_changes(rows)
+    if counts.total() != 100 or len({r["repo"] for r in rows}) != 6:
+        raise ValueError("Incomplete frozen comparison")
+    print("Adaptive vs fused", dict(counts))
+    modes = MODES
     for mode in modes:
         subset = [r for r in rows if r["mode"] == mode]
         totals = {

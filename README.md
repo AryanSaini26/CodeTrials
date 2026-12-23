@@ -12,6 +12,8 @@ Eight new passes hid **two regressions on 164 tasks**. Recompute the transition 
 
 ## What did a larger search hit rate buy?
 
+The one extra hit in the adaptive run hides **nine gains and eight losses** across 74 scorable issues. The same 15 issues succeeded with both approaches. Both missed 42. The remaining 26 lacked an old line to compare. Run `python benchmarks/paired/compare_context.py` to validate the paired revisions, queries, byte budgets and results before comparing methods.
+
 [100 recent issues, four retrieval modes](benchmarks/paired/CONTEXT.md) · [400 observations](benchmarks/paired/context-results.csv)
 
 An adaptive context packet reached a changed line in 24 of 74 scorable reports, compared with 23 for the old selector. None of the rule-based proposals recreated the reference file exactly. In a separate experiment, parallel differential checks caught errors in all three seeded pricing variants over **25,000 inputs**. The real MyFinance daily price engine matched every decimal result.
