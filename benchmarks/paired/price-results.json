@@ -1,0 +1,40 @@
+{
+  "engine_sha256": "9aa94b1f8bccc933f4d13499b42eb35cd42a0a25cf7fb52de8126e7088a81939",
+  "inputs": 25000,
+  "probe_sha256": "a02d1cb678dbdf64cd6e0ce72b99a3f2e534d37d2f5f4d9ff2b3661a53c466f6",
+  "ledger": {
+    "mismatches": 0,
+    "first": null,
+    "median_ms": 562.68
+  },
+  "float": {
+    "mismatches": 16,
+    "first": [
+      "0.145",
+      0,
+      15,
+      14
+    ],
+    "median_ms": 126.78
+  },
+  "early": {
+    "mismatches": 3844,
+    "first": [
+      "0.015",
+      -50,
+      1,
+      2
+    ],
+    "median_ms": 184.07
+  },
+  "truncate": {
+    "mismatches": 12513,
+    "first": [
+      "0.015",
+      0,
+      2,
+      1
+    ],
+    "median_ms": 150.74
+  }
+}

@@ -51,3 +51,6 @@ if __name__ == "__main__":
         raise RuntimeError("Run with assertions enabled")
     report("completion-results.json")
     report("larger-results.json")
+    from compare_context import audit
+
+    audit()

@@ -10,6 +10,12 @@ Eight new passes hid **two regressions on 164 tasks**. Recompute the transition 
 
 **[Which patches should I review first?](benchmarks/review/PRIORITY.md)** With 145 review slots, a ranker trained on four projects at a time surfaced 124 overfitting patches, up from 108 with fixed rules. It missed 245. I also replayed the original advisory checks on [20 consecutive Java client PRs](benchmarks/review/merges.json) and kept path accuracy separate from bug detection.
 
+## What did a larger search hit rate buy?
+
+[100 recent issues, four retrieval modes](benchmarks/paired/CONTEXT.md) · [400 observations](benchmarks/paired/context-results.csv)
+
+An adaptive context packet reached a changed line in 24 of 74 scorable reports, compared with 23 for the old selector. None of the rule-based proposals recreated the reference file exactly. In a separate experiment, parallel differential checks caught errors in all three seeded pricing variants over **25,000 inputs**. The real MyFinance daily price engine matched every decimal result.
+
 ## Which Java patches deserve a second look?
 
 A new offline command explains why a diff might need attention. Against **571 distinct patches with unambiguous external labels**, 108 of 145 alerts identified overfitting patches. It missed 261 others. Keep normal-priority patches in review. No model call or patch execution is required.
