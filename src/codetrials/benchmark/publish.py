@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import cast
 
 from codetrials.benchmark.campaign import render_campaign_markdown
+from codetrials.benchmark.persistence import exclusive_update, replace_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,10 +60,14 @@ def render_campaign_html(report: dict[str, object]) -> str:
 
 def publish_site(report: dict[str, object], out_dir: Path) -> PublishedSite:
     """Write index.html, data.json, and report.md into a static site directory."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "index.html").write_text(render_campaign_html(report), encoding="utf-8")
-    (out_dir / "data.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    (out_dir / "report.md").write_text(render_campaign_markdown(report), encoding="utf-8")
+    # Render all formats before touching any previously published file.
+    html = render_campaign_html(report)
+    data = json.dumps(report, indent=2)
+    markdown = render_campaign_markdown(report)
+    with exclusive_update(out_dir.parent / f".{out_dir.name}.publish.json"):
+        replace_text(out_dir / "data.json", data)
+        replace_text(out_dir / "report.md", markdown)
+        replace_text(out_dir / "index.html", html)
     return PublishedSite(
         directory=str(out_dir), files=("index.html", "data.json", "report.md")
     )

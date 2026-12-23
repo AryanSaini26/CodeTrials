@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from codetrials.benchmark.persistence import exclusive_update, replace_text
 from codetrials.benchmark.report import build_benchmark_report
 from codetrials.db import RunRepository
 
@@ -42,23 +43,34 @@ class CampaignStore:
     ) -> Campaign:
         if not _SAFE_NAME.match(name):
             raise ValueError(f"campaign name {name!r} must be lowercase letters, digits, dashes")
-        if self._path(name).is_file():
-            raise ValueError(f"campaign {name!r} already exists")
-        campaign = Campaign(
-            name=name,
-            created_at=datetime.now(UTC).isoformat(),
-            agents=agents,
-            attempts=attempts,
-            suites=suites,
-        )
-        self._save(campaign)
-        return campaign
+        with exclusive_update(self._path(name)):
+            if self._path(name).is_file():
+                raise ValueError(f"campaign {name!r} already exists")
+            campaign = Campaign(
+                name=name,
+                created_at=datetime.now(UTC).isoformat(),
+                agents=agents,
+                attempts=attempts,
+                suites=suites,
+            )
+            self._save(campaign)
+            return campaign
 
     def load(self, name: str) -> Campaign | None:
         path = self._path(name)
         if not path.is_file():
             return None
-        raw = cast("dict[str, object]", json.loads(path.read_text(encoding="utf-8")))
+        data: object = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Malformed campaign")
+        raw = cast("dict[str, object]", data)
+        if raw.get("name") != name:
+            raise ValueError("Malformed campaign identity")
+        results = raw.get("results", [])
+        if not isinstance(results, list) or not all(
+            isinstance(item, str) for item in cast("list[object]", results)
+        ):
+            raise ValueError("Malformed campaign results")
         return Campaign(
             name=str(raw.get("name", name)),
             created_at=str(raw.get("created_at", "")),
@@ -69,27 +81,28 @@ class CampaignStore:
         )
 
     def add_result(self, name: str, suite_run_id: str) -> Campaign:
-        campaign = self.load(name)
-        if campaign is None:
-            raise ValueError(f"unknown campaign: {name}")
-        if suite_run_id not in campaign.results:
-            campaign = Campaign(
-                name=campaign.name,
-                created_at=campaign.created_at,
-                agents=campaign.agents,
-                attempts=campaign.attempts,
-                suites=campaign.suites,
-                results=(*campaign.results, suite_run_id),
-            )
-            self._save(campaign)
-        return campaign
+        with exclusive_update(self._path(name)):
+            campaign = self.load(name)
+            if campaign is None:
+                raise ValueError(f"unknown campaign: {name}")
+            if suite_run_id not in campaign.results:
+                campaign = Campaign(
+                    name=campaign.name,
+                    created_at=campaign.created_at,
+                    agents=campaign.agents,
+                    attempts=campaign.attempts,
+                    suites=campaign.suites,
+                    results=(*campaign.results, suite_run_id),
+                )
+                self._save(campaign)
+            return campaign
 
     def _save(self, campaign: Campaign) -> None:
         from dataclasses import asdict
 
         path = self._path(campaign.name)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(campaign), indent=2), encoding="utf-8")
+        replace_text(path, json.dumps(asdict(campaign), indent=2))
 
 
 def build_campaign_report(history: RunRepository, campaign: Campaign) -> dict[str, object]:

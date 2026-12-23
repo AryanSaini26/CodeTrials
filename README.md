@@ -112,3 +112,9 @@ Use the [full guide](CLI_REFERENCE.md) for setup and examples. The release check
 - Commercial Proof · `codetrials commercial --help`
 
 </details>
+
+### Concurrent benchmark runs
+
+Run `uv run pytest -q tests/test_benchmark_persistence.py` to exercise concurrent registrations, duplicate versions, write interruptions and corrupt input. CLI writers coordinate on a local SQLite lock file per registry or campaign, with a ten-second wait limit. Keep these lock files in place while processes are active. A reader sees a complete old or new JSON file. If a command fails after publication, read the current state before retrying.
+
+Use a local filesystem. Writers outside CodeTrials and distributed filesystems are outside this guarantee. Each rendered report file is replaced independently. For an atomic website release, publish the complete output directory as one deployment after the command succeeds.
