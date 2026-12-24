@@ -1,3 +1,4 @@
+import { enabled, send, tested } from "./players.mjs";
 import { cases, size } from "./cases.mjs";
 const $ = (id) => document.getElementById(id);
 const money = (n) => "$" + n.toLocaleString("en-US");
@@ -34,28 +35,9 @@ for (const { slug, goal } of cases) {
 const sent = new Set(),
   solvedThisVisit = new Set();
 function count(name) {
-  if (
-    location.hostname !== "aryansaini.dev" ||
-    navigator.webdriver ||
-    navigator.globalPrivacyControl ||
-    navigator.doNotTrack === "1" ||
-    sent.has(name)
-  )
-    return;
-  try {
-    if (localStorage.getItem("skip-counts") === "yes") return;
-  } catch {
-    return;
-  }
+  if (!enabled(window) || sent.has(name)) return;
   sent.add(name);
-  fetch("/count/break_" + name, {
-    method: "POST",
-    headers: { "X-Site-Count": "1" },
-    credentials: "omit",
-    referrerPolicy: "origin",
-    mode: "same-origin",
-    keepalive: true,
-  }).catch(() => {});
+  send(window, name).catch(() => {});
 }
 function note(t) {
   $("toast").textContent = t;
@@ -75,7 +57,7 @@ $("help").onclick = () =>
 $("counts").onclick = () => {
   modal(
     "Privacy",
-    '<p>SQLite runs in your browser. Your rows and queries stay here. Best scores are stored on this device. The live site counts anonymous daily events such as starts, solves and shares. It respects Do Not Track and Global Privacy Control.</p><button class="outline" id="choice"></button>',
+    '<p>SQLite runs in your browser. Your rows and queries stay here. Best scores are stored on this device. The site counts daily events. After you edit data and run a test, local flags count this browser once for play, first solve and finishing all three. Clearing site data resets them.</p><p>Only aggregate counts and a broad referral category are saved for analytics. No player ID, fingerprint or full referrer is sent. Do Not Track and Global Privacy Control disable counting.</p><button class="outline" id="choice"></button>',
   );
   try {
     const skipped = localStorage.getItem("skip-counts") === "yes";
@@ -277,6 +259,13 @@ function run(fix) {
       }
       return;
     }
+    tested(
+      window,
+      data,
+      c.start,
+      r.actual !== r.expected,
+      cases.every((x) => x === c || scores[x.slug]),
+    );
     if (r.actual === r.expected) {
       status.textContent =
         "Both returned " + money(r.actual) + ". Try a different combination or open the hint.";
@@ -364,7 +353,7 @@ async function share(kind) {
         elapsed(score.seconds) +
         (score.fixed ? " · Fix passed 101 checks!" : "");
   const text = "CodeTrials — " + message + (invitation ? "" : " Can you beat it?");
-  const url = location.href.split("#")[0] + (all ? "" : "#" + c.slug);
+  const url = location.origin + location.pathname + (all ? "" : "#" + c.slug);
   try {
     if (navigator.share) await navigator.share({ title: "Break the AI Patch", text, url });
     else {
