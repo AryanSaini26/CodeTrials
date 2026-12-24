@@ -628,3 +628,25 @@ dialog form {
     font-size: 11px;
   }
 }
+
+#bonus {
+  border-block: 1px solid var(--line);
+  margin-block: 18px;
+  padding-block: 16px;
+}
+#totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  max-width: 360px;
+  gap: 4px 12px;
+}
+#totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+#bonus-score {
+  color: var(--blue);
+  font-weight: 600;
+}

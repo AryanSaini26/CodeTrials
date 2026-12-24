@@ -113,7 +113,11 @@ function clearResult() {
   $("repair").setAttribute("aria-expanded", "false");
   $("repair").textContent = "Fix the SQL";
   $("msg").className = "";
-  $("msg").textContent = size(data) + " rows · Change a value or add a row to test the patch.";
+  $("bonus").hidden = true;
+  const initial = JSON.stringify(data) === JSON.stringify(c.start);
+  $("msg").textContent = initial
+    ? "Run test to see the starting total, then change one row."
+    : size(data) + " rows · Run test to compare the totals.";
 }
 function draw() {
   clearResult();
@@ -268,7 +272,10 @@ function run(fix) {
     );
     if (r.actual === r.expected) {
       status.textContent =
-        "Both returned " + money(r.actual) + ". Try a different combination or open the hint.";
+        "Both returned " + money(r.actual) + ". " +
+        (index === 0 && data.payments.length === 1
+          ? "Add a row to payments, then run again."
+          : "Change a value or try the hint.");
       return;
     }
     if (!score) score = { rows: size(data), seconds: seconds(), fixed: false };
@@ -290,6 +297,25 @@ function run(fix) {
     $("grade").textContent = score.rows === c.goal ? "✓ MINIMUM ROWS" : "✓ PATCH BROKEN";
     $("result").textContent = "Patch " + money(r.actual) + " · Expected " + money(r.expected);
     $("why").textContent = c.why;
+    if (r.bonus) {
+      const { totals, broken, distinct } = r.bonus;
+      $("bonus").hidden = false;
+      $("bonus-score").textContent = broken + " of 3 queries broken" +
+        (distinct ? " · Four distinct totals" : "");
+      $("totals").replaceChildren();
+      const labels = ["First delivery (correct)", "Distinct pairs", "Distinct amounts", "Max per event"];
+      [r.expected, ...totals].forEach((total, i) => {
+        const label = document.createElement("dt");
+        label.textContent = labels[i];
+        const value = document.createElement("dd");
+        value.textContent = money(total);
+        $("totals").append(label, value);
+      });
+      $("bonus-tip").textContent = distinct
+        ? score.rows === 4 ? "Perfect! Four rows is the minimum for four different totals."
+          : "All totals differ. Can you do it in four rows?"
+        : "Can you make all three queries wrong with a different total each? Aim for four rows.";
+    }
     const next = cases.find((x) => !scores[x.slug]);
     $("next").textContent = next ? "Play " + next.name + " →" : "View results";
     $("next").onclick = () => (next ? (location.hash = next.slug) : summary());
