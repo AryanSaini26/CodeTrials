@@ -71,6 +71,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--fail-on-loss", action="store_true", help="Also flag lost coverage")
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="Exit 1 only on observed pass-to-failure transitions",
+    )
+    parser.add_argument(
+        "--fail-on-incomplete",
+        action="store_true",
+        help="Exit 1 if a task lacks a complete evaluation in either run",
+    )
     args = parser.parse_args(argv)
     parse = TypeAdapter(list[Record]).validate_json
     try:
@@ -78,7 +88,11 @@ def main(argv: list[str] | None = None) -> None:
     except (OSError, ValueError) as exc:
         parser.error(f"Check both run files. {exc}")
     print(json.dumps(result, indent=2))
-    if args.fail_on_loss and result["lost_pass"]:
+    if (
+        (args.fail_on_loss and result["lost_pass"])
+        or (args.fail_on_regression and result["observed_regressions"])
+        or (args.fail_on_incomplete and result["incomplete_either"])
+    ):
         raise SystemExit(1)
 
 
