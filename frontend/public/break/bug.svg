@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 110" fill="#413df6">
+<defs><pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".9" fill="#aaa9df"/></pattern><linearGradient id="body" x2="0" y2="100%"><stop stop-color="#6866ff"/><stop offset="1" stop-color="#3024de"/></linearGradient></defs>
+<path fill="url(#dots)" d="M12 0h226v110H12z"/>
+<path d="M34 42h32v4H34zM56 28h9v6h-9zM27 62h13v6H27zM51 80h44v4H51zM180 30h26v4h-26zM209 65h8v8h-8zM73 12h5v5h-5zM177 88h6v6h-6z"/>
+<path d="M38 24h6v6h-6zM66 67h17v6H66zM184 45h37v5h-37zM199 18h6v6h-6zM35 90h16v5H35z" fill="#fa7255"/>
+<g transform="translate(82 6) scale(7)">
+<path d="M2 0h1v1H2zM3 1h1v1H3zM10 0h1v1h-1zM9 1h1v1H9zM3 3h1V2h5v1h1v1h1v1h2V4h1v2h-3v1h3v1h-3v1h2v2h-1v-1h-2v1H9v1H8v2H7v-2H6v2H5v-2H4v-1H3v-1H1v1H0V9h2V8h-3V7h3V6h-3V4h1v1h2V4h1z" fill="url(#body)"/>
+<path fill="#fff" d="M4 5h2v3H4zM7 5h2v3H7z"/><path fill="#15153b" d="M5 6h1v2H5zM8 6h1v2H8zM5 9h3v1H5z"/>
+<path fill="#aaaaff" d="M3 4h1v1H3zM4 3h3v1H4z"/>
+</g></svg>

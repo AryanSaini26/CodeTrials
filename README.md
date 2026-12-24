@@ -1,5 +1,7 @@
 # CodeTrials
 
+**[Play Break the AI Patch](https://aryansaini.dev/break/)** — Find the smallest dataset that breaks each of three SQL patches, then try a repair against your example and 100 generated inputs. No sign-in. [Source and scoring](frontend/public/break/README.md)
+
 **Did the coding agent actually fix the bug?** CodeTrials runs a task in an isolated worktree, captures the patch and reruns repository checks. Compare repeated attempts to see which fixes pass, which leave the bug in place and which change more than the task allowed.
 
 **[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
