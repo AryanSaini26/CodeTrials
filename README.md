@@ -6,6 +6,49 @@
 
 **[30-second review](https://aryansaini.dev/demo/codetrials/#decision)** · [CI](https://github.com/AryanSaini26/CodeTrials/actions/workflows/ci.yml) · [Shadow protocol](ADVISORY.md)
 
+## Find the Regressions Behind a Higher Pass Rate
+
+A selector went from **61 to 67 passes on 164 tasks**. It gained eight passes and lost two. Review those two cases before shipping. [See the recorded evidence](benchmarks/transfer/expanded-audit.json).
+
+Try the same check on a tiny example. Both files contain outcomes only. No model key, repository execution or Docker needed.
+
+```sh
+uv run codetrials review-pair examples/review/before.json examples/review/after.json
+```
+
+Add `--fail-on-loss` to return exit code 1 when a previous pass disappears. Exit code 2 means invalid inputs. Match each case and suite exactly, use `absent` for missing verdicts and distinguish a lost pass from an observed failure. For Java patches use `uv run codetrials review-patch change.patch` to flag review priorities. Normal priority still needs review.
+
+## Quick start
+
+Install Git, [uv](https://docs.astral.sh/uv/) and Python 3.12. Dependency installation may need network access.
+
+```bash
+git clone https://github.com/AryanSaini26/CodeTrials.git
+cd CodeTrials
+uv sync --all-groups
+uv run codetrials validate examples/suites/multi-agent-suite.yaml
+uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
+```
+
+**Expect a nonzero exit from the last command.** The suite includes failing cases on purpose. Once the run finishes, inspect the reports in a separate step.
+
+```bash
+uv run codetrials compare latest
+uv run codetrials timeline latest
+uv run codetrials export latest --static-site ./site
+```
+
+Look for the difference between a patch passing its tests and a patch passing the scope checks. Open the [demo guide](docs/demo.md) for the full walkthrough.
+
+[Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](EXPERIMENTS.md#development)
+
+For a private benchmark, run the suite on a disposable checkout. Keep credentials, source and reports off public issue trackers.
+
+The console loads just the suite commands for this workflow. [Compare startup times](benchmarks/runtime/STARTUP.md). Use `codetrials --all` for the full catalog.
+
+<details>
+<summary>Review studies, benchmark results and limitations</summary>
+
 Eight new passes hid **two regressions on 164 tasks**. Recompute the transition table with `uv run pytest -qs tests/test_paired_review.py -k frozen`. The new advisory job checks 625 paired status combinations after CI. These are generated contract checks. Independent reviewer outcomes remain unknown.
 
 **[Which patches should I review first?](benchmarks/review/PRIORITY.md)** With 145 review slots, a ranker trained on four projects at a time surfaced 124 overfitting patches, up from 108 with fixed rules. It missed 245. I also replayed the original advisory checks on [20 consecutive Java client PRs](benchmarks/review/merges.json) and kept path accuracy separate from bug detection.
@@ -50,31 +93,7 @@ Run `uv run pytest -qs tests/test_paired_review.py -k frozen` for the full trans
 uv run python benchmarks/official/shadow.py
 ```
 
-## Quick start
-
-Install Git, [uv](https://docs.astral.sh/uv/) and Python 3.12. Dependency installation may need network access.
-
-```bash
-git clone https://github.com/AryanSaini26/CodeTrials.git
-cd CodeTrials
-uv sync --all-groups
-uv run codetrials validate examples/suites/multi-agent-suite.yaml
-uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 3 --trace
-```
-
-**Expect a nonzero exit from the last command.** The suite includes failing cases on purpose. Once the run finishes, inspect the reports in a separate step.
-
-```bash
-uv run codetrials compare latest
-uv run codetrials timeline latest
-uv run codetrials export latest --static-site ./site
-```
-
-Look for the difference between a patch passing its tests and a patch passing the scope checks. Open the [demo guide](docs/demo.md) for the full walkthrough.
-
-[Walkthrough](docs/demo.md) · [Technical reference](PROJECT_REFERENCE.md) · [Development](EXPERIMENTS.md#development)
-
-For a private benchmark, run the suite on a disposable checkout. Keep credentials, source and reports off public issue trackers.
+</details>
 
 [Complete CLI reference](CLI_REFERENCE.md) · [Continuous Agent Assurance](PROJECT_REFERENCE.md)
 

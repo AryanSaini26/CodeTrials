@@ -66,14 +66,17 @@ def compare(
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--fail-on-loss", action="store_true", help="Also flag lost coverage")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     parse = TypeAdapter(list[Record]).validate_json
-    result = compare(parse(args.baseline.read_bytes()), parse(args.candidate.read_bytes()))
+    try:
+        result = compare(parse(args.baseline.read_bytes()), parse(args.candidate.read_bytes()))
+    except (OSError, ValueError) as exc:
+        parser.error(f"Check both run files. {exc}")
     print(json.dumps(result, indent=2))
     if args.fail_on_loss and result["lost_pass"]:
         raise SystemExit(1)
