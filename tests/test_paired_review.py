@@ -79,3 +79,22 @@ def test_frozen_expanded_selector_replay() -> None:
     gains = report["gained_pass"]
     assert isinstance(gains, list) and len(gains) == 8
     print(json.dumps(report))
+
+
+@pytest.mark.parametrize("before", ["passed", "failed", "standard_failed", "incomplete", "absent"])
+@pytest.mark.parametrize("after", ["passed", "failed", "standard_failed", "incomplete", "absent"])
+def test_review_gate_modes(tmp_path: Path, before: str, after: str) -> None:
+    for name, status in (("base", before), ("next", after)):
+        (tmp_path / name).write_text(json.dumps([dict(case="x", suite="s", status=status)]))
+    argv = [str(tmp_path / "base"), str(tmp_path / "next")]
+    for flag, expected in (
+        ("--fail-on-regression", before == "passed" and after in ("failed", "standard_failed")),
+        ("--fail-on-incomplete", "incomplete" in (before, after)),
+        ("--fail-on-loss", before == "passed" and after != "passed"),
+    ):
+        if expected:
+            with pytest.raises(SystemExit) as exc:
+                main([*argv, flag])
+            assert exc.value.code == 1
+        else:
+            main([*argv, flag])
