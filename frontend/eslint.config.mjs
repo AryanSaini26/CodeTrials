@@ -7,6 +7,7 @@ const config = [
       "node_modules/**",
       ".next/**",
       "tests/**",
+      "public/break/sql-wasm.js",
       "playwright.config.ts",
       "vitest.config.ts",
       "next-env.d.ts",

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break the AI Patch · CodeTrials · Aryan Saini</title>
+<link rel="canonical" href="https://aryansaini.dev/break/"><meta property="og:url" content="https://aryansaini.dev/break/"><meta name="twitter:title" content="Break the AI Patch · CodeTrials · Aryan Saini">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Game","name":"Break the AI Patch","url":"https://aryansaini.dev/break/"}</script>
+<meta name="description" content="Three tiny SQL puzzles. Build the smallest dataset that breaks the patch, repair it, and challenge a friend. No login required.">
+<meta name="theme-color" content="#f7f8fb"><meta property="og:title" content="Can you break the AI patch in three rows?">
+<meta property="og:description" content="Find the bug in three SQL patches. Play CodeTrials in your browser.">
+<meta property="og:image" content="https://aryansaini.dev/break/cover.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="bug.svg"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><a href="https://github.com/AryanSaini26/CodeTrials" class="brand"><svg width="31" height="30" viewBox="0 0 32 30" aria-hidden="true"><rect width="32" height="30" rx="8" fill="#413df6"/><path d="m12 9-6 6 6 6m4-7 3 4 7-9" stroke="white" stroke-width="2.8" fill="none"/></svg>CodeTrials</a>
+<button id="help">How to play</button>
+<button id="invite" class="outline"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 13V2m-4 4 4-4 4 4M3 9v8h14V9"/></svg> Share</button></div></header>
+<main class="wrap">
+<div class="hero"><div><div class="kicker"><i></i> SQL CHALLENGE SERIES</div>
+<h1>Break the AI <em>Patch.</em></h1>
+<p>Build the smallest dataset that proves the code wrong.</p></div>
+<img src="bug.svg" width="250" height="110" alt=""></div>
+<nav aria-label="Choose challenge" id="tabs"></nav>
+<section class="workspace" aria-label="Challenge">
+<article class="left"><div class="row"><span class="label" id="num"></span><span class="timer" id="clock">00:00</span></div>
+<h2 id="title"></h2><p id="brief"></p>
+<div class="code"><div class="bar"><span><b>&lt;/&gt;</b> patch.sql</span><span class="tag">SQLite</span></div><pre id="sql"></pre></div>
+<div class="row meta"><span id="target"></span><button id="hint" aria-expanded="false">Show hint</button></div>
+<p id="tip" hidden></p>
+</article>
+<article class="right">
+<div class="row"><h3>Your dataset</h3><button id="reset">↺ &nbsp;Reset</button></div>
+<div id="tables"></div>
+<div class="bottom"><p role="status" id="msg"></p>
+<button class="primary" id="run">Run test <span>▶</span></button></div>
+</article>
+</section>
+<section hidden id="win" tabindex="-1">
+<div class="row"><div class="kicker" id="grade"></div><button id="share" class="outline">Share score ↗</button></div>
+<h2 id="result"></h2><p id="why"></p>
+<div class="actions"><button id="next" class="primary"></button><button id="repair" class="outline" aria-expanded="false">Fix the SQL</button><button id="card">Save score image ↓</button></div>
+<div id="work" hidden><label for="edit">Your fix · Return one number, or 0 for an empty total.</label>
+<textarea name="query" id="edit" rows="6" spellcheck="false" maxlength="2400"></textarea>
+<button class="primary" id="verify">Check 101 datasets</button><button id="reveal">Show solution</button>
+<pre id="verdict" role="status"></pre></div>
+</section>
+<footer><span id="progress"></span><a href="https://aryansaini.dev/demo/codetrials/">Patch study ↗</a><button id="counts">Privacy</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="heading"><form method="dialog"><button aria-label="Close">✕</button></form><h2 id="heading"></h2><div id="info"></div></dialog>
+<div id="toast" role="status"></div>
+<noscript>Enable JavaScript to run SQLite in this browser.</noscript>
+<script type="module" src="play.mjs"></script>
+</body></html>
