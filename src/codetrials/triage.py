@@ -43,12 +43,15 @@ def review(diff: str) -> tuple[str, ...]:
     return tuple(signals)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("patch", type=Path)
-    args = parser.parse_args()
-    with args.patch.open("rb") as f:
-        data = f.read(2_000_001)
+    args = parser.parse_args(argv)
+    try:
+        with args.patch.open("rb") as f:
+            data = f.read(2_000_001)
+    except OSError as exc:
+        parser.error(f"Check the patch path. {exc}")
     if len(data) > 2_000_000:
         parser.error("patch exceeds the offline review limit")
     try:

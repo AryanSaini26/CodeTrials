@@ -30,7 +30,7 @@ Repository = "https://github.com/AryanSaini26/CodeTrials"
 Issues = "https://github.com/AryanSaini26/CodeTrials/issues"
 
 [project.scripts]
-codetrials = "codetrials.cli:app"
+codetrials = "codetrials.entry:main"
 codetrials-verify = "codetrials.external_verify:app"
 
 [dependency-groups]

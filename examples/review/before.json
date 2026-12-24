@@ -1,0 +1,5 @@
+[
+  {"case":"discount","suite":"pricing","status":"passed"},
+  {"case":"refund","suite":"pricing","status":"failed"},
+  {"case":"tax","suite":"pricing","status":"failed"}
+]
