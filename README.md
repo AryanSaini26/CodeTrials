@@ -20,7 +20,7 @@ Add `--fail-on-loss` to return exit code 1 when a previous pass disappears. Exit
 
 ## Quick start
 
-Install Git, [uv](https://docs.astral.sh/uv/) and Python 3.12. Dependency installation may need network access.
+Install Git, [uv](https://docs.astral.sh/uv/) and Python 3.12 or 3.13. Development and historical replays use 3.12. Dependency installation may need network access.
 
 ```bash
 git clone https://github.com/AryanSaini26/CodeTrials.git

@@ -23,7 +23,7 @@ def main() -> int:
                     raise ValueError(f"Duplicate module: {dest.relative_to(stage)}")
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, dest)
-        for folder in ("sdk", "tests"):
+        for folder in ("sdk", "tests", "tools"):
             shutil.copytree(
                 root / folder, stage / folder, ignore=shutil.ignore_patterns("__pycache__")
             )

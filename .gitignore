@@ -13,3 +13,6 @@ build/
 .codetrials/commercial/private/
 .codetrials/
 .DS_Store
+
+# Local assistant preferences
+/CLAUDE.md

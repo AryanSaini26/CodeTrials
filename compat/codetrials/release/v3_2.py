@@ -109,10 +109,10 @@ def v3_2_readiness(repo_root: Path) -> list[ReadinessCheck]:
         checks.append(_file_check(repo_root, f"component {component}",
                                   f"frontend/components/{component}"))
 
-    # Design docs + CLAUDE.md.
+    # Design docs + CONTRIBUTING.md.
     for doc in _DESIGN_DOCS:
         checks.append(_file_check(repo_root, f"design doc {doc}", f"docs/design/{doc}.md"))
-    checks.append(_file_check(repo_root, "CLAUDE.md", "CLAUDE.md"))
+    checks.append(_file_check(repo_root, "CONTRIBUTING.md", "CONTRIBUTING.md"))
 
     # Frontend tests.
     for test in _FRONTEND_TESTS:
@@ -133,7 +133,7 @@ def v3_2_readiness(repo_root: Path) -> list[ReadinessCheck]:
         _contains_check(repo_root, "frontend brief stack decision",
                         "docs/design/frontend-brief.md",
                         ("Next.js", "consumes existing APIs")),
-        _contains_check(repo_root, "CLAUDE.md frontend rules", "CLAUDE.md",
+        _contains_check(repo_root, "CONTRIBUTING.md frontend rules", "CONTRIBUTING.md",
                         ("Never show forbidden private data", "Never add fake claims")),
     ))
 

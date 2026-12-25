@@ -620,7 +620,7 @@ npm run test:e2e   # Playwright routes/privacy/screenshots at 4 breakpoints
 ```
 
 Frontend design docs live in [`docs/design/`](docs/design/); frontend contributor rules are in
-[CLAUDE.md](CLAUDE.md). Check product readiness with `uv run codetrials v3.2 readiness`. Everything
+[the contributor guide](CONTRIBUTING.md). Check product readiness with `uv run codetrials v3.2 readiness`. Everything
 shown is labeled `local_demo`/`sample` and source-free — no source code, prompts, logs, diffs, repo
 names, URLs, secrets, or fake customer/revenue/production claims.
 

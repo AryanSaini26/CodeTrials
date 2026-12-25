@@ -1,0 +1,777 @@
+name: Benchmark replay
+on:
+  pull_request:
+  push:
+    branches: [main, qa/repository-transfer, qa/review-gaps]
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Run one benchmark with its dependencies
+        type: choice
+        required: true
+        options:
+          - agent-replay
+          - behavior
+          - completion
+          - discrepancies
+          - external
+          - generalize
+          - gvisor-check
+          - official
+          - paired
+          - repository-transfer
+          - review-gaps
+          - rotate
+          - scoped
+          - showcase
+          - stress
+          - structured
+          - transfer-audit
+          - upstream
+      scale:
+        description: Model size for completion
+        type: choice
+        options: ["0.5B", "1.5B"]
+        default: "0.5B"
+      expand:
+        description: Expand external transfer
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+permissions:
+  contents: read
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.choose.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: choose
+        env:
+          EXPERIMENT: ${{ inputs.experiment }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 tools/select_replays.py >> "$GITHUB_OUTPUT"
+
+  agent-replay-archive:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'agent-replay')
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [20250415_openhands, 20250623_warp, 20250612_trae, 20250710_bloop, 20241208_gru]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run --frozen python benchmarks/agents/check_queue.py
+      - run: uv run --frozen python benchmarks/agents/archive.py
+        env:
+          AGENT: ${{ matrix.agent }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-${{ matrix.agent }}
+          path: ${{ matrix.agent }}.json
+          if-no-files-found: error
+  agent-replay-dataset:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'agent-replay')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install pyarrow==20.0.0
+          PYTHONPATH=benchmarks/agents python -c 'import execute; execute.download()'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regression-input
+          path: verified.parquet
+          retention-days: 1
+  agent-replay-regression:
+    needs: [agent-replay-dataset]
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: regression-input
+      - run: |
+          python -m pip install pyarrow==20.0.0
+          docker build -t ct-regression benchmarks/agents
+          export IMAGE_ID=$(docker image inspect ct-regression --format '{{.Id}}')
+          python benchmarks/agents/execute.py
+        env:
+          LANE: ${{ matrix.lane }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-lane-${{ matrix.lane }}
+          path: trial-*.json
+          if-no-files-found: error
+  agent-replay-score:
+    runs-on: ubuntu-latest
+    needs: [agent-replay-archive, agent-replay-regression]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verified-*
+          merge-multiple: true
+      - run: python3 benchmarks/agents/archive.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-summary
+          path: summary.json
+          if-no-files-found: error
+
+  behavior-verify:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'behavior')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the offline verifier
+        run: |
+          docker build -t ct-upstream - <<'DOCKERFILE'
+          FROM python:3.12-slim
+          RUN pip install --no-cache-dir pytest==9.0.2 freezegun==1.5.5 && pip freeze
+          DOCKERFILE
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run ruff check .
+      - run: |
+          set -eo pipefail
+          python3 benchmarks/paired/differential.py | tee probes.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: behavior-audit
+          path: probes.log
+
+  completion-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'completion')
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    env:
+      REPAIR_SCALE: ${{ inputs.scale || '0.5B' }}
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_XET: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install "transformers==4.57.6" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-${{ env.REPAIR_SCALE }}-v2
+      - run: docker pull python:3.12-slim
+      - run: python benchmarks/paired/completion.py
+      - name: Test every distinct successful patch on the original upstream test file
+        run: |
+          docker build -t ct-upstream - <<'DOCKERFILE'
+          FROM python:3.12-slim
+          RUN pip install --no-cache-dir pytest==9.0.2 freezegun==1.5.5
+          DOCKERFILE
+          python benchmarks/paired/check_upstream.py completion.json
+          python src/codetrials/paired_report.py benchmarks/paired/diagnostic-results.json strict.json --after few_shot
+          python src/codetrials/paired_report.py strict.json strict.json --method stratum --before shuffled --after guided
+      - uses: actions/upload-artifact@v4
+        with:
+          name: completion-report
+          path: |
+            completion.json
+            strict.json
+
+  discrepancies-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'discrepancies') && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [0,1,2,3,4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/SWE-bench/SWE-bench.git@02e7a74ffd0b707aab73d203fe87bdc7c76afc8e"
+      - run: python benchmarks/adjudication/resolve.py ${{ matrix.lane }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: discrepancy-${{ matrix.lane }}
+          path: official-*.json
+          if-no-files-found: error
+
+  external-transfer:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'external')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HF_HUB_DISABLE_XET: "1"
+      OMP_NUM_THREADS: "4"
+      TOKENIZERS_PARALLELISM: "false"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin public corpus and separate scoring data
+        run: |
+          git init -q /tmp/octo
+          git -C /tmp/octo fetch -q --depth=1 https://github.com/bigcode-project/octopack.git e17a8f6470264286bc6a52eb8263582083bf3bf6
+          git -C /tmp/octo show FETCH_HEAD:evaluation/create/humaneval-x/data/python/data/humanevalpack.jsonl > /tmp/corpus
+          test "$(git hash-object /tmp/corpus)" = "1fabd2633a633804864444ed1b3193755f49f9f4"
+          python benchmarks/transfer/external.py split /tmp/corpus /tmp
+      - name: Propose edits from buggy programs and examples only
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=900m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            -e EXPAND="${{ inputs.expand || 'yes' }}" python:3.12-slim python -B /code/external.py propose /examples.json > shortlist.jsonl
+          test "$(wc -l <shortlist.jsonl)" = 164
+      - run: python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install "transformers==4.57.6" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-ea3f2471-v1
+      - name: Record both independent choices before scoring
+        run: PYTHONPATH=benchmarks/paired python benchmarks/transfer/rank_external.py shortlist.jsonl
+      - name: Check reference, broken baseline and frozen selections offline
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=900m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            -v /tmp/scoring.json:/tests.json:ro -v "$PWD/frozen.json:/frozen.json:ro" \
+            python:3.12-slim python -B /code/external.py score /examples.json /tests.json /frozen.json > scored.jsonl
+          python benchmarks/transfer/report_external.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transfer-report
+          path: external.json
+
+  generalize-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'generalize')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git clone --quiet https://github.com/jkoppel/QuixBugs.git /tmp/tasks
+          git -C /tmp/tasks checkout --detach 4257f44b0ff1181dedaedee6a447e133219fcebf
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=1g --pids-limit=24 --user=65534:65534 --cpus=1 \
+            -v /tmp/tasks:/tasks:ro -v "$PWD/benchmarks/transfer:/code:ro" \
+            python:3.12-slim python -B /code/holdout.py | tee outcomes.txt
+          test "$(grep -c '^OUT ' outcomes.txt)" -ge 20
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: holdout
+          path: outcomes.txt
+      - uses: astral-sh/setup-uv@v6
+      - run: python3 benchmarks/transfer/check_results.py
+      - run: uvx ruff check benchmarks/transfer
+
+  gvisor-check-config:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'gvisor-check')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - name: Test unavailable path before installing optional binary
+        run: |
+          if command -v runsc; then exit 1; fi
+          uv run pytest -q tests/test_kernel_gvisor.py -k 'not test_gvisor_run_when_available'
+      - name: Retrieve the official package in a temporary directory
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/gvisor"
+          cd "$RUNNER_TEMP/gvisor"
+          url="https://storage.googleapis.com/gvisor/releases/release/latest/$(uname -m)"
+          for file in gvisor.tar.zstd gvisor.tar.zstd.sha512; do
+            curl --fail --silent --show-error --retry 3 "$url/$file" -o "$file"
+          done
+          sha512sum -c gvisor.tar.zstd.sha512
+          tar --zstd -xf gvisor.tar.zstd
+          ./runsc --version
+          echo "$RUNNER_TEMP/gvisor" >> "$GITHUB_PATH"
+      - name: Verify runtime detection and recorded configuration
+        run: |
+          uv run python -c 'from codetrials.kernel.backends.gvisor import runsc_available; assert runsc_available()'
+          uv run pytest -q tests/test_kernel_gvisor.py -k 'not test_gvisor_unavailable_raises_friendly'
+
+  official-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'official') && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        lane: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/SWE-bench/SWE-bench.git@02e7a74ffd0b707aab73d203fe87bdc7c76afc8e"
+      - run: python benchmarks/official/evaluate.py --lane ${{ matrix.lane }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-${{ matrix.lane }}
+          path: official-*.json
+          if-no-files-found: error
+  official-comparison:
+    needs: [official-evaluate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: official-*
+          merge-multiple: true
+      - run: python3 benchmarks/official/test_report.py
+      - run: python3 benchmarks/official/evaluate.py --score
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison
+          path: comparison.json
+  official-archived-logs:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'official')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "git+https://github.com/SWE-bench/SWE-bench.git@02e7a74ffd0b707aab73d203fe87bdc7c76afc8e"
+      - run: python benchmarks/official/regrade.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: archived-logs
+          path: audit.json
+
+  paired-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'paired')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_XET: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install "transformers==4.57.6" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-ea3f2471-v1
+      - run: docker pull python:3.12-slim
+      - run: python benchmarks/paired/repair.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paired-issues
+          path: paired.json
+
+  repository-transfer-measure:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'repository-transfer')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run codetrials validate examples/suites/multi-agent-suite.yaml
+      - run: uv run --with pyarrow==20.0.0 python benchmarks/transfer/repository.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repository-results
+          path: repository-results.json
+
+  review-gaps-transfer:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'review-gaps')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin public corpus and separate scoring data
+        run: |
+          git init -q /tmp/octo
+          git -C /tmp/octo fetch -q --depth=1 https://github.com/bigcode-project/octopack.git e17a8f6470264286bc6a52eb8263582083bf3bf6
+          git -C /tmp/octo show FETCH_HEAD:evaluation/create/humaneval-x/data/python/data/humanevalpack.jsonl > /tmp/corpus
+          test "$(git hash-object /tmp/corpus)" = "1fabd2633a633804864444ed1b3193755f49f9f4"
+          python benchmarks/transfer/external.py split /tmp/corpus /tmp
+      - name: Compare locked selections with both references on HumanEval+ inputs
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz | gzip -dc > /tmp/plus.jsonl
+          lock=review
+            docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=1200m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            -v /tmp/scoring.json:/tests.json:ro -v /tmp/plus.jsonl:/plus.jsonl:ro \
+            python:3.12-slim python -B /code/review_gaps.py | tee $lock-audit.log
+          test "$(grep -c ^GAP review-audit.log)" = 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-gaps-frozen-audit
+          path: "*-audit.log"
+
+  rotate-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'rotate')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_XET: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install "transformers==4.57.6" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-ea3f2471-v1
+      - run: docker pull python:3.12-slim
+      - run: python benchmarks/paired/test_edits.py
+      - run: python benchmarks/paired/rotate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rotated-issues
+          path: |
+            rotated.json
+
+  scoped-verify:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'scoped')
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [m22, m23, m24, m31, m43, p7, p10, p11, p12, p13]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the offline verifier
+        run: |
+          docker build -t ct-upstream - <<'DOCKERFILE'
+          FROM python:3.12-slim
+          RUN pip install --no-cache-dir pytest==9.0.2 freezegun==1.5.5 && pip freeze
+          DOCKERFILE
+      - shell: bash
+        run: |
+          python3 benchmarks/paired/development.py ${{ matrix.case }} | tee result.txt
+          grep '^OUT ' result.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replay-${{ matrix.case }}
+          path: result.txt
+  scoped-quality:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'scoped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff check benchmarks/paired
+
+  showcase-showcase:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'showcase')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run python benchmarks/paired/scheduler.py
+      - name: Compare decisions and test blind review export
+        run: |
+          uv run python benchmarks/review/evaluate.py --blind /tmp/packet
+          test "$(ls /tmp/packet/*.patch | wc -l)" -eq 12
+          if uv run python benchmarks/review/evaluate.py --labels /tmp/packet/labels.csv; then exit 1; fi
+          uv run python benchmarks/review/evaluate.py --behavior
+          python benchmarks/transfer/boundaries.py | diff -u benchmarks/transfer/boundary-results.json -
+      - run: uv run codetrials validate examples/suites/multi-agent-suite.yaml
+      - name: Run twelve scripted attempts, including intentional failures
+        run: |
+          status=0
+          uv run codetrials run examples/suites/multi-agent-suite.yaml --attempts 3 --parallel 4 --trace || status=$?
+          test "$status" -ne 0
+          uv run codetrials compare latest
+          uv run codetrials export latest --static-site "$RUNNER_TEMP/demo"
+          test -s "$RUNNER_TEMP/demo/index.html"
+      - name: Open the static report using fictional fixtures
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          root = Path(os.environ["RUNNER_TEMP"]) / "demo"
+          page_path = root / "index.html"
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch()
+              page = browser.new_page(viewport={"width": 1440, "height": 950})
+              page.goto(page_path.as_uri())
+              page.wait_for_load_state("networkidle")
+              body = page.locator("body").inner_text()
+              assert len(body) > 50
+              page.screenshot(path="codetrials-report.png")
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scripted-report
+          path: codetrials-report.png
+
+  stress-transfer:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'stress')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pin public corpus and separate scoring data
+        run: |
+          git init -q /tmp/octo
+          git -C /tmp/octo fetch -q --depth=1 https://github.com/bigcode-project/octopack.git e17a8f6470264286bc6a52eb8263582083bf3bf6
+          git -C /tmp/octo show FETCH_HEAD:evaluation/create/humaneval-x/data/python/data/humanevalpack.jsonl > /tmp/corpus
+          test "$(git hash-object /tmp/corpus)" = "1fabd2633a633804864444ed1b3193755f49f9f4"
+          python benchmarks/transfer/external.py split /tmp/corpus /tmp
+      - name: Compare locked selections with both references on HumanEval+ inputs
+        run: |
+          set -eo pipefail
+          curl -fsSL --retry 3 https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz | gzip -dc > /tmp/plus.jsonl
+          for lock in external expanded; do
+            docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --user=65534:65534 --memory=1200m --pids-limit=16 --cpus=1 \
+            -v "$PWD/benchmarks/transfer:/code:ro" -v /tmp/problems.json:/examples.json:ro \
+            -v /tmp/scoring.json:/tests.json:ro -v /tmp/plus.jsonl:/plus.jsonl:ro \
+            python:3.12-slim python -B /code/stress_external.py /examples.json /tests.json /plus.jsonl /code/$lock-results.json | tee $lock-audit.log
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stress-frozen-audit
+          path: "*-audit.log"
+
+  structured-evaluate:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'structured')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+      HF_HUB_DISABLE_XET: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install "transformers==4.57.6" "git+https://github.com/AryanSaini26/CodeAtlas.git@7e95ef89abb8215e206110e1b5b935b16951d00a"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: qwen-coder-ea3f2471-v1
+      - run: docker pull python:3.12-slim
+      - run: python benchmarks/paired/test_edits.py
+      - run: python benchmarks/paired/structured.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: structured-issues
+          path: |
+            structured.json
+            verified-lines.jsonl
+
+  transfer-audit-verify:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'transfer-audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch pinned upstream fixtures without credentials
+        run: |
+          git clone --quiet https://github.com/jkoppel/QuixBugs.git /tmp/tasks
+          git -C /tmp/tasks checkout --detach 4257f44b0ff1181dedaedee6a447e133219fcebf
+      - name: Replay frozen patches in a read-only container
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=512m --pids-limit=24 --user=65534:65534 --cpus=1 \
+            -v /tmp/tasks:/tasks:ro -v "$PWD/benchmarks/transfer:/code:ro" \
+            python:3.12-slim python -B /code/audit.py /tasks > replay.json
+          diff -u benchmarks/transfer/audit-results.json replay.json
+      - name: Replay known assisted corrections separately from the blind score
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=512m --pids-limit=24 --user=65534:65534 --cpus=1 \
+            -v /tmp/tasks:/tasks:ro -v "$PWD/benchmarks/transfer:/code:ro" \
+            python:3.12-slim python -B /code/regression.py /tasks > regression.json
+          diff -u benchmarks/transfer/regression-results.json regression.json
+      - name: Replay counterexample search separately from the frozen score
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=512m --pids-limit=24 --user=65534:65534 --cpus=1 \
+            -v /tmp/tasks:/tasks:ro -v "$PWD/benchmarks/transfer:/code:ro" \
+            python:3.12-slim python -B /code/refine.py /tasks > refinement.json
+          diff -u benchmarks/transfer/refinement.json refinement.json
+      - name: Check frozen replacements against independent oracles
+        run: |
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --memory=512m --pids-limit=24 --user=65534:65534 --cpus=1 \
+            -v /tmp/tasks:/tasks:ro -v "$PWD/benchmarks/transfer:/code:ro" \
+            python:3.12-slim python -B /code/challenge.py /tasks > challenge.json
+          diff -u benchmarks/transfer/challenge.json challenge.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quixbugs-audit
+          path: |
+            replay.json
+            regression.json
+            refinement.json
+            challenge.json
+
+  upstream-verify:
+    needs: select
+    if: contains(fromJSON(needs.select.outputs.jobs), 'upstream')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the offline verifier
+        run: |
+          docker build -t ct-upstream - <<'DOCKERFILE'
+          FROM python:3.12-slim
+          RUN pip install --no-cache-dir pytest==9.0.2 freezegun==1.5.5 && pip freeze
+          DOCKERFILE
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-groups
+      - run: uv run ruff check .
+      - run: python3 benchmarks/paired/upstream.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-tests
+          path: |
+            durations.json
+            upstream.json
