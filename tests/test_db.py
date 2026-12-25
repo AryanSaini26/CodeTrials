@@ -1,6 +1,10 @@
 import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
+
+import pytest
 
 from codetrials.db import RunRepository, connect_database, initialize_database
 from codetrials.db.models import RuntimeActionRecord, RuntimeDecisionRecord, SuiteRunRecord
@@ -58,6 +62,34 @@ def test_initializes_schema_idempotently(tmp_path: Path) -> None:
         "runtime_decisions",
         "runtime_staged_actions",
     } <= tables
+
+
+def test_wal_setup_retries_a_busy_first_open(tmp_path: Path) -> None:
+    database = tmp_path / "history.db"
+    with closing(sqlite3.connect(database)) as writer:
+        writer.execute("BEGIN EXCLUSIVE")
+
+        def release(_: float) -> None:
+            writer.rollback()
+
+        # Release the competing lock on the first retry without a timing race.
+        with patch("codetrials.db.connection.sleep", side_effect=release) as pause:
+            with closing(connect_database(database)) as db:
+                assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+                assert db.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+            pause.assert_called_once()
+
+
+def test_wal_setup_stops_when_lock_persists(tmp_path: Path) -> None:
+    database = tmp_path / "history.db"
+    with closing(sqlite3.connect(database)) as writer:
+        writer.execute("BEGIN EXCLUSIVE")
+        with (
+            patch("codetrials.db.connection.monotonic", side_effect=[0.0, 5.0]),
+            pytest.raises(sqlite3.OperationalError) as caught,
+        ):
+            connect_database(database)
+        assert caught.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
 
 
 def test_inserts_updates_and_queries_suite_runs(tmp_path: Path) -> None:

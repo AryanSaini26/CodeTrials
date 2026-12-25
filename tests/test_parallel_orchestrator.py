@@ -2,14 +2,21 @@ from __future__ import annotations
 
 import sys
 import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
+from unittest.mock import patch
+
+import pytest
 
 from codetrials.db import RunRepository
 from codetrials.git.diff import DiffResult
 from codetrials.orchestrator import RunOrchestrator
-from codetrials.orchestrator_parallel import execute_runs
+from codetrials.orchestrator_parallel import RunTask, execute_runs
 from codetrials.planner import build_plan
 from codetrials.results import RunResult, ScoreBreakdown
+from codetrials.runtime.runner import CommandRunner
 from codetrials.schemas import (
     AgentConfig,
     ExpectationsConfig,
@@ -56,6 +63,45 @@ def test_execute_runs_preserves_order() -> None:
 def test_execute_runs_sequential_when_single_worker() -> None:
     results = execute_runs([lambda: _make_result("only")], max_workers=1)
     assert [result.run_id for result in results] == ["only"]
+
+
+def test_parallel_failure_cancels_siblings_and_skips_late_tasks(tmp_path: Path) -> None:
+    started, cancelled, late = Event(), Event(), Event()
+
+    def sibling() -> RunResult:
+        started.set()
+        result = CommandRunner().run(
+            [sys.executable, "-c", "import time; time.sleep(10)"], cwd=tmp_path, timeout_seconds=5
+        )
+        if result.cancelled:
+            cancelled.set()
+        return _make_result("sibling")
+
+    def fail() -> RunResult:
+        assert started.wait(5)
+        raise RuntimeError("worker failed")
+
+    def queued() -> RunResult:
+        late.set()
+        return _make_result("late")
+
+    pool = ThreadPoolExecutor(max_workers=2)
+
+    class StaggeredTasks(list[RunTask]):
+        def __iter__(self) -> Iterator[RunTask]:
+            yield self[0]
+            yield self[1]
+            assert cancelled.wait(5)
+            yield self[2]
+            # Drain the queue before the caller can cancel pending futures.
+            pool.shutdown()
+
+    with (
+        patch("codetrials.orchestrator_parallel.ThreadPoolExecutor", return_value=pool),
+        pytest.raises(RuntimeError, match="worker failed"),
+    ):
+        execute_runs(StaggeredTasks([sibling, fail, queued]), max_workers=2)
+    assert cancelled.is_set() and not late.is_set()
 
 
 def _build_suite(root: Path) -> SuiteConfig:
