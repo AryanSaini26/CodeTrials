@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -63,3 +64,47 @@ jobs:
           name: shadow-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
           path: shadow.json
           retention-days: 90
+
+  scope:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Summarize the actual pull request or latest commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'HEAD^' }}
+        run: |
+          uv run --frozen python tools/change_scope.py "$BASE" HEAD | tee scope.json
+          echo '### Test and workflow paths (advisory)' >> "$GITHUB_STEP_SUMMARY"
+          cat scope.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Cross-check 120 public commits against whole-tree comparisons
+        run: uv run --frozen python tools/verify_scope.py | tee replay.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: change-scope
+          path: |
+            scope.json
+            replay.txt
+
+  installed-python-313:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m pip install "$RUNNER_TEMP"/wheels/*.whl
+          python tools/check_wheel.py "$RUNNER_TEMP/wheels"

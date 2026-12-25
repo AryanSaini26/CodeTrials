@@ -51,10 +51,10 @@ def test_frontend_scaffold_and_routes_exist() -> None:
         assert (_REPO / "frontend" / route).is_file(), route
 
 
-def test_design_docs_and_claude_md() -> None:
+def test_design_docs_and_contributor_guide() -> None:
     for doc in (
         "frontend-brief", "design-system", "product-narrative", "ui-reference-map",
         "component-inventory", "visual-qa-checklist", "source-free-ui-rules",
     ):
         assert (_REPO / "docs" / "design" / f"{doc}.md").is_file(), doc
-    assert (_REPO / "CLAUDE.md").is_file()
+    assert (_REPO / "CONTRIBUTING.md").is_file()

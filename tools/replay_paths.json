@@ -1,0 +1,122 @@
+{
+  "agent-replay": {
+    "pull_request": [
+      "benchmarks/agents/**",
+      "tools/change_scope.py"
+    ]
+  },
+  "behavior": {
+    "main": [
+      "benchmarks/paired/differential.py",
+      "src/codetrials/paired_report.py",
+      "benchmarks/paired/*-results.json"
+    ]
+  },
+  "completion": {
+    "pull_request": [
+      "benchmarks/paired/completion.py",
+      "benchmarks/paired/demonstrations.py",
+      "benchmarks/paired/check_upstream.py",
+      "benchmarks/paired/differential.py",
+      "benchmarks/paired/cases.json"
+    ],
+    "main": [
+      "benchmarks/paired/completion.py",
+      "benchmarks/paired/demonstrations.py",
+      "benchmarks/paired/check_upstream.py",
+      "benchmarks/paired/differential.py"
+    ]
+  },
+  "discrepancies": {
+    "pull_request": [
+      "benchmarks/adjudication/**"
+    ]
+  },
+  "external": {
+    "main": [
+      "benchmarks/transfer/*external.py"
+    ]
+  },
+  "generalize": {
+    "pull_request": [
+      "benchmarks/transfer/**",
+      "benchmarks/review/**"
+    ]
+  },
+  "gvisor-check": {
+    "main": [
+      "tests/test_kernel_gvisor.py",
+      "compat/codetrials/kernel/backends/gvisor.py"
+    ]
+  },
+  "official": {
+    "pull_request": [
+      "benchmarks/official/**"
+    ]
+  },
+  "paired": {
+    "pull_request": [
+      "benchmarks/paired/repair.py",
+      "benchmarks/paired/cases.json"
+    ]
+  },
+  "repository-transfer": {
+    "qa/repository-transfer": [
+      "**"
+    ]
+  },
+  "review-gaps": {
+    "qa/review-gaps": [
+      "benchmarks/transfer/review_gaps.py"
+    ]
+  },
+  "rotate": {
+    "pull_request": [
+      "benchmarks/paired/rotate.py"
+    ]
+  },
+  "scoped": {
+    "pull_request": [
+      "benchmarks/paired/**"
+    ]
+  },
+  "showcase": {
+    "pull_request": [
+      "benchmarks/paired/scheduler.py",
+      "benchmarks/review/**"
+    ]
+  },
+  "stress": {
+    "main": [
+      "benchmarks/transfer/external-results.json",
+      "benchmarks/transfer/expanded-results.json",
+      "benchmarks/transfer/stress_external.py"
+    ]
+  },
+  "structured": {
+    "pull_request": [
+      "benchmarks/paired/repair.py",
+      "benchmarks/paired/cases.json",
+      "benchmarks/paired/structured.py",
+      "benchmarks/paired/edits.py",
+      "benchmarks/paired/test_edits.py"
+    ]
+  },
+  "transfer-audit": {
+    "pull_request": [
+      "benchmarks/transfer/**"
+    ],
+    "main": [
+      "benchmarks/transfer/**"
+    ]
+  },
+  "upstream": {
+    "pull_request": [
+      "benchmarks/paired/upstream.py",
+      "benchmarks/paired/reviewed.json",
+      "benchmarks/paired/verified-lines.jsonl",
+      "benchmarks/paired/structured-results.json",
+      "benchmarks/paired/cases.json"
+    ]
+  }
+}

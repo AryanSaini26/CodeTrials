@@ -7,7 +7,7 @@ name = "codetrials"
 version = "1.1.0"
 description = "Local-first evaluation and audit harness for AI coding agents"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.14"
 license = "Apache-2.0"
 authors = [
   { name = "AryanSaini26", email = "aryan.26.saini@gmail.com" },
