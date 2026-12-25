@@ -72,13 +72,17 @@ class DockerCommandRunner(CommandRunner):
         forwarded = self.forwarded_env_names(pass_env)
         container = f"codetrials-{uuid.uuid4().hex[:12]}"
         docker_argv = self.docker_argv(container, forwarded, argv)
-        result = super().run(
-            docker_argv,
-            cwd=self.mount,
-            timeout_seconds=timeout_seconds,
-            pass_env=forwarded,
-            cancel=cancel,
-        )
+        try:
+            result = super().run(
+                docker_argv,
+                cwd=self.mount,
+                timeout_seconds=timeout_seconds,
+                pass_env=forwarded,
+                cancel=cancel,
+            )
+        except BaseException:
+            self._force_remove(container)
+            raise
         if result.timed_out or result.cancelled:
             self._force_remove(container)
         return result
@@ -98,6 +102,13 @@ class DockerCommandRunner(CommandRunner):
             "-w",
             "/work",
         ]
+        metadata = self.mount / ".git"
+        if metadata.is_symlink():
+            raise ValueError("Invalid worktree metadata")
+        if metadata.exists():
+            docker_argv += ["-v", f"{metadata}:/work/.git:ro"]
+        if hasattr(os, "getuid"):
+            docker_argv += ["--user", f"{os.getuid()}:{os.getgid()}"]
         docker_argv += network_arguments(self.config.network)
         docker_argv += resource_arguments(self.config)
         docker_argv += security_arguments(self.config)

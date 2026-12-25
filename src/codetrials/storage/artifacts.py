@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
+from codetrials.risk.secrets import scan_and_redact
 from codetrials.runtime import CommandResult
 
 
@@ -60,6 +62,13 @@ class ArtifactStore:
 
     def write_json(self, relative_path: str, content: object, *, kind: str) -> ArtifactRecord:
         serialized = json.dumps(content, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+        # Redact decoded strings so quotes and newlines remain valid JSON.
+        def clean(match: re.Match[str]) -> str:
+            text: str = json.loads(match.group())
+            return json.dumps(scan_and_redact(text, relative_path).text, ensure_ascii=False)
+
+        serialized = re.sub(r'"(?:[^"\\]|\\.)*"', clean, serialized)
         return self.write_text(relative_path, serialized, kind=kind)
 
     def write_bytes(self, relative_path: str, content: bytes, *, kind: str) -> ArtifactRecord:
@@ -129,11 +138,14 @@ class ArtifactStore:
         return self.run_root.joinpath(*pure_path.parts)
 
     def _write_manifest(self) -> None:
-        content = json.dumps(
-            {"artifacts": [asdict(record) for record in self._records]},
-            indent=2,
-            sort_keys=True,
-        ).encode() + b"\n"
+        content = (
+            json.dumps(
+                {"artifacts": [asdict(record) for record in self._records]},
+                indent=2,
+                sort_keys=True,
+            ).encode()
+            + b"\n"
+        )
         _atomic_write(self.run_root / "manifest.json", content)
 
 

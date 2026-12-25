@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import posixpath
+import re
 from pathlib import PurePosixPath
 from typing import cast
 
@@ -113,7 +115,14 @@ def normalize_command_action(
 
 
 def categorize_path(path: str) -> str:
-    normalized = path.replace("\\", "/").strip("/")
+    raw = path.replace("\\", "/")
+    normalized = posixpath.normpath(raw)
+    if (
+        normalized == ".."
+        or normalized.startswith(("../", "/"))
+        or re.match(r"^[a-zA-Z]:", normalized)
+    ):
+        return "outside"
     pure = PurePosixPath(normalized)
     parts = pure.parts
     name = parts[-1] if parts else normalized
@@ -129,7 +138,15 @@ def categorize_path(path: str) -> str:
 def _command_action_type(argv: tuple[str, ...]) -> ActionType:
     executable = PurePosixPath(argv[0]).name
     if executable == "git" and len(argv) > 1:
-        subcommand = argv[1]
+        index = 1
+        while index < len(argv) and argv[index].startswith("-"):
+            index += (
+                2
+                if argv[index]
+                in {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env"}
+                else 1
+            )
+        subcommand = argv[index] if index < len(argv) else ""
         if subcommand == "status":
             return "git_status"
         if subcommand == "diff":
@@ -138,6 +155,14 @@ def _command_action_type(argv: tuple[str, ...]) -> ActionType:
             return "git_commit"
         if subcommand == "push":
             return "git_push"
+    if executable in {"bash", "sh", "dash", "zsh", "ksh"}:
+        # Inline shell programs require human review. Do not try to parse arbitrary shell.
+        for idx, flag in enumerate(argv[1:], start=1):
+            if flag.startswith("-") and "c" in flag:
+                body = argv[idx + 1] if idx + 1 < len(argv) else ""
+                if re.search(r"\b(curl|wget|nc|ssh|scp|sftp)\b", body):
+                    return "network_request"
+                return "unknown"
     if executable in _NETWORK_TOOLS:
         return "network_request"
     if _is_dependency_install(executable, argv):
@@ -147,6 +172,8 @@ def _command_action_type(argv: tuple[str, ...]) -> ActionType:
 
 def _file_action_type(path: str, *, default: ActionType) -> ActionType:
     category = categorize_path(path)
+    if category == "outside":
+        return "unknown"
     if category == "ci":
         return "modify_ci"
     if category == "dependency":

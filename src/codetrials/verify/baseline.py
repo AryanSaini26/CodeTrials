@@ -10,6 +10,10 @@ considered invalid and its results should not be trusted.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from codetrials.sandbox.base import Sandbox
 
 from codetrials.git.worktree import WorktreeManager
 from codetrials.schemas import VerificationConfig
@@ -28,6 +32,7 @@ def evaluate_baseline(
     *,
     manager: WorktreeManager,
     verifier: VerificationEngine,
+    sandbox: Sandbox | None = None,
     run_id: str,
     base_commit: str,
     steps: tuple[VerificationConfig, ...],
@@ -39,6 +44,8 @@ def evaluate_baseline(
     worktree_id = f"{run_id}-baseline"
     worktree = manager.create(worktree_id, base_commit)
     try:
+        if sandbox is not None:
+            verifier = VerificationEngine(sandbox.command_runner(worktree))
         checks = verifier.run(
             steps,
             cwd=worktree,

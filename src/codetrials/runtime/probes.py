@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -58,7 +59,7 @@ class ProbeStore:
     def __init__(self, repo_root: Path) -> None:
         self._path = repo_root / ".codetrials" / "probes.db"
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.executescript(_SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
@@ -70,7 +71,7 @@ class ProbeStore:
         """Generate candidate probes for a task, all labeled untrusted."""
         created = datetime.now(UTC).isoformat()
         probes: list[Probe] = []
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             for probe_type in PROBE_TYPES:
                 probe = Probe(
                     id=f"probe-{uuid.uuid4().hex[:12]}",
@@ -84,15 +85,20 @@ class ProbeStore:
                     "INSERT INTO probes (id, task_id, probe_type, description, status, "
                     "confidence, created_at) VALUES (?,?,?,?,?,?,?)",
                     (
-                        probe.id, probe.task_id, probe.probe_type, probe.description,
-                        probe.status, probe.confidence, created,
+                        probe.id,
+                        probe.task_id,
+                        probe.probe_type,
+                        probe.description,
+                        probe.status,
+                        probe.confidence,
+                        created,
                     ),
                 )
                 probes.append(probe)
         return probes
 
     def list(self, task_id: str | None = None) -> list[Probe]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             if task_id is None:
                 rows = conn.execute("SELECT * FROM probes ORDER BY created_at DESC").fetchall()
             else:
@@ -108,22 +114,18 @@ class ProbeStore:
         promoted; weaker ones are ``rejected``. Returns a status -> count summary.
         """
         summary = {"validated": 0, "rejected": 0, "promoted": 0}
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             rows = conn.execute(
                 "SELECT * FROM probes WHERE task_id = ? AND status = 'untrusted'", (task_id,)
             ).fetchall()
             for row in rows:
                 probe = _probe_from_row(row)
                 if probe.confidence >= min_confidence:
-                    conn.execute(
-                        "UPDATE probes SET status = 'promoted' WHERE id = ?", (probe.id,)
-                    )
+                    conn.execute("UPDATE probes SET status = 'promoted' WHERE id = ?", (probe.id,))
                     summary["validated"] += 1
                     summary["promoted"] += 1
                 else:
-                    conn.execute(
-                        "UPDATE probes SET status = 'rejected' WHERE id = ?", (probe.id,)
-                    )
+                    conn.execute("UPDATE probes SET status = 'rejected' WHERE id = ?", (probe.id,))
                     summary["rejected"] += 1
         return summary
 
@@ -146,6 +148,10 @@ def _describe(probe_type: str) -> str:
 
 def _probe_from_row(row: sqlite3.Row) -> Probe:
     return Probe(
-        id=row["id"], task_id=row["task_id"], probe_type=row["probe_type"],
-        description=row["description"], status=row["status"], confidence=row["confidence"],
+        id=row["id"],
+        task_id=row["task_id"],
+        probe_type=row["probe_type"],
+        description=row["description"],
+        status=row["status"],
+        confidence=row["confidence"],
     )

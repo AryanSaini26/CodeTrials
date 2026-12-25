@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,6 +35,27 @@ class RunRepository:
     def __init__(self, repo_root: Path) -> None:
         self.repo_root = repo_root.resolve()
         self.database_path = initialize_database(self.repo_root)
+        self._active: ContextVar[sqlite3.Connection | None] = ContextVar("active", default=None)
+
+    @contextmanager
+    def runtime_write(self) -> Generator[None]:
+        """Keep the quota read, sequence, action and decision in one transaction."""
+        with closing(self.connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            token = self._active.set(conn)
+            try:
+                yield
+            finally:
+                self._active.reset(token)
+
+    @contextmanager
+    def _runtime_db(self) -> Generator[sqlite3.Connection]:
+        active = self._active.get()
+        if active is not None:
+            yield active
+        else:
+            with closing(self.connect()) as conn, conn:
+                yield conn
 
     def connect(self) -> sqlite3.Connection:
         """Open a caller-owned connection. Internal operations close theirs after commit."""
@@ -236,14 +259,14 @@ class RunRepository:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             connection.execute(
                 f"INSERT INTO runtime_sessions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
     def list_runtime_sessions(self, limit: int = 20) -> tuple[RuntimeSessionRecord, ...]:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             rows = connection.execute(
                 "SELECT * FROM runtime_sessions ORDER BY created_at DESC, id DESC LIMIT ?",
                 (limit,),
@@ -251,21 +274,21 @@ class RunRepository:
         return tuple(runtime_session_record_from_row(row) for row in rows)
 
     def get_runtime_session(self, session_id: str) -> RuntimeSessionRecord | None:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             row = connection.execute(
                 "SELECT * FROM runtime_sessions WHERE id = ?", (session_id,)
             ).fetchone()
         return None if row is None else runtime_session_record_from_row(row)
 
     def get_latest_runtime_session(self) -> RuntimeSessionRecord | None:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             row = connection.execute(
                 "SELECT * FROM runtime_sessions ORDER BY created_at DESC, id DESC LIMIT 1"
             ).fetchone()
         return None if row is None else runtime_session_record_from_row(row)
 
     def close_runtime_session(self, session_id: str, status: str = "closed") -> int:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             cursor = connection.execute(
                 "UPDATE runtime_sessions SET status = ?, closed_at = ? "
                 "WHERE id = ? AND closed_at IS NULL",
@@ -277,14 +300,14 @@ class RunRepository:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             connection.execute(
                 f"INSERT INTO runtime_actions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
     def next_runtime_sequence(self, session_id: str) -> int:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             row = connection.execute(
                 "SELECT COALESCE(MAX(sequence_number), 0) + 1 FROM runtime_actions "
                 "WHERE session_id = ?",
@@ -296,14 +319,14 @@ class RunRepository:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             connection.execute(
                 f"INSERT INTO runtime_decisions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
     def list_runtime_actions(self, session_id: str) -> tuple[RuntimeTimelineEntry, ...]:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             action_rows = connection.execute(
                 "SELECT * FROM runtime_actions WHERE session_id = ? ORDER BY sequence_number ASC",
                 (session_id,),
@@ -331,14 +354,14 @@ class RunRepository:
         values["original_existed"] = int(record.original_existed)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             connection.execute(
                 f"INSERT INTO runtime_staged_actions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
     def get_runtime_staged_action(self, staged_action_id: str) -> RuntimeStagedActionRecord | None:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             row = connection.execute(
                 "SELECT * FROM runtime_staged_actions WHERE id = ?",
                 (staged_action_id,),
@@ -352,7 +375,7 @@ class RunRepository:
         params: tuple[object, ...] = (session_id,)
         if not include_resolved:
             where += " AND status IN ('proposed', 'staged', 'approved')"
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             rows = connection.execute(
                 "SELECT * FROM runtime_staged_actions WHERE "
                 f"{where} ORDER BY created_at ASC, id ASC",
@@ -361,7 +384,7 @@ class RunRepository:
         return tuple(runtime_staged_action_record_from_row(row) for row in rows)
 
     def update_runtime_staged_action_status(self, staged_action_id: str, status: str) -> int:
-        with closing(self.connect()) as connection, connection:
+        with self._runtime_db() as connection:
             cursor = connection.execute(
                 "UPDATE runtime_staged_actions SET status = ?, resolved_at = ? WHERE id = ?",
                 (status, datetime.now(UTC).isoformat(), staged_action_id),

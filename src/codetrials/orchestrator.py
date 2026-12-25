@@ -127,9 +127,7 @@ class RunOrchestrator:
                         trace=trace,
                     )
                 except Exception as error:
-                    return self._error_result(
-                        planned_run, suite_name, suite_run_id, error
-                    )
+                    return self._error_result(planned_run, suite_name, suite_run_id, error)
 
             return task
 
@@ -268,6 +266,7 @@ class RunOrchestrator:
 
         try:
             worktree = manager.create(run_id, repository.base_commit)
+            git_pointer = (worktree / ".git").read_bytes()
             runner = self._sandbox.command_runner(worktree)
             if self._record_commands and self._sandbox.kind == "worktree":
                 flight = FlightRecorder(root=store.run_root / "flight")
@@ -287,7 +286,8 @@ class RunOrchestrator:
             )
             baseline = evaluate_baseline(
                 manager=manager,
-                verifier=self.verifier,
+                verifier=verifier,
+                sandbox=self._sandbox,
                 run_id=run_id,
                 base_commit=repository.base_commit,
                 steps=planned.baseline_verify,
@@ -299,9 +299,7 @@ class RunOrchestrator:
                     {
                         "valid": baseline.valid,
                         "invalid_reason": baseline.invalid_reason,
-                        "checks": [
-                            _verification_payload(check) for check in baseline.checks
-                        ],
+                        "checks": [_verification_payload(check) for check in baseline.checks],
                     },
                     kind="baseline",
                 )
@@ -363,7 +361,7 @@ class RunOrchestrator:
                 _trace_command_finished(recorder, "agent", agent_result, records)
                 sequence += 1
 
-            diff = capture_diff(worktree)
+            diff = capture_diff(worktree, expected_pointer=git_pointer)
             safe_patch = scan_and_redact(diff.patch, "diff.patch")
             patch_secret_findings = [
                 _secret_finding(match.kind, match.source) for match in safe_patch.matches
@@ -407,9 +405,7 @@ class RunOrchestrator:
                         cwd=worktree,
                         default_timeout_seconds=planned.timeout_seconds,
                     )
-                    command, detected = _sanitize_command(
-                        verification.command, phase
-                    )
+                    command, detected = _sanitize_command(verification.command, phase)
                     secret_findings.extend(detected)
                     for finding in detected:
                         _trace_secret(recorder, finding)
@@ -445,7 +441,8 @@ class RunOrchestrator:
 
             reference = evaluate_reference(
                 manager=manager,
-                verifier=self.verifier,
+                verifier=verifier,
+                sandbox=self._sandbox,
                 run_id=run_id,
                 reference_ref=planned.reference_ref,
                 steps=planned.verify,
@@ -457,9 +454,7 @@ class RunOrchestrator:
                     {
                         "reference_ref": reference.reference_ref,
                         "all_passed": reference.all_passed,
-                        "checks": [
-                            _verification_payload(check) for check in reference.checks
-                        ],
+                        "checks": [_verification_payload(check) for check in reference.checks],
                     },
                     kind="reference",
                 )
@@ -467,7 +462,8 @@ class RunOrchestrator:
 
             differential = evaluate_differential(
                 manager=manager,
-                runner=self.runner,
+                runner=runner,
+                sandbox=self._sandbox,
                 run_id=run_id,
                 reference_ref=planned.reference_ref,
                 agent_worktree=worktree,
@@ -622,9 +618,7 @@ class RunOrchestrator:
                     manager.cleanup(run_id)
                 except Exception as cleanup_error:
                     status = "error"
-                    error_message = scan_and_redact(
-                        str(cleanup_error), "cleanup.error"
-                    ).text
+                    error_message = scan_and_redact(str(cleanup_error), "cleanup.error").text
                     _emit_trace(
                         recorder,
                         "error",
@@ -684,7 +678,7 @@ class RunOrchestrator:
                 recorder,
                 "error",
                 severity="error",
-                message=str(report_error),
+                message=scan_and_redact(str(report_error), "report.error").text,
                 data={"error_type": type(report_error).__name__, "phase": "report"},
             )
             raise
@@ -722,7 +716,7 @@ class RunOrchestrator:
             findings=(),
             score=_failed_score(),
             artifact_directory="",
-            error=str(error),
+            error=scan_and_redact(str(error), "run.error").text,
             suite_run_id=suite_run_id,
             attempt=planned.attempt,
             task_tags=tuple(planned.task.tags),
@@ -770,9 +764,7 @@ def _suite_status(results: list[RunResult]) -> RunStatus:
 
 
 def _slug(value: str) -> str:
-    normalized = "".join(
-        character.lower() if character.isalnum() else "-" for character in value
-    )
+    normalized = "".join(character.lower() if character.isalnum() else "-" for character in value)
     return normalized.strip("-")
 
 
@@ -860,8 +852,6 @@ def _verification_payload(result: VerificationResult) -> dict[str, object]:
     }
 
 
-
-
 def _result_metadata(result: RunResult) -> dict[str, object]:
     return {
         "agent": result.agent_name,
@@ -878,16 +868,21 @@ def _result_metadata(result: RunResult) -> dict[str, object]:
     }
 
 
-def _sanitize_command(
-    result: CommandResult, source: str
-) -> tuple[CommandResult, list[Finding]]:
+def _sanitize_command(result: CommandResult, source: str) -> tuple[CommandResult, list[Finding]]:
     stdout = scan_and_redact(result.stdout, f"{source}.stdout")
     stderr = scan_and_redact(result.stderr, f"{source}.stderr")
+    argv = tuple(scan_and_redact(arg, f"{source}.argv") for arg in result.argv)
     findings = [
         _secret_finding(match.kind, match.source)
-        for match in (*stdout.matches, *stderr.matches)
+        for item in (stdout, stderr, *argv)
+        for match in item.matches
     ]
-    return replace(result, stdout=stdout.text, stderr=stderr.text), findings
+    return replace(
+        result,
+        argv=tuple(item.text for item in argv),
+        stdout=stdout.text,
+        stderr=stderr.text,
+    ), findings
 
 
 def _secret_finding(kind: str, source: str) -> Finding:
@@ -938,9 +933,7 @@ def _trace_artifact(recorder: TraceRecorder | None, record: ArtifactRecord) -> N
     )
 
 
-def _trace_command_started(
-    recorder: TraceRecorder | None, phase: str, command: object
-) -> None:
+def _trace_command_started(recorder: TraceRecorder | None, phase: str, command: object) -> None:
     _emit_trace(
         recorder,
         "command_started",

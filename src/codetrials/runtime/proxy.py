@@ -76,55 +76,56 @@ class RuntimeProxy:
     ) -> RuntimePreflightDecision:
         """Record a proposed action and return the decision before execution."""
         started = time.monotonic()
-        session = self.history.get_runtime_session(session_id)
-        if session is None:
-            raise ValueError(f"unknown runtime session: {session_id}")
-        action = (
-            source
-            if isinstance(source, RuntimeAction)
-            else normalize_runtime_source(source, session_id=session_id)
-        )
-        base_decision, base_reason = _session_decision(self.history, session, action)
-        if self.policy is not None:
-            policy_decision = evaluate_runtime_policy(
-                self.policy,
-                action=action,
-                session=session,
+        with self.history.runtime_write():
+            session = self.history.get_runtime_session(session_id)
+            if session is None:
+                raise ValueError(f"unknown runtime session: {session_id}")
+            action = (
+                source
+                if isinstance(source, RuntimeAction)
+                else normalize_runtime_source(source, session_id=session_id)
             )
-            base_decision, base_reason = _most_restrictive(
-                (base_decision, base_reason),
-                (policy_decision.decision, policy_decision.reason_code),
+            base_decision, base_reason = _session_decision(self.history, session, action)
+            if self.policy is not None:
+                policy_decision = evaluate_runtime_policy(
+                    self.policy,
+                    action=action,
+                    session=session,
+                )
+                base_decision, base_reason = _most_restrictive(
+                    (base_decision, base_reason),
+                    (policy_decision.decision, policy_decision.reason_code),
+                )
+            decision, reason_code = _apply_mode(self.mode, base_decision, base_reason)
+            latency_ms = round((time.monotonic() - started) * 1000)
+            enforced = self.mode == "enforce"
+            action_status = _action_status(decision, enforced)
+            sequence = self.history.next_runtime_sequence(session_id)
+            self.history.insert_runtime_action(
+                RuntimeActionRecord(
+                    id=action.action_id,
+                    session_id=session_id,
+                    sequence_number=sequence,
+                    action_type=action.action_type,
+                    proposed_payload_json=action.proposed_json(),
+                    normalized_payload_json=action.normalized_json(),
+                    risk_score=_risk_score(action, base_decision),
+                    status=action_status,
+                    created_at=action.timestamp,
+                )
             )
-        decision, reason_code = _apply_mode(self.mode, base_decision, base_reason)
-        latency_ms = round((time.monotonic() - started) * 1000)
-        enforced = self.mode == "enforce"
-        action_status = _action_status(decision, enforced)
-        sequence = self.history.next_runtime_sequence(session_id)
-        self.history.insert_runtime_action(
-            RuntimeActionRecord(
-                id=action.action_id,
-                session_id=session_id,
-                sequence_number=sequence,
-                action_type=action.action_type,
-                proposed_payload_json=action.proposed_json(),
-                normalized_payload_json=action.normalized_json(),
-                risk_score=_risk_score(action, base_decision),
-                status=action_status,
-                created_at=action.timestamp,
+            reason_record = reason(reason_code)
+            self.history.insert_runtime_decision(
+                RuntimeDecisionRecord(
+                    id=f"decision-{uuid.uuid4().hex}",
+                    action_id=action.action_id,
+                    decision=decision,
+                    reason_code=reason_code,
+                    policy_rules_json=json.dumps([f"builtin:{base_reason}"]),
+                    explanation=f"{reason_record.title} Latency: {latency_ms} ms.",
+                    created_at=utc_now(),
+                )
             )
-        )
-        reason_record = reason(reason_code)
-        self.history.insert_runtime_decision(
-            RuntimeDecisionRecord(
-                id=f"decision-{uuid.uuid4().hex}",
-                action_id=action.action_id,
-                decision=decision,
-                reason_code=reason_code,
-                policy_rules_json=json.dumps([f"builtin:{base_reason}"]),
-                explanation=f"{reason_record.title} Latency: {latency_ms} ms.",
-                created_at=utc_now(),
-            )
-        )
         if enforced and decision == "require_approval":
             from codetrials.approvals import ApprovalStore
 
@@ -207,6 +208,8 @@ def read_proxy_state(repo_root: Path) -> RuntimeProxyState | None:
 
 
 def _builtin_decision(action: RuntimeAction) -> tuple[RuntimeDecision, str]:
+    if action.payload.get("category") == "outside":
+        return "block", "runtime.intent.out_of_scope"
     if action.action_type in {"modify_ci"}:
         return "block", "runtime.file.ci_modification"
     if action.action_type == "network_request":

@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import http.client
+import ipaddress
 import json
+import socket
+import ssl
 import uuid
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -36,6 +41,21 @@ class ToolDefinition(BaseModel):
     url: str
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "POST"
     allowed: bool = True
+
+    @field_validator("url")
+    @classmethod
+    def http_url(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if (
+            parts.scheme not in {"http", "https"}
+            or not parts.hostname
+            or parts.username is not None
+            or parts.fragment
+            or parts.port == 0
+            or any(ord(c) < 33 for c in value)
+        ):
+            raise ValueError("Tools require an HTTP(S) URL without credentials")
+        return value
 
     @field_validator("name", "url")
     @classmethod
@@ -138,6 +158,51 @@ def proxy_jsonrpc_tool(
     )
 
 
+_RESPONSE_LIMIT = 1 << 20
+
+
+def _public_address(host: str, port: int) -> str:
+    answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not answers:
+        raise URLError("No address for tool")
+    for answer in answers:
+        ip = ipaddress.ip_address(str(answer[4][0]))
+        if not ip.is_global or ip.is_multicast:
+            raise URLError("Tool must resolve only to public addresses")
+    return str(answers[0][4][0])
+
+
+def _send(tool: ToolDefinition, data: bytes, timeout: float) -> tuple[int, str]:
+    """Pin one checked address while retaining the original Host and TLS identity."""
+    url = urlsplit(tool.url)
+    host = url.hostname
+    if not host or url.scheme not in {"http", "https"}:
+        raise URLError("Invalid tool URL")
+    tls = url.scheme == "https"
+    port = url.port or (443 if tls else 80)
+    ip = _public_address(host, port)
+    target = (url.path or "/") + ("?" + url.query if url.query else "")
+    with closing(http.client.HTTPConnection(host, port, timeout=timeout)) as client:
+        client.auto_open = 0
+        with socket.create_connection((ip, port), timeout=timeout) as stream:
+            if tls:
+                client.sock = ssl.create_default_context().wrap_socket(stream, server_hostname=host)
+            else:
+                client.sock = stream
+            client.request(
+                tool.method, target, data, {"Content-Type": "application/json", "Host": url.netloc}
+            )
+            with client.getresponse() as response:
+                if not 200 <= response.status < 300:
+                    raise HTTPError(
+                        tool.url, response.status, "Tool request rejected", response.headers, None
+                    )
+                body = response.read(_RESPONSE_LIMIT + 1)
+                if len(body) > _RESPONSE_LIMIT:
+                    raise URLError("Tool response is too large")
+                return response.status, body.decode("utf-8", errors="replace")
+
+
 def _proxy_tool(
     repo_root: Path,
     config: ToolGatewayConfig,
@@ -166,29 +231,22 @@ def _proxy_tool(
         )
         return record
     data = json.dumps(payload).encode("utf-8")
-    request = Request(
-        tool.url,
-        data=data,
-        method=tool.method,
-        headers={"Content-Type": "application/json"},
-    )
     try:
-        with urlopen(request, timeout=timeout_seconds) as response:
-            body = response.read().decode("utf-8", errors="replace")
-            return _record(
-                repo_root,
-                session_id=session_id,
-                protocol=protocol,
-                tool_name=tool_name,
-                target_url=tool.url,
-                decision="allow",
-                status="allowed",
-                status_code=int(response.status),
-                request_json=request_json,
-                response_text=_redact_text(body, "runtime.tool.response"),
-                error=None,
-            )
-    except (HTTPError, URLError, TimeoutError) as error:
+        status, body = _send(tool, data, timeout_seconds)
+        return _record(
+            repo_root,
+            session_id=session_id,
+            protocol=protocol,
+            tool_name=tool_name,
+            target_url=tool.url,
+            decision="allow",
+            status="allowed",
+            status_code=status,
+            request_json=request_json,
+            response_text=_redact_text(body, "runtime.tool.response"),
+            error=None,
+        )
+    except (OSError, http.client.HTTPException, ValueError) as error:
         return _record(
             repo_root,
             session_id=session_id,

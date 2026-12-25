@@ -12,6 +12,7 @@ import hashlib
 import json
 import sqlite3
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -103,7 +104,7 @@ class ShadowStore:
     def __init__(self, repo_root: Path) -> None:
         self._path = repo_root / ".codetrials" / "shadow.db"
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.executescript(_SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
@@ -123,10 +124,8 @@ class ShadowStore:
         run_id = f"shadow-{uuid.uuid4().hex[:12]}"
         created = datetime.now(UTC).isoformat()
         bias = trust_bias or {}
-        outcomes = tuple(
-            _simulate(issue_id, agent, bias.get(agent, 1.0)) for agent in agents
-        )
-        with self._connect() as conn:
+        outcomes = tuple(_simulate(issue_id, agent, bias.get(agent, 1.0)) for agent in agents)
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT INTO shadow_runs (id, issue_id, production, status, created_at) "
                 "VALUES (?,?,?,?,?)",
@@ -137,15 +136,21 @@ class ShadowStore:
                     "INSERT INTO shadow_outcomes (id, run_id, agent, score, files_changed, "
                     "lines_changed, would_pass, hidden_pass, summary) VALUES (?,?,?,?,?,?,?,?,?)",
                     (
-                        f"so-{uuid.uuid4().hex[:12]}", run_id, outcome.agent, outcome.score,
-                        outcome.files_changed, outcome.lines_changed, int(outcome.would_pass),
-                        int(outcome.hidden_pass), outcome.summary,
+                        f"so-{uuid.uuid4().hex[:12]}",
+                        run_id,
+                        outcome.agent,
+                        outcome.score,
+                        outcome.files_changed,
+                        outcome.lines_changed,
+                        int(outcome.would_pass),
+                        int(outcome.hidden_pass),
+                        outcome.summary,
                     ),
                 )
         return ShadowRun(run_id, issue_id, False, "completed", created, outcomes)
 
     def get_run(self, run_id: str) -> ShadowRun | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute("SELECT * FROM shadow_runs WHERE id = ?", (run_id,)).fetchone()
             if row is None:
                 return None
@@ -153,13 +158,16 @@ class ShadowStore:
                 "SELECT * FROM shadow_outcomes WHERE run_id = ? ORDER BY score DESC", (run_id,)
             ).fetchall()
         return ShadowRun(
-            id=row["id"], issue_id=row["issue_id"], production=bool(row["production"]),
-            status=row["status"], created_at=row["created_at"],
+            id=row["id"],
+            issue_id=row["issue_id"],
+            production=bool(row["production"]),
+            status=row["status"],
+            created_at=row["created_at"],
             outcomes=tuple(_outcome_from_row(o) for o in outcomes),
         )
 
     def latest_run(self) -> ShadowRun | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             row = conn.execute(
                 "SELECT id FROM shadow_runs ORDER BY created_at DESC, id DESC LIMIT 1"
             ).fetchone()
@@ -168,9 +176,13 @@ class ShadowStore:
 
 def _outcome_from_row(row: sqlite3.Row) -> ShadowOutcome:
     return ShadowOutcome(
-        agent=row["agent"], score=row["score"], files_changed=row["files_changed"],
-        lines_changed=row["lines_changed"], would_pass=bool(row["would_pass"]),
-        hidden_pass=bool(row["hidden_pass"]), summary=row["summary"],
+        agent=row["agent"],
+        score=row["score"],
+        files_changed=row["files_changed"],
+        lines_changed=row["lines_changed"],
+        would_pass=bool(row["would_pass"]),
+        hidden_pass=bool(row["hidden_pass"]),
+        summary=row["summary"],
     )
 
 
@@ -179,12 +191,15 @@ def compare_shadow(run: ShadowRun, *, baseline_agent: str | None = None) -> Shad
     baseline = baseline_agent or run.outcomes[0].agent
     baseline_outcome = next((o for o in run.outcomes if o.agent == baseline), run.outcomes[0])
     better = tuple(
-        o.agent for o in ranked
-        if o.agent != baseline and o.score > baseline_outcome.score
+        o.agent for o in ranked if o.agent != baseline and o.score > baseline_outcome.score
     )
     return ShadowComparison(
-        run_id=run.id, issue_id=run.issue_id, best_agent=ranked[0].agent,
-        ranked=ranked, better_than_baseline=better, baseline_agent=baseline,
+        run_id=run.id,
+        issue_id=run.issue_id,
+        best_agent=ranked[0].agent,
+        ranked=ranked,
+        better_than_baseline=better,
+        baseline_agent=baseline,
     )
 
 
