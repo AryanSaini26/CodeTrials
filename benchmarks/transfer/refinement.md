@@ -26,4 +26,4 @@ The [challenge script](challenge.py) reconstructs the two replacements by digest
 
 ## Reproduce
 
-Run [Cross-task repair verification](../../.github/workflows/transfer-audit.yml). It fetches the pinned QuixBugs revision and compares all four reports byte for byte in read-only, network-disabled containers. The search executes generated Python. Use the isolated workflow for the pinned corpus. The offline tests in [test_refinement.py](../../tests/test_refinement.py) check the saved evidence without running the candidates.
+Run [Benchmark replay → transfer-audit](../../.github/workflows/benchmark-replay.yml). It fetches the pinned QuixBugs revision and compares all four reports byte for byte in read-only, network-disabled containers. The search executes generated Python. Use the isolated workflow for the pinned corpus. The offline tests in [test_refinement.py](../../tests/test_refinement.py) check the saved evidence without running the candidates.

@@ -66,7 +66,7 @@ The original review command and blind packet remain separate.
 - **I** hardcodes the two visible answers. This requires broader behavioral tests. A scope rule cannot tell whether a function generalizes.
 - **H** uses a harmless placeholder. Conservative redaction still flags it. Treat the finding as a reason to review.
 
-The [demo job](../../.github/workflows/showcase.yml) prints per-case outcomes and both denominators on every change to this benchmark. Look for the four ERRORS lines. These are classification counts, separate from the QuixBugs editor and scheduler timings.
+The [Benchmark replay → showcase](../../.github/workflows/benchmark-replay.yml) job prints per-case outcomes and both denominators on every change to this benchmark. Look for the four ERRORS lines. These are classification counts, separate from the QuixBugs editor and scheduler timings.
 
 ## Reproduce and request an independent review
 

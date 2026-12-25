@@ -23,7 +23,7 @@ I replayed ten known bugs using two retrieval methods and three seeds. Direct ge
 
 - [0.5B generation](https://github.com/AryanSaini26/CodeTrials/actions/runs/50706312757) · [210 rows and upstream outcomes](completion-results.json). The first verification job passed both test files but failed a separate lint check, fixed in the next revision.
 - [1.5B generation](https://github.com/AryanSaini26/CodeTrials/actions/runs/50707277806) · [Upstream replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50709728799) · [210 rows and upstream outcomes](larger-results.json).
-- Run `PYTHONPATH=src python benchmarks/paired/check_completion.py` to recompute both tables offline. Dispatch [the workflow](../../.github/workflows/completion.yml) to repeat generation at either size. [Compare against the external 164-task search](../transfer/external.md).
+- Run `PYTHONPATH=src python benchmarks/paired/check_completion.py` to recompute both tables offline. Dispatch [Benchmark replay → completion](../../.github/workflows/benchmark-replay.yml) to repeat generation at either size. [Compare against the external 164-task search](../transfer/external.md).
 
 ## Original development benchmark
 
@@ -32,7 +32,7 @@ I replayed ten known bugs using two retrieval methods and three seeds. Direct ge
 
 [Diagnostic replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916693) · [Strategy comparison](https://github.com/AryanSaini26/CodeTrials/actions/runs/50664916769) · [Order experiment](https://github.com/AryanSaini26/CodeTrials/actions/runs/50665838552) · [Cases and checks](cases.json)
 
-![Pass matrix by case and strategy](../../docs/assets/repair-matrix.svg)
+[Original pass matrix by case and strategy](https://github.com/AryanSaini26/CodeTrials/blob/f7700eeb68d11e1ac3bb5eea20e344957500e40a/docs/assets/repair-matrix.svg)
 
 | Approach | Scheduled per retrieval method | Admissible edits, lexical / Stratum | Passed attempts, lexical / Stratum | Distinct bugs passed with Stratum |
 |---|---:|---:|---:|---|
@@ -81,7 +81,7 @@ The first rounding patch replaced floor division too early. It passed 730 and 94
 
 A differential check compared each integer duration from 0 through 3,650 days, both with and without month formatting. The original candidate differed from upstream on 714 of 7,302 values. The reviewed version matched all 7,302 and preserved the parent behavior on all 1,460 inputs below two years. This checks whole days in the default locale only.
 
-[Explore durations](https://aryansaini.aryansaini2626.chatgpt.site/work/codetrials/#rounding-lab) · [Reproduce with GitHub Actions](../../.github/workflows/upstream.yml). The workflow builds the test image first. It runs unprivileged, offline checks using the bound source, an empty temporary directory and a local stub for the package version normally generated at build time. The original failure is kept as a negative control. Dropped tests, failed reference tests and mismatched output all fail the run. The artifact contains the counts and per-input outputs.
+[Explore durations](https://aryansaini.dev/work/codetrials/#rounding-lab) · [Benchmark replay → upstream](../../.github/workflows/benchmark-replay.yml). The workflow builds the test image first. It runs unprivileged, offline checks using the bound source, an empty temporary directory and a local stub for the package version normally generated at build time. The original failure is kept as a negative control. Dropped tests, failed reference tests and mismatched output all fail the run. The artifact contains the counts and per-input outputs.
 
 ## Reproduce the added experiments
 
@@ -121,7 +121,7 @@ One retrieval per case and method feeds three samples. Each sample gets only the
 
 ## Reproduce the trial
 
-Use a disposable Linux runner with Python 3.12, Git, Docker and no personal credentials. The [workflow](../../.github/workflows/paired.yml) downloads the pinned Qwen2.5-Coder-0.5B-Instruct snapshot. The [observed environment](environment.txt) records the package versions for this run. The workflow may resolve later versions. To recreate this environment from the repository root in a new virtual environment, run the commands below.
+Use a disposable Linux runner with Python 3.12, Git, Docker and no personal credentials. The [Benchmark replay → paired](../../.github/workflows/benchmark-replay.yml) job downloads the pinned Qwen2.5-Coder-0.5B-Instruct snapshot. The [observed environment](environment.txt) records the package versions for this run. The workflow may resolve later versions. To recreate this environment from the repository root in a new virtual environment, run the commands below.
 
 ```sh
 python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
@@ -151,4 +151,4 @@ Run `uv sync --frozen --all-groups` and `uv run python benchmarks/paired/schedul
 | One worker | 1.5359 | 1.4493 | 1.4394 | 1.4616 | 1.4409 | 1.4493 |
 | Four workers | 0.5283 | 0.5621 | 0.7405 | 0.5354 | 0.6357 | 0.5621 |
 
-The end-to-end CLI demo separately validates the suite, runs twelve attempts with tracing and exports a [static report](../../docs/assets/codetrials-report.png). The intentional failures in that example produce a nonzero CLI exit.
+The [original CLI report](https://github.com/AryanSaini26/CodeTrials/blob/f7700eeb68d11e1ac3bb5eea20e344957500e40a/docs/assets/codetrials-report.png) shows twelve attempts. For a shorter, reproducible example, [compare two local patches](../2026-agent-reliability/README.md).

@@ -23,6 +23,6 @@ Of 181 changes, 152 fell outside the single-file, one-deletion and one-addition 
 
 ## Reproduction
 
-[All 500 decisions](repository-results.json) · [Runner](repository.py) · [Full workflow](../../.github/workflows/repository-transfer.yml)
+[All 500 decisions](repository-results.json) · [Runner](repository.py) · [Benchmark replay → repository-transfer](../../.github/workflows/benchmark-replay.yml)
 
 Run the local regression with `uv run python benchmarks/transfer/check_repository.py`. To regenerate the measurements, run `uv run --with pyarrow==20.0.0 python benchmarks/transfer/repository.py` from the repository root on Python 3.12 with curl available. The second command writes repository-results.json in the current directory. Compare parsed JSON, since the published copy uses one record per line. The original result stays in the workflow logs.

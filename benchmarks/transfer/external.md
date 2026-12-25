@@ -35,7 +35,7 @@ On Python/40 the first and model-ranked choices both passed the standard tests. 
 
 ## Reproduce
 
-Run `python benchmarks/transfer/check_external.py` at the repository root. It validates the stored task IDs, score rankings, denominators, unchanged choices and audit classifications offline. To rerun the full experiments, dispatch [search and scoring](../../.github/workflows/external.yml) with expansion off and on, then run the [locked-patch audit](../../.github/workflows/stress.yml). The audit reconstructs the published selections, independently of any later reranking.
+Run `python benchmarks/transfer/check_external.py` at the repository root. It validates the stored task IDs, score rankings, denominators, unchanged choices and audit classifications offline. To rerun the full experiments, dispatch [Benchmark replay → external](../../.github/workflows/benchmark-replay.yml) with expansion off and on, then run [Benchmark replay → stress](../../.github/workflows/benchmark-replay.yml). The audit reconstructs the published selections, independently of any later reranking.
 
 | Evidence | Original | Expanded |
 |---|---|---|
