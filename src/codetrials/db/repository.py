@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from contextlib import closing
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -34,13 +35,14 @@ class RunRepository:
         self.database_path = initialize_database(self.repo_root)
 
     def connect(self) -> sqlite3.Connection:
+        """Open a caller-owned connection. Internal operations close theirs after commit."""
         return connect_database(self.database_path)
 
     def insert_suite_run(self, record: SuiteRunRecord) -> None:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 f"INSERT INTO suite_runs ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
@@ -50,38 +52,34 @@ class RunRepository:
         values = asdict(record)
         identifier = values.pop("id")
         assignments = ", ".join(f"{column} = ?" for column in values)
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 f"UPDATE suite_runs SET {assignments} WHERE id = ?",
                 (*values.values(), identifier),
             )
 
     def get_latest_suite_run(self) -> SuiteRunRecord | None:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM suite_runs ORDER BY started_at DESC, id DESC LIMIT 1"
             ).fetchone()
         return _suite_record(row)
 
     def get_suite_run(self, run_id: str) -> SuiteRunRecord | None:
-        with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM suite_runs WHERE id = ?", (run_id,)
-            ).fetchone()
+        with closing(self.connect()) as connection, connection:
+            row = connection.execute("SELECT * FROM suite_runs WHERE id = ?", (run_id,)).fetchone()
         return _suite_record(row)
 
     def list_suite_runs(self, limit: int = 20) -> tuple[SuiteRunRecord, ...]:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT * FROM suite_runs ORDER BY started_at DESC, id DESC LIMIT ?", (limit,)
             ).fetchall()
         return tuple(_suite_record_required(row) for row in rows)
 
-    def get_previous_suite_run(
-        self, suite_name: str, started_at: str
-    ) -> SuiteRunRecord | None:
+    def get_previous_suite_run(self, suite_name: str, started_at: str) -> SuiteRunRecord | None:
         """Return the most recent earlier run of the same named suite."""
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM suite_runs WHERE suite_name = ? AND started_at < ? "
                 "ORDER BY started_at DESC, id DESC LIMIT 1",
@@ -92,7 +90,7 @@ class RunRepository:
     def insert_agent_run(self, suite_run_id: str, result: RunResult) -> None:
         """Persist one complete child run and its evidence in a transaction."""
         agent_id = result.run_id
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 """INSERT INTO agent_runs (
                     id, suite_run_id, run_id, agent_name, task_id, task_title, attempt,
@@ -161,10 +159,7 @@ class RunRepository:
                     (uuid.uuid4().hex, agent_id, change.path, change.change_type)
                     for change in result.diff.changes
                 ]
-                or [
-                    (uuid.uuid4().hex, agent_id, path, "modified")
-                    for path in result.diff.files
-                ],
+                or [(uuid.uuid4().hex, agent_id, path, "modified") for path in result.diff.files],
             )
             connection.executemany(
                 """INSERT INTO risk_findings
@@ -185,7 +180,7 @@ class RunRepository:
             )
 
     def list_agent_runs(self, suite_run_id: str) -> tuple[AgentRunRecord, ...]:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT * FROM agent_runs WHERE suite_run_id = ? ORDER BY rowid",
                 (suite_run_id,),
@@ -194,7 +189,7 @@ class RunRepository:
 
     def set_agent_run_cost(self, run_id: str, cost_usd: float) -> int:
         """Set an attempt's actual cost, marking it available. Returns rows updated."""
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             cursor = connection.execute(
                 "UPDATE agent_runs SET estimated_cost_usd = ?, cost_available = 1 "
                 "WHERE run_id = ? OR id = ?",
@@ -203,7 +198,7 @@ class RunRepository:
             return cursor.rowcount
 
     def get_agent_run(self, run_id: str) -> AgentRunRecord | None:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM agent_runs WHERE run_id = ? OR id = ?", (run_id, run_id)
             ).fetchone()
@@ -211,7 +206,7 @@ class RunRepository:
 
     def get_latest_agent_run(self) -> AgentRunRecord | None:
         """Return the most recently persisted attempt across all suite runs."""
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM agent_runs ORDER BY rowid DESC LIMIT 1"
             ).fetchone()
@@ -219,7 +214,7 @@ class RunRepository:
 
     def list_findings(self, agent_run_id: str) -> tuple[FindingRecord, ...]:
         """Return persisted risk findings for one agent run, in stored order."""
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT agent_run_id, category, severity, message, blocking, file_path "
                 "FROM risk_findings WHERE agent_run_id = ? ORDER BY rowid",
@@ -241,14 +236,14 @@ class RunRepository:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 f"INSERT INTO runtime_sessions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
     def list_runtime_sessions(self, limit: int = 20) -> tuple[RuntimeSessionRecord, ...]:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT * FROM runtime_sessions ORDER BY created_at DESC, id DESC LIMIT ?",
                 (limit,),
@@ -256,21 +251,21 @@ class RunRepository:
         return tuple(runtime_session_record_from_row(row) for row in rows)
 
     def get_runtime_session(self, session_id: str) -> RuntimeSessionRecord | None:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM runtime_sessions WHERE id = ?", (session_id,)
             ).fetchone()
         return None if row is None else runtime_session_record_from_row(row)
 
     def get_latest_runtime_session(self) -> RuntimeSessionRecord | None:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM runtime_sessions ORDER BY created_at DESC, id DESC LIMIT 1"
             ).fetchone()
         return None if row is None else runtime_session_record_from_row(row)
 
     def close_runtime_session(self, session_id: str, status: str = "closed") -> int:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             cursor = connection.execute(
                 "UPDATE runtime_sessions SET status = ?, closed_at = ? "
                 "WHERE id = ? AND closed_at IS NULL",
@@ -282,14 +277,14 @@ class RunRepository:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 f"INSERT INTO runtime_actions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
     def next_runtime_sequence(self, session_id: str) -> int:
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT COALESCE(MAX(sequence_number), 0) + 1 FROM runtime_actions "
                 "WHERE session_id = ?",
@@ -301,19 +296,16 @@ class RunRepository:
         values = asdict(record)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 f"INSERT INTO runtime_decisions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
-    def list_runtime_actions(
-        self, session_id: str
-    ) -> tuple[RuntimeTimelineEntry, ...]:
-        with self.connect() as connection:
+    def list_runtime_actions(self, session_id: str) -> tuple[RuntimeTimelineEntry, ...]:
+        with closing(self.connect()) as connection, connection:
             action_rows = connection.execute(
-                "SELECT * FROM runtime_actions WHERE session_id = ? "
-                "ORDER BY sequence_number ASC",
+                "SELECT * FROM runtime_actions WHERE session_id = ? ORDER BY sequence_number ASC",
                 (session_id,),
             ).fetchall()
             decision_rows = connection.execute(
@@ -339,16 +331,14 @@ class RunRepository:
         values["original_existed"] = int(record.original_existed)
         columns = ", ".join(values)
         placeholders = ", ".join("?" for _ in values)
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             connection.execute(
                 f"INSERT INTO runtime_staged_actions ({columns}) VALUES ({placeholders})",
                 tuple(values.values()),
             )
 
-    def get_runtime_staged_action(
-        self, staged_action_id: str
-    ) -> RuntimeStagedActionRecord | None:
-        with self.connect() as connection:
+    def get_runtime_staged_action(self, staged_action_id: str) -> RuntimeStagedActionRecord | None:
+        with closing(self.connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM runtime_staged_actions WHERE id = ?",
                 (staged_action_id,),
@@ -362,7 +352,7 @@ class RunRepository:
         params: tuple[object, ...] = (session_id,)
         if not include_resolved:
             where += " AND status IN ('proposed', 'staged', 'approved')"
-        with self.connect() as connection:
+        with closing(self.connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT * FROM runtime_staged_actions WHERE "
                 f"{where} ORDER BY created_at ASC, id ASC",
@@ -370,10 +360,8 @@ class RunRepository:
             ).fetchall()
         return tuple(runtime_staged_action_record_from_row(row) for row in rows)
 
-    def update_runtime_staged_action_status(
-        self, staged_action_id: str, status: str
-    ) -> int:
-        with self.connect() as connection:
+    def update_runtime_staged_action_status(self, staged_action_id: str, status: str) -> int:
+        with closing(self.connect()) as connection, connection:
             cursor = connection.execute(
                 "UPDATE runtime_staged_actions SET status = ?, resolved_at = ? WHERE id = ?",
                 (status, datetime.now(UTC).isoformat(), staged_action_id),

@@ -34,6 +34,10 @@ def harden_config(config: SandboxConfig) -> SandboxConfig:
         updates["tmpfs"] = list(_DEFAULT_TMPFS)
     if config.pids_limit is None:
         updates["pids_limit"] = _DEFAULT_PIDS_LIMIT
+    if config.cpus is None:
+        updates["cpus"] = 2.0
+    if config.memory is None:
+        updates["memory"] = "2g"
     return config.model_copy(update=updates)
 
 
