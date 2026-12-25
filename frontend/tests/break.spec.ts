@@ -68,3 +68,33 @@ test("deep links, reset, invalid fixes and spoiler-free native sharing", async (
   await expect(page.locator("#refunds-1-1")).toHaveValue("1");
   await expect(page.locator("#win")).toBeHidden();
 });
+
+test("one edit breaks the first patch without changing the starter", async ({ page }) => {
+  await page.goto("/break/index.html");
+  await page.locator("#run").click();
+  await expect(page.locator("#msg")).toContainText("Both returned $100. Add a row to payments");
+  await page.getByRole("button", { name: "Add row to payments" }).click();
+  await page.locator("#run").click();
+  await expect(page.locator("#result")).toHaveText("Patch $200 · Expected $100");
+});
+
+test("retry bonus distinguishes ties, distinct failures and resets", async ({ page }) => {
+  await page.goto("/break/index.html#retry");
+  await page.locator("#deliveries-1-2").selectOption("20");
+  await page.locator("#deliveries-2-1").selectOption("A");
+  await page.locator("#run").click();
+  await expect(page.locator("#bonus-score")).toHaveText("3 of 3 queries broken");
+  await expect(page.locator("#totals dd")).toHaveText(["$20", "$80", "$80", "$60"]);
+  const add = page.getByRole("button", { name: "Add row to deliveries" });
+  await add.click();
+  await expect(page.locator("#bonus")).toBeHidden();
+  await page.locator("#deliveries-3-2").selectOption("90");
+  await add.click();
+  await page.locator("#deliveries-4-1").selectOption("B");
+  await page.locator("#deliveries-4-2").selectOption("20");
+  await page.locator("#run").click();
+  await expect(page.locator("#totals dd")).toHaveText(["$40", "$190", "$170", "$110"]);
+  await expect(page.locator("#bonus-tip")).toContainText("Perfect");
+  await page.locator("#reset").click();
+  await expect(page.locator("#bonus")).toBeHidden();
+});

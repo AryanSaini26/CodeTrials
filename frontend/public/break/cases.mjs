@@ -9,7 +9,7 @@ export const cases = [
       orders: { id: null, amount: [100, 50, 25] },
       payments: { id: null, order_id: "orders", status: ["paid", "failed"] },
     },
-    start: { orders: [[1, 100]], payments: [[1, 1, "failed"]] },
+    start: { orders: [[1, 100]], payments: [[1, 1, "paid"]] },
     sql: `SELECT COALESCE(SUM(o.amount), 0)
 FROM orders AS o
 JOIN payments AS p

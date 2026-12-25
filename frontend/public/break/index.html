@@ -38,6 +38,10 @@
 <section hidden id="win" tabindex="-1">
 <div class="row"><div class="kicker" id="grade"></div><button id="share" class="outline">Share score ↗</button></div>
 <h2 id="result"></h2><p id="why"></p>
+<section id="bonus" hidden aria-labelledby="bonus-title">
+<h3 id="bonus-title">Retry bonus</h3><p id="bonus-score"></p>
+<dl id="totals"></dl><p id="bonus-tip"></p>
+</section>
 <div class="actions"><button id="next" class="primary"></button><button id="repair" class="outline" aria-expanded="false">Fix the SQL</button><button id="card">Save score image ↓</button></div>
 <div id="work" hidden><label for="edit">Your fix · Return one number, or 0 for an empty total.</label>
 <textarea name="query" id="edit" rows="6" spellcheck="false" maxlength="2400"></textarea>
