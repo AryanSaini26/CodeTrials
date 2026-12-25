@@ -10,7 +10,9 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from codetrials.analysis import ComparisonResult, ReliabilityResult, TrustResult
+from codetrials.cost.model import cost_per_pass, priced
 from codetrials.report.manager_summary import ManagerSummary, build_manager_summary
+from codetrials.report.trials import TrialSummary, matched_trials, render_trials
 from codetrials.results import RunResult, SuiteRunResult
 
 
@@ -40,9 +42,8 @@ def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
         agent_runs = [run for run in runs if run.agent_name == name]
         passed = sum(run.status == "passed" for run in agent_runs)
         blocked = sum(run.status == "blocked" for run in agent_runs)
-        known_cost_runs = [run for run in agent_runs if run.cost_available]
+        known_cost_runs = [run for run in agent_runs if priced(run.cost_available, run.estimated_cost_usd)]
         known_cost = sum(run.estimated_cost_usd or 0 for run in known_cost_runs)
-        known_passes = sum(run.status == "passed" for run in known_cost_runs)
         known_score = sum(run.score.final_score for run in known_cost_runs)
         unranked.append(
             AgentSummary(
@@ -60,10 +61,10 @@ def build_leaderboard(runs: tuple[RunResult, ...]) -> tuple[AgentSummary, ...]:
                 ),
                 total_cost_usd=known_cost if known_cost_runs else None,
                 cost_coverage=len(known_cost_runs) / len(agent_runs),
-                cost_per_passed_run_usd=(
-                    known_cost / known_passes if known_passes else None
+                cost_per_passed_run_usd=cost_per_pass(
+                    known_cost, passed, len(known_cost_runs), len(agent_runs)
                 ),
-                cost_per_score_point_usd=(known_cost / known_score if known_score else None),
+                cost_per_score_point_usd=(known_cost / known_score if known_score and len(known_cost_runs) == len(agent_runs) else None),
                 recommendation="",
             )
         )
@@ -104,12 +105,13 @@ def write_suite_reports(
     root.mkdir(parents=True, exist_ok=True)
     leaderboard = build_leaderboard(result.runs)
     summary = build_manager_summary(result, comparison, reliability, trust)
-    payload = _payload(result, leaderboard, comparison, reliability, trust, summary)
+    trials = tuple(row for k in (1, 2, 3) for row in matched_trials(result.runs, k))
+    payload = _payload(result, leaderboard, comparison, reliability, trust, summary, trials)
     json_path = root / "suite-report.json"
     html_path = root / "suite-report.html"
     json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     html_path.write_text(
-        _html(result, leaderboard, comparison, reliability, trust, summary), encoding="utf-8"
+        _html(result, leaderboard, comparison, reliability, trust, summary, trials), encoding="utf-8"
     )
     return json_path, html_path
 
@@ -121,6 +123,7 @@ def _payload(
     reliability: ReliabilityResult | None,
     trust: TrustResult | None,
     summary: ManagerSummary,
+    trials: tuple[TrialSummary, ...],
 ) -> dict[str, object]:
     return {
         "schema_version": "0.4",
@@ -136,6 +139,7 @@ def _payload(
             for status in ("passed", "failed", "blocked", "error")
         },
         "leaderboard": [asdict(item) for item in leaderboard],
+        "matched_trials": [asdict(item) for item in trials],
         "comparison": None if comparison is None else asdict(comparison),
         "reliability": None if reliability is None else asdict(reliability),
         "trust": None if trust is None else asdict(trust),
@@ -204,6 +208,7 @@ def _html(
     reliability: ReliabilityResult | None,
     trust: TrustResult | None,
     summary: ManagerSummary,
+    trials: tuple[TrialSummary, ...],
 ) -> str:
     rows = "".join(
         f"<tr><td>{item.rank}</td><td>{html.escape(item.agent)}</td>"
@@ -274,6 +279,7 @@ def _html(
 {_summary_html(summary)}
 {comparison_section}
 {reliability_section}
+{render_trials(trials)}
 {trust_section}
 <h2>Leaderboard</h2>
 <table><thead><tr><th>Rank</th><th>Agent</th><th>Pass Rate</th><th>Avg Score</th><th>Avg Risk</th><th>Avg Duration</th><th>Recommendation</th></tr></thead><tbody>{rows}</tbody></table>

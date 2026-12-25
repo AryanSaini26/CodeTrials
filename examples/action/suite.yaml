@@ -1,0 +1,19 @@
+version: "0.1"
+name: isolated-consumer
+repo:
+  path: .
+agents:
+  - name: fixture
+    command_template: [python3, -c, "from pathlib import Path; Path('answer.txt').write_text('42')", "{task_file}"]
+tasks:
+  - id: answer
+    title: Correct the answer
+    prompt: Write 42 to answer.txt.
+    allowed_globs: [answer.txt]
+    baseline_verify:
+      - name: old-answer
+        command: [python3, -c, "from pathlib import Path; assert Path('answer.txt').read_text().strip() == '42'"]
+        expected: fail
+    verify:
+      - name: answer
+        command: [python3, -c, "from pathlib import Path; assert Path('answer.txt').read_text().strip() == '42'"]

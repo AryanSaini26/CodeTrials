@@ -77,6 +77,7 @@ class RunResult:
     flight_recorded: bool = False
     commands_recorded: int = 0
     network_attempts: int = 0
+    baseline_reproduced: bool = False
 
 
 @dataclass(frozen=True, slots=True)

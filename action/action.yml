@@ -1,76 +1,43 @@
-name: "CodeTrials"
-description: "Test AI coding agents on real repo tasks and post a reliability report."
-author: "AryanSaini26"
-branding:
-  icon: "shield"
-  color: "purple"
-
+name: CodeTrials
+description: Run a consumer suite or check two recorded result sets and publish a job summary.
 inputs:
   suite:
-    description: "Path to the CodeTrials suite file to run."
-    required: true
-    default: "examples/suites/multi-agent-suite.yaml"
+    description: Path to a trusted suite in the consumer repository.
   attempts:
-    description: "Attempts per agent/task."
-    required: false
+    description: Trials per agent and task.
     default: "3"
   sandbox:
-    description: "Execution sandbox: worktree or docker."
-    required: false
-    default: "worktree"
+    description: Optional override for the suite's execution environment.
   parallel:
-    description: "Maximum concurrent agent runs."
-    required: false
+    description: Number of simultaneous runs (1–64).
     default: "1"
-  policy:
-    description: "Run the policy gate after the suite (true/false)."
-    required: false
-    default: "true"
-  comment:
-    description: "Generate a PR-comment markdown artifact (true/false)."
-    required: false
-    default: "true"
-  upload-artifacts:
-    description: "Upload .codetrials/runs and the comment as an artifact (true/false)."
-    required: false
-    default: "true"
-
+  baseline:
+    description: Recorded baseline JSON for a comparison instead of a suite.
+  candidate:
+    description: Recorded candidate JSON paired with baseline.
+outputs:
+  verdict:
+    description: pass, warn, block or error.
+    value: ${{ steps.gate.outputs.verdict }}
+  run_id:
+    description: Fresh suite or comparison identifier.
+    value: ${{ steps.gate.outputs.run_id }}
 runs:
-  using: "composite"
+  using: composite
   steps:
     - uses: astral-sh/setup-uv@v6
       with:
         python-version: "3.12"
-        enable-cache: true
-
-    - run: uv sync --frozen --all-groups
+        enable-cache: false
+    - id: gate
       shell: bash
-
-    - name: Run CodeTrials suite
-      run: >
-        uv run codetrials run "${{ inputs.suite }}"
-        --attempts "${{ inputs.attempts }}"
-        --sandbox "${{ inputs.sandbox }}"
-        --parallel "${{ inputs.parallel }}"
-        --trace
-      shell: bash
-      continue-on-error: true
-
-    - name: Generate PR comment
-      if: ${{ inputs.comment == 'true' }}
-      run: uv run codetrials github-comment latest --out codetrials-comment.md --force
-      shell: bash
-
-    - name: Policy gate
-      if: ${{ inputs.policy == 'true' }}
-      run: uv run codetrials policy check latest
-      shell: bash
-
-    - name: Upload report artifact
-      if: ${{ always() && inputs.upload-artifacts == 'true' }}
-      uses: actions/upload-artifact@v4
-      with:
-        name: codetrials-report
-        path: |
-          .codetrials/runs
-          codetrials-comment.md
+      env:
+        CT_SUITE: ${{ inputs.suite }}
+        CT_ATTEMPTS: ${{ inputs.attempts }}
+        CT_PARALLEL: ${{ inputs.parallel }}
+        CT_SANDBOX: ${{ inputs.sandbox }}
+        CT_BASELINE: ${{ inputs.baseline }}
+        CT_CANDIDATE: ${{ inputs.candidate }}
+      run: |
+        uv run --isolated --frozen --no-dev --project "$GITHUB_ACTION_PATH/.." \
+          python -I "$GITHUB_ACTION_PATH/gate.py"

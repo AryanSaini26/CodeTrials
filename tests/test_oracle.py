@@ -62,3 +62,12 @@ def test_baseline_failure_is_invalid(tmp_path: Path) -> None:
     report = run_mutation_testing(tmp_path, [tmp_path / "calc.py"], verify)
     assert not report.baseline_passed
     assert report.level == "invalid"
+
+
+def test_collection_error_is_not_a_kill(tmp_path: Path) -> None:
+    calc = tmp_path / "calc.py"
+    calc.write_text("flag = True\n")
+    report = run_mutation_testing(
+        tmp_path, [calc], [sys.executable, "-c", "import calc; exit(0 if calc.flag else 5)"]
+    )
+    assert report.killed == 0 and report.inconclusive == 1 and report.level == "unknown"

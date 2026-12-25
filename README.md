@@ -14,6 +14,12 @@ The search generated syntax edits and Qwen ranked them. [Study design and frozen
 
 [Extra checks](benchmarks/transfer/external.md) covered **82 passing repairs** and **60,913 extra inputs** with usable references. Three repairs produced all **723 wrong answers**. The comparison excludes 484 inputs with unresolved references.
 
+## Which tests added evidence?
+
+In a [20-change historical pilot](examples/test-evidence/), 11 added examples reproduced an assertion failure on the parent and passed after the fix. In a separate mutation check, one added example caught a seeded defect that its existing control missed. Nine changes had no supported mutation.
+
+Use [audit-tests](CLI_REFERENCE.md#attribute-test-behavior) for a trusted standalone Python function. [Matched suite reports](CLI_REFERENCE.md#read-a-matched-trial-report) compare repeated success and estimated cost per distinct verified fix. The [GitHub Action](action/) also compares recorded outcomes without running a model.
+
 ## Try it locally
 
 Use Git, uv and Python 3.12 or 3.13.

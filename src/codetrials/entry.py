@@ -6,6 +6,7 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
   review-pair BASE.json NEW.json   Show gains, losses and missing evidence
   review-patch CHANGE.patch        Explain Java review signals
@@ -29,6 +30,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "audit-tests":
+        from codetrials.oracle.audit import main as assess
+
+        assess(args[1:])
         return
     if args[0] == "audit-harness":
         from codetrials.harness import main as audit

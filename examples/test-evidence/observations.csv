@@ -1,0 +1,21 @@
+revision,control_base,new_base,control_patch,new_patch,reproduced,line,operator,control_mutant,new_mutant,detection,warnings,ms
+b1cf50513105704129b5fae240281034b658047b,pass,inconclusive,pass,pass,False,108,- to +,pass,pass,survived,[],631
+d81528a928048ffe34fe3553b96645991bd5d1fa,pass,inconclusive,pass,pass,False,,,,,unsupported,[],364
+5386e4900b83a7f26a46507f20a46b6c9bf25f77,pass,inconclusive,pass,pass,False,,,,,unsupported,[],335
+b0e607a1b27c480cbb694be63282ab765811a490,pass,fail,pass,pass,True,28,== to !=,fail,fail,shared,[],533
+d0370dba57d0d7ec8db05b6a9baa4cff8bf33047,pass,fail,pass,pass,True,79,>= to >,pass,pass,survived,[],557
+9e845982ebcd0e9b0c80177ba155be2bbbd6cc7d,pass,pass,pass,pass,False,50,< to <=,pass,pass,survived,[],505
+ae1f561fa83548117d277a58701bfceff80fb06d,pass,fail,pass,pass,True,45,== to !=,fail,fail,shared,[],609
+6563afdde3e8d9cc576c5de5afd9e7011526275e,pass,inconclusive,pass,pass,False,,,,,unsupported,[],356
+561cc383ec04ba61eb9bab5ae891ef5328551df9,pass,inconclusive,pass,pass,False,71,True to False,uncovered,fail,new,[],473
+060fd8ee2cd389bf4a09e1947c1586fb45b4044c,pass,pass,pass,pass,False,,,,,unsupported,[],365
+183fa06f40e80c6e86ceda6e7c7d23eaf91507ac,pass,fail,pass,pass,True,43,!= to ==,fail,fail,shared,[],5979
+4c92de5e03310811a376058e110db8d615769087,pass,fail,pass,pass,True,,,,,unsupported,[],592
+68b4c6b4793867126f71ebf2a399402b02472edb,pass,pass,pass,pass,False,55,!= to ==,fail,pass,control_only,[],760
+972a5c1e432e0a3fa9e990422318269219192a53,pass,fail,pass,pass,True,54,- to +,inconclusive,inconclusive,inconclusive,[],580
+3ecad36f92d26676cc73276553cd99763b025b33,pass,fail,pass,pass,True,26,- to +,pass,inconclusive,inconclusive,[],619
+5bac76d7a505c43aad6d0a32cd39982f4b927eac,pass,pass,pass,pass,False,70,<= to <,pass,uncovered,survived,[],895
+a98465230f21e6ece76332eeca1558613788c387,pass,fail,pass,pass,True,,,,,unsupported,[],388
+97b6ca2b19a3ef92016e586569aa514e53f01067,pass,fail,pass,pass,True,,,,,unsupported,[],390
+a196a36514aca9fa4fd231970a4bf750b11a4983,pass,fail,pass,pass,True,,,,,unsupported,[],340
+3a275caf0122474e42f9ac68e57618607bde3b96,pass,fail,pass,pass,True,,,,,unsupported,[],340

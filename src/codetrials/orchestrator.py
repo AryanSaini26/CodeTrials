@@ -651,6 +651,11 @@ class RunOrchestrator:
             cost_available=planned.agent.cost is not None,
             task_tags=tuple(planned.task.tags),
             baseline_evaluated=baseline.evaluated,
+            baseline_reproduced=baseline.valid and any(
+                old.expected == "fail" and new.expected == "pass" and new.required
+                and old.command == new.command
+                for old in planned.baseline_verify for new in planned.verify
+            ),
             baseline_valid=baseline.valid if baseline.evaluated else None,
             baseline_invalid_reason=baseline.invalid_reason,
             reference_evaluated=reference.evaluated,

@@ -87,18 +87,16 @@ def test_summarize_costs_buckets(tmp_path: Path) -> None:
 def test_roi_cost_per_pass(tmp_path: Path) -> None:
     roi = analyze_roi(summarize_costs(_history(tmp_path), "suite-cost"))
     by_agent = {entry.key: entry for entry in roi.by_agent}
-    # fast: $0.02 over 1 pass -> $0.02/pass; slow: $0.10 over 2 passes -> $0.05/pass.
+    # fast: $0.02 over 1 pass -> $0.02/pass; slow: missing price for the second pass.
     assert by_agent["fast"].cost_per_pass_usd == 0.02
-    assert by_agent["slow"].cost_per_pass_usd == 0.05
+    assert by_agent["slow"].cost_per_pass_usd is None
     assert roi.best_value_agent == "fast"
 
 
 def test_import_json_costs(tmp_path: Path) -> None:
     history = _history(tmp_path)
     costs = tmp_path / "costs.json"
-    costs.write_text(
-        json.dumps({"run-slow-2": 0.20, "run-missing": 0.99}), encoding="utf-8"
-    )
+    costs.write_text(json.dumps({"run-slow-2": 0.20, "run-missing": 0.99}), encoding="utf-8")
     overrides = parse_cost_file(costs)
     result = apply_cost_overrides(history, overrides)
     assert result.applied == 1
@@ -115,3 +113,17 @@ def test_import_csv_costs(tmp_path: Path) -> None:
     assert overrides[0].cost_usd == 0.05
     result = apply_cost_overrides(history, overrides)
     assert result.applied == 1
+
+
+def test_zero_is_a_price_but_invalid_numbers_are_not(tmp_path: Path) -> None:
+    path = tmp_path / "cost.json"
+    path.write_text(
+        json.dumps(
+            [
+                {"run_id": "a", "cost_usd": 0},
+                {"run_id": "b", "cost_usd": "nan"},
+                {"run_id": "c", "cost_usd": -1},
+            ]
+        )
+    )
+    assert [r.cost_usd for r in parse_cost_file(path)] == [0]
