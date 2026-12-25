@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from time import monotonic, sleep
 
 _SCHEMA_VERSION = 4
 #: Public alias of the current history database schema version.
@@ -200,13 +201,28 @@ def initialize_database(repo_root: Path) -> Path:
     return database_path
 
 
+def _enable_wal(connection: sqlite3.Connection) -> None:
+    # Concurrent first opens can hit SQLITE_BUSY during the lock upgrade,
+    # before the migration transaction. SQLite may skip its busy handler here.
+    deadline = monotonic() + 5.0
+    while True:
+        try:
+            connection.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError as error:
+            # Extended codes such as SQLITE_BUSY_RECOVERY share the low byte.
+            if error.sqlite_errorcode & 0xFF != sqlite3.SQLITE_BUSY or monotonic() >= deadline:
+                raise
+            sleep(0.01)
+
+
 def connect_database(database_path: Path) -> sqlite3.Connection:
     """Open a configured SQLite connection."""
-    connection = sqlite3.connect(database_path, timeout=5.0)
+    connection = sqlite3.connect(database_path, timeout=0.0)
     try:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA journal_mode = WAL")
+        _enable_wal(connection)
         connection.execute("PRAGMA busy_timeout = 5000")
         return connection
     except BaseException:

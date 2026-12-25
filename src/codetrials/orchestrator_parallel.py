@@ -9,7 +9,7 @@ caller's main thread to avoid concurrent SQLite writers.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
+from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 from codetrials.results import RunResult
@@ -30,7 +30,9 @@ def execute_runs(tasks: Sequence[RunTask], *, max_workers: int) -> list[RunResul
 
     cancel = Event()
 
-    def execute(task: RunTask) -> RunResult:
+    def execute(task: RunTask) -> RunResult | None:
+        if cancel.is_set():
+            return None
         token = run_cancel.set(cancel)
         try:
             return task()
@@ -40,21 +42,11 @@ def execute_runs(tasks: Sequence[RunTask], *, max_workers: int) -> list[RunResul
         finally:
             run_cancel.reset(token)
 
-    results: list[RunResult | None] = [None] * len(tasks)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        future_to_index = {
-            executor.submit(execute, task): index for index, task in enumerate(tasks)
-        }
         try:
-            done, _ = wait(future_to_index, return_when=FIRST_EXCEPTION)
-            for future in done:
-                results[future_to_index[future]] = future.result()
-            for future, index in future_to_index.items():
-                if results[index] is None:
-                    results[index] = future.result()
+            # Workers signal cancellation immediately. map preserves plan order
+            # and keeps submission inside the interrupt handler as well.
+            return [result for result in executor.map(execute, tasks) if result is not None]
         except BaseException:
             cancel.set()
-            for future in future_to_index:
-                future.cancel()
             raise
-    return [result for result in results if result is not None]
