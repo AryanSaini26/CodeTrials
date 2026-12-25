@@ -1,7 +1,0 @@
-{% extends "layout.html" %}{% block title %}CF sessions · CodeTrials{% endblock %}
-{% block content %}<h1>Context Firewall sessions</h1>
-<p><a href="/context-firewall">&larr; Context Firewall</a></p>
-<table><thead><tr><th>Session</th><th>Agent</th><th>Status</th></tr></thead><tbody>
-{% for s in sessions %}<tr><td><a href="/context-firewall/sessions/{{ s.id }}">{{ s.id }}</a></td><td>{{ s.agent_name }}</td><td>{{ s.status }}</td></tr>{% endfor %}
-</tbody></table>
-{% endblock %}

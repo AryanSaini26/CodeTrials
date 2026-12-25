@@ -31,7 +31,6 @@ Issues = "https://github.com/AryanSaini26/CodeTrials/issues"
 
 [project.scripts]
 codetrials = "codetrials.entry:main"
-codetrials-verify = "codetrials.external_verify:app"
 
 [dependency-groups]
 dev = [
@@ -43,7 +42,7 @@ dev = [
 ]
 
 [tool.hatch.build]
-dev-mode-dirs = ["src", "compat"]
+dev-mode-dirs = ["src"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/codetrials"]
@@ -53,7 +52,7 @@ addopts = "-ra --strict-config --strict-markers"
 testpaths = ["tests"]
 
 [tool.ruff]
-src = ["src", "compat"]
+src = ["src"]
 target-version = "py312"
 line-length = 100
 extend-exclude = ["fixtures"]

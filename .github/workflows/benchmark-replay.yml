@@ -332,6 +332,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: f7700eeb68d11e1ac3bb5eea20e344957500e40a
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
         with:

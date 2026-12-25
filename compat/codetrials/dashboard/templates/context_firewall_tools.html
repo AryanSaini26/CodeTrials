@@ -1,7 +1,0 @@
-{% extends "layout.html" %}{% block title %}CF tools · CodeTrials{% endblock %}
-{% block content %}<h1>Tool inventory</h1>
-<p><a href="/context-firewall">&larr; Context Firewall</a></p>
-<table><thead><tr><th>Name</th><th>Type</th><th>Trust</th><th>Risk</th></tr></thead><tbody>
-{% for t in tools %}<tr><td>{{ t.name }}</td><td>{{ t.type }}</td><td>{{ t.trust_status }}</td><td>{{ t.risk_score_bucket }}</td></tr>{% endfor %}
-</tbody></table>
-{% endblock %}

@@ -1,6 +1,0 @@
-{% extends "layout.html" %}{% block title %}CF proofs · CodeTrials{% endblock %}
-{% block content %}<h1>Context proofs</h1>
-<p><a href="/context-firewall">&larr; Context Firewall</a></p>
-{% if not proofs %}<p>No proofs yet. Run <code>context proof latest</code>.</p>{% endif %}
-<ul>{% for p in proofs %}<li>{{ p }}</li>{% endfor %}</ul>
-{% endblock %}

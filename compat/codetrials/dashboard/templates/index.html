@@ -1,6 +1,0 @@
-{% extends "layout.html" %}{% block title %}Runs · CodeTrials{% endblock %}
-{% block content %}<h1>Recent suite runs</h1>
-<p><a href="/org">Org adoption analytics</a> · <a href="/work-items">Ingested agent work (PRs, diffs, Slack threads)</a> · <a href="/runtime/sessions">Runtime sessions</a> · <a href="/mcp-trust">MCP Trust Fabric</a></p>
-<table><thead><tr><th>Suite</th><th>Status</th><th>Runs</th><th>Average</th><th>Started</th></tr></thead><tbody>
-{% for run in runs %}<tr><td><a href="/runs/{{ run.id }}">{{ run.suite_name }}</a></td><td><span class="badge">{{ run.status }}</span></td><td>{{ run.total_runs }}</td><td>{{ "%.2f"|format(run.average_score) }}</td><td>{{ run.started_at }}</td></tr>{% else %}<tr><td colspan="5">No runs yet.</td></tr>{% endfor %}
-</tbody></table>{% endblock %}

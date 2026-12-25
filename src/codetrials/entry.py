@@ -6,6 +6,7 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
   review-pair BASE.json NEW.json   Show gains, losses and missing evidence
   review-patch CHANGE.patch        Explain Java review signals
   validate SUITE.yaml              Check a suite without running it
@@ -20,7 +21,7 @@ Evaluate a patch or compare two sets of outcomes.
   replay RUN                      Replay trace events
   differential RUN                Review behavioral changes
 
-Use COMMAND --help for details. Source installations also support --all.
+Use COMMAND --help for details.
 """
 
 
@@ -29,7 +30,12 @@ def main() -> None:
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
         return
-    if args and args[0] == "review-pair":
+    if args[0] == "audit-harness":
+        from codetrials.harness import main as audit
+
+        audit(args[1:])
+        return
+    if args[0] == "review-pair":
         from codetrials.paired_review import main as pair
 
         pair(args[1:])
@@ -49,18 +55,8 @@ def main() -> None:
         if any(command.name == args[0] for command in suites.registered_commands):
             suites()
             return
-    try:
-        from codetrials.cli import app
-    except ModuleNotFoundError as exc:
-        if exc.name != "codetrials.cli":
-            raise
-        if args == ["--all"]:
-            print(HELP, end="")
-            return
-        print("Unknown command. Run codetrials --help for installed commands.", file=sys.stderr)
-        raise SystemExit(2) from exc
-
-    app(args=["--help"] if args == ["--all"] else args)
+    print("Unknown command. Run codetrials --help for installed commands.", file=sys.stderr)
+    raise SystemExit(2)
 
 
 if __name__ == "__main__":

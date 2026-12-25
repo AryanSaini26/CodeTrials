@@ -1,9 +1,0 @@
-{% extends "layout.html" %}{% block title %}Simulation · CodeTrials{% endblock %}
-{% block content %}<h1>Pack simulation (dry-run)</h1>
-<p><a href="/intelligence">&larr; Intelligence</a></p>
-<table><thead><tr><th>Pack</th><th>Allowed</th><th>Approval</th><th>Blocked</th><th>Prevented</th><th>False-pos</th></tr></thead><tbody>
-{% for r in results %}
-<tr><td>{{ r.pack_id }}</td><td>{{ r.still_allowed }}</td><td>{{ r.would_require_approval }}</td><td>{{ r.would_block }}</td><td>{{ r.prevented_high_risk }}</td><td>{{ r.false_positive_candidates }}</td></tr>
-{% endfor %}
-</tbody></table>
-{% endblock %}

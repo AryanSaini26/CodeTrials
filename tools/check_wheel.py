@@ -41,6 +41,12 @@ def main() -> None:
         )
         if review["lost_pass"] != ["discount"]:
             raise ValueError("Missing regression")
+        corpus = root / "benchmarks/official"
+        audit = json.loads(
+            run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))
+        )
+        if audit["scored"] != 50 or audit["resolved"] != 43:
+            raise ValueError("SWE-bench evidence changed")
         patch = Path(temp) / "sample.patch"
         patch.write_text("+return 0;")
         if json.loads(run("review-patch", str(patch)))["priority"] != "inspect":

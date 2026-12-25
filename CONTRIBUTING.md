@@ -19,7 +19,7 @@ features.
 
 ## Release checks
 
-Run `make check` in an editable checkout so both the release and the archived modules are checked. The default Python wheel contains the evaluator. Test its installed commands outside the checkout with `tools/check_wheel.py` as in CI. Development uses Python 3.12. CI installs and exercises the release wheel separately on 3.13.
+Run `make check` in an editable checkout to check the active release. The separate archive job checks the pinned historical revision. The default Python wheel contains the evaluator. Test its installed commands outside the checkout with `tools/check_wheel.py` as in CI. Development uses Python 3.12. CI installs and exercises the release wheel separately on 3.13.
 
 ## Benchmark replays
 

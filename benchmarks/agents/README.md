@@ -11,7 +11,7 @@ These results measure associations. Test changes are often legitimate. "Clear" m
 
 ## Repeat the experiment
 
-Run **Verified agent evaluation** from Actions on a fork. The workflow requires public network reads and Docker on disposable Linux workers. It needs no model keys. To run the queue checks locally use `python benchmarks/agents/check_queue.py`. Each durable SQLite queue has immutable job IDs within a dataset. Reuse a queue only with the same inputs and evaluator. A generation counter fences obsolete workers. Expired leases can be reclaimed on restart. The shared unit across hosted runners is an immutable shard, with one downloadable result per runner. There is no cross-host SQLite file.
+Run **Benchmark replay → agent-replay** from Actions on a fork. The workflow requires public network reads and Docker on disposable Linux workers. It needs no model keys. To run the queue checks locally use `python benchmarks/agents/check_queue.py`. Each durable SQLite queue has immutable job IDs within a dataset. Reuse a queue only with the same inputs and evaluator. A generation counter fences obsolete workers. Expired leases can be reclaimed on restart. The shared unit across hosted runners is an immutable shard, with one downloadable result per runner. There is no cross-host SQLite file.
 
 The archive jobs compare key order with largest-patch-first scheduling using bytes as a cost proxy at 1, 2, 4 and 8 threads. The comparison covers local triage and SQLite bookkeeping, excluding downloads. Every order must produce identical decisions. This small workload can favor one worker.
 
