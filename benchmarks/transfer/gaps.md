@@ -21,4 +21,4 @@ Two references disagreed, failed, or timed out on 475 inputs across twelve passi
 
 **Independent input generation.** The same patch versions matched 3,057 of 3,070 checks from bounded grids and edge examples. Thirteen differences occurred in four tasks. This suite was designed after seeing the tasks. Its purpose is to diagnose failures, not estimate general repair accuracy. Some values can overlap the earlier data. These are additional calls, not a count of unique new inputs.
 
-[Per-task counts and first differing indices](gap-results.json) · [Rules and cases](review_gaps.py) · [Network-disabled replay](../../.github/workflows/review-gaps.yml) · [Original execution](https://github.com/AryanSaini26/CodeTrials/actions/runs/50735302563)
+[Per-task counts and first differing indices](gap-results.json) · [Rules and cases](review_gaps.py) · [Benchmark replay → review-gaps](../../.github/workflows/benchmark-replay.yml) · [Original execution](https://github.com/AryanSaini26/CodeTrials/actions/runs/50735302563)

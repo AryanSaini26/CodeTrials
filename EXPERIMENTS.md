@@ -2,6 +2,7 @@
 
 | Question | Evidence |
 | --- | --- |
+| Why did only three of six passing attempts qualify? | [Local example, no model required](benchmarks/2026-agent-reliability/README.md) |
 | Did an independent submission resolve the original issue? | [Official harness and controls](benchmarks/official/README.md) |
 | Did a patch pass the examples and fail on extra inputs? | [Python repairs](benchmarks/transfer/external.md) |
 | Which issues improved or regressed? | [Paired outcomes](benchmarks/transfer/expanded-audit.json) |

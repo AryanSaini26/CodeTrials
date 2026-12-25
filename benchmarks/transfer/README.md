@@ -4,7 +4,7 @@
 
 ## Cross-task verification of every selected patch
 
-[Run the verifier](../../.github/workflows/transfer-audit.yml) · [Inspect all 31 outcomes](audit-results.json) · [Review input specifications](audit.py) · [Content lock](audit-lock.json)
+[Benchmark replay → transfer-audit](../../.github/workflows/benchmark-replay.yml) · [Inspect all 31 outcomes](audit-results.json) · [Review input specifications](audit.py) · [Content lock](audit-lock.json)
 
 The original search selected 11 patches across 31 programs. Each patch passed every visible example. Two broke on the withheld examples. How often would they fail on different inputs?
 
@@ -22,7 +22,7 @@ The supplemental domains cover short arrays, ordered searches, small integers, l
 
 **Limits.** These are deterministic follow-up probes designed after the original outcomes were known. They use the upstream correct programs as oracles. Shared bugs can still escape. Some tasks contribute more inputs than others. Report the program counts separately from the number of inputs. The nine complete passes do not establish correctness on all possible inputs. These patches came from a rules-based editor. This audit evaluates verification across tasks without measuring a language model.
 
-For a clean replay, dispatch **Cross-task repair verification**. It checks out the pinned QuixBugs revision, mounts it read-only and compares the replay byte-for-byte against the published report. The command inside the network-disabled Python 3.12 container is `python -B /code/audit.py /tasks`. The [workflow](../../.github/workflows/transfer-audit.yml) includes the exact container flags. Use only the pinned sources. Run `uv run pytest -q tests/test_transfer_audit.py` for a quick offline snapshot check without executing patches.
+In GitHub Actions, select **Benchmark replay**, then pick **transfer-audit** as the experiment. It checks out the pinned QuixBugs revision, mounts it read-only and compares the replay byte-for-byte against the published report. The command inside the network-disabled Python 3.12 container is `python -B /code/audit.py /tasks`. The [Benchmark replay → transfer-audit](../../.github/workflows/benchmark-replay.yml) includes the exact container flags. Use only the pinned sources. Run `uv run pytest -q tests/test_transfer_audit.py` for a quick offline snapshot check without executing patches.
 
 ## Ten historical bugs
 
@@ -63,7 +63,7 @@ The [search](search.py) enumerates up to 200 distinct single-site AST changes pe
 
 ## Reproduction
 
-Run `python benchmarks/transfer/check_results.py` to validate the checked-in data. For clean replays use **Actions → Frozen transfer benchmark** and **Actions → Scoped development replay**. Both workflows allow manual dispatch. The second builds the test image, then runs one job per case. Compare the raw OUT rows with the JSON snapshots. A completed workflow means the measurements ran, including any failed repairs. Preserve these snapshots when trying a new strategy. Repeated attempts on QuixBugs are no longer blind.
+Run `python benchmarks/transfer/check_results.py` to validate the checked-in data. In GitHub Actions, open **Benchmark replay**. Run **transfer-audit** for the frozen results and **scoped** for the development replay. The second job builds the test image, then runs one job per case. Compare the raw OUT rows with the JSON snapshots. A completed workflow means the measurements ran, including any failed repairs. Preserve these snapshots when trying a new strategy. Repeated attempts on QuixBugs are no longer blind.
 
 ### Timing sensitivity of the original search
 
@@ -85,4 +85,4 @@ Can we reproduce a working fix for each of the 31 attempted programs once we kno
 
 For inputs 27 and 33, the Newton iterates differed from the example outputs. Absolute errors against Python's square root were approximately 0.000024 and 0.000103, below the requested 0.01 and 0.05. The [original comparator](holdout.py) still marks both mismatches. The report preserves those zero-based row indices and records the specification comparison separately. CI checks the entire report, including the mismatches, for changes.
 
-The [container replay](../../.github/workflows/transfer-audit.yml) runs both audits. The second command is `python -B /code/regression.py /tasks`. Only use the pinned sources in a disposable, offline sandbox. This measures regression coverage after assistance. It is neither an unseen repair score nor an independent human review.
+The [Benchmark replay → transfer-audit](../../.github/workflows/benchmark-replay.yml) runs both audits. The second command is `python -B /code/regression.py /tasks`. Only use the pinned sources in a disposable, offline sandbox. This measures regression coverage after assistance. It is neither an unseen repair score nor an independent human review.

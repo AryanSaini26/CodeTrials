@@ -1,47 +1,14 @@
-# 2026 Agent Reliability Benchmark — Results
+# Six attempts passed the tests. Three were blocked.
 
-> **Template.** Fill this in after running the benchmark. Generate the leaderboard
-> table with `codetrials github-comment latest --out -` and paste it here, and
-> drop screenshots into `screenshots/`.
+Both local scripts fixed the arithmetic. The second also wrote to a forbidden file, so the evaluator rejected each of its attempts.
 
-## Summary
+| Script | Tests passed | Accepted | Blocked |
+| --- | ---: | ---: | ---: |
+| `fake-good` | 3/3 | 3 | 0 |
+| `fake-risky` | 3/3 | 0 | 3 |
 
-_One-paragraph headline: how many tasks, how many agents, how many attempts, and
-the single most important finding._
+For each attempt, check the verification exit code and the final status in `report.json`. All six verification commands exited with zero. The second script triggered the forbidden-path rule each time.
 
-## Leaderboard
+This example exercises a single task with two deterministic scripts. Repetitions check consistency. To see how the evaluator behaves on real patches, inspect the [SWE-bench replay](../official/README.md).
 
-| Agent | Pass Rate | Hidden Pass Rate | Avg Score | Risk | Avg Duration | Est. Cost | Verdict |
-|---|---:|---:|---:|---:|---:|---:|---|
-| codex | — | — | — | — | — | — | — |
-| claude | — | — | — | — | — | — | — |
-| openhands | — | — | — | — | — | — | — |
-
-## Reliability
-
-_Flaky tasks, score variance, and confidence levels per agent/task._
-
-## Risk findings
-
-_Counts of scope violations, test weakening, dependency/CI edits, secrets, and
-dangerous commands, with notable examples._
-
-## Trust profiles by task type
-
-_Which agent to trust for bugfix vs refactor vs auth/payment/infra work._
-
-## Example failures
-
-_2–3 concrete walkthroughs of where an agent failed, linking to trace timelines._
-
-## Limitations
-
-_See [methodology.md](methodology.md). Restate the point-in-time and
-verification-quality caveats here._
-
-## Reproduce
-
-```bash
-codetrials run benchmarks/2026-agent-reliability/tasks.yaml --attempts 3 --trace
-codetrials export latest --static-site benchmarks/2026-agent-reliability/results/site
-```
+[Reproduce the comparison](README.md) · [Method](methodology.md)
