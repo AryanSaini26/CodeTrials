@@ -115,3 +115,53 @@ jobs:
           python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
           python -m pip install "$RUNNER_TEMP"/wheels/*.whl
           python tools/check_wheel.py "$RUNNER_TEMP/wheels"
+
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+          persist-credentials: false
+      - name: Create an unrelated Git repository without a Python project
+        run: |
+          mkdir consumer
+          cp tool/examples/action/suite.yaml consumer/
+          cp tool/examples/review/{before,after}.json consumer/
+          cd consumer
+          echo 0 > answer.txt
+          echo .codetrials/ > .gitignore
+          sed 's/"passed"/"incomplete"/g' before.json > incomplete.json
+          git init -q
+          git add .
+          git -c user.name=fixture -c user.email=fixture@example.org commit -qm fixture
+      - uses: AryanSaini26/CodeTrials/action@6c315437097a9b8f7e460f1e41dc8123a32e8e6d
+        id: suite
+        with:
+          suite: consumer/suite.yaml
+          attempts: "1"
+      - uses: ./tool/action
+        id: missing
+        with:
+          baseline: consumer/before.json
+          candidate: consumer/incomplete.json
+      - uses: ./tool/action
+        id: regression
+        continue-on-error: true
+        with:
+          baseline: consumer/before.json
+          candidate: consumer/after.json
+      - uses: ./tool/action
+        id: invalid
+        continue-on-error: true
+        with:
+          suite: consumer/missing.yaml
+      - name: Check the exact outcomes, including both expected failures
+        run: |
+          test "${{ steps.suite.outputs.verdict }}" = pass
+          test "${{ steps.missing.outputs.verdict }}" = warn
+          test "${{ steps.regression.outcome }}" = failure
+          test "${{ steps.invalid.outcome }}" = failure
+          test ! -e consumer/.venv
+          test ! -e consumer/uv.lock
