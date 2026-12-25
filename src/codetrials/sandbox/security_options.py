@@ -9,7 +9,7 @@ def resource_arguments(config: SandboxConfig) -> list[str]:
     """Memory, CPU, and PID limits."""
     args: list[str] = []
     if config.memory:
-        args += ["--memory", config.memory]
+        args += ["--memory", config.memory, "--memory-swap", config.memory]
     if config.cpus:
         args += ["--cpus", str(config.cpus)]
     if config.pids_limit:
@@ -29,5 +29,7 @@ def security_arguments(config: SandboxConfig) -> list[str]:
     if config.readonly_rootfs:
         args.append("--read-only")
     for mount in config.tmpfs:
+        if config.type == "hardened-docker" and mount in {"/tmp", "/var/tmp"}:
+            mount += ":rw,noexec,nosuid,nodev,size=256m"
         args += ["--tmpfs", mount]
     return args

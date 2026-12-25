@@ -11,12 +11,14 @@ import tempfile
 import time
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event
 
 from codetrials.schemas.suite import Command
 
+run_cancel: ContextVar[Event | None] = ContextVar("run_cancel", default=None)
 _SAFE_ENV_NAMES = ("HOME", "LANG", "LC_ALL", "PATH", "TERM", "TMPDIR")
 _OUTPUT_LIMIT = 1024 * 1024
 _TRUNCATED = "[output truncated]"
@@ -53,6 +55,7 @@ class CommandRunner:
         cancel: Event | None = None,
         pass_env: Iterable[str] = (),
     ) -> CommandResult:
+        cancel = cancel or run_cancel.get()
         argv = normalize_command(command)
         environment, secret_values = _build_environment(pass_env, self._extra_env)
         started = time.monotonic()
@@ -68,7 +71,10 @@ class CommandRunner:
         except OSError as error:
             code, out, err, timed_out = 127, b"", str(error).encode(), False
         return CommandResult(
-            argv=argv,
+            argv=tuple(
+                _redact(arg.replace("\r\n", "\n").replace("\r", "\n"), secret_values)
+                for arg in argv
+            ),
             exit_code=code,
             duration_ms=round((time.monotonic() - started) * 1000),
             stdout=_render(out, secret_values),
@@ -180,7 +186,7 @@ def _render(raw: bytes, secret_values: tuple[str, ...]) -> str:
             return _TRUNCATED
         return raw[:_OUTPUT_LIMIT].decode(errors="replace") + "\n" + _TRUNCATED
     text = raw.decode(errors="replace")
-    return _redact(text, secret_values).replace("\r\n", "\n").replace("\r", "\n")
+    return _redact(text.replace("\r\n", "\n").replace("\r", "\n"), secret_values)
 
 
 def normalize_command(command: Command) -> tuple[str, ...]:
@@ -201,8 +207,10 @@ def _build_environment(
         value = os.environ.get(name)
         if value is not None:
             environment[name] = value
-            if value:
-                secret_values.append(value)
+            if value and (
+                len(value) >= 6 or name.endswith(("_KEY", "TOKEN", "SECRET", "PASSWORD"))
+            ):
+                secret_values.append(value.replace("\r\n", "\n").replace("\r", "\n"))
     return environment, tuple(secret_values)
 
 

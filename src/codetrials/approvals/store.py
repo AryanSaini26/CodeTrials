@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -73,17 +74,16 @@ class ApprovalStore:
     def __init__(self, repo_root: Path) -> None:
         self.path = repo_root / ".codetrials" / "approvals.db"
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.executescript(_SCHEMA)
+            connection.execute("BEGIN IMMEDIATE")
             columns = {
                 str(row["name"])
                 for row in connection.execute("PRAGMA table_info(approvals)").fetchall()
             }
             for column, definition in _ADDED_COLUMNS.items():
                 if column not in columns:
-                    connection.execute(
-                        f"ALTER TABLE approvals ADD COLUMN {column} {definition}"
-                    )
+                    connection.execute(f"ALTER TABLE approvals ADD COLUMN {column} {definition}")
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, isolation_level=None)
@@ -109,7 +109,7 @@ class ApprovalStore:
     ) -> Approval:
         approval_id = f"appr-{uuid.uuid4().hex[:12]}"
         created_at = datetime.now(UTC).isoformat()
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute(
                 "INSERT INTO approvals (id, agent, source, pr, files_changed, risk_findings, "
                 "policy_rule, hidden_status, recommended_decision, runtime_session_id, "
@@ -145,30 +145,31 @@ class ApprovalStore:
             query += " WHERE status = ?"
             params = (status,)
         query += " ORDER BY created_at DESC"
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute(query, params).fetchall()
         return tuple(_from_row(row) for row in rows)
 
     def get(self, approval_id: str) -> Approval | None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             row = connection.execute(
                 "SELECT * FROM approvals WHERE id = ?", (approval_id,)
             ).fetchone()
         return None if row is None else _from_row(row)
 
-    def resolve(
-        self, approval_id: str, *, status: ApprovalStatus, reason: str
-    ) -> Approval:
+    def resolve(self, approval_id: str, *, status: ApprovalStatus, reason: str) -> Approval:
         existing = self.get(approval_id)
         if existing is None:
             raise ValueError(f"unknown approval: {approval_id}")
         if existing.status != "pending":
             raise ValueError(f"approval {approval_id} is already {existing.status}")
-        with self._connect() as connection:
-            connection.execute(
-                "UPDATE approvals SET status = ?, reason = ?, resolved_at = ? WHERE id = ?",
+        with closing(self._connect()) as connection, connection:
+            result = connection.execute(
+                "UPDATE approvals SET status = ?, reason = ?, resolved_at = ? "
+                "WHERE id = ? AND status='pending'",
                 (status, reason, datetime.now(UTC).isoformat(), approval_id),
             )
+            if result.rowcount != 1:
+                raise ValueError(f"approval {approval_id} already resolved")
         resolved = self.get(approval_id)
         assert resolved is not None
         return resolved

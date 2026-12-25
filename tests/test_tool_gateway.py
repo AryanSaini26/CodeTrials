@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
+import pytest
 import yaml
 
 from codetrials.runtime.tool_gateway import (
@@ -123,13 +124,22 @@ def test_tool_gateway_redacts_recorded_payloads(tmp_path: Path) -> None:
 
         assert "ghp_abcdefghijklmnopqrstuvwxyz123456" not in record.request_json
         assert "[REDACTED:" in record.request_json
-        raw_log = (
-            tmp_path / ".codetrials" / "tool-gateway" / "gateway-redact.jsonl"
-        ).read_text(encoding="utf-8")
+        raw_log = (tmp_path / ".codetrials" / "tool-gateway" / "gateway-redact.jsonl").read_text(
+            encoding="utf-8"
+        )
         assert "ghp_abcdefghijklmnopqrstuvwxyz123456" not in raw_log
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture(autouse=True)
+def local_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+    # All HTTP fixtures below use the in-process echo server.
+    def local_address(_host: str, _port: int) -> str:
+        return "127.0.0.1"
+
+    monkeypatch.setattr("codetrials.runtime.tool_gateway._public_address", local_address)
 
 
 def _config(tmp_path: Path, url: str):

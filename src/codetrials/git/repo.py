@@ -54,7 +54,16 @@ def run_git(cwd: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     """Run Git without invoking a shell."""
     try:
         return subprocess.run(
-            ["git", *arguments],
+            [
+                "git",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "protocol.ext.allow=never",
+                *arguments,
+            ],
             cwd=cwd,
             check=False,
             capture_output=True,
@@ -67,4 +76,3 @@ def run_git(cwd: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
 def _require_success(result: subprocess.CompletedProcess[str], action: str) -> None:
     if result.returncode != 0:
         raise GitError(f"failed to {action}: {result.stderr.strip()}")
-

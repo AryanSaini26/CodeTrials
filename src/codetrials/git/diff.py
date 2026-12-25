@@ -29,16 +29,37 @@ class DiffResult:
         return len(self.files)
 
 
-def capture_diff(worktree: Path) -> DiffResult:
+def capture_diff(worktree: Path, *, expected_pointer: bytes | None = None) -> DiffResult:
     """Capture tracked and untracked worktree changes against its base commit."""
-    intent = run_git(worktree, "add", "--intent-to-add", "--", ".")
+    options: tuple[str, ...] = ()
+    if expected_pointer is not None:
+        pointer = worktree / ".git"
+        if (
+            worktree.is_symlink()
+            or pointer.is_symlink()
+            or not pointer.is_file()
+            or pointer.stat().st_size != len(expected_pointer)
+            or pointer.read_bytes() != expected_pointer
+        ):
+            raise GitError("Worktree metadata changed during execution")
+        directory = expected_pointer.decode().strip().removeprefix("gitdir: ")
+        options = (f"--git-dir={directory}", f"--work-tree={worktree}")
+    intent = run_git(worktree, *options, "add", "--intent-to-add", "--", ".")
     if intent.returncode != 0:
         raise GitError(f"failed to include untracked files in diff: {intent.stderr.strip()}")
 
-    patch_result = run_git(worktree, "diff", "--binary", "--no-ext-diff", "HEAD")
-    names_result = run_git(worktree, "diff", "--name-only", "-z", "HEAD")
-    status_result = run_git(worktree, "diff", "--name-status", "-z", "HEAD")
-    stats_result = run_git(worktree, "diff", "--numstat", "HEAD")
+    patch_result = run_git(
+        worktree, *options, "diff", "--no-textconv", "--no-ext-diff", "--binary", "HEAD"
+    )
+    names_result = run_git(
+        worktree, *options, "diff", "--no-textconv", "--no-ext-diff", "--name-only", "-z", "HEAD"
+    )
+    status_result = run_git(
+        worktree, *options, "diff", "--no-textconv", "--no-ext-diff", "--name-status", "-z", "HEAD"
+    )
+    stats_result = run_git(
+        worktree, *options, "diff", "--no-textconv", "--no-ext-diff", "--numstat", "HEAD"
+    )
     for result, label in (
         (patch_result, "capture patch"),
         (names_result, "list changed files"),

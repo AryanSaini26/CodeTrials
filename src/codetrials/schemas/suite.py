@@ -113,6 +113,22 @@ class SandboxConfig(StrictModel):
     cap_drop: list[str] = Field(default_factory=list)
     pass_env: list[str] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def validate_docker_values(self) -> Self:
+        for value in [
+            self.image,
+            self.memory,
+            self.seccomp_profile,
+            *self.cap_drop,
+            *self.tmpfs,
+            *self.pass_env,
+        ]:
+            if value is not None and (
+                not value.strip() or value.lstrip().startswith("-") or "\0" in value
+            ):
+                raise ValueError("Expected a non-option Docker argument")
+        return self
+
     @field_validator("image")
     @classmethod
     def image_is_non_empty(cls, value: str) -> str:
@@ -191,9 +207,7 @@ class ProbeConfig(StrictModel):
     @model_validator(mode="after")
     def something_is_compared(self) -> Self:
         if not (self.compare_stdout or self.compare_stderr or self.compare_exit_code):
-            raise ValueError(
-                f"probe {self.name!r} must compare stdout, stderr, or exit code"
-            )
+            raise ValueError(f"probe {self.name!r} must compare stdout, stderr, or exit code")
         return self
 
 

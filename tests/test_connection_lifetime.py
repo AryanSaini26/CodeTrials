@@ -39,3 +39,37 @@ def test_internal_connections_close_without_gc(
         repo.get_latest_suite_run()
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
         opened[-1].execute("SELECT 1")
+
+
+def test_analysis_and_auxiliary_stores_close_handles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typing import Any
+
+    from codetrials.analysis import compare, reliability, trust
+    from codetrials.approvals.store import ApprovalStore
+    from codetrials.runtime.probes import ProbeStore
+    from codetrials.runtime.shadow import ShadowStore
+    from codetrials.usage.store import UsageStore
+
+    opened: list[sqlite3.Connection] = []
+    connect = sqlite3.connect
+
+    def tracked(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        conn = connect(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", tracked)
+    repo = RunRepository(tmp_path)
+    compare._load_attempts(repo, "empty")  # pyright: ignore[reportPrivateUsage]
+    reliability._load_evidence(repo, "empty")  # pyright: ignore[reportPrivateUsage]
+    trust._critical_run_ids(repo, "empty")  # pyright: ignore[reportPrivateUsage]
+    ApprovalStore(tmp_path).get("missing")
+    ProbeStore(tmp_path).list()
+    ShadowStore(tmp_path)
+    UsageStore(tmp_path)
+    assert len(opened) >= 8
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            conn.execute("SELECT 1")

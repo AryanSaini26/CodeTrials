@@ -10,6 +10,10 @@ Across 164 Python repair tasks, switching from the first qualifying candidate to
 
 The search generated syntax edits and Qwen ranked them. [Study design and frozen results](benchmarks/transfer/external.md) explain exclusions, incomplete evidence and reference disagreements.
 
+### What happened beyond the original tests?
+
+[Extra checks](benchmarks/transfer/external.md) covered **82 passing repairs** and **60,913 extra inputs** with usable references. Three repairs produced all **723 wrong answers**. The comparison excludes 484 inputs with unresolved references.
+
 ## Try it locally
 
 Use Git, uv and Python 3.12 or 3.13.

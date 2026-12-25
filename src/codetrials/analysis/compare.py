@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import statistics
+from contextlib import closing
 from dataclasses import dataclass, replace
 
 from codetrials.db import RunRepository
@@ -112,7 +113,7 @@ def compare_suite(
 
 
 def _load_attempts(history: RunRepository, suite_run_id: str) -> tuple[_Attempt, ...]:
-    with history.connect() as connection:
+    with closing(history.connect()) as connection, connection:
         rows = connection.execute(
             """SELECT
                 ar.agent_name, ar.task_id, ar.status, ar.final_score, ar.duration_ms,

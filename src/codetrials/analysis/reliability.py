@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import statistics
+from contextlib import closing
 from dataclasses import dataclass
 
 from codetrials.db import RunRepository
@@ -51,9 +52,7 @@ class _Attempt:
     duration_ms: int
 
 
-def analyze_reliability(
-    history: RunRepository, suite_run_id: str
-) -> ReliabilityResult:
+def analyze_reliability(history: RunRepository, suite_run_id: str) -> ReliabilityResult:
     suite = history.get_suite_run(suite_run_id)
     if suite is None:
         raise ValueError(f"unknown suite run: {suite_run_id}")
@@ -85,7 +84,7 @@ def analyze_reliability(
 def _load_evidence(
     history: RunRepository, suite_run_id: str
 ) -> tuple[tuple[_Attempt, ...], dict[str, dict[str, bool]]]:
-    with history.connect() as connection:
+    with closing(history.connect()) as connection, connection:
         attempt_rows = connection.execute(
             """SELECT id, agent_name, task_id, status, final_score, duration_ms
                FROM agent_runs WHERE suite_run_id = ? ORDER BY rowid""",
@@ -101,9 +100,7 @@ def _load_evidence(
     attempts = tuple(_attempt_from_row(row) for row in attempt_rows)
     states: dict[str, dict[str, bool]] = {}
     for row in verification_rows:
-        states.setdefault(str(row["agent_run_id"]), {})[str(row["name"])] = bool(
-            row["passed"]
-        )
+        states.setdefault(str(row["agent_run_id"]), {})[str(row["name"])] = bool(row["passed"])
     return attempts, states
 
 
@@ -170,11 +167,7 @@ def _switched_verifications(
     verification_states: dict[str, dict[str, bool]],
 ) -> tuple[str, ...]:
     names = sorted(
-        {
-            name
-            for attempt in attempts
-            for name in verification_states.get(attempt.run_id, {})
-        }
+        {name for attempt in attempts for name in verification_states.get(attempt.run_id, {})}
     )
     return tuple(
         name
@@ -190,9 +183,7 @@ def _switched_verifications(
     )
 
 
-def _confidence(
-    *, attempts: int, flaky: bool, score_stddev: float, duration_cv: float
-) -> str:
+def _confidence(*, attempts: int, flaky: bool, score_stddev: float, duration_cv: float) -> str:
     if flaky or attempts == 1:
         return "low"
     if attempts >= 3 and score_stddev <= 5 and duration_cv <= 0.25:

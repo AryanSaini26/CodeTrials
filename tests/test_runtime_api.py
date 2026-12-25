@@ -109,3 +109,27 @@ def test_result_endpoint(tmp_path: Path) -> None:
         json={"session_id": session_id, "action_id": "act-1", "status": "executed"},
     )
     assert response.json()["recorded"] is True
+
+
+def test_preflight_uses_server_policy(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    sid = _session(client)
+    response = client.post(
+        "/api/runtime/actions/preflight",
+        json={
+            "session_id": sid,
+            "source": {"kind": "file_write", "path": "file.py"},
+            "mode": "observe",
+        },
+    )
+    assert response.status_code == 422
+    for path in (
+        "./.github/workflows/build.yaml",
+        "src/../.github/workflows/check.yaml",
+        "../outside",
+    ):
+        response = client.post(
+            "/api/runtime/actions/preflight",
+            json={"session_id": sid, "source": {"kind": "file_write", "path": path}},
+        )
+        assert response.json()["allowed"] is False

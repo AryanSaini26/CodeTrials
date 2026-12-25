@@ -20,16 +20,24 @@ class SanitizedText:
 
 
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
-    ("github_token", re.compile(r"ghp_[A-Za-z0-9_]{30,}")),
+    ("aws_access_key", re.compile(r"(?:AKIA|ASIA)[0-9A-Z]{16}")),
+    ("github_token", re.compile(r"(?:ghp_|github_pat_)[A-Za-z0-9_]{30,}")),
     ("anthropic_key", re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")),
-    ("openai_key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
-    ("private_key", re.compile(r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----", re.DOTALL)),
+    ("openai_key", re.compile(r"sk-(?:proj-)?[A-Za-z0-9_-]{20,}")),
+    (
+        "private_key",
+        re.compile(
+            r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----", re.DOTALL
+        ),
+    ),
     # Keep matching on one line. Quoted literals can contain spaces and escapes.
-    ("secret_assignment", re.compile(
-        r"""(?im)\b(?:API_KEY|SECRET|TOKEN|PASSWORD)[ \t]*=[ \t]*"""
-        r"""(?:"(?:[^"\\\r\n]|\\.)+"|'(?:[^'\\\r\n]|\\.)+'|[^\s'"]+)"""
-    )),
+    (
+        "secret_assignment",
+        re.compile(
+            r"""(?im)\b(?:[A-Z0-9_]+_)?(?:API_KEY|SECRET|TOKEN|PASSWORD|PRIVATE_KEY)\b[ \t]*=[ \t]*"""
+            r"""(?:"(?:[^"\\\r\n]|\\.)+"|'(?:[^'\\\r\n]|\\.)+'|[^\s'"]+)"""
+        ),
+    ),
 )
 
 

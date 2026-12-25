@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,7 +63,7 @@ class UsageStore:
     def __init__(self, repo_root: Path) -> None:
         self.path = repo_root / ".codetrials" / "usage.db"
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.executescript(_SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
@@ -83,7 +84,7 @@ class UsageStore:
             raise UsageError(f"unknown usage event: {event_type}")
         if metadata and _FORBIDDEN_META & {k.lower() for k in metadata}:
             raise UsageError("usage metadata must not contain code/diffs/paths/secrets")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute(
                 "INSERT INTO usage_events (id, org_id, project_id, user_id, event_type, "
                 "quantity, created_at, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -100,7 +101,7 @@ class UsageStore:
             )
 
     def recent(self, limit: int = 20) -> tuple[UsageEvent, ...]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT event_type, quantity, created_at FROM usage_events "
                 "ORDER BY created_at DESC LIMIT ?",
@@ -114,7 +115,7 @@ class UsageStore:
     def monthly_summary(self, month: str | None = None) -> dict[str, float]:
         """Sum quantities by event type for the given YYYY-MM (default: current)."""
         prefix = month or datetime.now(UTC).strftime("%Y-%m")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             rows = connection.execute(
                 "SELECT event_type, SUM(quantity) AS total FROM usage_events "
                 "WHERE created_at LIKE ? GROUP BY event_type",

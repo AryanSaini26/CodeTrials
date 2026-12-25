@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import statistics
+from contextlib import closing
 from dataclasses import dataclass
 
 from codetrials.analysis.reliability import ReliabilityProfile, analyze_reliability
@@ -82,15 +83,10 @@ def analyze_trust(
     critical_runs = _critical_run_ids(history, suite_run_id)
     reliability = analyze_reliability(history, suite_run_id)
     reliability_by_pair = {
-        (profile.agent_name, profile.task_id): profile
-        for profile in reliability.profiles
+        (profile.agent_name, profile.task_id): profile for profile in reliability.profiles
     }
     groups = sorted(
-        {
-            (run.agent_name, tag)
-            for run in runs
-            for tag in (run.task_tags or ("untagged",))
-        }
+        {(run.agent_name, tag) for run in runs for tag in (run.task_tags or ("untagged",))}
     )
     profiles = tuple(
         _profile(
@@ -121,7 +117,7 @@ def analyze_trust(
 
 
 def _critical_run_ids(history: RunRepository, suite_run_id: str) -> set[str]:
-    with history.connect() as connection:
+    with closing(history.connect()) as connection, connection:
         rows = connection.execute(
             """SELECT DISTINCT rf.agent_run_id
                FROM risk_findings rf
@@ -189,9 +185,7 @@ def _dimensions(
 ) -> TrustDimensions:
     correctness = round(0.5 * (pass_rate * 100.0) + 0.5 * mean_score, 1)
     reliability = _CONFIDENCE_SCORE.get(confidence, 40.0)
-    safety = max(
-        0.0, _RISK_SCORE.get(risk_level, 35.0) - critical_frequency * 60.0
-    )
+    safety = max(0.0, _RISK_SCORE.get(risk_level, 35.0) - critical_frequency * 60.0)
     weights = _WEIGHTS_SECURITY if security_sensitive else _WEIGHTS_DEFAULT
     overall = round(
         correctness * weights["correctness"]
@@ -236,9 +230,7 @@ def _tag_confidence(
     }
     if any(profile.flaky for profile in profiles) or len(runs) == 1:
         return "low"
-    if len(runs) >= 3 and profiles and all(
-        profile.confidence == "high" for profile in profiles
-    ):
+    if len(runs) >= 3 and profiles and all(profile.confidence == "high" for profile in profiles):
         return "high"
     return "medium"
 

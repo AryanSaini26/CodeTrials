@@ -156,20 +156,33 @@ CREATE INDEX IF NOT EXISTS idx_runtime_staged_session
 """
 
 
+def _schema(connection: sqlite3.Connection, sql: str) -> None:
+    # executescript implicitly commits, losing the writer lock between versions.
+    statement = ""
+    for line in sql.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            connection.execute(statement)
+            statement = ""
+    if statement.strip():
+        connection.execute(statement)
+
+
 def initialize_database(repo_root: Path) -> Path:
     """Create or upgrade the repository-local database idempotently."""
     database_path = repo_root.resolve() / ".codetrials" / "codetrials.db"
     database_path.parent.mkdir(parents=True, exist_ok=True)
     with closing(connect_database(database_path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
         version = int(connection.execute("PRAGMA user_version").fetchone()[0])
         if version > _SCHEMA_VERSION:
             raise RuntimeError(
                 f"database schema {version} is newer than supported schema {_SCHEMA_VERSION}"
             )
         if version < 1:
-            connection.executescript(_SCHEMA)
-            connection.executescript(_RUNTIME_SCHEMA)
-            connection.executescript(_RUNTIME_STAGING_SCHEMA)
+            _schema(connection, _SCHEMA)
+            _schema(connection, _RUNTIME_SCHEMA)
+            _schema(connection, _RUNTIME_STAGING_SCHEMA)
             version = _SCHEMA_VERSION
         if version < 2:
             connection.execute(
@@ -177,10 +190,10 @@ def initialize_database(repo_root: Path) -> Path:
             )
             version = 2
         if version < 3:
-            connection.executescript(_RUNTIME_SCHEMA)
+            _schema(connection, _RUNTIME_SCHEMA)
             version = 3
         if version < 4:
-            connection.executescript(_RUNTIME_STAGING_SCHEMA)
+            _schema(connection, _RUNTIME_STAGING_SCHEMA)
             version = 4
         connection.execute(f"PRAGMA user_version = {version}")
         connection.commit()

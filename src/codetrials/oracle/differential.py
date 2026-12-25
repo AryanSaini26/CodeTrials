@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from codetrials.git.worktree import WorktreeManager
 from codetrials.runtime import CommandRunner
 from codetrials.schemas.suite import ProbeConfig
 from codetrials.verify.differential import ProbeOutcome, compare_probe
+
+if TYPE_CHECKING:
+    from codetrials.sandbox.base import Sandbox
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +34,7 @@ def evaluate_differential(
     *,
     manager: WorktreeManager,
     runner: CommandRunner,
+    sandbox: Sandbox | None = None,
     run_id: str,
     reference_ref: str | None,
     agent_worktree: Path,
@@ -45,12 +50,14 @@ def evaluate_differential(
     reference_worktree = manager.create(worktree_id, reference_ref)
     try:
         outcomes: list[ProbeOutcome] = []
+        reference_runner = sandbox.command_runner(reference_worktree) if sandbox else runner
+        agent_runner = sandbox.command_runner(agent_worktree) if sandbox else runner
         for probe in probes:
             timeout = probe.timeout_seconds or default_timeout_seconds
-            reference_result = runner.run(
+            reference_result = reference_runner.run(
                 probe.command, cwd=reference_worktree, timeout_seconds=timeout
             )
-            agent_result = runner.run(
+            agent_result = agent_runner.run(
                 probe.command, cwd=agent_worktree, timeout_seconds=timeout
             )
             outcomes.append(

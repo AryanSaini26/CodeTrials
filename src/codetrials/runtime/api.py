@@ -9,6 +9,7 @@ stored; only normalized action metadata and decisions.
 
 from __future__ import annotations
 
+import hmac
 import os
 import time
 from collections import defaultdict
@@ -20,13 +21,20 @@ from fastapi.responses import JSONResponse
 
 from codetrials.db import RunRepository
 from codetrials.runtime import create_runtime_session_record
-from codetrials.runtime.proxy import RuntimeProxy
+from codetrials.runtime.policy import RuntimePolicyConfig
+from codetrials.runtime.proxy import ProxyMode, RuntimeProxy
 
 _RATE_LIMIT = 120  # requests per window
 _WINDOW_SECONDS = 60
 
 
-def create_runtime_api(repo_root: Path, *, token: str | None = None) -> FastAPI:
+def create_runtime_api(
+    repo_root: Path,
+    *,
+    token: str | None = None,
+    mode: ProxyMode = "enforce",
+    policy: RuntimePolicyConfig | None = None,
+) -> FastAPI:
     root = repo_root.resolve()
     history = RunRepository(root)
     auth_token = token if token is not None else os.environ.get("CODETRIALS_RUNTIME_TOKEN")
@@ -37,7 +45,7 @@ def create_runtime_api(repo_root: Path, *, token: str | None = None) -> FastAPI:
         if auth_token is None:
             return
         expected = f"Bearer {auth_token}"
-        if authorization != expected:
+        if not hmac.compare_digest((authorization or "").encode(), expected.encode()):
             raise HTTPException(status_code=401, detail="invalid or missing token")
 
     def _check_rate(request: Request) -> None:
@@ -61,7 +69,8 @@ def create_runtime_api(repo_root: Path, *, token: str | None = None) -> FastAPI:
         if not agent or not intent:
             raise HTTPException(status_code=422, detail="agent and intent are required")
         record = create_runtime_session_record(
-            agent_name=agent, raw_intent=intent,
+            agent_name=agent,
+            raw_intent=intent,
             repo_id=str(payload.get("repo_id") or root),
         )
         history.insert_runtime_session(record)
@@ -78,10 +87,9 @@ def create_runtime_api(repo_root: Path, *, token: str | None = None) -> FastAPI:
         source = payload.get("source")
         if not session_id or not isinstance(source, dict):
             raise HTTPException(status_code=422, detail="session_id and source are required")
-        mode = str(payload.get("mode", "enforce"))
-        if mode not in ("observe", "warn", "enforce"):
-            raise HTTPException(status_code=422, detail="invalid mode")
-        proxy = RuntimeProxy(root, mode=cast("Any", mode))
+        if payload.get("mode", mode) != mode or "policy" in payload:
+            raise HTTPException(status_code=422, detail="Policy and mode are set on the server")
+        proxy = RuntimeProxy(root, mode=mode, policy=policy)
         if history.get_runtime_session(session_id) is None:
             raise HTTPException(status_code=404, detail="unknown session")
         decision = proxy.preflight(session_id, cast("dict[str, object]", source))
@@ -152,9 +160,7 @@ def create_runtime_api(repo_root: Path, *, token: str | None = None) -> FastAPI:
         if history.get_runtime_session(session_id) is None:
             raise HTTPException(status_code=404, detail="unknown session")
         actions = history.list_runtime_actions(session_id)
-        blocked = sum(
-            1 for e in actions for d in e.decisions if d.decision == "block"
-        )
+        blocked = sum(1 for e in actions for d in e.decisions if d.decision == "block")
         return JSONResponse(
             {
                 "session_id": session_id,
