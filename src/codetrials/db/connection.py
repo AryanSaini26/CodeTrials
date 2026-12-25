@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 _SCHEMA_VERSION = 4
@@ -159,7 +160,7 @@ def initialize_database(repo_root: Path) -> Path:
     """Create or upgrade the repository-local database idempotently."""
     database_path = repo_root.resolve() / ".codetrials" / "codetrials.db"
     database_path.parent.mkdir(parents=True, exist_ok=True)
-    with connect_database(database_path) as connection:
+    with closing(connect_database(database_path)) as connection, connection:
         version = int(connection.execute("PRAGMA user_version").fetchone()[0])
         if version > _SCHEMA_VERSION:
             raise RuntimeError(
@@ -189,8 +190,12 @@ def initialize_database(repo_root: Path) -> Path:
 def connect_database(database_path: Path) -> sqlite3.Connection:
     """Open a configured SQLite connection."""
     connection = sqlite3.connect(database_path, timeout=5.0)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    connection.execute("PRAGMA journal_mode = WAL")
-    connection.execute("PRAGMA busy_timeout = 5000")
-    return connection
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA journal_mode = WAL")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        return connection
+    except BaseException:
+        connection.close()
+        raise

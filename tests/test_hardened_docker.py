@@ -23,14 +23,20 @@ def test_harden_config_applies_strong_defaults() -> None:
     assert hardened.readonly_rootfs
     assert "/tmp" in hardened.tmpfs
     assert hardened.pids_limit == 256
+    assert hardened.cpus == 2.0
+    assert hardened.memory == "2g"
 
 
 def test_harden_config_respects_user_overrides() -> None:
     hardened = harden_config(
-        SandboxConfig(type="hardened-docker", network="default", pids_limit=64)
+        SandboxConfig(
+            type="hardened-docker", network="default", pids_limit=64, memory="4g", cpus=1.5
+        )
     )
     assert hardened.network == "default"
     assert hardened.pids_limit == 64
+    assert hardened.cpus == 1.5
+    assert hardened.memory == "4g"
 
 
 def test_create_sandbox_selects_hardened() -> None:
@@ -40,7 +46,7 @@ def test_create_sandbox_selects_hardened() -> None:
 
 
 def test_hardened_docker_argv_includes_controls(tmp_path: Path) -> None:
-    sandbox = HardenedDockerSandbox(SandboxConfig(type="hardened-docker", memory="2g", cpus=2))
+    sandbox = HardenedDockerSandbox(SandboxConfig(type="hardened-docker"))
     runner = sandbox.command_runner(tmp_path)
     assert isinstance(runner, DockerCommandRunner)
     argv = runner.docker_argv("c", (), ("pytest",))
@@ -67,8 +73,6 @@ def test_plain_docker_has_no_hardening(tmp_path: Path) -> None:
 def test_hardened_docker_runs_command(tmp_path: Path) -> None:
     sandbox = HardenedDockerSandbox(SandboxConfig(type="hardened-docker"))
     runner = sandbox.command_runner(tmp_path)
-    result = runner.run(
-        ["python", "-c", "print('hardened-ok')"], cwd=tmp_path, timeout_seconds=120
-    )
+    result = runner.run(["python", "-c", "print('hardened-ok')"], cwd=tmp_path, timeout_seconds=120)
     assert result.exit_code == 0
     assert "hardened-ok" in result.stdout
