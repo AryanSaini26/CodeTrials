@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from math import isfinite
 
 from codetrials.db import RunRepository
 from codetrials.db.models import AgentRunRecord
@@ -71,8 +72,16 @@ def summarize_costs(history: RunRepository, suite_run_id: str) -> CostReport:
     )
 
 
+def priced(available: bool, value: float | None) -> bool:
+    return available and value is not None and isfinite(value) and value >= 0
+
+
+def cost_per_pass(total: float, passes: int, priced_runs: int, runs: int) -> float | None:
+    return round(total / passes, 6) if passes and priced_runs == runs else None
+
+
 def _has_cost(run: AgentRunRecord) -> bool:
-    return run.cost_available and run.estimated_cost_usd is not None
+    return priced(run.cost_available, run.estimated_cost_usd)
 
 
 def _cost(run: AgentRunRecord) -> float:

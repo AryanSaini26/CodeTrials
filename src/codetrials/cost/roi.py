@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from codetrials.cost.model import CostBucket, CostReport
+from codetrials.cost.model import cost_per_pass as price_per_pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +39,11 @@ class ROIReport:
         ranked = [entry for entry in self.by_agent if entry.cost_per_pass_usd is not None]
         if not ranked:
             return None
-        ranked.sort(key=lambda entry: entry.cost_per_pass_usd or float("inf"))
+        ranked.sort(
+            key=lambda entry: (
+                entry.cost_per_pass_usd if entry.cost_per_pass_usd is not None else float("inf")
+            )
+        )
         return ranked[0].key
 
 
@@ -53,15 +58,11 @@ def analyze_roi(report: CostReport) -> ROIReport:
 
 
 def _entry(bucket: CostBucket) -> ROIEntry:
-    has_cost = bucket.runs_with_cost > 0 and bucket.total_cost_usd > 0
-    cost_per_pass = (
-        round(bucket.total_cost_usd / bucket.passed_runs, 6)
-        if has_cost and bucket.passed_runs
-        else None
+    has_cost = bucket.runs_with_cost == bucket.runs and bucket.total_cost_usd > 0
+    cost_per_pass = price_per_pass(
+        bucket.total_cost_usd, bucket.passed_runs, bucket.runs_with_cost, bucket.runs
     )
-    passes_per_usd = (
-        round(bucket.passed_runs / bucket.total_cost_usd, 4) if has_cost else None
-    )
+    passes_per_usd = round(bucket.passed_runs / bucket.total_cost_usd, 4) if has_cost else None
     return ROIEntry(
         key=bucket.key,
         runs=bucket.runs,

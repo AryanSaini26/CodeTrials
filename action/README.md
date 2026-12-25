@@ -1,49 +1,34 @@
-# CodeTrials GitHub Action
+# Run CodeTrials in another repository
 
-Run CodeTrials in CI to test AI coding agents on your repo tasks, gate risky
-behaviour, and attach a reliability report to the workflow.
-
-## Usage
+The composite Action installs its own locked environment and accepts files from your checkout. Pin the tested `action` subdirectory to its full revision. The consumer needs no Python project, package installation or model key for a comparison.
 
 ```yaml
-name: CodeTrials
-on:
-  pull_request:
-  workflow_dispatch:
-
+name: Compare repair outcomes
+on: pull_request
+permissions:
+  contents: read
 jobs:
-  codetrials:
+  compare:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: AryanSaini26/CodeTrials/action@v1
         with:
-          suite: examples/suites/multi-agent-suite.yaml
-          attempts: 3
-          sandbox: worktree
-          parallel: 2
-          policy: true
-          comment: true
-          upload-artifacts: true
+          persist-credentials: false
+      - uses: AryanSaini26/CodeTrials/action@6c315437097a9b8f7e460f1e41dc8123a32e8e6d
+        with:
+          baseline: results/before.json
+          candidate: results/after.json
 ```
 
-## Inputs
+Use [paired JSON](../examples/review/) to compare matching task sets without running proposed code. The Action writes a table to the job summary. Each invocation produces `verdict` and `run_id` outputs. A setup error can leave the ID unavailable.
 
-| Input | Default | Description |
+| Verdict | Meaning | Job |
 |---|---|---|
-| `suite` | `examples/suites/multi-agent-suite.yaml` | Suite file to run |
-| `attempts` | `3` | Attempts per agent/task |
-| `sandbox` | `worktree` | `worktree` or `docker` |
-| `parallel` | `1` | Max concurrent agent runs |
-| `policy` | `true` | Run `codetrials policy check latest` (fails the job in block mode) |
-| `comment` | `true` | Generate `codetrials-comment.md` |
-| `upload-artifacts` | `true` | Upload `.codetrials/runs` and the comment |
+| pass | No observed regression or incomplete evidence, or all suite attempts passed | Continues |
+| warn | A recorded decision is absent or incomplete without a confirmed regression | Continues |
+| block | Previously passing task now fails, or a suite attempt fails or is blocked | Fails |
+| error | Input, setup or execution error | Fails |
 
-## Notes
+For trusted workloads, replace both JSON inputs with `suite: path/to/suite.yaml`. CodeTrials executes the configured commands. Optional inputs are `attempts` (default 3), `parallel` (default 1, up to 64) and `sandbox` (defaults to the suite setting). Use a clean checkout, ignore `.codetrials/`, and declare the suite's dependencies. A [minimal example](../examples/action/suite.yaml) expects a committed answer.txt containing 0 in the same directory. The [CI consumer job](../.github/workflows/ci.yml) creates this separate repository from scratch.
 
-- The suite run uses `continue-on-error` so the report is always produced; the
-  **policy gate** is what fails the job when `mode: block` and a run is blocked.
-- To post the markdown as a PR comment, add a step that reads
-  `codetrials-comment.md` and calls the GitHub API (e.g. `peter-evans/create-or-update-comment`).
-- `codetrials init github-actions` generates an equivalent standalone workflow
-  if you prefer not to depend on this action.
+The previous `policy`, `comment` and `upload-artifacts` flags are retired. The Action preserves the suite's verdict, produces a job summary without writing PR comments, and leaves suite reports in the current run directory. Upload selected reports explicitly if needed.

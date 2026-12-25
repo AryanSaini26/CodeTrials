@@ -36,6 +36,7 @@ class OracleReport:
     survived: int
     baseline_passed: bool
     survivors: tuple[Mutant, ...]
+    inconclusive: int = 0
 
     @property
     def strength(self) -> float:
@@ -45,7 +46,7 @@ class OracleReport:
     def level(self) -> str:
         if not self.baseline_passed:
             return "invalid"
-        if self.total == 0:
+        if self.total == 0 or self.inconclusive:
             return "unknown"
         if self.strength >= 0.80:
             return "strong"
@@ -120,6 +121,7 @@ def run_mutation_testing(
             break
 
     killed = 0
+    inconclusive = 0
     survivors: list[Mutant] = []
     for path, mutant in planned:
         original = path.read_text(encoding="utf-8")
@@ -137,8 +139,10 @@ def run_mutation_testing(
             _bump_mtime(path)
         if outcome.succeeded:
             survivors.append(mutant)
-        else:
+        elif outcome.exit_code == 1 and not outcome.timed_out and not outcome.cancelled:
             killed += 1
+        else:
+            inconclusive += 1
 
     return OracleReport(
         total=len(planned),
@@ -146,6 +150,7 @@ def run_mutation_testing(
         survived=len(survivors),
         baseline_passed=True,
         survivors=tuple(survivors),
+        inconclusive=inconclusive,
     )
 
 

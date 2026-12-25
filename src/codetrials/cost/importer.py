@@ -11,6 +11,7 @@ import csv
 import json
 from dataclasses import dataclass
 from io import StringIO
+from math import isfinite
 from pathlib import Path
 from typing import cast
 
@@ -56,7 +57,7 @@ def _parse_json(text: str) -> tuple[CostOverride, ...]:
                 continue
             item = cast("dict[str, object]", entry)
             run_id = item.get("run_id") or item.get("id")
-            cost = _coerce_cost(item.get("cost_usd") or item.get("cost"))
+            cost = _coerce_cost(item.get("cost_usd", item.get("cost")))
             if run_id is not None and cost is not None:
                 overrides.append(CostOverride(run_id=str(run_id), cost_usd=cost))
     return tuple(overrides)
@@ -74,16 +75,13 @@ def _parse_csv(text: str) -> tuple[CostOverride, ...]:
 
 
 def _coerce_cost(value: object) -> float | None:
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
-    if isinstance(value, int | float):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.strip())
-        except ValueError:
-            return None
-    return None
+    try:
+        price = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return price if isfinite(price) and price >= 0 else None
 
 
 def apply_cost_overrides(
