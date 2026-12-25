@@ -42,14 +42,18 @@ dev = [
   "ruff>=0.12,<1",
 ]
 
+[tool.hatch.build]
+dev-mode-dirs = ["src", "compat"]
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/codetrials", "src/codetrials_cloud"]
+packages = ["src/codetrials"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-config --strict-markers"
 testpaths = ["tests"]
 
 [tool.ruff]
+src = ["src", "compat"]
 target-version = "py312"
 line-length = 100
 extend-exclude = ["fixtures"]
@@ -59,7 +63,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.pyright]
 include = ["src", "tests"]
-extraPaths = ["sdk/python"]
+extraPaths = ["src", "sdk/python"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
 reportMissingTypeStubs = false

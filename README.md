@@ -1,14 +1,10 @@
 # CodeTrials
 
-**[Play Break the AI Patch](https://aryansaini.dev/break/)** — Find the smallest dataset that breaks each of three SQL patches, then try a repair against your example and 100 generated inputs. No sign-in. [Source and scoring](frontend/public/break/README.md)
+Evaluate agent patches in disposable Git worktrees and find regressions hidden by a better aggregate pass rate.
 
-**[Inspect the two regressions](https://aryansaini.dev/lab/?project=codetrials)** behind a six-pass net gain on 164 tasks. For local results, run `uv run python -m codetrials.paired_review base.json next.json --fail-on-regression` to block observed failures. Add `--fail-on-incomplete` to require complete evaluations, or use `--fail-on-loss` to flag every lost pass including absent candidates.
+[Inspect two lost passes](https://aryansaini.dev/lab/?project=codetrials) · [Play Break the AI Patch](https://aryansaini.dev/break/) · [CI](https://github.com/AryanSaini26/CodeTrials/actions/workflows/ci.yml)
 
-**Did the coding agent actually fix the bug?** CodeTrials runs a task in an isolated worktree, captures the patch and reruns repository checks. Compare repeated attempts to see which fixes pass, which leave the bug in place and which change more than the task allowed.
-
-**[Compare two recorded patches](https://aryansaini.dev/demo/codetrials/?issue=sympy__sympy-23950&a=20250415_openhands&b=20250612_trae)** · Both passed four regression tests. Only one passed the repair test. [Try the scripted review](https://aryansaini.dev/#try-codetrials).
-
-**[30-second review](https://aryansaini.dev/demo/codetrials/#decision)** · [CI](https://github.com/AryanSaini26/CodeTrials/actions/workflows/ci.yml) · [Shadow protocol](ADVISORY.md)
+**Start with the evaluator.** [Suite execution](src/codetrials/commands/execution.py) runs the checks. [History](src/codetrials/commands/history.py) reconstructs a run. [Comparison](src/codetrials/commands/comparison.py) and [paired review](src/codetrials/paired_review.py) show what changed. The [source-only catalog](compat/README.md) preserves earlier experiments outside the installed wheel.
 
 ## Find the Regressions Behind a Higher Pass Rate
 
@@ -48,7 +44,7 @@ Look for the difference between a patch passing its tests and a patch passing th
 
 For a private benchmark, run the suite on a disposable checkout. Keep credentials, source and reports off public issue trackers.
 
-The console loads just the suite commands for this workflow. [Compare startup times](benchmarks/runtime/STARTUP.md). Use `codetrials --all` for the full catalog.
+The console loads just the suite commands for this workflow. [Compare startup times](benchmarks/runtime/STARTUP.md). In a development checkout use `codetrials --all` for the full catalog.
 
 <details>
 <summary>Review studies, benchmark results and limitations</summary>

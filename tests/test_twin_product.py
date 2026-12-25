@@ -156,7 +156,7 @@ def test_api_python_sdk_and_dashboard_registration() -> None:
     assert client.verify(_portable_artifacts()[0])["ok"] is True
     assert len(client.pilot_appliance()["components"]) == 10
 
-    dashboard_source = (ROOT / "src/codetrials/dashboard/app.py").read_text(
+    dashboard_source = (ROOT / "compat/codetrials/dashboard/app.py").read_text(
         encoding="utf-8"
     )
     assert "register_twin_api(app, root)" in dashboard_source

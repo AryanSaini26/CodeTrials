@@ -19,7 +19,14 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen --all-groups
       - run: uv run ruff check .
-      - run: uv run pyright
+      - run: uv run python tools/typecheck.py
+      - name: Check the release wheel outside the source tree
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/wheels"
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/release"
+          uv sync --frozen --no-dev --no-install-project
+          uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" --no-deps "$RUNNER_TEMP"/wheels/*.whl
+          "$UV_PROJECT_ENVIRONMENT/bin/python" tools/check_wheel.py "$RUNNER_TEMP/wheels"
       - run: uv run pytest
       - run: uv run python tools/check_shadow.py
       - run: uv run python benchmarks/review/check_priority.py
