@@ -1,4 +1,4 @@
-"""Compare the two dispatcher paths on the same valid example. No suite execution."""
+"""Time validation from a fresh process. No suite execution."""
 
 import json
 import statistics
@@ -9,7 +9,6 @@ import time
 
 def main() -> None:
     commands = {
-        "catalog": ["-c", "from codetrials.cli import app; app()"],
         "focused": ["-m", "codetrials.entry"],
     }
     timings: dict[str, list[float]] = {key: [] for key in commands}
@@ -30,7 +29,7 @@ def main() -> None:
             if round_id:
                 timings[name].append(round(elapsed, 4))
     if len(outputs) != 1 or b"Suite is valid" not in outputs.pop():
-        raise RuntimeError("The two paths returned different results")
+        raise RuntimeError("Inconsistent validation output")
     print(
         json.dumps({k: {"seconds": v, "median": statistics.median(v)} for k, v in timings.items()})
     )

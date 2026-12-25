@@ -1,9 +1,0 @@
-{% extends "layout.html" %}{% block title %}Advisories · CodeTrials{% endblock %}
-{% block content %}<h1>CodeTrials advisories</h1>
-<p><a href="/intelligence">&larr; Intelligence</a></p>
-<table><thead><tr><th>ID</th><th>Severity</th><th>Confidence</th><th>Title</th><th>Signature</th></tr></thead><tbody>
-{% for advisory, verified in rows %}
-<tr><td>{{ advisory.id }}</td><td>{{ advisory.severity }}</td><td>{{ advisory.confidence }}</td><td>{{ advisory.title }}</td><td>{{ "verified" if verified else "INVALID" }}</td></tr>
-{% endfor %}
-</tbody></table>
-{% endblock %}

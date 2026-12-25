@@ -1,9 +1,0 @@
-{% extends "layout.html" %}{% block title %}CF attacks · CodeTrials{% endblock %}
-{% block content %}<h1>Context attack suite</h1>
-<p><a href="/context-firewall">&larr; Context Firewall</a></p>
-{% if run %}<p>{{ run.passed }}/{{ run.results|length }} passed.</p>
-<table><thead><tr><th>Pack</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead><tbody>
-{% for r in run.results %}<tr><td>{{ r.name }}</td><td>{{ r.expected_decision }}</td><td>{{ r.actual_decision }}</td><td>{{ "PASS" if r.passed else "FAIL" }}</td></tr>{% endfor %}
-</tbody></table>
-{% else %}<p>No attack run yet. Run <code>context-attack run all</code>.</p>{% endif %}
-{% endblock %}

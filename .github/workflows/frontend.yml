@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'frontend/**'
+      - 'src/codetrials/harness.py'
       - '.github/workflows/frontend.yml'
   push:
     branches: [main]

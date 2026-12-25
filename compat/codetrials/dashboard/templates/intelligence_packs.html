@@ -1,9 +1,0 @@
-{% extends "layout.html" %}{% block title %}Packs · CodeTrials{% endblock %}
-{% block content %}<h1>Intelligence packs</h1>
-<p><a href="/intelligence">&larr; Intelligence</a></p>
-<table><thead><tr><th>Pack</th><th>Version</th><th>Advisories</th><th>Installed</th></tr></thead><tbody>
-{% for pack, installed in rows %}
-<tr><td>{{ pack.pack_id }}</td><td>{{ pack.version }}</td><td>{{ pack.advisory_ids|join(", ") }}</td><td>{{ "yes" if installed else "no" }}</td></tr>
-{% endfor %}
-</tbody></table>
-{% endblock %}

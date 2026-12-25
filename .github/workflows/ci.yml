@@ -29,6 +29,13 @@ jobs:
           uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" --no-deps "$RUNNER_TEMP"/wheels/*.whl
           "$UV_PROJECT_ENVIRONMENT/bin/python" tools/check_wheel.py "$RUNNER_TEMP/wheels"
       - run: uv run pytest
+      - run: uv run codetrials audit-harness benchmarks/official/comparison.json benchmarks/official/controls.csv
+      - run: uv run python benchmarks/official/test_report.py
+      - run: uv run python benchmarks/agents/check_queue.py
+      - run: uv run python benchmarks/transfer/check_results.py
+      - run: uv run python benchmarks/runtime/startup.py
+      - run: uv run python benchmarks/runtime/capture.py
+      - run: uv run python benchmarks/runtime/resident.py
       - run: uv run python tools/check_shadow.py
       - run: uv run python benchmarks/review/check_priority.py
       - name: Verify published repair evidence and full denominators
