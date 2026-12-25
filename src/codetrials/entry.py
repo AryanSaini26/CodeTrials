@@ -14,7 +14,13 @@ Evaluate a patch or compare two sets of outcomes.
   timeline latest                  Inspect the execution trace
   export latest --static-site DIR  Write a local report
 
-Use COMMAND --help for details or --all for the full command catalog.
+  report RUN                      Rebuild a report
+  show RUN                        Inspect a stored attempt
+  rerun RUN                       Repeat a recorded run
+  replay RUN                      Replay trace events
+  differential RUN                Review behavioral changes
+
+Use COMMAND --help for details. Source installations also support --all.
 """
 
 
@@ -43,7 +49,16 @@ def main() -> None:
         if any(command.name == args[0] for command in suites.registered_commands):
             suites()
             return
-    from codetrials.cli import app
+    try:
+        from codetrials.cli import app
+    except ModuleNotFoundError as exc:
+        if exc.name != "codetrials.cli":
+            raise
+        if args == ["--all"]:
+            print(HELP, end="")
+            return
+        print("Unknown command. Run codetrials --help for installed commands.", file=sys.stderr)
+        raise SystemExit(2) from exc
 
     app(args=["--help"] if args == ["--all"] else args)
 

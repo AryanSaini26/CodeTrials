@@ -6,7 +6,7 @@ on:
     paths:
       - ".github/workflows/gvisor-check.yml"
       - "tests/test_kernel_gvisor.py"
-      - "src/codetrials/kernel/backends/gvisor.py"
+      - "compat/codetrials/kernel/backends/gvisor.py"
 permissions:
   contents: read
 jobs:

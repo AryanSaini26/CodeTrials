@@ -10,7 +10,7 @@ repos:
         require_serial: true
       - id: pyright
         name: pyright (types)
-        entry: uv run pyright
+        entry: uv run python tools/typecheck.py
         language: system
         types: [python]
         pass_filenames: false

@@ -1,0 +1,52 @@
+"""Smoke-test the actual wheel with dependencies but no editable source paths."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parents[1]
+    (wheel,) = Path(sys.argv[1]).glob("codetrials-*.whl")
+    with ZipFile(wheel) as package:
+        modules = [name for name in package.namelist() if name.endswith(".py")]
+    forbidden = (
+        "codetrials/cli.py",
+        "codetrials/transactions/",
+        "codetrials/twin/",
+        "codetrials/underwriting/",
+        "codetrials_cloud/",
+    )
+    if any(path.startswith(forbidden) for path in modules):
+        raise ValueError("Development commands leaked into the release")
+    with tempfile.TemporaryDirectory() as temp:
+        env = {**os.environ, "PYTHONPATH": ""}
+
+        def run(*args: str) -> str:
+            return subprocess.check_output(
+                [sys.executable, "-m", "codetrials.entry", *args], cwd=temp, env=env, text=True
+            )
+
+        sample = root / "examples/review"
+        if "Suite is valid" not in run(
+            "validate", str(root / "examples/suites/multi-agent-suite.yaml")
+        ):
+            raise ValueError("Suite validation failed")
+        review = json.loads(
+            run("review-pair", str(sample / "before.json"), str(sample / "after.json"))
+        )
+        if review["lost_pass"] != ["discount"]:
+            raise ValueError("Missing regression")
+        patch = Path(temp) / "sample.patch"
+        patch.write_text("+return 0;")
+        if json.loads(run("review-patch", str(patch)))["priority"] != "inspect":
+            raise ValueError("Missed patch signal")
+    print(f"Validated {len(modules)} Python files, {wheel.stat().st_size:,} bytes")
+
+
+if __name__ == "__main__":
+    main()

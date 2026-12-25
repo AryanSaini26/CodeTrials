@@ -10,7 +10,7 @@ lint:
 	uv run ruff check .
 
 typecheck:
-	uv run pyright
+	uv run python tools/typecheck.py
 
 check: lint typecheck test
 
