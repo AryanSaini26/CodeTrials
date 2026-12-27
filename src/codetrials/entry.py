@@ -10,6 +10,7 @@ Evaluate a patch or compare two sets of outcomes.
   plan-jobs PLAN COLLECTION        Freeze early and full test partitions
   run-job EXPECTED JOB             Record a trusted pytest job and receipt
   verify-jobs EXPECTED RECEIPTS    Check artifacts against the reviewed commit
+  compare-jobs BASE_DIR HEAD_DIR   Identify new failures and shortlist misses
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
   review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
@@ -40,6 +41,11 @@ def main() -> None:
         from codetrials.jobs_cli import main as jobs
 
         jobs(args[0], args[1:])
+        return
+    if args[0] == "compare-jobs":
+        from codetrials.job_comparison import main as compare_jobs
+
+        compare_jobs(args[1:])
         return
     if args[0] == "audit-tests":
         from codetrials.oracle.audit import main as assess

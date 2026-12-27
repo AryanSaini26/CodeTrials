@@ -6,6 +6,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | --- | --- |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
 | Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
+| Check new failures and early misses across commits | `compare-jobs` |
 | Collect and run trusted local tests | `collect-tests`, `run-job` |
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
@@ -53,6 +54,46 @@ The JSON lists verified outcomes even when another job is invalid. Only complete
 * The SHA-256 values bind exact matrix and result bytes to receipts. Store the expected matrix and receipts independently from replaceable artifacts. Replacing a result and its trusted receipt together is outside this check. Hashes do not authenticate a worker.
 * Per-job times cover pytest invocation through return, including collection. First failure time ends at the first failed pytest report. These timings exclude planning, scheduling and environment startup. They do not establish a speedup.
 * Collection and execution load project code. Run only trusted code in an appropriate test environment. The JSON includes test IDs and parameter names. Console output can include assertion details.
+
+## Compare two verified runs
+
+For a self-contained example, run the following from the CodeTrials checkout with Git and the development dependencies installed. The [cart example](examples/jobs/paired.py) writes two synthetic commits and a hand-picked Stratum-format selection. It runs the baseline full suite twice and repeats both the candidate shortlist and the independent full suite twice.
+
+```sh
+OUT="$(mktemp -d)/cart"
+uv run python examples/jobs/paired.py "$OUT"  # Expected exit 1 for the seeded regression
+BASE_SHA="$(git -C "$OUT/repo" rev-parse HEAD^)"
+HEAD_SHA="$(git -C "$OUT/repo" rev-parse HEAD)"
+uv run codetrials compare-jobs "$OUT/base" "$OUT/head" \
+  --base "$BASE_SHA" --commit "$HEAD_SHA" --repo "$OUT/repo" \
+  --fail-on-regression --fail-on-unattributed
+```
+
+The discount test passed twice on the baseline and failed twice on the candidate. Only the quantity test ran early. Both commits failed it. The snapshot failed and recovered, the refund test started passing and the subtotal stayed green. Each commit finishes with three passes. The number that passed on every attempt falls from three to two.
+
+### Use your own runs
+
+1. Retain a [verified job matrix](#verify-pytest-jobs) on each revision. The baseline can use empty `changed_tests` and `selectors` lists for a full-only run. Use distinct run IDs and commits, the same configuration, runtime, shard count and attempt count. Set the candidate selection's `base` to the baseline commit.
+2. Put each run's `expected.json`, `*.receipt.json` and `*.result.json` together in its own directory. Supply both full commit IDs independently. The command rechecks every raw pair against its matrix and ignores cached `review.json` summaries. It rejects missing, duplicate or unexpected jobs and orphan results.
+3. Prefer `--repo CHECKOUT` when both commits are available locally. It adds all paths changed between the two Git trees to the candidate plan's changed tests. This covers cases such as doctests in edited application files. Without it, only paths declared in the selection are known to have changed. The report records the source as `test_file_evidence`.
+
+The comparison matches exact pytest node IDs across full runs. Each ID receives one classification. Added and removed IDs take priority, then files marked changed, mixed histories and skips. For the remaining IDs, a `new_failure` requires a pass on every baseline attempt and a failure on every candidate attempt. Errors have their own category. A single scheduled attempt supplies just one observation. Repeat attempts to check consistency.
+
+The `early` section credits a new failure only if every early attempt also failed for that ID. Misses include unselected IDs as well as selected tests that errored, skipped or passed on any early attempt. `existing_failures_seen` records previous failures observed failing at least once early. The optional `unattributed_failures` list flags consistent candidate failures on edited or new tests, or with a mixed, skipped or errored baseline.
+
+| Policy | Block when |
+| --- | --- |
+| `--fail-on-regression` | An unchanged matching test goes from all passes to all failures. |
+| `--fail-on-unattributed` | Any consistent candidate failure lacks a comparable baseline pass or failure. |
+| `--fail-on-loss` | Any baseline clean pass disappears, skips, errors or fails even once in the full suite. |
+| `--require-same-tests` | A node ID is added or removed. |
+| `--require-clean` | Any candidate full or early attempt has a non-pass, or a baseline ID disappears. |
+
+Policies combine. Exit 0 (`reported`) means the evidence was comparable and no requested policy blocked. By default this includes failing runs. Exit 1 (`blocked`) lists all triggered policies. Exit 2 (`invalid`) withholds the comparison when inputs fail verification or the runs are incompatible.
+
+The report includes ordered full and early outcomes for each finding. It omits unchanged clean passes unless the early run disagrees. `expected_sha256` identifies the raw matrix. `results_sha256` covers a compact sorted JSON map of verified job IDs to result hashes. Retain the raw files for replay.
+
+The distinction between new, existing and resolved outcomes follows [GitLab's test reports](https://docs.gitlab.com/ci/testing/unit_test_reports/). Preserving mixed histories helps reviewers [investigate inconsistent tests](https://docs.pytest.org/en/stable/explanation/flaky.html). An unchanged ID and file can still depend on changed helpers, environment, execution order or data. The comparison classifies observations and cannot prove the cause of a failure or establish that two assertions failed for the same reason. The [job evidence limits](#limits-of-the-evidence) apply to both runs.
 
 ## Compare JUnit reports
 

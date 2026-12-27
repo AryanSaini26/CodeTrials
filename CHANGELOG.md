@@ -1,3 +1,7 @@
+# Distinguish existing failures from candidate regressions
+
+[`compare-jobs`](CLI_REFERENCE.md#compare-two-verified-runs) verifies two raw job directories and reports new failures, unresolved baseline failures, lost clean passes and early misses. The [paired cart example](examples/jobs/paired.py) reproduces a missed regression at an unchanged final pass count. `verify-jobs` now requires all scheduled attempts before labeling a test recovered.
+
 # Verify planned pytest jobs
 
 Added [test selection and job verification](examples/jobs/) for Stratum plans. CodeTrials now checks each shard, attempt, artifact and observed pytest phase against a predeclared matrix. The full run stays independent and a later pass preserves an earlier failure.

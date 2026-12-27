@@ -2,6 +2,8 @@
 
 [Stratum](https://github.com/AryanSaini26/CodeAtlas) selects tests from earlier coverage. CodeTrials independently collects the reviewed commit, schedules the changed tests and shortlist, then checks the full suite as a separate batch. This local demo deliberately introduces two bugs. Its purpose is to make a miss reproducible. It does not measure selection accuracy across projects.
 
+For a separate baseline comparison, [run the paired cart example](../../CLI_REFERENCE.md#compare-two-verified-runs). It uses a hand-picked selection and two actual commits. One test already failed on the baseline. You can inspect why a failing shortlist earns zero credit for catching new failures.
+
 ## Run both tools
 
 Start at the CodeTrials repository root with Git, uv, Python 3.12 and a sibling CodeAtlas checkout containing [the demo generator](https://github.com/AryanSaini26/CodeAtlas/blob/main/tools/test_plan_demo.py). The commands create a fresh disposable project outside the checkout.

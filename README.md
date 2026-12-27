@@ -4,6 +4,18 @@ A patch evaluator for coding agents. Run a test suite in disposable Git worktree
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 
+## Did the shortlist catch a new failure?
+
+Two commits each finish with **3 of 5 tests passing**. The early test fails on the candidate. Should it get credit for catching a regression?
+
+```sh
+uv run python examples/jobs/paired.py "$(mktemp -d)/cart"
+```
+
+This synthetic example runs six real pytest jobs. Quantity already failed on the baseline. The shortlist missed the new discount failure. The refund fix and a snapshot that passed on retry mask a drop from three clean passes to two. The command exits 1 because the regression gate caught the discount failure.
+
+Use [`compare-jobs`](CLI_REFERENCE.md#compare-two-verified-runs) to recheck the raw evidence for both commits offline. It separates failures on new or edited tests from failures on previously passing, unchanged tests.
+
 ## Did the suggested tests run on the reviewed commit?
 
 In the [Stratum handoff](examples/jobs/), an early batch finds a broken discount calculation. A separate full run catches a quantity bug that the shortlist misses. CodeTrials preserves both outcomes, including failed attempts that later pass.
