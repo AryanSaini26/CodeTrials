@@ -171,10 +171,39 @@ def compare(baseline: Results, candidate: Results) -> Comparison:
     )
 
 
+def check_manifest(path: Path, baseline: Results, candidate: Results) -> str:
+    """Validate both XML identity sets independently of the observed outcomes."""
+    from codetrials.paired_review import manifest_sha256, read_manifest
+
+    entries = read_manifest(path)
+    digest = manifest_sha256(entries)
+    expected: set[Identity] = set()
+    for entry in entries:
+        prefix = entry.suite + "."
+        name = entry.case.removeprefix(prefix)
+        if not entry.case.startswith(prefix) or not name or name != name.strip():
+            raise ValueError(
+                f"Expected classname.name with suite equal to classname in {entry.case!r}"
+            )
+        expected.add((entry.suite, name))
+    problems: list[str] = []
+    for label, results in (("baseline", baseline), ("candidate", candidate)):
+        missing = sorted(expected - results.keys())
+        extra = sorted(results.keys() - expected)
+        if missing or extra:
+            problems.append(f"{label} missing {missing}, unexpected {extra}")
+    if problems:
+        raise ValueError("Manifest mismatch. " + ". ".join(problems))
+    return digest
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument(
+        "--manifest", type=Path, help="Pin expected classname.name IDs for both JUnit reports"
+    )
     parser.add_argument("--fail-on-regression", action="store_true", help="Block pass to failure")
     parser.add_argument("--fail-on-loss", action="store_true", help="Block any lost clean pass")
     parser.add_argument(
@@ -187,9 +216,13 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     try:
-        report = compare(read_report(args.baseline), read_report(args.candidate))
+        baseline, candidate = read_report(args.baseline), read_report(args.candidate)
+        evidence: dict[str, str] = {}
+        if args.manifest:
+            evidence["manifest_sha256"] = check_manifest(args.manifest, baseline, candidate)
+        report = compare(baseline, candidate)
     except (OSError, ET.ParseError, LookupError, ValueError) as exc:
-        parser.error(f"Check the JUnit reports. {exc}")
+        parser.error(f"Check the JUnit reports and any manifest. {exc}")
 
     blocked: list[str] = []
     if args.fail_on_regression and report.regressions:
@@ -202,6 +235,6 @@ def main(argv: list[str] | None = None) -> None:
         report.removed_tests or report.candidate.clean_passes != report.candidate.tests
     ):
         blocked.append("not_clean")
-    print(json.dumps({**asdict(report), "blocked_by": blocked}, indent=2))
+    print(json.dumps({**asdict(report), **evidence, "blocked_by": blocked}, indent=2))
     if blocked:
         raise SystemExit(1)

@@ -53,6 +53,12 @@ def main() -> None:
         delta = json.loads(run("review-junit", str(junit / "before.xml"), str(junit / "after.xml")))
         if delta["lost_clean_passes"] != 4 or delta["candidate_clean_on_baseline"] != 2:
             raise ValueError("Added tests masked a JUnit loss")
+        xml = str(junit / "before.xml")
+        pinned = json.loads(
+            run("review-junit", xml, xml, "--manifest", str(junit / "manifest.json"))
+        )
+        if pinned["shared_tests"] != 6 or len(pinned["manifest_sha256"]) != 64:
+            raise ValueError("Missing JUnit manifest evidence")
         corpus = root / "benchmarks/official"
         audit = json.loads(
             run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))

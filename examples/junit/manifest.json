@@ -1,0 +1,8 @@
+[
+  {"case":"PricingTest.discount","suite":"PricingTest","repository":"sample/shop"},
+  {"case":"PricingTest.refund","suite":"PricingTest","repository":"sample/shop"},
+  {"case":"PricingTest.tax","suite":"PricingTest","repository":"sample/shop"},
+  {"case":"CheckoutTest.receipt","suite":"CheckoutTest","repository":"sample/shop"},
+  {"case":"CheckoutTest.reversal","suite":"CheckoutTest","repository":"sample/shop"},
+  {"case":"CheckoutTest.rounding","suite":"CheckoutTest","repository":"sample/shop"}
+]

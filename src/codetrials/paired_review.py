@@ -59,6 +59,20 @@ def _index[T: Task](rows: list[T], name: str) -> dict[str, T]:
     return result
 
 
+def read_manifest(path: Path) -> list[ManifestEntry]:
+    return TypeAdapter(list[ManifestEntry]).validate_json(path.read_bytes())
+
+
+def manifest_sha256(entries: list[ManifestEntry]) -> str:
+    expected = _index(entries, "manifest")
+    canonical = json.dumps(
+        [expected[key].model_dump() for key in sorted(expected)],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 def _summarize(pairs: list[tuple[Record, Record]]) -> Summary:
     matrix: Counter[str] = Counter()
     gained: list[str] = []
@@ -127,12 +141,7 @@ def compare(
 
     report: Comparison = {**_summarize(pairs)}
     if expected is not None:
-        canonical = json.dumps(
-            [expected[key].model_dump() for key in sorted(expected)],
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-        report["manifest_sha256"] = hashlib.sha256(canonical.encode()).hexdigest()
+        report["manifest_sha256"] = manifest_sha256(list(expected.values()))
         repos = {name: _summarize(groups[name]) for name in sorted(groups)}
         report["repositories"] = repos
         report["repository_losses"] = [name for name, row in repos.items() if row["net"] < 0]
@@ -145,9 +154,7 @@ def compare(
 
 def read_pair(baseline: Path, candidate: Path, manifest: Path | None = None) -> Comparison:
     parse = TypeAdapter(list[Record]).validate_json
-    tasks = (
-        TypeAdapter(list[ManifestEntry]).validate_json(manifest.read_bytes()) if manifest else None
-    )
+    tasks = read_manifest(manifest) if manifest else None
     return compare(parse(baseline.read_bytes()), parse(candidate.read_bytes()), manifest=tasks)
 
 
