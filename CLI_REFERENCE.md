@@ -6,6 +6,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | --- | --- |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
 | Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
+| Compare early detections for two shortlists on one commit | `compare-selectors` |
 | Check new failures and early misses across commits | `compare-jobs` |
 | Collect and run trusted local tests | `collect-tests`, `run-job` |
 | Check and execute a suite | `validate`, `run`, `rerun` |
@@ -94,6 +95,41 @@ Policies combine. Exit 0 (`reported`) means the evidence was comparable and no r
 The report includes ordered full and early outcomes for each finding. It omits unchanged clean passes unless the early run disagrees. `expected_sha256` identifies the raw matrix. `results_sha256` covers a compact sorted JSON map of verified job IDs to result hashes. Retain the raw files for replay.
 
 The distinction between new, existing and resolved outcomes follows [GitLab's test reports](https://docs.gitlab.com/ci/testing/unit_test_reports/). Preserving mixed histories helps reviewers [investigate inconsistent tests](https://docs.pytest.org/en/stable/explanation/flaky.html). An unchanged ID and file can still depend on changed helpers, environment, execution order or data. The comparison classifies observations and cannot prove the cause of a failure or establish that two assertions failed for the same reason. The [job evidence limits](#limits-of-the-evidence) apply to both runs.
+
+## Compare two shortlists
+
+Use this when changing which tests run first. The [checkout example](examples/jobs/review_selectors.py) creates a synthetic change to three rates, runs the original full suite twice, then runs each shortlist and its own full suite twice. The two hand-picked lists have the same size and catch the same number of failures.
+
+```sh
+OUT="$(mktemp -d)/quote"
+uv run python examples/jobs/review_selectors.py "$OUT"  # Expected exit 1
+uv run codetrials compare-selectors "$OUT/base" "$OUT/control" "$OUT/trial" \
+  --base "$(git -C "$OUT/repo" rev-parse HEAD^)" --commit "$(git -C "$OUT/repo" rev-parse HEAD)" \
+  --repo "$OUT/repo" --max-early-tests 2 --require-stable --require-signal --fail-on-loss
+```
+
+| New failure | Control | Trial | Result |
+| --- | --- | --- | --- |
+| Discount | Failed twice early | Omitted | Lost |
+| Shipping | Failed twice early | Failed twice early | Both |
+| Tax | Omitted | Failed twice early | Gained |
+
+The second command replays the files offline. It also exits 1 because the discount warning disappeared. Omit `--fail-on-loss` for an unblocked report.
+
+For your own run, use the [job directories described above](#use-your-own-runs). Freeze each selection before dispatch, keep the full suite independent of early outcomes, and assign three distinct run IDs. Use at least two attempts, identical runtime and configuration labels, and equal shard and attempt counts across all three runs. Both candidate plans must target the same commit from the same baseline with identical ordered collections and declared test edits. An empty shortlist is valid. Include `--repo` to check edited files against Git. Otherwise the command relies on the plan's declared edits.
+
+The denominator is shared. An unchanged test ID must pass every baseline full attempt and fail every full attempt in both candidate runs. Added, removed and edited tests, existing failures, skips, errors, mixed full outcomes and disagreement between the two full runs are excluded. The report groups exclusions by reason. A detection requires failures on every early attempt. A selected test that passes once early counts as a miss and carries a disagreement flag. If the denominator is empty, both recall values are `null`.
+
+| Option | Block when |
+| --- | --- |
+| `--fail-on-loss` | At least one detection is lost, even if others are gained. Misses shared by both lists are shown in `neither`. |
+| `--require-stable` | Full attempts vary, the two full runs disagree, or a candidate's early outcomes differ from its full outcomes. |
+| `--require-signal` | No failure qualifies for scoring. |
+| `--max-early-tests N` | More than N distinct test IDs ran early in the trial, including mandatory tests from edited files. |
+
+Policies combine. Exit 0 reports the observations. Exit 1 lists every triggered policy. Exit 2 rejects invalid evidence or controls before scoring. `early_executions` includes repeats. `early_job_ms` sums recorded early job times across attempts and shards. Concurrent jobs overlap, so this sum cannot establish wall-clock savings.
+
+[Google's study of transition-based selection](https://research.google/pubs/assessing-transition-based-test-selection-algorithms-at-google/) and [Meta's account of handling inconsistent failures](https://engineering.fb.com/2018/11/21/developer-tools/predictive-test-selection/) motivate the repeated comparisons. The unit here is a test ID. Multiple failures can come from one fault. Two consistent attempts cannot establish causality or rule out intermittent behavior. The [job evidence limits](#limits-of-the-evidence) apply to all three runs.
 
 ## Compare JUnit reports
 

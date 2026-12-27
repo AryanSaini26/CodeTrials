@@ -210,6 +210,7 @@ class JobReview:
     report: dict[str, object]
     history: dict[tuple[Batch, str], dict[int, Outcome]]
     result_hashes: dict[str, str]
+    early_job_ms: int = 0
 
 
 def verify(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> dict[str, object]:
@@ -222,6 +223,7 @@ def inspect_jobs(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> Jo
     seen: set[str] = set()
     verified: dict[str, dict[str, object]] = {}
     result_hashes: dict[str, str] = {}
+    early_job_ms = 0
     totals: Counter[Outcome] = Counter()
     history: dict[tuple[Batch, str], dict[int, Outcome]] = defaultdict(dict)
     for path in sorted(receipts):
@@ -244,6 +246,8 @@ def inspect_jobs(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> Jo
             job = matrix.jobs[key]
             tests = outcomes(job, result)
             result_hashes[key] = receipt.result_sha256
+            if job.batch == "early":
+                early_job_ms += result.elapsed_ms
             totals.update(tests.values())
             for node, outcome in tests.items():
                 history[job.batch, node][job.attempt] = outcome
@@ -304,4 +308,4 @@ def inspect_jobs(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> Jo
         "problems": problems,
         "jobs": dict(sorted(verified.items())),
     }
-    return JobReview(report, dict(history), result_hashes)
+    return JobReview(report, dict(history), result_hashes, early_job_ms)

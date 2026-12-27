@@ -4,6 +4,16 @@ A patch evaluator for coding agents. Run a test suite in disposable Git worktree
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 
+## Which early warning did the new shortlist lose?
+
+Two shortlists catch **2 of 3 new failures** each. Both catch shipping. The proposed shortlist catches tax but misses discount. Looking only at the percentage would hide the swap.
+
+```sh
+uv run python examples/jobs/review_selectors.py "$(mktemp -d)/quote"
+```
+
+This synthetic checkout runs ten pytest jobs. [Compare the two shortlists](CLI_REFERENCE.md#compare-two-shortlists) to inspect each attempt, see where the full runs disagree and set a test budget. The example deliberately exits 1 because it lost the discount warning.
+
 ## Did the shortlist catch a new failure?
 
 Two commits each finish with **3 of 5 tests passing**. The early test fails on the candidate. Should it get credit for catching a regression?

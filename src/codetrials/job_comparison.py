@@ -38,7 +38,7 @@ class Run:
             "commit": self.plan.selection.head,
             "status": self.review.report["status"],
             "jobs": len(self.review.result_hashes),
-            "clean_passes": sum(_state(row) == "passed" for row in full),
+            "clean_passes": sum(attempt_state(row) == "passed" for row in full),
             "final_passes": sum(row[-1] == "passed" for row in full),
             "tests": len(self.plan.inventory.nodeids),
             "expected_sha256": self.expected_hash,
@@ -61,7 +61,7 @@ def read_run(directory: Path, commit: str) -> Run:
     return Run(matrix.plan, expected_hash, review)
 
 
-def _changed_files(before: Plan, after: Plan, repo: Path | None) -> set[str]:
+def changed_files(before: Plan, after: Plan, repo: Path | None) -> set[str]:
     if before.selection.head == after.selection.head:
         raise ValueError("Expected two distinct commits")
     if before.selection.head != after.selection.base:
@@ -99,7 +99,7 @@ def _changed_files(before: Plan, after: Plan, repo: Path | None) -> set[str]:
     return changed
 
 
-def _state(attempts: list[Outcome]) -> str:
+def attempt_state(attempts: list[Outcome]) -> str:
     if not attempts:
         return "absent"
     return attempts[0] if len(set(attempts)) == 1 else "mixed"
@@ -142,7 +142,7 @@ REPORT_ONLY = Policy()
 def compare(
     base: Run, head: Run, policy: Policy = REPORT_ONLY, repo: Path | None = None
 ) -> dict[str, object]:
-    changed = _changed_files(base.plan, head.plan, repo)
+    changed = changed_files(base.plan, head.plan, repo)
     nodes = set(base.plan.inventory.nodeids) | set(head.plan.inventory.nodeids)
     findings: list[dict[str, object]] = []
     counts: Counter[str] = Counter()
@@ -158,7 +158,7 @@ def compare(
         old = base.attempts("full", node)
         new = head.attempts("full", node)
         early = head.attempts("early", node)
-        left, right = _state(old), _state(new)
+        left, right = attempt_state(old), attempt_state(new)
         kind = _classify(left, right, node.partition("::")[0] in changed)
         counts[kind] += 1
         if left == "passed" and right != "passed":
@@ -172,13 +172,13 @@ def compare(
         if kind == "new_failure":
             new_failures.append(node)
             # A setup error, skip or failure that disappears on retry is not a stable hit.
-            if _state(early) == "failed":
+            if attempt_state(early) == "failed":
                 caught.append(node)
             else:
                 missed.append(node)
                 if not early:
                     not_selected.append(node)
-        if kind != "kept_pass" or _state(early) not in ("passed", "absent"):
+        if kind != "kept_pass" or attempt_state(early) not in ("passed", "absent"):
             findings.append(
                 {"nodeid": node, "change": kind, "base": old, "candidate": new, "early": early}
             )
