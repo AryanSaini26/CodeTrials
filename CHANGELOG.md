@@ -1,3 +1,7 @@
+# Compare existing JUnit reports
+
+[`review-junit`](CLI_REFERENCE.md#compare-junit-reports) checks paired test results offline, separating assertion failures, errors, retries, skips and test-set changes. Optional gates can protect existing clean passes even when the final pass count rises.
+
 # Paired comparisons by repository
 
 The CLI and composite Action can check both result files against an independent task manifest. The CLI adds repository-level counts, paired evidence coverage and optional gates for repository losses and unscored tasks. [Ten comparisons](benchmarks/agents/PAIRS.md) reproduce the effect of missing decisions and repository weighting on published submissions.

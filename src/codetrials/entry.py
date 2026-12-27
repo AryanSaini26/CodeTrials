@@ -8,6 +8,7 @@ Evaluate a patch or compare two sets of outcomes.
 
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
+  review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
   review-pair BASE.json NEW.json   Show gains, losses and missing evidence
   review-patch CHANGE.patch        Explain Java review signals
   validate SUITE.yaml              Check a suite without running it
@@ -40,6 +41,11 @@ def main() -> None:
         from codetrials.harness import main as audit
 
         audit(args[1:])
+        return
+    if args[0] == "review-junit":
+        from codetrials.junit_review import main as junit
+
+        junit(args[1:])
         return
     if args[0] == "review-pair":
         from codetrials.paired_review import main as pair

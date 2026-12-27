@@ -1,0 +1,157 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from codetrials import junit_review
+from codetrials.junit_review import Finding, Totals, compare, main, read_report
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "junit"
+CASE = '<testcase classname="Shop" name="charge"/>'
+MARKERS = {
+    "passed": "",
+    "failed": "<failure/><rerunFailure/><rerunError/>",
+    "error": "<error/><rerunFailure/>",
+    "skipped": "<skipped/>",
+    "flaky": "<flakyFailure/><flakyError/>",
+    "absent": None,
+}
+
+
+def test_growth_masks_losses(capsys: pytest.CaptureFixture[str]) -> None:
+    args = [str(EXAMPLE / "before.xml"), str(EXAMPLE / "after.xml")]
+    main(args)
+    report = json.loads(capsys.readouterr().out)
+    assert report["blocked_by"] == []
+    assert report["candidate"]["final_passes"] == 7
+    assert report["baseline"]["final_passes"] == 5
+    assert report["candidate_clean_on_baseline"] == 2
+    assert report["lost_clean_passes"] == 4
+    assert report["regressions"] == report["fixes"] == 1
+    assert report["added_tests"] == 4 and report["removed_tests"] == 1
+    assert report["shared_tests"] == 5
+    assert sum(report["transitions"].values()) == 10
+    findings = [(r["classname"], r["name"]) for r in report["findings"]]
+    assert findings == sorted(findings)
+    assert len(findings) == 9 and ("PricingTest", "tax") not in findings
+    with pytest.raises(SystemExit) as exc:
+        main([*args, "--fail-on-loss", "--require-same-tests"])
+    assert exc.value.code == 1
+    gated = json.loads(capsys.readouterr().out)
+    assert gated == {**report, "blocked_by": ["lost_clean_pass", "test_set_changed"]}
+
+
+@pytest.mark.parametrize("before", MARKERS)
+@pytest.mark.parametrize("after", MARKERS)
+def test_gates(tmp_path: Path, before: str, after: str) -> None:
+    paths: list[str] = []
+    for label, outcome in (("base", before), ("candidate", after)):
+        path = tmp_path / label
+        paths.append(str(path))
+        marker = MARKERS[outcome]
+        row = (
+            ""
+            if marker is None
+            else f'<testcase classname="Cart" name="charge">{marker}</testcase>'
+        )
+        path.write_text(f"<testsuite>{CASE}{row}</testsuite>")
+    for flag, block in (
+        ("--fail-on-regression", before == "passed" and after == "failed"),
+        ("--fail-on-loss", before == "passed" and after != "passed"),
+        ("--require-same-tests", (before == "absent") != (after == "absent")),
+        ("--require-clean", after != "passed" and not (before == after == "absent")),
+    ):
+        if block:
+            with pytest.raises(SystemExit) as exc:
+                main([*paths, flag])
+            assert exc.value.code == 1
+        else:
+            main([*paths, flag])
+
+
+def test_real_pytest_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "test_shop.py").write_text(
+        """
+import pytest
+
+@pytest.fixture
+def broken():
+    raise RuntimeError("setup detail")
+
+@pytest.mark.parametrize("amount", [1, 0])
+def test_total(amount):
+    print("printed detail")
+    assert amount > 0, "failure detail"
+
+@pytest.mark.skip(reason="skip detail")
+def test_cancel(): pass
+
+def test_checkout(broken): pass
+"""
+    )
+    path = tmp_path / "results.xml"
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", "-o", "junit_logging=all", f"--junit-xml={path}"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"},
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 1, run.stdout + run.stderr
+    data = read_report(path)
+    delta = compare(dict.fromkeys(data, "passed"), data)
+    assert delta.candidate == Totals(4, 1, 1, 0, 1, 1, 1)
+    assert delta.lost_clean_passes == 3
+    assert delta.findings == [
+        Finding("test_shop", "test_cancel", "passed", "skipped"),
+        Finding("test_shop", "test_checkout", "passed", "error"),
+        Finding("test_shop", "test_total[0]", "passed", "failed"),
+    ]
+    main([str(path), str(path)])
+    assert "detail" in path.read_text()
+    assert "detail" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        "<testsuite>",
+        "<testsuite/>",
+        f"<testsuites>{CASE}</testsuites>",
+        f"<testsuite>{CASE}<testsuite>{CASE}</testsuite></testsuite>",
+        f'<testsuite tests="2">{CASE}</testsuite>',
+        f'<testsuites errors="1"><testsuite>{CASE}</testsuite></testsuites>',
+        f'<testsuite failures="1">{CASE}</testsuite>',
+        f'<testsuite skipped="-1">{CASE}</testsuite>',
+        f'<testsuite disabled="1">{CASE}</testsuite>',
+        f"<!DOCTYPE testsuite><testsuite>{CASE}</testsuite>",
+        '<testsuite><testcase name="noClass"/></testsuite>',
+        '<testsuite><testcase classname="Wrong" name="  "/></testsuite>',
+        '<testsuite><testcase classname="X" name="a" status="notrun"/></testsuite>',
+        '<testsuite><testcase classname="X" name="a" result="failed"/></testsuite>',
+        *(
+            f'<testsuite><testcase classname="X" name="a">{x}</testcase></testsuite>'
+            for x in ("<skipped/><failure/>", "<rerunFailure/>", "<flakyError/><error/>", "<bad/>")
+        ),
+    ],
+)
+def test_invalid_report_fails_before_output(
+    tmp_path: Path, xml: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    candidate = tmp_path / "bad.xml"
+    candidate.write_text(xml)
+    with pytest.raises(SystemExit) as exc:
+        main([str(EXAMPLE / "before.xml"), str(candidate)])
+    assert exc.value.code == 2
+    result = capsys.readouterr()
+    assert not result.out
+    assert "Check the JUnit reports" in result.err
+
+
+def test_limit_before_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(junit_review, "MAX_BYTES", 12)
+    with pytest.raises(ValueError, match="at most"):
+        read_report(EXAMPLE / "before.xml")

@@ -1,0 +1,12 @@
+<testsuites tests="6" failures="1" errors="0" skipped="0">
+  <testsuite name="Pricing" tests="3" failures="1">
+    <testcase classname="PricingTest" name="discount"/>
+    <testcase classname="PricingTest" name="refund"><failure/></testcase>
+    <testcase classname="PricingTest" name="tax"/>
+  </testsuite>
+  <testsuite name="Checkout" tests="3">
+    <testcase classname="CheckoutTest" name="receipt"/>
+    <testcase classname="CheckoutTest" name="reversal"/>
+    <testcase classname="CheckoutTest" name="rounding"/>
+  </testsuite>
+</testsuites>

@@ -49,6 +49,10 @@ def main() -> None:
             raise ValueError("Missing regression")
         if review["repository_losses"] != ["store/coupons"]:
             raise ValueError("Missed a repository loss")
+        junit = root / "examples/junit"
+        delta = json.loads(run("review-junit", str(junit / "before.xml"), str(junit / "after.xml")))
+        if delta["lost_clean_passes"] != 4 or delta["candidate_clean_on_baseline"] != 2:
+            raise ValueError("Added tests masked a JUnit loss")
         corpus = root / "benchmarks/official"
         audit = json.loads(
             run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))
