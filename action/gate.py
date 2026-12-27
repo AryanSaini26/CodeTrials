@@ -5,30 +5,28 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from pydantic import TypeAdapter
-
 from codetrials.commands.shared import resolve_sandbox
 from codetrials.config import load_suite
 from codetrials.orchestrator import RunOrchestrator
-from codetrials.paired_review import Record, compare
+from codetrials.paired_review import read_pair
 from codetrials.planner import build_plan
 
 
 def evaluate() -> tuple[str, str, str]:
     suite = os.getenv("CT_SUITE")
     before, after = os.getenv("CT_BASELINE"), os.getenv("CT_CANDIDATE")
+    manifest = os.getenv("CT_MANIFEST")
     if before and after and not suite:
-        parse = TypeAdapter(list[Record]).validate_json
-        left, right = (parse(Path(path).read_bytes()) for path in (before, after))
-        diff = compare(left, right)
-        losses = diff["observed_regressions"]
-        assert isinstance(losses, list)
-        regressions = len(losses)
-        unknown = len({r.case for r in left + right if r.status in {"incomplete", "absent"}})
+        diff = read_pair(Path(before), Path(after), Path(manifest) if manifest else None)
+        regressions = len(diff["observed_regressions"])
+        unknown = len(set(diff["incomplete_either"]) | set(diff["absent_either"]))
         verdict = "block" if regressions else "warn" if unknown else "pass"
-        detail = f"{len(left)} paired tasks, {regressions} regressions, {unknown} incomplete"
+        detail = f"{diff['tasks']} paired tasks, {regressions} regressions, {unknown} incomplete"
+        if manifest:
+            losses, total = len(diff["repository_losses"]), len(diff["repositories"])
+            detail += f", {losses}/{total} repositories lost net passes"
         return verdict, detail, f"review-{uuid4().hex[:12]}"
-    if not suite or before or after:
+    if not suite or before or after or manifest:
         raise ValueError("Supply either a suite or a baseline and candidate pair")
     path = Path(suite).resolve()
     config = load_suite(path)

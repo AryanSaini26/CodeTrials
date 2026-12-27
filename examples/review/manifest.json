@@ -1,0 +1,5 @@
+[
+  {"case":"discount","suite":"pricing","repository":"store/coupons"},
+  {"case":"refund","suite":"pricing","repository":"store/checkout"},
+  {"case":"tax","suite":"pricing","repository":"store/checkout"}
+]

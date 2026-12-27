@@ -66,5 +66,13 @@ def test_action_consumer(tmp_path: Path) -> None:
         )
         if name == "next":
             run(code, verdict, **args)
+    manifest = root / "manifest.json"
+    task = {"case": "fix", "suite": "sample", "repository": "demo"}
+    manifest.write_text(json.dumps([task]))
+    run(0, "warn", CT_MANIFEST=manifest.name, **args)
+    assert "1/1 repositories lost net passes" in summary.read_text().splitlines()[-1]
+    manifest.write_text(json.dumps([task, {**task, "case": "omitted"}]))
+    run(2, "error", CT_MANIFEST=manifest.name, **args)
+    run(2, "error", CT_SUITE="suite.yaml", CT_MANIFEST=manifest.name)
     (root / "next.json").write_text("[]")
     run(2, "error", **args)

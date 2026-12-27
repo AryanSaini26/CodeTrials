@@ -1,5 +1,7 @@
 # Published patch evaluation
 
+For the complete 500-issue comparison of published labels, see [Paired outcomes by repository](PAIRS.md). The smaller study below uses patch contents.
+
 The unit is a submission and issue pair. The source list is the 500 IDs in the pinned Verified data in ../transfer/repository-results.json. Choose ten fixed SymPy cases and at least one ID per project, then fill to 150 with the lowest SHA-256 hashes of remaining IDs. Apply that same sample to five public submissions. Three of 750 pairs lacked a generation or logs. The remaining 747 patches are checked against aggregate content digests before accepting any result. Different submissions may produce identical patches.
 
 | Scope result | Published resolved | Published unresolved |

@@ -37,10 +37,18 @@ def main() -> None:
         ):
             raise ValueError("Suite validation failed")
         review = json.loads(
-            run("review-pair", str(sample / "before.json"), str(sample / "after.json"))
+            run(
+                "review-pair",
+                str(sample / "before.json"),
+                str(sample / "after.json"),
+                "--manifest",
+                str(sample / "manifest.json"),
+            )
         )
         if review["lost_pass"] != ["discount"]:
             raise ValueError("Missing regression")
+        if review["repository_losses"] != ["store/coupons"]:
+            raise ValueError("Missed a repository loss")
         corpus = root / "benchmarks/official"
         audit = json.loads(
             run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))
