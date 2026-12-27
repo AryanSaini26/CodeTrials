@@ -13,6 +13,28 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 Both arrays must contain the same unique, nonempty case IDs with matching suite names. Use `absent` for a missing verdict and `incomplete` for insufficient evidence. Exit 2 means invalid input. Exit 1 indicates a selected failure condition. Check the separate lists of observed regressions and lost coverage before making a decision.
 
+### Pin the evaluation set
+
+A [manifest](examples/review/manifest.json) is a JSON array with one `case`, `suite` and `repository` per task. Use globally unique case IDs. Pin this file in a trusted revision independently of the compared results. Without it, two runs can silently omit the same difficult task. With it, a missing, duplicate, unexpected or relabeled case invalidates the comparison. Represent unavailable decisions explicitly. The manifest SHA-256 identifies the validated entries sorted by case with sorted JSON keys, compact separators and ASCII escapes. It identifies the comparison set without authenticating the input files.
+
+```sh
+uv run codetrials review-pair examples/review/before.json examples/review/after.json --manifest examples/review/manifest.json
+```
+
+The JSON reports pass counts on the full task set. `gained_pass` and `lost_pass` include changes in coverage. `jointly_scored` counts cases where neither side was `absent` or `incomplete`. Only transitions between `passed` and either `failed` or `standard_failed` count as observed gains or regressions. The two lists of missing decisions can overlap.
+
+With a manifest, the same counts and IDs appear under `repositories`. Both changes in percentage points use all tasks. The task-weighted result divides total net passes by task count and multiplies by 100. The repository-weighted result averages each repository's percentage-point change equally. A small project can move that average substantially.
+
+| Optional gate | Exit 1 when |
+| --- | --- |
+| `--fail-on-repository-loss` | Any repository loses net passes, including lost coverage. Requires a manifest. |
+| `--fail-on-regression` | Any confirmed pass becomes a recorded failure. |
+| `--fail-on-loss` | Any pass disappears, including a missing decision. |
+| `--fail-on-incomplete` | Either run reports `incomplete`. |
+| `--fail-on-unscored` | Either run reports `incomplete` or `absent`. |
+
+Combine flags to block on any selected condition. A valid comparison always prints the report before applying the gates. See the [500-task replay](benchmarks/agents/PAIRS.md) for an example where the full and jointly scored comparisons reach different conclusions.
+
 ## Audit a harness report
 
 Pass a [JSON report](benchmarks/official/comparison.json) and [CSV controls](benchmarks/official/controls.csv). One row per issue and agent is required. The baseline must fail and the reference must pass. Each candidate must match the reference dataset, revision, image and check counts. The report classifies repair failures, broken previously passing tests and failures of both kinds. A valid report exits 0 even if some candidates failed. Invalid evidence exits 2. Pin both files to trusted sources because agreement between files cannot prove their origin.

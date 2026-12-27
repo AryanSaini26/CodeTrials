@@ -1,3 +1,7 @@
+# Paired comparisons by repository
+
+The CLI and composite Action can check both result files against an independent task manifest. The CLI adds repository-level counts, paired evidence coverage and optional gates for repository losses and unscored tasks. [Ten comparisons](benchmarks/agents/PAIRS.md) reproduce the effect of missing decisions and repository weighting on published submissions.
+
 # Test evidence and matched trials
 
 Added advisory test attribution, matched success estimates and estimated cost per distinct verified task. Partial price data no longer earns a cost ranking. The composite Action now accepts an explicit suite or two recorded result files and writes a job summary. Replace the old comment, policy and artifact flags using the [Action guide](action/).

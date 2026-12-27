@@ -14,6 +14,12 @@ The search generated syntax edits and Qwen ranked them. [Study design and frozen
 
 [Extra checks](benchmarks/transfer/external.md) covered **82 passing repairs** and **60,913 extra inputs** with usable references. Three repairs produced all **723 wrong answers**. The comparison excludes 484 inputs with unresolved references.
 
+## When does the headline result reverse?
+
+On 500 SWE-bench Verified issues, the archived Warp and Bloop submissions resolved **355 and 356** respectively. Restrict the comparison to the 494 issues with a decision from both and Bloop gained 23 but lost 25. Three passes on issues missing Warp logs explain the reversal. Pytest, Sphinx and SymPy each lost ground.
+
+[Replay all ten comparisons](benchmarks/agents/PAIRS.md) across five public submissions and twelve repositories. This analysis uses published labels. It runs no submitted patches.
+
 ## Which tests added evidence?
 
 In a [20-change historical pilot](examples/test-evidence/), 11 added examples reproduced an assertion failure on the parent and passed after the fix. In a separate mutation check, one added example caught a seeded defect that its existing control missed. Nine changes had no supported mutation.
@@ -28,11 +34,11 @@ Use Git, uv and Python 3.12 or 3.13.
 git clone https://github.com/AryanSaini26/CodeTrials.git
 cd CodeTrials
 uv sync --frozen
-uv run codetrials review-pair examples/review/before.json examples/review/after.json
+uv run codetrials review-pair examples/review/before.json examples/review/after.json --manifest examples/review/manifest.json
 uv run codetrials audit-harness benchmarks/official/comparison.json benchmarks/official/controls.csv
 ```
 
-The small example shows how a higher total can hide a broken discount. Add `--fail-on-regression` for a CI gate or `--fail-on-loss` to include missing decisions.
+The first command shows checkout gaining two passes and coupons losing one. The [manifest](CLI_REFERENCE.md#review-a-pair) catches tasks omitted from both runs. Add `--fail-on-repository-loss` to block a net loss in any repository or `--fail-on-regression` to block even one observed pass turning into a failure.
 
 ## What happened on real upstream issues?
 

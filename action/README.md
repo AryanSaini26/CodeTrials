@@ -29,6 +29,8 @@ Use [paired JSON](../examples/review/) to compare matching task sets without run
 | block | Previously passing task now fails, or a suite attempt fails or is blocked | Fails |
 | error | Input, setup or execution error | Fails |
 
+When using a revision that includes manifest support, add `manifest: results/manifest.json` alongside the two result paths. The example above pins an earlier revision. Fetch your [task list](../examples/review/manifest.json) from a trusted revision independent of the proposed results. An invalid task set produces `error`, even if both runs omit the same task. The summary counts repositories with a net loss. The verdict rules above still apply, so a lost pass caused only by missing evidence produces a warning. Use the [CLI gates](../CLI_REFERENCE.md#pin-the-evaluation-set) for stricter policies.
+
 For trusted workloads, replace both JSON inputs with `suite: path/to/suite.yaml`. CodeTrials executes the configured commands. Optional inputs are `attempts` (default 3), `parallel` (default 1, up to 64) and `sandbox` (defaults to the suite setting). Use a clean checkout, ignore `.codetrials/`, and declare the suite's dependencies. A [minimal example](../examples/action/suite.yaml) expects a committed answer.txt containing 0 in the same directory. The [CI consumer job](../.github/workflows/ci.yml) creates this separate repository from scratch.
 
 The previous `policy`, `comment` and `upload-artifacts` flags are retired. The Action preserves the suite's verdict, produces a job summary without writing PR comments, and leaves suite reports in the current run directory. Upload selected reports explicitly if needed.
