@@ -14,6 +14,8 @@ uv run codetrials review-junit examples/junit/before.xml examples/junit/after.xm
 
 Expect JSON and exit 1. [Compare your own reports](CLI_REFERENCE.md#compare-junit-reports) or omit the gate for a report only.
 
+If both reports drop the same test shard, comparing them to each other misses the gap. [Pin the expected test IDs](CLI_REFERENCE.md#catch-a-test-shard-missing-from-both-reports) with `--manifest` to check both runs independently.
+
 ## What did a higher pass count hide?
 
 Across 164 Python repair tasks, switching from the first qualifying candidate to a model-ranked candidate raised full passes from 61 to 67. **Eight tasks improved and two regressed.** One lost pass failed the standard tests. The other passed those tests but returned 49 wrong answers on extra inputs.

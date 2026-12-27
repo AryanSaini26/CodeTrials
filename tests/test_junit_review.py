@@ -155,3 +155,81 @@ def test_limit_before_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(junit_review, "MAX_BYTES", 12)
     with pytest.raises(ValueError, match="at most"):
         read_report(EXAMPLE / "before.xml")
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_manifest_catches_lost_shard(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], both: bool
+) -> None:
+    complete = EXAMPLE / "before.xml"
+    partial = tmp_path / "partial.xml"
+    partial.write_text(
+        '<testsuite tests="3">'
+        '<testcase classname="CheckoutTest" name="receipt"/>'
+        '<testcase classname="CheckoutTest" name="reversal"/>'
+        '<testcase classname="CheckoutTest" name="rounding"/>'
+        "</testsuite>"
+    )
+    args = [str(partial if both else complete), str(partial)]
+    if both:
+        main([*args, "--require-same-tests", "--require-clean", "--fail-on-loss"])
+        report = json.loads(capsys.readouterr().out)
+        assert report["shared_tests"] == 3 and "manifest_sha256" not in report
+    with pytest.raises(SystemExit) as exc:
+        main([*args, "--manifest", str(EXAMPLE / "manifest.json")])
+    assert exc.value.code == 2
+    result = capsys.readouterr()
+    assert not result.out
+    assert "candidate missing" in result.err
+    assert ("baseline missing" in result.err) == both
+    assert "PricingTest" in result.err and "discount" in result.err
+
+
+def test_manifest_matches_pair_digest(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from codetrials.paired_review import read_pair
+
+    path = EXAMPLE / "manifest.json"
+    xml = str(EXAMPLE / "before.xml")
+    main([xml, xml, "--manifest", str(path)])
+    report = json.loads(capsys.readouterr().out)
+    rows = json.loads(path.read_text())
+    run = tmp_path / "run.json"
+    run.write_text(
+        json.dumps(
+            [
+                dict(
+                    case=r["case"],
+                    suite=r["suite"],
+                    status="failed" if r["case"].endswith(".refund") else "passed",
+                )
+                for r in rows
+            ]
+        )
+    )
+    assert report["manifest_sha256"] == read_pair(run, run, path).get("manifest_sha256")
+    assert report["shared_tests"] == 6 and not report["blocked_by"]
+    with pytest.raises(SystemExit) as exc:
+        main([xml, xml, "--manifest", str(path), "--require-clean"])
+    assert exc.value.code == 1
+    assert json.loads(capsys.readouterr().out)["blocked_by"] == ["not_clean"]
+
+
+@pytest.mark.parametrize("kind", ["duplicate", "empty", "extra", "wrong_class", "missing_field"])
+def test_invalid_manifest(tmp_path: Path, kind: str) -> None:
+    xml = str(EXAMPLE / "before.xml")
+    rows = json.loads((EXAMPLE / "manifest.json").read_text())
+    if kind == "duplicate":
+        rows.append(rows[0])
+    elif kind == "empty":
+        rows.clear()
+    elif kind == "extra":
+        rows.pop()
+    elif kind == "wrong_class":
+        rows[0]["suite"] = "Other"
+    else:
+        del rows[0]["repository"]
+    path = tmp_path / "invalid.json"
+    path.write_text(json.dumps(rows))
+    with pytest.raises(SystemExit) as exc:
+        main([xml, xml, "--manifest", str(path)])
+    assert exc.value.code == 2

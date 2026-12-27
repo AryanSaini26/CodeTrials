@@ -37,11 +37,23 @@ Only `PricingTest.tax` stays clean. `PricingTest.refund` improves from failed to
 
 Valid input prints JSON and exits 0 by default. Combine flags to enforce any selected condition. A blocked report includes the reasons in `blocked_by` and exits 1. Invalid input exits 2 without emitting a comparison.
 
+### Catch a test shard missing from both reports
+
+If the same checkout shard disappears from both runs, `--require-same-tests` sees two identical test sets. Add `--manifest` to verify both files against a trusted inventory. Collect expected test IDs before splitting the suite into jobs and pin the list independently of both results.
+
+```sh
+uv run codetrials review-junit before.xml after.xml --manifest expected.json --fail-on-loss
+```
+
+Use the [same JSON format](#pin-the-evaluation-set) as `review-pair`. The [six-case example](examples/junit/manifest.json) matches [before.xml](examples/junit/before.xml). Set `suite` to the XML `classname` and `case` to the exact classname, a period and the full test name, including parameter IDs. For example, class `shop.Cart` and test `total[1.5]` become `{"case":"shop.Cart.total[1.5]","suite":"shop.Cart","repository":"sample/shop"}`. Case IDs must be globally unique.
+
+Missing or unexpected IDs invalidate the comparison with exit 2 and diagnostics for each affected side. Update the approved inventory separately when tests change. Matching IDs add `manifest_sha256` to the report. The selected outcome gates still apply. XML verifies test presence only. Repository labels come from the inventory and the comparison cannot prove which worker actually executed a test.
+
 ### Evidence limits
 
 * A clean pass means the report shows no adverse marker. A hidden retry cannot be inferred. Following [Maven Surefire](https://maven.apache.org/surefire/maven-surefire-plugin/examples/rerun-failing-tests.html), `flakyFailure` or `flakyError` indicates a final pass after retry. Exhausted retries keep the first `failure` or `error` and count as one test.
 * Supply plain, nonempty XML up to 16 MiB per file with `testsuite` or `testsuites` containers. Every `testcase` needs a classname and name. Duplicate identities can be [ignored by CI tools](https://docs.gitlab.com/ci/testing/unit_test_reports/), so this command rejects them. Use separate comparisons for matrix jobs that reuse IDs. Declared totals must match the cases. Unsupported result markers, disabled cases and contradictory outcomes invalidate the report.
-* Two reports alone cannot identify a test missing from both, prove a test body stayed unchanged or establish why a result changed. Use [a pinned task manifest](#pin-the-evaluation-set) for independent coverage checks with `review-pair`.
+* Without a manifest, a test missing from both reports remains invisible. Even with a manifest, matching IDs cannot prove a test body stayed unchanged or establish why a result changed.
 * Logs, assertion text and stack traces are excluded from the JSON. Review test IDs before sharing because parameter names can contain private values.
 
 ## Review a pair
