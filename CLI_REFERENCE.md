@@ -5,9 +5,54 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Task | Commands |
 | --- | --- |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
+| Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
+| Collect and run trusted local tests | `collect-tests`, `run-job` |
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Verify pytest jobs
+
+Use the [Stratum walkthrough](examples/jobs/) for a local example. Begin in a clean, trusted checkout. Install CodeTrials, pytest 8.4 and project dependencies in the same Python environment. Save outputs outside the checkout. Set `HEAD_SHA` independently from the reviewed revision and use a fresh `OUT` directory. Stratum needs both revisions and a coverage.py JSON file from `BASE_SHA` with per-test contexts labeled by that base commit. Keep the original selection, collection, expected matrix and receipts in trusted CI storage.
+
+```sh
+stratum test-plan --base "$BASE_SHA" --head "$HEAD_SHA" --coverage-json "$BASE_COVERAGE" \
+  --limit 3 --format manifest > "$OUT/selection.json"
+codetrials collect-tests --commit "$HEAD_SHA" > "$OUT/collection.json"
+codetrials plan-jobs "$OUT/selection.json" "$OUT/collection.json" \
+  --commit "$HEAD_SHA" --run "$RUN_ID" --configuration linux-py312 \
+  --shards 2 --attempts 2 > "$OUT/expected.json"
+```
+
+`collect-tests` runs pytest collection on the reviewed commit. Use the normal full-suite configuration, without a selection filter. `plan-jobs` expands changed files in collection order and appends the exact selectors from the Stratum plan. Unknown paths, missing selectors and duplicate IDs invalidate the plan. A plan with no early selections still schedules the full suite.
+
+Each batch splits round-robin into at most the requested number of nonempty shards. Attempts repeat the whole shard. Run every key from the `jobs` object, including later attempts when earlier ones fail. Keep the full suite independent of the early results. The following command runs only the first full shard once.
+
+```sh
+codetrials run-job "$OUT/expected.json" full-1-1 --out "$OUT"
+```
+
+Each worker checks the clean Git revision before and after running, matches Python, pytest, platform and machine to the inventory, and records pytest setup, call and teardown outcomes. It refuses to overwrite existing files. Save each `*.result.json` and its `*.receipt.json` even when the worker exits 1. An interrupted or partial job cannot satisfy the matrix. After all jobs, pass the receipts with their corresponding results in the same directories.
+
+```sh
+codetrials verify-jobs "$OUT/expected.json" "$OUT"/*.receipt.json --commit "$HEAD_SHA"
+```
+
+| Exit | Status | Meaning |
+| --- | --- | --- |
+| 0 | `passed` | Every scheduled observation passed. |
+| 1 | `not_clean` | All jobs verified. At least one failure, error or skip remains in the history. |
+| 2 | `invalid` | An expected job is missing or repeated, the matrix or artifact differs, or recorded execution is inconsistent. |
+
+The JSON lists verified outcomes even when another job is invalid. Only complete evidence yields a `comparison`. `missed_by_early` includes any full-suite failure or error never seen failing early. `not_selected_failures` narrows that list to cases outside the early selection. `failed_every_full_attempt` requires at least two attempts. `recovered` records an earlier failure or error followed by a final pass in the same batch. Counts under `observations` include all repetitions.
+
+### Limits of the evidence
+
+* Run one matrix per configuration. The configuration label, declared base and choice of dependencies come from the caller. The commit and measured runtime are checked locally. Use a fresh environment to control ignored files and dependencies.
+* Use a single pytest process per job. CodeTrials owns sharding and repetition. Disable plugins that independently retry, reorder or distribute cases. A skip is recorded separately from a successful test call.
+* The SHA-256 values bind exact matrix and result bytes to receipts. Store the expected matrix and receipts independently from replaceable artifacts. Replacing a result and its trusted receipt together is outside this check. Hashes do not authenticate a worker.
+* Per-job times cover pytest invocation through return, including collection. First failure time ends at the first failed pytest report. These timings exclude planning, scheduling and environment startup. They do not establish a speedup.
+* Collection and execution load project code. Run only trusted code in an appropriate test environment. The JSON includes test IDs and parameter names. Console output can include assertion details.
 
 ## Compare JUnit reports
 

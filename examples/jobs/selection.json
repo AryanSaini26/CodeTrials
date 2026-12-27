@@ -1,0 +1,7 @@
+{
+  "schema": "stratum.test-plan.v1",
+  "base": "1111111111111111111111111111111111111111",
+  "head": "2222222222222222222222222222222222222222",
+  "changed_tests": ["tests/test_checkout.py"],
+  "selectors": ["tests/test_prices.py::test_tax"]
+}

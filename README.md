@@ -4,6 +4,12 @@ A patch evaluator for coding agents. Run a test suite in disposable Git worktree
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 
+## Did the suggested tests run on the reviewed commit?
+
+In the [Stratum handoff](examples/jobs/), an early batch finds a broken discount calculation. A separate full run catches a quantity bug that the shortlist misses. CodeTrials preserves both outcomes, including failed attempts that later pass.
+
+Freeze expected pytest IDs, shards and attempts before dispatch. Then [verify each job](CLI_REFERENCE.md#verify-pytest-jobs) against the reviewed commit. Exit 1 flags test outcomes that need attention. Exit 2 means the evidence itself is incomplete or inconsistent.
+
 ## Did the patch keep yesterday’s passing tests?
 
 Compare two existing JUnit XML reports without running the patch. The [synthetic checkout example](examples/junit/) goes from 5 to 7 final passes. **Four previously clean passes disappear** when a test fails, another needs a retry, a third skips and a fourth vanishes. Four new passing tests and a fix hide the losses.
