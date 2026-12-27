@@ -1,3 +1,7 @@
+# Gate selector changes by group
+
+[`freeze-rollout` and `review-rollout`](CLI_REFERENCE.md#review-a-selector-rollout) pin job matrices before execution and recheck raw evidence for every planned change. Separate gates protect affected changes and individual test warnings. [Replay the study](examples/jobs/rollout.md) to see a group fail the recall target even when the pooled result clears it.
+
 # Compare test shortlists on one patch
 
 [`compare-selectors`](CLI_REFERENCE.md#compare-two-shortlists) rechecks the baseline and two candidate job sets. It reports which new failures each shortlist catches, flags unstable observations and can block a lost detection even at equal recall. A [checkout example](examples/jobs/review_selectors.py) reproduces the tradeoff.

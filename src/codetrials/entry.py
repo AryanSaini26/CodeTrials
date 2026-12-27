@@ -12,6 +12,8 @@ Evaluate a patch or compare two sets of outcomes.
   verify-jobs EXPECTED RECEIPTS    Check artifacts against the reviewed commit
   compare-jobs BASE_DIR HEAD_DIR   Identify new failures and shortlist misses
   compare-selectors BASE OLD NEW   Compare two shortlists on the same patch
+  freeze-rollout CHANGES.csv       Pin a planned selector comparison before jobs run
+  review-rollout MANIFEST          Check selector recall across groups of patches
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
   review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
@@ -52,6 +54,16 @@ def main() -> None:
         from codetrials.selector_review import main as review_selectors
 
         review_selectors(args[1:])
+        return
+    if args[0] == "freeze-rollout":
+        from codetrials.rollout import freeze_main
+
+        freeze_main(args[1:])
+        return
+    if args[0] == "review-rollout":
+        from codetrials.rollout import main as review_rollout
+
+        review_rollout(args[1:])
         return
     if args[0] == "audit-tests":
         from codetrials.oracle.audit import main as assess

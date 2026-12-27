@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from codetrials.job_comparison import Run, attempt_state, changed_files, read_run
+from codetrials.job_evidence import Plan
 
 
 @dataclass(frozen=True)
@@ -23,19 +24,19 @@ class Policy:
 REPORT_ONLY = Policy()
 
 
-def _controls(base: Run, control: Run, trial: Run, repo: Path | None) -> set[str]:
-    if control.plan.run == trial.plan.run:
+def validate_controls(base: Plan, control: Plan, trial: Plan, repo: Path | None) -> set[str]:
+    if control.run == trial.run:
         raise ValueError("Expected distinct control and trial run IDs")
-    if control.plan.inventory != trial.plan.inventory:
+    if control.inventory != trial.inventory:
         raise ValueError("Candidate commits, ordered test collections or runtimes differ")
-    if control.plan.attempts < 2:
+    if control.attempts < 2:
         raise ValueError("Use at least two attempts in every run")
-    if control.plan.selection.changed_tests != trial.plan.selection.changed_tests:
+    if control.selection.changed_tests != trial.selection.changed_tests:
         raise ValueError("Candidate changed-test lists differ")
     # Both must name the same baseline, runtime, configuration, shards and attempts.
     # The ordered candidate inventories above already pin the two heads together.
-    changed_files(base.plan, trial.plan, None)
-    return changed_files(base.plan, control.plan, repo)
+    changed_files(base, trial, None)
+    return changed_files(base, control, repo)
 
 
 def _summary(run: Run, hits: int, total: int) -> dict[str, object]:
@@ -53,7 +54,7 @@ def _summary(run: Run, hits: int, total: int) -> dict[str, object]:
 def evaluate(
     base: Run, control: Run, trial: Run, policy: Policy = REPORT_ONLY, repo: Path | None = None
 ) -> dict[str, object]:
-    changed = _controls(base, control, trial, repo)
+    changed = validate_controls(base.plan, control.plan, trial.plan, repo)
     if policy.max_early_tests is not None and policy.max_early_tests < 0:
         raise ValueError("Expected a nonnegative early test budget")
 
