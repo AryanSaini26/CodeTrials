@@ -1,0 +1,15 @@
+{
+  "runtime": {
+    "commit": "2222222222222222222222222222222222222222",
+    "python": "3.12.16",
+    "pytest": "8.4.2",
+    "platform": "linux",
+    "machine": "x86_64"
+  },
+  "nodeids": [
+    "tests/test_checkout.py::test_refund[10]",
+    "tests/test_checkout.py::test_refund[25]",
+    "tests/test_prices.py::test_tax",
+    "tests/test_prices.py::test_zero"
+  ]
+}

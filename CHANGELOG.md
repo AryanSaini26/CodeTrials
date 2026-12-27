@@ -1,3 +1,7 @@
+# Verify planned pytest jobs
+
+Added [test selection and job verification](examples/jobs/) for Stratum plans. CodeTrials now checks each shard, attempt, artifact and observed pytest phase against a predeclared matrix. The full run stays independent and a later pass preserves an earlier failure.
+
 # Compare existing JUnit reports
 
 [`review-junit`](CLI_REFERENCE.md#compare-junit-reports) checks paired test results offline, separating assertion failures, errors, retries, skips and test-set changes. Optional gates can protect existing clean passes even when the final pass count rises.

@@ -59,6 +59,22 @@ def main() -> None:
         )
         if pinned["shared_tests"] != 6 or len(pinned["manifest_sha256"]) != 64:
             raise ValueError("Missing JUnit manifest evidence")
+        jobs = root / "examples/jobs"
+        matrix = json.loads(
+            run(
+                "plan-jobs",
+                str(jobs / "selection.json"),
+                str(jobs / "collection.json"),
+                "--commit",
+                "2" * 40,
+                "--run",
+                "wheel",
+                "--configuration",
+                "sample",
+            )
+        )
+        if len(matrix["jobs"]["early-1-1"]["nodeids"]) != 3:
+            raise ValueError("Incorrect job expansion")
         corpus = root / "benchmarks/official"
         audit = json.loads(
             run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))

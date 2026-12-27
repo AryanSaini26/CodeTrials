@@ -6,6 +6,10 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  collect-tests --commit HEAD      Collect pytest IDs on a clean checkout
+  plan-jobs PLAN COLLECTION        Freeze early and full test partitions
+  run-job EXPECTED JOB             Record a trusted pytest job and receipt
+  verify-jobs EXPECTED RECEIPTS    Check artifacts against the reviewed commit
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
   review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
@@ -31,6 +35,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] in ("collect-tests", "plan-jobs", "run-job", "verify-jobs"):
+        from codetrials.jobs_cli import main as jobs
+
+        jobs(args[0], args[1:])
         return
     if args[0] == "audit-tests":
         from codetrials.oracle.audit import main as assess
