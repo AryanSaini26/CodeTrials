@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -204,11 +205,23 @@ def outcomes(job: Job, result: Result) -> dict[str, Outcome]:
     return tests
 
 
+@dataclass(frozen=True)
+class JobReview:
+    report: dict[str, object]
+    history: dict[tuple[Batch, str], dict[int, Outcome]]
+    result_hashes: dict[str, str]
+
+
 def verify(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> dict[str, object]:
+    return inspect_jobs(matrix, expected_hash, receipts).report
+
+
+def inspect_jobs(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> JobReview:
     """Check exact bytes, then reconcile every partition and every attempt independently."""
     problems: list[str] = []
     seen: set[str] = set()
     verified: dict[str, dict[str, object]] = {}
+    result_hashes: dict[str, str] = {}
     totals: Counter[Outcome] = Counter()
     history: dict[tuple[Batch, str], dict[int, Outcome]] = defaultdict(dict)
     for path in sorted(receipts):
@@ -230,6 +243,7 @@ def verify(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> dict[str
                 raise ValueError(f"Result identity mismatch for {key}")
             job = matrix.jobs[key]
             tests = outcomes(job, result)
+            result_hashes[key] = receipt.result_sha256
             totals.update(tests.values())
             for node, outcome in tests.items():
                 history[job.batch, node][job.attempt] = outcome
@@ -246,8 +260,9 @@ def verify(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> dict[str
     recovered = [
         {"batch": batch, "nodeid": node, "attempts": dict(sorted(attempts.items()))}
         for (batch, node), attempts in sorted(history.items())
-        if any(status in ("failed", "error") for status in attempts.values())
-        and attempts[max(attempts)] == "passed"
+        if len(attempts) == matrix.plan.attempts
+        and any(status in ("failed", "error") for status in attempts.values())
+        and attempts[matrix.plan.attempts] == "passed"
     ]
     # Only a complete run supports claims about failures missed by the early batch.
     comparison: dict[str, object] | None = None
@@ -275,7 +290,7 @@ def verify(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> dict[str
             ),
         }
     clean = totals.total() == totals["passed"]
-    return {
+    report: dict[str, object] = {
         "status": "invalid" if problems else ("passed" if clean else "not_clean"),
         "run": matrix.plan.run,
         "configuration": matrix.plan.configuration,
@@ -289,3 +304,4 @@ def verify(matrix: Matrix, expected_hash: str, receipts: list[Path]) -> dict[str
         "problems": problems,
         "jobs": dict(sorted(verified.items())),
     }
+    return JobReview(report, dict(history), result_hashes)
