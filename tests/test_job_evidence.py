@@ -302,3 +302,46 @@ def test_distinguish_omitted_failure_from_failing_only_in_full(tmp_path: Path) -
         "failed_every_full_attempt": [node],
     }
     assert verify(trial, PIN, paths[:-1])["comparison"] is None
+
+
+def test_per_test_coverage_survives_sqlite_spies(tmp_path: Path) -> None:
+    """Coverage writes teardown contexts through its own SQLite connection."""
+    from coverage import CoverageData
+
+    config = tmp_path / "coverage.ini"
+    config.write_text(f"[run]\ncontext = {HEAD}\n")
+    target = tmp_path / ".coverage"
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("COV_CORE_", "COVERAGE_", "PYTEST_"))
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "pytest_cov.plugin",
+            "--cov=codetrials.db",
+            "--cov-context=test",
+            "--cov-report=",
+            f"--cov-config={config}",
+            "tests/test_connection_lifetime.py",
+        ],
+        cwd=SAMPLE.parents[1],
+        env={**env, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "COVERAGE_FILE": str(target)},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    data = CoverageData(basename=str(target))
+    data.read()
+    for case in (
+        "internal_connections_close_without_gc",
+        "analysis_and_auxiliary_stores_close_handles",
+    ):
+        assert (
+            f"{HEAD}|tests/test_connection_lifetime.py::test_{case}|run" in data.measured_contexts()
+        )

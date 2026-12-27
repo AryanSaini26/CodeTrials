@@ -13,9 +13,11 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 ## Verify pytest jobs
 
-Use the [Stratum walkthrough](examples/jobs/) for a local example. Begin in a clean, trusted checkout. Install CodeTrials, pytest 8.4 and project dependencies in the same Python environment. Save outputs outside the checkout. Set `HEAD_SHA` independently from the reviewed revision and use a fresh `OUT` directory. Keep the original selection, collection, expected matrix and receipts in trusted CI storage.
+Use the [Stratum walkthrough](examples/jobs/) for a local example. Begin in a clean, trusted checkout. Install CodeTrials, pytest 8.4 and project dependencies in the same Python environment. Save outputs outside the checkout. Set `HEAD_SHA` independently from the reviewed revision and use a fresh `OUT` directory. Stratum needs both revisions and a coverage.py JSON file from `BASE_SHA` with per-test contexts labeled by that base commit. Keep the original selection, collection, expected matrix and receipts in trusted CI storage.
 
 ```sh
+stratum test-plan --base "$BASE_SHA" --head "$HEAD_SHA" --coverage-json "$BASE_COVERAGE" \
+  --limit 3 --format manifest > "$OUT/selection.json"
 codetrials collect-tests --commit "$HEAD_SHA" > "$OUT/collection.json"
 codetrials plan-jobs "$OUT/selection.json" "$OUT/collection.json" \
   --commit "$HEAD_SHA" --run "$RUN_ID" --configuration linux-py312 \
