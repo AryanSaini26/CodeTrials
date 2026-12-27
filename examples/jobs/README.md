@@ -4,6 +4,25 @@
 
 For a separate baseline comparison, [run the paired cart example](../../CLI_REFERENCE.md#compare-two-verified-runs). It uses a hand-picked selection and two actual commits. One test already failed on the baseline. You can inspect why a failing shortlist earns zero credit for catching new failures.
 
+## Compare two selectors on one inserted line
+
+A useful counterexample comes from actual coverage of [toolz](https://github.com/pytoolz/toolz/tree/451af60dec590a6010e2babdbf391ea8f815122f). [Stratum's insertion study](https://github.com/AryanSaini26/CodeAtlas/tree/main/benchmarks/anchors) seeds a premature return at line 40 of `toolz/dicttoolz.py`. It chooses one test by total coverage of this module (`widest`) and one using nearby statements (`anchors`). Both see a new failure, but they flag different tests.
+
+Use trusted local checkouts. In CodeAtlas, prepare [the plans](https://github.com/AryanSaini26/CodeAtlas/blob/main/benchmarks/anchors/replay.py) using its benchmark environment. This stage clones the two pinned upstream projects and executes their tests. Then run the CodeTrials half from this repository. Replace the paths with fresh directories.
+
+```sh
+# In CodeAtlas
+python -m benchmarks.anchors.replay /tmp/early --stage plan
+
+# In CodeTrials
+uv sync --frozen --all-groups
+uv run python examples/jobs/anchors.py /tmp/early/toolz 40 /tmp/recheck
+```
+
+The last command clones the local study checkout, checks out the parent and candidate, runs the same 62-test subset and both shortlists twice, and saves the raw jobs and `comparison.json`. The trial loses `test_merge_with_non_dict_mappings` and gains `test_curried_namespace`. Both catch **1 of 12** consistently failing IDs. The [loss policy](../../CLI_REFERENCE.md#compare-two-shortlists) therefore exits 1. This is one deliberately seeded fault. Twelve failing tests do not imply twelve separate bugs.
+
+To inspect a less disruptive mutation, repeat the plan command with `--guarded` and a new output directory. The same toolz line then produces no failing test in this subset. The result reports null recall for both lists. Use the hand-written [checkout example](../../CLI_REFERENCE.md#compare-two-shortlists) to reproduce the equal-recall tradeoff without fetching other projects.
+
 ## Run both tools
 
 Start at the CodeTrials repository root with Git, uv, Python 3.12 and a sibling CodeAtlas checkout containing [the demo generator](https://github.com/AryanSaini26/CodeAtlas/blob/main/tools/test_plan_demo.py). The commands create a fresh disposable project outside the checkout.

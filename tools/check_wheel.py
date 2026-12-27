@@ -77,14 +77,15 @@ def main() -> None:
             raise ValueError("Incorrect job expansion")
         # A consumer can recheck offline without installing pytest in the release environment.
         (Path(temp) / "expected.json").write_text(json.dumps(matrix))
-        try:
-            run("compare-jobs", ".", ".", "--base", "2" * 40, "--commit", "3" * 40)
-        except subprocess.CalledProcessError as exc:
-            invalid = json.loads(exc.output)
-            if exc.returncode != 2 or "Missing jobs" not in invalid["problems"][0]:
-                raise ValueError("Missing jobs must invalidate the comparison") from exc
-        else:
-            raise ValueError("Compared an empty set of job receipts")
+        for command in (("compare-jobs", ".", "."), ("compare-selectors", ".", ".", ".")):
+            try:
+                run(*command, "--base", "2" * 40, "--commit", "3" * 40)
+            except subprocess.CalledProcessError as exc:
+                invalid = json.loads(exc.output)
+                if exc.returncode != 2 or "Missing jobs" not in invalid["problems"][0]:
+                    raise ValueError("Missing jobs must invalidate the comparison") from exc
+            else:
+                raise ValueError("Compared an empty set of job receipts")
         corpus = root / "benchmarks/official"
         audit = json.loads(
             run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))

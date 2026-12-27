@@ -1,3 +1,7 @@
+# Compare test shortlists on one patch
+
+[`compare-selectors`](CLI_REFERENCE.md#compare-two-shortlists) rechecks the baseline and two candidate job sets. It reports which new failures each shortlist catches, flags unstable observations and can block a lost detection even at equal recall. A [checkout example](examples/jobs/review_selectors.py) reproduces the tradeoff.
+
 # Distinguish existing failures from candidate regressions
 
 [`compare-jobs`](CLI_REFERENCE.md#compare-two-verified-runs) verifies two raw job directories and reports new failures, unresolved baseline failures, lost clean passes and early misses. The [paired cart example](examples/jobs/paired.py) reproduces a missed regression at an unchanged final pass count. `verify-jobs` now requires all scheduled attempts before labeling a test recovered.
