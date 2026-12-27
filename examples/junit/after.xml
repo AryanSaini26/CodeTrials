@@ -1,0 +1,15 @@
+<testsuites tests="9" failures="1" errors="0" skipped="1">
+  <testsuite name="Pricing" tests="4" failures="1">
+    <testcase classname="PricingTest" name="discount"><failure/><rerunFailure/></testcase>
+    <testcase classname="PricingTest" name="refund"/>
+    <testcase classname="PricingTest" name="tax"/>
+    <testcase classname="PricingTest" name="currency"/>
+  </testsuite>
+  <testsuite name="Checkout" tests="5" skipped="1">
+    <testcase classname="CheckoutTest" name="receipt"><flakyFailure/></testcase>
+    <testcase classname="CheckoutTest" name="reversal"><skipped/></testcase>
+    <testcase classname="CheckoutTest" name="download"/>
+    <testcase classname="CheckoutTest" name="gift"/>
+    <testcase classname="CheckoutTest" name="retry"/>
+  </testsuite>
+</testsuites>

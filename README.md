@@ -4,6 +4,16 @@ A patch evaluator for coding agents. Run a test suite in disposable Git worktree
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 
+## Did the patch keep yesterday’s passing tests?
+
+Compare two existing JUnit XML reports without running the patch. The [synthetic checkout example](examples/junit/) goes from 5 to 7 final passes. **Four previously clean passes disappear** when a test fails, another needs a retry, a third skips and a fourth vanishes. Four new passing tests and a fix hide the losses.
+
+```sh
+uv run codetrials review-junit examples/junit/before.xml examples/junit/after.xml --fail-on-loss
+```
+
+Expect JSON and exit 1. [Compare your own reports](CLI_REFERENCE.md#compare-junit-reports) or omit the gate for a report only.
+
 ## What did a higher pass count hide?
 
 Across 164 Python repair tasks, switching from the first qualifying candidate to a model-ranked candidate raised full passes from 61 to 67. **Eight tasks improved and two regressed.** One lost pass failed the standard tests. The other passed those tests but returned 49 wrong answers on extra inputs.
