@@ -58,3 +58,17 @@ I ran both first-five lists twice on all 47 signal-bearing reversions. All 188 s
 * The two observation files contain compact per-attempt summaries. IDs are pseudonyms derived from the first 16 hex characters of the SHA-256 of each raw node ID, prefixed with t. The inventory digest covers the sorted node-ID-to-skip mapping. The reviewer checks agreement and consistency of the summaries. It does not authenticate their origin or run the upstream projects. Keep original reports and signed CI artifacts for independent provenance.
 * first-five.csv holds all measured early runs, with microseconds to first failing report left empty on green attempts. Failures use the same IDs as the two JSON inputs.
 * For a prospective study pin the design in a separate trusted system before observing results. Set prospective true in the design and kind prospective in the matching observations. Use disjoint projects, retain normal CI, require a meaningful signal in each cohort, and measure perceived wait separately before changing a default.
+
+### Interpreting small samples
+
+The gate now compares the unrounded lower endpoint of the 95% Wilson interval
+with the design threshold, both overall and per project. A single hit in one
+opportunity gives about 20.7%, even if another project had hundreds of hits.
+The unit is a stable failing revision. Reruns and multiple failed tests on
+the same revision do not increase the sample size. Empty groups have a null
+bound. Each cell lists missed revisions separately from baseline failure IDs
+lost even on detected revisions. Historical raw counts above are unchanged.
+
+This is a conservative screening rule. Related commits can be correlated and
+the intervals are marginal across policies and budgets. Keep the full CI suite
+and validate a fixed candidate on independent future changes.
