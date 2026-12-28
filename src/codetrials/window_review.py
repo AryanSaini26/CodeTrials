@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections import Counter
+from math import sqrt
 from pathlib import Path
 from statistics import median
 from typing import Literal
@@ -61,8 +62,20 @@ class Cell(Record):
     selected: int
     detected: int
     stable: int
+    lower_percent: float | None
+    missed_changes: list[str]
     lost: list[str]
     clears: bool
+
+
+def lower_percent(hits: int, total: int) -> float | None:
+    """Lower endpoint of the 95% Wilson score interval, per failing revision."""
+    if not total:
+        return None
+    z = 1.959963984540054
+    proportion = hits / total
+    margin = z * sqrt(hits * (1 - proportion) + z**2 / 4)
+    return 100 * max(0.0, hits + z**2 / 2 - margin) / (total + z**2)
 
 
 def validate(d: Design, w: Window) -> list[str]:
@@ -75,6 +88,8 @@ def validate(d: Design, w: Window) -> list[str]:
     if len(policies) < 2 or d.baseline not in policies:
         raise ValueError("Include the baseline and at least one candidate")
     for change, obs in zip(d.changes, w.changes, strict=True):
+        if change.project == "*":
+            raise ValueError("Reserved aggregate project")
         if change.base == change.head or sorted(change.choices) != policies:
             raise ValueError("Each change needs two revisions and the same policies")
         pool: set[str] = set()
@@ -132,20 +147,23 @@ def evaluate(d: Design, w: Window) -> dict[str, object]:
         for budget in d.budgets:
             for policy in policies:
                 lost: list[str] = []
-                hits = 0
+                missed: list[str] = []
                 for change, run in eligible:
                     selected = set(change.choices[policy][:budget])
                     previous = set(change.choices[d.baseline][:budget])
-                    hits += bool(selected.intersection(run.failures))
+                    if not selected.intersection(run.failures):
+                        missed.append(f"{change.project}/{change.head}")
                     lost.extend(
                         f"{change.project}/{change.head}/{node}"
                         for node in sorted((previous - selected).intersection(run.failures))
                     )
                 stable = len(eligible)
+                hits = stable - len(missed)
+                lower = lower_percent(hits, stable)
                 # Every cohort needs signal. Empty and unreliable cohorts cannot clear.
                 clears = (
-                    stable > 0
-                    and hits * 100 >= stable * d.threshold_percent
+                    lower is not None
+                    and lower >= d.threshold_percent
                     and not lost
                     and all(classification(o) in {"failing", "green"} for _, o in pairs)
                 )
@@ -159,6 +177,8 @@ def evaluate(d: Design, w: Window) -> dict[str, object]:
                         selected=sum(len(c.choices[policy][:budget]) for c, _ in pairs),
                         detected=hits,
                         stable=stable,
+                        lower_percent=lower,
+                        missed_changes=missed,
                         lost=lost,
                         clears=clears,
                     )

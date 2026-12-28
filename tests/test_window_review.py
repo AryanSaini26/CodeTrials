@@ -1,10 +1,12 @@
 from pathlib import Path
 
 import pytest
+from pydantic import TypeAdapter
 
 from codetrials.job_evidence import Inventory, Runtime, Selection, digest
 from codetrials.new_first import prioritize
 from codetrials.window_review import (
+    Cell,
     Change,
     Design,
     Observation,
@@ -65,7 +67,7 @@ def example() -> tuple[Design, Window]:
         budgets=[1, 2],
         minimum_changes=1,
         minimum_failures=1,
-        threshold_percent=80,
+        threshold_percent=20,  # One observed success has a lower bound of 20.65%.
     )
     r = Run(
         inventory="9" * 64,
@@ -151,3 +153,36 @@ def test_relabeling_a_replay_is_not_enough() -> None:
     assert not evaluate(design.model_copy(update={"prospective": False}), observations)[
         "eligible_for_review"
     ]
+
+
+def test_a_large_project_cannot_mask_a_single_lucky_observation() -> None:
+    d, w = example()
+    d = d.model_copy(update={"threshold_percent": 80})
+    c, o = d.changes[0], w.changes[0]
+    for i in range(2, 23):
+        update = {"head": f"{i:040x}", "project": "large"}
+        d.changes.append(c.model_copy(update=update))
+        w.changes.append(o.model_copy(update=update))
+    report = evaluate(d, w)
+    assert report["eligible_for_review"] == []
+    cells = TypeAdapter(list[Cell]).validate_python(report["cells"])
+    by_group = {r.project: r for r in cells if r.policy == "new" and r.budget == 2}
+    assert by_group["*"].clears and by_group["large"].clears
+    bound = by_group["pkg"].lower_percent
+    assert bound is not None and 20.654 < bound < 20.656
+    assert not by_group["pkg"].clears
+
+
+def test_missed_revisions_separate_from_lost_ids() -> None:
+    d, w = example()
+    d.changes[0].choices["new"] = []
+    report = evaluate(d, w)
+    cells = TypeAdapter(list[Cell]).validate_python(report["cells"])
+    cell = next(c for c in cells if c.policy == "new")
+    key = "pkg/" + "1" * 40
+    assert cell.missed_changes == [key]
+    assert cell.lost == [key + "/a"]
+    assert cell.lower_percent == 0
+    w.changes[0].runs.clear()
+    empty = TypeAdapter(list[Cell]).validate_python(evaluate(d, w)["cells"])
+    assert all(c.lower_percent is None and not c.clears for c in empty)
