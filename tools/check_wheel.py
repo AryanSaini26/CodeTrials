@@ -86,6 +86,17 @@ def main() -> None:
                     raise ValueError("Missing jobs must invalidate the comparison") from exc
             else:
                 raise ValueError("Compared an empty set of job receipts")
+        # A missing or partial cohort cannot receive a rollout verdict.
+        (Path(temp) / "rollout.json").write_text(
+            '{"version":"codetrials.rollout.v1","changes":[],"expected_sha256":{}}'
+        )
+        try:
+            run("review-rollout", "rollout.json", "--min-group-recall", "80")
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 2 or json.loads(exc.output)["status"] != "invalid":
+                raise ValueError("Expected invalid rollout evidence") from exc
+        else:
+            raise ValueError("Accepted a rollout with no changes")
         corpus = root / "benchmarks/official"
         audit = json.loads(
             run("audit-harness", str(corpus / "comparison.json"), str(corpus / "controls.csv"))

@@ -4,6 +4,12 @@ A patch evaluator for coding agents. Run a test suite in disposable Git worktree
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 
+## Would you roll out a selector that caught 83% of changes?
+
+A one-test shortlist caught **55 of 66** seeded changes with a reproducible failure. It caught just **6 of 15** conditional changes. A single 80% cut-off would hide the weaker group.
+
+[Replay the decision on 820 recorded jobs](examples/jobs/rollout.md) or [review your own batches](CLI_REFERENCE.md#review-a-selector-rollout). The offline reviewer counts lost warnings, checks early worker time and can write a Markdown job summary. The evidence covers two Python test subsets and deliberately inserted faults.
+
 ## Which early warning did the new shortlist lose?
 
 Two shortlists catch **2 of 3 new failures** each. Both catch shipping. The proposed shortlist catches tax but misses discount. Looking only at the percentage would hide the swap.

@@ -6,6 +6,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | --- | --- |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
 | Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
+| Pin a rollout before execution and compare groups of changes | `freeze-rollout`, `review-rollout` |
 | Compare early detections for two shortlists on one commit | `compare-selectors` |
 | Check new failures and early misses across commits | `compare-jobs` |
 | Collect and run trusted local tests | `collect-tests`, `run-job` |
@@ -130,6 +131,44 @@ The denominator is shared. An unchanged test ID must pass every baseline full at
 Policies combine. Exit 0 reports the observations. Exit 1 lists every triggered policy. Exit 2 rejects invalid evidence or controls before scoring. `early_executions` includes repeats. `early_job_ms` sums recorded early job times across attempts and shards. Concurrent jobs overlap, so this sum cannot establish wall-clock savings.
 
 [Google's study of transition-based selection](https://research.google/pubs/assessing-transition-based-test-selection-algorithms-at-google/) and [Meta's account of handling inconsistent failures](https://engineering.fb.com/2018/11/21/developer-tools/predictive-test-selection/) motivate the repeated comparisons. The unit here is a test ID. Multiple failures can come from one fault. Two consistent attempts cannot establish causality or rule out intermittent behavior. The [job evidence limits](#limits-of-the-evidence) apply to all three runs.
+
+## Review a selector rollout
+
+Start with [the recorded 102-change study](examples/jobs/rollout.md) or prepare your own plan. Use a consistent pair of selector strategies across changes. Decide the groups, minimum number of affected changes and budget before observing outcomes.
+
+1. Generate three [job matrices](#verify-pytest-jobs) per change. Use one directory per run, each with `expected.json`. A baseline may be reused across changes. Give the control and trial unique directories and run IDs within each comparison. The [single-comparison requirements](#compare-two-shortlists) apply.
+2. Put a [CSV](examples/jobs/rollout.csv) beside the directories. Use the exact header `id,group,base,head,baseline,control,trial`. Provide the change label, group, full parent and candidate commit IDs, then the three directory names. Labels and names start with an ASCII letter or digit and use only letters, digits, dots, underscores and hyphens. Each candidate revision can contribute once. Use separate manifests for different experiments on the same revision.
+3. Pin the matrices before dispatch. Keep the manifest digest in an independent CI output or review record. Then run every planned job, retaining each receipt and result in its own run directory, even on failure.
+
+```sh
+codetrials freeze-rollout changes.csv > rollout.json
+sha256sum rollout.json
+```
+
+After collecting the files, supply the saved digest as `PLAN_SHA`. The second command below writes the same decision as a [GitHub job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary).
+
+```sh
+codetrials review-rollout rollout.json --expect-sha256 "$PLAN_SHA" > review.json
+codetrials review-rollout rollout.json --expect-sha256 "$PLAN_SHA" \
+  --min-group-recall 80 --min-group-changes 10 --require-stable \
+  --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+The JSON run above is report-only. The summary run enforces the stated policies. The summary uses group and change labels and omits raw test names and filesystem paths. Use public-safe labels when sharing it. JSON includes raw test IDs.
+
+| Policy | Block a group when |
+| --- | --- |
+| `--min-group-recall P` | The trial catches fewer than P percent of eligible changes, or no change qualifies for scoring. P is a whole number from 0 to 100. |
+| `--min-group-changes N` | Fewer than N changes have a comparable failure. |
+| `--fail-on-change-loss` | The trial misses every eligible failure on a change control detected. |
+| `--fail-on-test-loss` | The trial misses any individual failure control detected, even when the trial detects the change elsewhere. |
+| `--require-stable` | Any repeated full outcomes vary, candidate full outcomes disagree or early outcomes conflict with full results. |
+| `--max-early-tests N` | The trial selects more than N distinct IDs on any one change, including unscored changes. |
+| `--max-extra-worker-ms N` | Summed trial early worker time exceeds control by more than N milliseconds in this group, including all attempts and shards. |
+
+Group policies combine. Exit 0 is a report, 1 means a policy blocked and 2 indicates invalid inputs. No partial score is issued for an invalid plan or missing job. `overall` pools counts for context only. No eligible failures gives null recall. Worker time excludes full jobs and queue delays. Use comparable hardware, shard counts and repetition counts when interpreting cost.
+
+The manifest pins the identities of expected matrices. Receipts link recorded jobs to those matrices. This checks consistency and completeness for the frozen list. Keep the manifest digest separately, trust the workers and review the original sampling criteria. The tool cannot identify omitted changes outside the list or verify which algorithm produced a selection. This offline batch mode relies on declared edits in each selection. See [evidence limits](#limits-of-the-evidence).
 
 ## Compare JUnit reports
 
