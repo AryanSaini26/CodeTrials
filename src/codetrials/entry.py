@@ -12,6 +12,8 @@ Evaluate a patch or compare two sets of outcomes.
   verify-jobs EXPECTED RECEIPTS    Check artifacts against the reviewed commit
   compare-jobs BASE_DIR HEAD_DIR   Identify new failures and shortlist misses
   compare-selectors BASE OLD NEW   Compare two shortlists on the same patch
+  order-new PLAN BASE HEAD         Put newly collected pytest IDs first
+  review-window PLAN OBSERVATIONS Check paired test outcomes in revision order
   freeze-rollout CHANGES.csv       Pin a planned selector comparison before jobs run
   review-rollout MANIFEST          Check selector recall across groups of patches
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
@@ -54,6 +56,16 @@ def main() -> None:
         from codetrials.selector_review import main as review_selectors
 
         review_selectors(args[1:])
+        return
+    if args[0] == "order-new":
+        from codetrials.new_first import main as order_new
+
+        order_new(args[1:])
+        return
+    if args[0] == "review-window":
+        from codetrials.window_review import main as window_review
+
+        window_review(args[1:])
         return
     if args[0] == "freeze-rollout":
         from codetrials.rollout import freeze_main
