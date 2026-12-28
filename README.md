@@ -4,6 +4,10 @@ A patch evaluator for coding agents. Run a test suite in disposable Git worktree
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 
+## Which tests should run first?
+
+[Review paired runs across 108 revisions](examples/window/README.md). The original test subsets all passed. Restoring parent implementations exposed 47 reproducible failures. Putting new pytest IDs first caught 44 at a five-test budget, up from two. It displaced seven individual failure signals and cost more worker time. The option stays off by default.
+
 ## Would you roll out a selector that caught 83% of changes?
 
 A one-test shortlist caught **55 of 66** seeded changes with a reproducible failure. It caught just **6 of 15** conditional changes. A single 80% cut-off would hide the weaker group.
