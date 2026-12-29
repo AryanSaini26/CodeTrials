@@ -1,0 +1,7 @@
+{
+  "requests": [
+    {"name":"implicit_default","arguments":{"query":"quartz","kind_filter":"function"},"expect":{"prefix":true,"count":20}},
+    {"name":"explicit_default","arguments":{"query":"quartz","kind_filter":"function","limit":20},"expect":{"prefix":true,"count":20}},
+    {"name":"short_prefix","arguments":{"query":"quartz","kind_filter":"function","limit":5},"expect":{"prefix":true,"count":5}}
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "environments": {
+    "new": {
+      "adapter_sha256": "34f145bec9340165fd87a04e02202de72c1bed8613e75f49404c1f859c715a16",
+      "installed_sha256": "289dcea0bc3b144e3893f313c831b105602039f779f072a9663e2b40fbefdb67",
+      "pins": 38,
+      "pins_sha256": "9c38133794fd2031a03b664fe6909977bae3aa75f0092afc65d1593dd5e39654",
+      "python": "3.12.16",
+      "versions": {
+        "mcp": "2.4.1",
+        "openai-agents": "0.29.0",
+        "pydantic": "2.14.4"
+      }
+    },
+    "old": {
+      "adapter_sha256": "34f145bec9340165fd87a04e02202de72c1bed8613e75f49404c1f859c715a16",
+      "installed_sha256": "388de4b110f1d4fc452fd045fb9a75c24c98988221f77799d8c7a02c12e1c9a4",
+      "pins": 38,
+      "pins_sha256": "f22dbb6738766a11ec011434ee950b32e0cfb50a6e7655c0d16c447f026846cd",
+      "python": "3.12.16",
+      "versions": {
+        "mcp": "2.4.1",
+        "openai-agents": "0.28.0",
+        "pydantic": "2.14.4"
+      }
+    }
+  },
+  "format": "codetrials.agent-check.v1",
+  "repeats": 5,
+  "requests": [
+    {
+      "name": "uncategorized",
+      "new": [],
+      "old": [
+        "schema"
+      ],
+      "status": "repaired"
+    },
+    {
+      "name": "unfiltered",
+      "new": [],
+      "old": [
+        "schema"
+      ],
+      "status": "repaired"
+    },
+    {
+      "name": "first_two",
+      "new": [],
+      "old": [
+        "schema"
+      ],
+      "status": "repaired"
+    },
+    {
+      "name": "both_limits",
+      "new": [],
+      "old": [],
+      "status": "passed"
+    }
+  ],
+  "review": true,
+  "status": "passed"
+}

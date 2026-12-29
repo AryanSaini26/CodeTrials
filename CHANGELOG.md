@@ -1,3 +1,7 @@
+# Check an agent tool
+
+Compare direct controls, admission, approved and restored arguments, invocation counts and returned outcomes using `agent-check`. Export a private pytest reproducer or inspect redacted results in the [interactive viewer](https://aryansaini.dev/agent-check/). [Recorded SDK comparisons](benchmarks/agent-check/) cover OpenAI Agents and FastMCP, plus a same-version Stratum search control.
+
 # Rehearse a rollback
 
 [`rollback`](CLI_REFERENCE.md#check-a-rollback) compares decisions across independently launched local Python releases. It checks same-version controls, direct reads and re-saves, verifies optional package pins, repeats observations in fresh processes and can export a reduced fixture with a pytest test. [Recorded checks](benchmarks/rollback/) include two pairs of real SDK releases and a separate controlled comparison.
