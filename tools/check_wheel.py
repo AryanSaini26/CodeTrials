@@ -36,6 +36,20 @@ def main() -> None:
             "validate", str(root / "examples/suites/multi-agent-suite.yaml")
         ):
             raise ValueError("Suite validation failed")
+        sample_jobs = root / "examples/rollback"
+        rehearsal = json.loads(
+            run(
+                "rollback",
+                str(sample_jobs / "priority.json"),
+                "--old",
+                str(sample_jobs / "preserving_job.py"),
+                "--new",
+                str(sample_jobs / "new_job.py"),
+                "--json",
+            )
+        )
+        if rehearsal["status"] != "passed" or len(rehearsal["routes"]) != 6:
+            raise ValueError("The installed worker failed its retry check")
         review = json.loads(
             run(
                 "review-pair",

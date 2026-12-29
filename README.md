@@ -1,6 +1,24 @@
 # CodeTrials
 
-A patch evaluator for coding agents. Run a test suite in disposable Git worktrees or compare two recorded runs, task by task. The offline commands need no model key or Docker.
+Check whether saved work survives an upgrade, a rollback and a retry. CodeTrials also evaluates coding-agent patches and compares test outcomes across Git revisions.
+
+## Can the old worker finish a new job?
+
+Both workers read the ticket successfully. After a retry, **urgent becomes normal**. The old worker dropped the priority field when saving, so the new one supplied a default.
+
+[Step through the recorded check](https://aryansaini.dev/rollback/) · [Use your own Python adapters](examples/rollback/) · [See the measurements](benchmarks/rollback/)
+
+From a trusted checkout with Python 3.12 and uv, replay this controlled failure. The first command exits 1. The repair exits 0.
+
+```sh
+d=examples/rollback
+uv run --frozen codetrials rollback "$d/priority.json" --old "$d/old_job.py" --new "$d/new_job.py"
+uv run --frozen codetrials rollback "$d/priority.json" --old "$d/preserving_job.py" --new "$d/new_job.py"
+```
+
+The checker runs trusted local code and prints the failed path, operation and rule. It can reduce the input and save a private pytest test. [Real SDK examples](examples/rollback/#replay-pinned-releases) check one saved conversation and one persisted result in separate environments.
+
+## Compare coding-agent patches
 
 [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Reproduce the analysis](benchmarks/official/README.md) · [Test a SQL counterexample](https://aryansaini.dev/break/)
 

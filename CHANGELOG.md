@@ -1,3 +1,7 @@
+# Rehearse a rollback
+
+[`rollback`](CLI_REFERENCE.md#check-a-rollback) compares decisions across independently launched local Python releases. It checks same-version controls, direct reads and re-saves, verifies optional package pins, repeats observations in fresh processes and can export a reduced fixture with a pytest test. [Recorded checks](benchmarks/rollback/) include two pairs of real SDK releases and a separate controlled comparison.
+
 # Gate selector changes by group
 
 [`freeze-rollout` and `review-rollout`](CLI_REFERENCE.md#review-a-selector-rollout) pin job matrices before execution and recheck raw evidence for every planned change. Separate gates protect affected changes and individual test warnings. [Replay the study](examples/jobs/rollout.md) to see a group fail the recall target even when the pooled result clears it.
