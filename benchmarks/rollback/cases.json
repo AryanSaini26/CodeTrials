@@ -1,0 +1,6 @@
+{
+  "route": {"input":{"type":"route","team":"billing"},"expect":{"assigned":"billing"}},
+  "timestamp": {"input":{"type":"time","due":1700000000000},"expect":{"milliseconds":1700000000000}},
+  "duplicate": {"input":{"type":"notice","deliveries":1,"sent":true},"expect":{"deliveries":1}},
+  "cursor": {"input":{"type":"cursor","offset":9,"batch":7},"expect":{"batch":7},"old":{"offset":9}}
+}

@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Rehearse a saved job across Python releases | `rollback` |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
 | Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
 | Pin a rollout before execution and compare groups of changes | `freeze-rollout`, `review-rollout` |
@@ -13,6 +14,29 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Check a rollback
+
+```sh
+uv run --frozen codetrials rollback case.json --old before.py --new after.py \
+  --old-python /path/to/old/bin/python --new-python /path/to/new/bin/python \
+  --old-pins old.txt --new-pins new.txt --json
+```
+
+Supply a case and **trusted local adapters**. They execute with your account permissions. See [the adapter contract and worked examples](examples/rollback/) for the required functions and policies. No service credentials are needed.
+
+| Option | Meaning |
+| --- | --- |
+| `--old`, `--new` | Required adapter files. Use the same adapter twice to compare two environments. |
+| `--old-python`, `--new-python` | Interpreter paths. Both default to the current Python, in separate processes. |
+| `--old-pins`, `--new-pins` | Optional plain `package==version` lines verified against installed distributions. Extra packages are allowed. |
+| `--timeout` | Seconds per startup and operation, 0.05 to 120, default 10. |
+| `--summary FILE` | Append a Markdown report. For GitHub Actions use `--summary "$GITHUB_STEP_SUMMARY"`. |
+| `--json` | Emit a machine-readable result instead of Markdown. |
+| `--export NEW_DIRECTORY` | Save a private, locally runnable pytest bundle for a conclusive case. Includes fixture contents and local paths. |
+| `--probes` | Maximum deletion attempts during export of a failing case, 0 to 250, default 40. |
+
+Exit 0 means the declared checks passed. Exit 1 means a supported handoff changed an expected fact or was explicitly rejected. Exit 2 means a failed control, invalid setup, adapter error, timeout or unstable replay. Excluded paths provide no evidence of compatibility.
 
 ## Verify pytest jobs
 

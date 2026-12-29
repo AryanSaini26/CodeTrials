@@ -1,0 +1,10 @@
+{
+  "input": {
+    "messages": [],
+    "conversation_id": "example-17",
+    "usage": {"requests": 1, "request_tokens": 15, "response_tokens": 6}
+  },
+  "expect": {
+    "conversation": "example-17", "total": 21, "blocked": true
+  }
+}

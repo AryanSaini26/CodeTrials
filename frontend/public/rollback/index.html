@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trace a saved job through two Python releases. See a silent data loss, compare the repair, and replay the checks on your machine.">
+  <title>Rollback check · CodeTrials</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./review.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#cases">Skip to examples</a>
+  <header><div class="wrap">
+    <a class="brand" href="https://github.com/AryanSaini26/CodeTrials"><svg width="31" height="30" viewBox="0 0 32 30" aria-hidden="true"><rect width="32" height="30" rx="8" fill="#413df6"/><path d="m12 9-6 6 6 6m4-7 3 4 7-9" stroke="white" stroke-width="2.8" fill="none"/></svg>CodeTrials</a>
+    <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollback">Setup guide</a>
+  </div></header>
+  <main class="wrap">
+    <h1>Will saved work survive a rollback?</h1>
+    <p class="lead">Follow a job through two releases. Compare what the worker saved with the decision it made after restart.</p>
+    <nav id="cases" aria-label="Recorded examples">
+      <a href="#priority" aria-current="page">Job priority</a>
+      <a href="#plan">Test plan</a>
+      <a href="#ticket">Billing approval</a>
+      <a href="#budget">Token budget</a>
+    </nav>
+    <noscript>Enable JavaScript to explore these recorded examples.</noscript>
+    <article id="panel" aria-labelledby="heading" hidden>
+      <div class="top">
+        <p id="source"></p>
+        <span id="status"></span>
+      </div>
+      <h2 id="heading" aria-live="polite"></h2>
+      <p id="detail"></p>
+      <ol id="trace" aria-label="Steps"></ol>
+      <div class="bottom">
+        <button id="switch" type="button"></button>
+        <a href="#paths" id="show">Review all paths</a>
+        <a href="" id="proof">View evidence</a>
+      </div>
+    </article>
+    <section aria-labelledby="paths">
+      <h2 id="paths" tabindex="-1">Paths checked</h2>
+      <p id="note"></p>
+      <table>
+        <thead><tr><th scope="col">Worker sequence</th><th scope="col">Result</th><th scope="col">Operation</th></tr></thead>
+        <tbody id="matrix"></tbody>
+      </table>
+      <p id="limit"></p>
+    </section>
+    <section aria-labelledby="run">
+      <h2 id="run">Reproduce this check</h2>
+      <p>From a trusted CodeTrials checkout, run the command below. The Python adapters run locally. Use synthetic inputs.</p>
+      <div class="command"><code id="cmd"></code><button type="button" id="copy">Copy</button></div>
+      <p role="status" id="message"></p>
+      <a href="https://github.com/AryanSaini26/CodeTrials/blob/main/CLI_REFERENCE.md#check-a-rollback">Check your own worker</a>
+    </section>
+    <footer>Recorded examples only. This page does not run Python or accept private data.</footer>
+  </main>
+</body>
+</html>

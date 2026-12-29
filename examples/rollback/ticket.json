@@ -1,0 +1,5 @@
+{
+  "input": {"ticket":7, "team":"billing", "pending":"approve-7"},
+  "expect": {"team":"billing", "request":"approve-7", "acknowledgements":1},
+  "upgrade":"read", "rollback":"read"
+}

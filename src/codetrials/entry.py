@@ -6,6 +6,7 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  rollback CASE --old A --new B    Check saved work across two Python releases
   collect-tests --commit HEAD      Collect pytest IDs on a clean checkout
   plan-jobs PLAN COLLECTION        Freeze early and full test partitions
   run-job EXPECTED JOB             Record a trusted pytest job and receipt
@@ -41,6 +42,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "rollback":
+        from codetrials.rollback.cli import main as rollback
+
+        rollback(args[1:])
         return
     if args[0] in ("collect-tests", "plan-jobs", "run-job", "verify-jobs"):
         from codetrials.jobs_cli import main as jobs
