@@ -69,7 +69,7 @@ To inspect only the [schema markers](schema-versions.json) of the three saved st
 
 ## Stratum
 
-The third control uses Stratum's own MCP server from the Python MCP package. It is separate from the FastMCP versions above. The tested [server](https://github.com/AryanSaini26/CodeAtlas/blob/a73ca91ca69c83bceba3b0a7b1278c2a93d8c954/src/codeatlas/server.py) was available from an editable development installation using MCP 1.30.0. This is a local control, without a pinned SDK transition.
+The third control uses Stratum's own MCP server from the Python MCP package. It is separate from the FastMCP versions above. The tested [server](https://github.com/AryanSaini26/CodeAtlas/blob/21214ab4405018f8cdece99d728b188ad3e26a7a/src/codeatlas/server.py) was available from an editable development installation using MCP 1.30.0. This is a local control, without a pinned SDK transition.
 
 Use a Python installation containing Stratum and its `stratum` executable. Each temporary worker indexes 25 generated functions and obtains the full ranking from a direct lookup. It checks the ordered names and count from a second direct lookup and an in-process `mcp.call_tool` call against that ranking. The recorded arguments are those supplied to MCP. No approval is simulated.
 
