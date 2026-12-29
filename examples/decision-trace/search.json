@@ -1,0 +1,22 @@
+{
+  "schema": "codetrials.trace.v1",
+  "request": {
+    "kind": "search",
+    "visible": 0,
+    "omitted": 10
+  },
+  "baseline": {
+    "release": "v1",
+    "route": "direct",
+    "observed": {
+      "report": "partial"
+    }
+  },
+  "candidate": {
+    "release": "v2",
+    "route": "callback",
+    "observed": {
+      "report": "empty"
+    }
+  }
+}

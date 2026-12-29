@@ -1,0 +1,34 @@
+{
+  "schema": "codetrials.trace.v1",
+  "request": {
+    "kind": "resume",
+    "calls": 2,
+    "depends": "none",
+    "mode": "per-call",
+    "rewind": false,
+    "layout": "nested",
+    "store": "sync",
+    "runtime": "python",
+    "migrate": true
+  },
+  "baseline": {
+    "release": "v1",
+    "route": "A+B",
+    "observed": {
+      "writes": "AB",
+      "saved": "AB",
+      "next": "ready",
+      "attempts": 2
+    }
+  },
+  "candidate": {
+    "release": "v2",
+    "route": "A/B",
+    "observed": {
+      "writes": "AAB",
+      "saved": "AB",
+      "next": "ready",
+      "attempts": 3
+    }
+  }
+}

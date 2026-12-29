@@ -1,0 +1,23 @@
+{
+  "schema": "codetrials.trace.v1",
+  "request": {
+    "kind": "cleanup",
+    "object": "partition"
+  },
+  "baseline": {
+    "release": "v1",
+    "route": "early",
+    "observed": {
+      "owner": "replacement",
+      "active": 1
+    }
+  },
+  "candidate": {
+    "release": "v2",
+    "route": "late",
+    "observed": {
+      "owner": "missing",
+      "active": 2
+    }
+  }
+}

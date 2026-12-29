@@ -1,0 +1,32 @@
+{
+  "schema": "codetrials.trace.v1",
+  "request": {
+    "kind": "approval",
+    "choice": "allow",
+    "minute": 20
+  },
+  "baseline": {
+    "release": "v1",
+    "route": "direct",
+    "observed": {
+      "adapter": "allow",
+      "gateway": "allow",
+      "receiver": "allow",
+      "writes": 1,
+      "report": "sent",
+      "attempts": 1
+    }
+  },
+  "candidate": {
+    "release": "v2",
+    "route": "modern",
+    "observed": {
+      "adapter": "allow",
+      "gateway": "expired",
+      "receiver": "blocked",
+      "writes": 0,
+      "report": "expired",
+      "attempts": 0
+    }
+  }
+}

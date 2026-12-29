@@ -1,0 +1,32 @@
+{
+  "schema": "codetrials.trace.v1",
+  "request": {
+    "kind": "approval",
+    "choice": "allow",
+    "minute": 0
+  },
+  "baseline": {
+    "release": "v1",
+    "route": "direct",
+    "observed": {
+      "adapter": "allow",
+      "gateway": "allow",
+      "receiver": "allow",
+      "writes": 1,
+      "report": "sent",
+      "attempts": 1
+    }
+  },
+  "candidate": {
+    "release": "v2",
+    "route": "callback",
+    "observed": {
+      "adapter": "cancel",
+      "gateway": "cancel",
+      "receiver": "cancel",
+      "writes": 0,
+      "report": "cancelled",
+      "attempts": 0
+    }
+  }
+}

@@ -6,6 +6,7 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  decision-trace CASE             Verify user decisions and committed effects
   compare-fixes CASE               Contrast candidate behavior and prior reviews
   agent-check CASE --old A --new B Compare tool requests through two Python adapters
   rollback CASE --old A --new B    Check saved work across two Python releases
@@ -44,6 +45,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "decision-trace":
+        from codetrials.decision_trace import main as decision_trace
+
+        decision_trace(args[1:])
         return
     if args[0] == "compare-fixes":
         from codetrials.fixes.cli import main as compare_fixes
