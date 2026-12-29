@@ -657,7 +657,7 @@ footer a {
   }
   #controls label {
     flex: 1;
-    min-width: 110px;
+    min-width: 148px;
     max-width: 100%;
   }
   select {
@@ -717,8 +717,7 @@ footer a {
     min-width: 0;
   }
   #controls label span {
-    min-width: 58px;
-    max-width: 75px;
+    flex: 0 0 5.25rem;
   }
   #controls label select {
     width: 0;
@@ -726,5 +725,16 @@ footer a {
   }
   .toolbar.bottom {
     font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 375px) {
+  .toolbar:has(select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  #reset {
+    justify-self: end;
   }
 }
