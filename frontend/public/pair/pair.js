@@ -40,9 +40,14 @@
 
   const rows = data.rows.map(inspect);
   const presets = ["base", "105", "106", "both"];
-  const preset = new URLSearchParams(location.search).get("build");
+  const query = new URLSearchParams(location.search);
+  const unique = name => query.getAll(name).length === 1 ? query.get(name) : null;
+  const preset = unique("build");
+  const weightKey = v => v === Math.PI ? "pi" : String(v);
   let active = presets.includes(preset) ? presets.indexOf(preset) : 1;
-  let row = rows[0];
+  const scale = rows.find(r => String(r.scale) === unique("scale"))?.scale ?? rows[0].scale;
+  const zero = rows.find(r => weightKey(r.zero) === unique("weight"))?.zero ?? rows[0].zero;
+  let row = rows.find(r => r.scale === scale && r.zero === zero) ?? rows[0];
   const matchCount = i => rows.filter(r => r.results[i].first === -1).length;
   const switches = [];
   for (const key of ["scale", "weight"]) {
@@ -64,9 +69,6 @@
     b.setAttribute("aria-label", "Inspect " + namesLong[i]);
     b.onclick = () => {
       active = i;
-      if (location.protocol.startsWith("http")) {
-        history.replaceState(null, "", location.pathname + "?build=" + presets[i]);
-      }
       render();
     };
     th.append(b);
@@ -107,8 +109,15 @@
   }
   function render() {
     switches.forEach(update => update());
-    $("batch").replaceChildren("−3 counts twice, 0 counts " + (row.zero === Math.PI ? "π" : num(row.zero)) +
-      " and 7 counts once. ", el("strong", "Expect " + num(row.total) + "."));
+    if (location.protocol.startsWith("http")) {
+      const state = new URLSearchParams({build:presets[active],scale:String(row.scale),weight:weightKey(row.zero)});
+      history.replaceState(null, "", location.pathname + "?" + state + location.hash);
+    }
+    const weights = row.scale < 0 ? "−3 becomes 6 twice. 7 becomes −14 once."
+      : row.scale === 0 ? "All three values move to zero."
+      : "−3 becomes " + num(-3 * row.scale) + " twice. 7 becomes " + num(7 * row.scale) + " once.";
+    $("batch").replaceChildren(el("strong", "Scale " + num(row.scale) + ". "), weights +
+      " Zero starts at weight " + (row.zero === Math.PI ? "π" : num(row.zero)) + ". Total " + num(row.total) + ".");
     revisions.forEach(({tr, b}, i) => {
       const res = row.results[i];
       b.setAttribute("aria-pressed", String(i === active));

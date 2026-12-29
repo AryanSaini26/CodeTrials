@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Find earlier-only tests that expose lost behavior in four JUnit reports | [`recover-tests`](examples/rollout/#earlier-tests) |
 | Compare a base, two branches and their merged tree | `replay-pair` |
 | Transfer a reviewed expectation and rank sibling operations | `review-rule`, `rule-siblings` |
 | Trace a decision, check committed effects or compare resume orders | `decision-trace` |

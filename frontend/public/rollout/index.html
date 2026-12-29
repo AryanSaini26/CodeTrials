@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Move a tool catalog update across a pending MCP call and inspect recorded Python SDK sessions. Compare an earlier regression test with a later fix.">
+  <title>Replay a tool update · CodeTrials</title>
+  <link rel="canonical" href="https://aryansaini.dev/codetrials/rollout/">
+  <link rel="stylesheet" href="../rules/font.css">
+  <link rel="stylesheet" href="../rules/rules.css">
+  <link rel="stylesheet" href="./rollout.css">
+  <script defer src="./runs.js"></script>
+  <script defer src="./rollout.js"></script>
+</head>
+<body>
+  <a href="#replay" class="skip">Skip to replay</a>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="https://github.com/AryanSaini26/CodeTrials" aria-label="CodeTrials on GitHub">
+        <svg aria-hidden="true" width="32" height="30" viewBox="0 0 32 30">
+          <rect width="32" height="30" rx="8" fill="#413df6"/>
+          <path d="m12 9-6 6 6 6m4-7 3 4 7-9" stroke="white" stroke-width="2.8" fill="none"/>
+        </svg>CodeTrials
+      </a>
+      <nav aria-label="Workspace">
+        <a href="../pair/">Compare fixes</a>
+        <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollout">Run locally</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="replay">
+    <div class="intro">
+      <div>
+        <h1 id="title">When does a tool update break a call?</h1>
+        <p id="intro">Move the catalog refresh across a running job. These are recorded Python MCP sessions.</p>
+      </div>
+      <label class="example"><span>Replay</span>
+        <select id="case">
+          <option value="tool">MCP · Tool update</option>
+          <option value="preserve">Python · Earlier test</option>
+        </select>
+      </label>
+    </div>
+    <noscript>Enable JavaScript to inspect recorded runs or use the local setup guide.</noscript>
+    <p id="error" class="error" role="alert" hidden>Missing measurements. Reload the page or run the example locally.</p>
+    <section id="tool" aria-label="Tool update" hidden>
+      <div class="sheet">
+        <div class="controls">
+          <label for="shape">New reply format
+            <select id="shape">
+              <option value="required">Require status</option>
+              <option value="optional">Make status optional</option>
+              <option value="rename">Rename id to job_id</option>
+              <option value="stable">Keep the original format</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>Refresh the client’s tool list</legend>
+            <div class="switch" id="timing">
+              <button value="relist_before">Before call</button>
+              <button value="pending_refresh">During call</button>
+              <button value="pending_wait">After reply</button>
+            </div>
+          </fieldset>
+        </div>
+        <div class="split">
+          <section class="trace" aria-labelledby="sequence">
+            <h2 id="sequence">Event order</h2>
+            <ol id="steps"></ol>
+          </section>
+          <section class="verdict" aria-live="polite" aria-atomic="true">
+            <h2 id="outcome"></h2>
+            <p id="reason"></p>
+            <dl>
+              <dt>Server reply</dt><dd><code id="reply"></code></dd>
+              <dt>Client requires</dt><dd><code id="expects"></code></dd>
+            </dl>
+            <p id="count"></p>
+          </section>
+        </div>
+        <div class="actions-bar">
+          <button id="save" class="primary">Save session traces</button>
+          <p>Two SDK versions, five repeats each. Each job added one entry to an in-memory queue.</p>
+        </div>
+      </div>
+      <section class="evidence-block" aria-labelledby="comparison">
+        <div>
+          <h2 id="comparison">Which schedules worked?</h2>
+          <p>Accepted replies for the selected format, including two fresh-client checks.</p>
+          <table aria-label="Accepted replies per Python SDK version">
+            <thead><tr><th>Client</th><th>1.29.0</th><th>1.30.0</th></tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+        <div>
+          <h2>What a schema check catches</h2>
+          <p id="baseline"></p>
+          <p>Checking both sample replies against both schemas flagged the same two risky changes. The replay identifies which timing produced a rejection. Check whether the job ran before retrying.</p>
+          <details>
+            <summary>How we recorded 200 sessions</summary>
+            <p>Four formats, five schedules, two Python SDK versions and five repeats. A new in-memory client and server negotiated MCP 2025-11-25 for each session. There were no network calls, real jobs or retries.</p>
+            <p>For both pending schedules the server held its reply and sent a list-change notification. We explicitly refreshed the client before or after releasing that reply. This tests a deliberate ordering, without estimating its frequency in production.</p>
+            <p><a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollout">Check two local schema samples</a> with the same Python probe.</p>
+          </details>
+        </div>
+      </section>
+    </section>
+    <section id="preserve" aria-label="Rewind test" hidden>
+      <div class="sheet">
+        <div class="controls">
+          <fieldset>
+            <legend>Run the recorded checks against</legend>
+            <div class="switch" id="revision">
+              <button value="base">Base</button>
+              <button value="1408">#1408</button>
+              <button value="1415">#1415</button>
+              <button value="1420">#1420</button>
+            </div>
+          </fieldset>
+          <p id="revisionNote"></p>
+        </div>
+        <div class="split">
+          <section class="trace" aria-labelledby="rewind">
+            <h2 id="rewind">Rewind the last two items</h2>
+            <p>Read 0 through 19 with a five-item cache. Seek to the end and step back twice. The next value should be 18.</p>
+            <pre><code id="source"></code></pre>
+          </section>
+          <section class="verdict" aria-live="polite" aria-atomic="true">
+            <h2 id="observed"></h2>
+            <p id="difference"></p>
+            <table aria-label="Passing tests from SeekableTest">
+              <thead><tr><th>Test suite</th><th>Passed</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Base</th><td>17 / 17</td></tr>
+                <tr><th scope="row">Earlier #1408</th><td id="older"></td></tr>
+                <tr><th scope="row">Merged #1415</th><td id="merged"></td></tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+        <div class="actions-bar">
+          <button id="download" class="primary">Save Python check</button>
+          <p>Run against a trusted installation of more-itertools. This page only displays saved results.</p>
+        </div>
+      </div>
+      <section class="evidence-block" aria-label="Earlier test evidence">
+        <div>
+          <h2>Where the test came from</h2>
+          <p>An earlier fix, <a href="https://github.com/more-itertools/more-itertools/pull/1408">#1408</a>, included <code>test_relative_seek_past_end_with_maxlen</code>. The later <a href="https://github.com/more-itertools/more-itertools/pull/1415">#1415</a> omitted that check. Replaying the earlier suite on the merge raised <code>StopIteration</code> three times in three runs.</p>
+          <p>The <a href="https://github.com/more-itertools/more-itertools/pull/1420">revert</a> restored the rewind behavior and brought back a different past-end failure. These retrospective measurements cover one test class.</p>
+        </div>
+        <div>
+          <h2>Review your own reports</h2>
+          <p>Compare a candidate’s JUnit report with the earlier suite run on base, earlier and candidate code. CodeTrials separates lost behavior from skipped or unreliable tests.</p>
+          <p><a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollout#earlier-tests">Run recover-tests locally</a></p>
+        </div>
+      </section>
+    </section>
+  </main>
+  <footer class="wrap"><a href="../pair/">Compare fixes</a><a href="../rules/">Review rules</a><a href="https://aryansaini.dev/">Portfolio</a></footer>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "old": {
+    "schema": {"type":"object", "properties":{"id":{"type":"integer"}}, "required":["id"]},
+    "reply": {"id":41}
+  },
+  "new": {
+    "schema": {"type":"object", "properties":{"id":{"type":"integer"}, "status":{"type":"string"}}, "required":["id","status"]},
+    "reply": {"id":41,"status":"queued"}
+  }
+}

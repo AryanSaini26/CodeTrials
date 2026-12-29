@@ -2,6 +2,18 @@
 
 Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
 
+## What if a tool succeeds but its client rejects the reply?
+
+A fake job queue received one entry in each of 200 in-memory Python MCP sessions. Moving the catalog refresh into a pending call led to 20 rejections in 40 runs. The other four schedules accepted all 160 replies. Change the timing or the required fields and inspect each event.
+
+[Replay the measured sessions](https://aryansaini.dev/codetrials/rollout/) · [Check two local tool formats](examples/rollout/)
+
+## Which test did a later fix leave out?
+
+One more-itertools fix passed all 18 tests in its class. An earlier proposal contained a rewind check that raised `StopIteration` against that fix. Compare four historical revisions or use `codetrials recover-tests` with your own JUnit reports.
+
+[Compare rewind results](https://aryansaini.dev/codetrials/rollout/?case=preserve) · [Review earlier tests locally](examples/rollout/#earlier-tests)
+
 ## Which fix does this behavior need?
 
 A sketch reports 3.5 but a reader gets 0.5. In a local replay of Datadog sketches-go, one patch fixed decoding and the other preserved the distribution during scaling. Only their combination passed all 12 inputs. Inspect the first difference on each branch and take the Go test with you.

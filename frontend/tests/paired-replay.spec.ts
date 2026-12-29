@@ -40,3 +40,21 @@ test("carry only the selected public revision through the redirect", async ({pag
   await page.goto("/pair?build=not-a-revision");
   await expect(page.locator("#finding")).toContainText("#105 lost weight");
 });
+
+test("preserve the actual input after focus moves and on reload", async ({page}) => {
+  await page.emulateMedia({forcedColors:"active", reducedMotion:"reduce"});
+  await page.goto("/pair?build=both&weight=pi&scale=-2");
+  await expect(page.locator("#batch")).toContainText("7 becomes −14");
+  await expect(page.locator("#buckets tr").first().locator("td")).toHaveText(["1","3.1416","2"]);
+  for (const scale of ["1","2"]) {
+    const selected = page.locator("#scale").getByRole("button",{name:scale,exact:true});
+    await selected.click();
+    await page.locator("#weight button").first().click();
+    await expect(selected).toHaveCSS("border-top-style","double");
+    await expect(page.locator("#batch")).toContainText("Scale "+scale+".");
+    await page.reload();
+    await expect(selected).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("#finding")).toContainText("Both patches kept all 3.5");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+});
