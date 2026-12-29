@@ -23,10 +23,10 @@ python tools/find_proposals.py --repo huggingface/sentence-transformers \
 If both proposals appear in your snapshot, select the pair and supply a small JSON input. The tool preserves author credit, titles and head revisions. It does not fetch or execute patches.
 
 ```sh
-printf '%s\n' '{"mrr_at_k":[3,1]}' > case.json
+printf '%s\n' '{"mrr_at_k":[3,1],"ndcg_at_k":[],"accuracy_at_k":[],"map_at_k":[],"precision_recall_at_k":[]}' > case.json
 python tools/find_proposals.py --repo huggingface/sentence-transformers \
   --snapshot proposals.json --pair 4692 4716 \
-  --version retrieval-v1 --input case.json > comparison.json
+  --version retrieval@6873c4852 --input case.json > comparison.json
 ```
 
 This produces an **input**. Both outcomes are intentionally absent. Add paired observations to the case or use two trusted adapters in the [comparison guide](../examples/compare/README.md). Pick a contract version deliberately. Only reviewed decisions for the same scope, version and input should inform a new regression test.
