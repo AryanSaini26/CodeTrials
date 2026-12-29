@@ -7,8 +7,11 @@ export default async function Replay({
 }) {
   const params = await searchParams;
   const query = new URLSearchParams();
+  const versions = ["stable", "optional", "required", "rename", "closed", "omitted", "enum"];
   const allowed = {
-    case: ["preserve"],
+    case: ["preserve", "direction"],
+    start: versions,
+    end: versions,
     shape: ["stable","optional","required","rename"],
     when: ["relist_before","pending_refresh","pending_wait"],
     patch: ["base","1408","1415","1420"],

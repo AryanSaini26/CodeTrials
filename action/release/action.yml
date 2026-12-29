@@ -1,0 +1,37 @@
+name: CodeTrials release check
+description: Check both MCP reply directions and optionally parse local tool catalogs
+inputs:
+  samples:
+    description: Relative path to an old/new synthetic response fixture
+    default: ''
+  catalog:
+    description: Relative path to the candidate tools snapshot
+    default: ''
+  old-catalog:
+    description: Relative path to the matching baseline tools snapshot
+    default: ''
+  replay:
+    description: Run the five isolated SDK schedules per sample
+    default: 'false'
+outputs:
+  verdict:
+    description: pass, block or error
+    value: ${{ steps.compare.outputs.verdict }}
+  report:
+    description: Absolute path to the local JSON summary, no sample values
+    value: ${{ steps.compare.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+      with:
+        python-version: '3.12'
+        enable-cache: false
+    - id: compare
+      shell: bash
+      env:
+        SAMPLES: ${{ inputs.samples }}
+        CATALOG: ${{ inputs.catalog }}
+        OLD_CATALOG: ${{ inputs.old-catalog }}
+        REPLAY: ${{ inputs.replay }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"

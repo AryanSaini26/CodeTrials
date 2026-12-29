@@ -51,3 +51,36 @@ test("compare a missing earlier test and the revert", async ({page})=>{
   await page.locator("#case").selectOption("tool");
   await expect(page.locator("#outcome")).toBeVisible();
 });
+
+test("check both directions, preserve the selection and download a CLI fixture", async ({page}) => {
+  await page.goto("/rollout?case=direction&start=omitted&end=required");
+  const result = page.locator("#direction-outcome");
+  await expect(result).toContainText("Only upgrade fails");
+  await expect(page.locator("#pairs button")).toHaveCount(42);
+  await expect(page.locator("#pairs .wrong")).toHaveCount(23);
+  await page.locator("#swap").click();
+  await expect(result).toContainText("Only rollback fails");
+  await page.reload();
+  await expect(result).toContainText("Only rollback fails");
+  await page.getByRole("button", {name:"Optional, sent to Required status, accepted", exact:true}).click();
+  await expect(result).toContainText("Both replies accepted");
+  await page.locator("#start").selectOption("omitted");
+  await expect(result).toContainText("Only upgrade fails");
+  const output=page.waitForEvent("download");
+  await page.locator("#save-fixture").click();
+  const sample=JSON.parse(await readFile(await (await output).path(),"utf-8"));
+  expect(sample.old.reply).toEqual({id:41});
+  expect(sample.new.schema.required).toEqual(["id","status"]);
+  await page.locator("#end").selectOption("omitted");
+  expect(await page.locator("#start").inputValue()).not.toBe(await page.locator("#end").inputValue());
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("keep the changed result visible in landscape",async ({page})=>{
+  await page.setViewportSize({width:667,height:375});
+  await page.goto("/rollout");
+  await page.getByRole("button",{name:"After reply"}).press("Enter");
+  await expect(page.locator("#outcome")).toContainText("Reply accepted");
+  await expect(page.locator("#reason")).toBeInViewport({ratio:1});
+  await expect(page.locator("#overall")).toContainText("0 of 40");
+});

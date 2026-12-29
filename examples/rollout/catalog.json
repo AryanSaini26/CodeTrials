@@ -1,0 +1,5 @@
+{
+  "tools": [
+    {"name":"queue", "inputSchema":{"type":"object"}, "outputSchema":{"type":"object"}}
+  ]
+}

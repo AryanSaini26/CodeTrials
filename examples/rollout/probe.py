@@ -1,17 +1,16 @@
 """Run controlled MCP client sessions in memory. Install the SDK in an isolated env first."""
 
 import argparse
-import importlib.metadata as meta
 import itertools
 import json
 import sys
 from pathlib import Path
 
 import anyio
-from jsonschema import SchemaError, ValidationError, validate
-from mcp import ClientSession, types
-from mcp.server.lowlevel import NotificationOptions, Server
-from mcp.shared.memory import create_client_server_memory_streams
+from jsonschema import SchemaError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from codetrials.release.session import SCENARIOS, accepts, case
 
 v1 = {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}
 v2 = {
@@ -35,116 +34,6 @@ payloads = dict(
     required={"id": 41, "status": "queued"},
     rename={"job_id": 41},
 )
-
-
-def accepts(obj, schema):
-    try:
-        validate(obj, schema)
-        return True
-    except ValidationError:
-        return False
-
-
-async def case(scenario, shape, schemas, payloads):
-    s = Server("queue-fixture")
-    delivered = anyio.Event()
-    announced = anyio.Event()
-    release = anyio.Event()
-    old = "stable"
-    new = shape
-    generation = [new if scenario == "fresh_new" else old]
-    trace = []
-    states = []
-
-    @s.list_tools()
-    async def tools():
-        trace.append("tools/list=" + generation[0])
-        return [
-            types.Tool(
-                name="queue_report",
-                inputSchema={"type": "object", "properties": {}},
-                outputSchema=schemas[generation[0]],
-            )
-        ]
-
-    @s.call_tool()
-    async def run(name, arguments):
-        at_start = generation[0]
-        states.append(at_start)
-        trace.append("queued=" + at_start)
-        delivered.set()
-        if scenario.startswith("pending_"):
-            generation[0] = new
-            await s.request_context.session.send_tool_list_changed()
-            await release.wait()
-        trace.append("return=" + at_start)
-        return payloads[at_start]
-
-    async def notice(message):
-        if isinstance(message, types.ServerNotification) and isinstance(
-            message.root, types.ToolListChangedNotification
-        ):
-            trace.append("list_changed received")
-            announced.set()
-
-    async with (
-        create_client_server_memory_streams() as ((cr, cw), (sr, sw)),
-        anyio.create_task_group() as tg,
-    ):
-        tg.start_soon(
-            s.run,
-            sr,
-            sw,
-            s.create_initialization_options(NotificationOptions(tools_changed=True)),
-        )
-        async with ClientSession(cr, cw, message_handler=notice) as client:
-            init = await client.initialize()
-            if not init.capabilities.tools.listChanged:
-                raise RuntimeError("No change notifications")
-            await client.list_tools()
-            out = []
-
-            async def call():
-                try:
-                    result = await client.call_tool("queue_report", {})
-                    out.append("tool_error" if result.isError else "accepted")
-                    if not result.isError and result.structuredContent != payloads[states[-1]]:
-                        raise RuntimeError("Response differs from fixture")
-                except RuntimeError as exc:
-                    if "Invalid structured content returned" not in str(exc):
-                        raise
-                    out.append("rejected")
-
-            if scenario == "relist_before":
-                generation[0] = new
-                await client.list_tools()
-            if scenario.startswith("pending_"):
-                async with anyio.create_task_group() as pending:
-                    pending.start_soon(call)
-                    await delivered.wait()
-                    await announced.wait()
-                    if scenario == "pending_refresh":
-                        await client.list_tools()
-                    release.set()
-                if scenario == "pending_wait":
-                    await client.list_tools()
-            else:
-                await call()
-            if len(out) != 1 or len(states) != 1:
-                raise RuntimeError("Expected one effect and one outcome")
-        tg.cancel_scope.cancel()
-    return {
-        "scenario": scenario,
-        "shape": shape,
-        "sdk": meta.version("mcp"),
-        "py": sys.version.split()[0],
-        "protocol": init.protocolVersion,
-        "generation": states,
-        "trace": trace,
-        "outcome": out[0],
-        "new_accepted_by_old": accepts(payloads[new], schemas[old]),
-        "old_accepted_by_new": accepts(payloads[old], schemas[new]),
-    }
 
 
 def check_local(data):
@@ -195,9 +84,6 @@ def load_fixture(path):
         catalogs[tag] = schema
         samples[tag] = reply
     return catalogs, samples
-
-
-SCENARIOS = ("fresh_old", "fresh_new", "relist_before", "pending_wait", "pending_refresh")
 
 
 async def main(args):

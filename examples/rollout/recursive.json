@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {"name":"queue", "inputSchema":{"type":"object"}, "outputSchema":{"type":"object"}},
+    {
+      "name":"outline",
+      "inputSchema":{"type":"object"},
+      "outputSchema":{
+        "$ref":"#/$defs/Node",
+        "$defs":{"Node":{"type":"object", "properties":{"children":{"type":"array", "items":{"$ref":"#/$defs/Node"}}}}}
+      }
+    }
+  ]
+}
