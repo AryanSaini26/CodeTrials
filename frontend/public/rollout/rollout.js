@@ -240,7 +240,7 @@
     }
     $("save-fixture").onclick=()=>save("release.json", JSON.stringify({
       old:pairs.versions[start], new:pairs.versions[end]
-    },null,2)+"\\n","application/json");
+    },null,2)+"\n","application/json");
   }
   setupPairs();
   function render() {
