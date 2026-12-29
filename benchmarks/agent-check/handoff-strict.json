@@ -1,0 +1,75 @@
+{
+  "environments": {
+    "new": {
+      "adapter_sha256": "04053971524595c0b7c88123da9b1edccccb30e9c5d806dd680cde5a498f5e44",
+      "installed_sha256": "289dcea0bc3b144e3893f313c831b105602039f779f072a9663e2b40fbefdb67",
+      "pins": 38,
+      "pins_sha256": "9c38133794fd2031a03b664fe6909977bae3aa75f0092afc65d1593dd5e39654",
+      "python": "3.12.16",
+      "versions": {
+        "mcp": "2.4.1",
+        "openai-agents": "0.29.0",
+        "pydantic": "2.14.4"
+      }
+    },
+    "old": {
+      "adapter_sha256": "04053971524595c0b7c88123da9b1edccccb30e9c5d806dd680cde5a498f5e44",
+      "installed_sha256": "388de4b110f1d4fc452fd045fb9a75c24c98988221f77799d8c7a02c12e1c9a4",
+      "pins": 38,
+      "pins_sha256": "f22dbb6738766a11ec011434ee950b32e0cfb50a6e7655c0d16c447f026846cd",
+      "python": "3.12.16",
+      "versions": {
+        "mcp": "2.4.1",
+        "openai-agents": "0.28.0",
+        "pydantic": "2.14.4"
+      }
+    }
+  },
+  "format": "codetrials.rollback.v1",
+  "next": "The receiving worker cannot resume this job as expected. Review its reader and defaults.",
+  "reduction": {
+    "exhausted": false,
+    "final_bytes": 17,
+    "original_bytes": 17,
+    "probes": 0
+  },
+  "routes": [
+    {
+      "route": "old-old",
+      "rules": [],
+      "stage": "read",
+      "status": "passed"
+    },
+    {
+      "route": "new-new",
+      "rules": [],
+      "stage": "read",
+      "status": "passed"
+    },
+    {
+      "route": "old-new",
+      "rules": [],
+      "stage": "read",
+      "status": "passed"
+    },
+    {
+      "route": "old-new-old",
+      "rules": [],
+      "stage": "read",
+      "status": "excluded"
+    },
+    {
+      "route": "new-old",
+      "rules": [],
+      "stage": "read",
+      "status": "rejected"
+    },
+    {
+      "route": "new-old-new",
+      "rules": [],
+      "stage": "read",
+      "status": "excluded"
+    }
+  ],
+  "status": "failed"
+}

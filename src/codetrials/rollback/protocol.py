@@ -60,7 +60,17 @@ class Build(BaseModel):
     adapter: str
 
     def describe(self, pins: Path | None) -> Object:
-        selected = {"pydantic", "pydantic-ai-slim", "prefect", "openai-agents", "codetrials"}
+        selected = {
+            "pydantic",
+            "pydantic-ai-slim",
+            "prefect",
+            "openai-agents",
+            "codetrials",
+            "fastmcp",
+            "fastmcp-slim",
+            "mcp",
+            "fastapi",
+        }
         evidence: Object = {
             "python": self.python,
             "adapter_sha256": self.adapter,

@@ -1,0 +1,10 @@
+{
+  "input": {"category": null},
+  "expect": {
+    "reviewed": {"category": null},
+    "received": [{"category": null}],
+    "outcome": {"rows": [2, 4]}
+  },
+  "upgrade": "read",
+  "rollback": "read"
+}

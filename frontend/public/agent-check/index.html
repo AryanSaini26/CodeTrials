@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Compare what you approved with what an agent actually ran after a restart. Inspect local SDK replays or open a CodeTrials JSON report."
+    />
+    <title>Tool request check · CodeTrials</title>
+    <link
+      rel="preload"
+      href="./geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="./review.css" />
+    <script type="module" src="./review.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#examples">Skip to the examples</a>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="https://github.com/AryanSaini26/CodeTrials"
+          ><svg width="32" height="30" viewBox="0 0 32 30" aria-hidden="true">
+            <rect width="32" height="30" rx="8" fill="#413df6" />
+            <path
+              d="m12 9-6 6 6 6m4-7 3 4 7-9"
+              stroke="white"
+              stroke-width="2.8"
+              fill="none"
+            /></svg
+          >CodeTrials</a
+        >
+        <nav aria-label="Tools">
+          <a href="#reports">SDK results</a>
+          <a href="#local">Run locally</a>
+          <a class="wide" href="../rollback/index.html">Rollback check</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>Did the agent run what you approved?</h1>
+      <p class="lead">
+        Replay a synthetic expense report. Follow a filter through approval, a
+        restart and the final tool call.
+      </p>
+      <noscript
+        >Enable JavaScript to compare requests or
+        <a
+          href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/agent-check"
+          >read the local guide</a
+        >.</noscript
+      >
+      <section id="examples" aria-label="Synthetic requests" hidden>
+        <div class="switches" role="group" aria-label="Select a request">
+          <button type="button" data-case="uncategorized">Uncategorized</button>
+          <button type="button" data-case="unfiltered">All expenses</button>
+          <button type="button" data-case="first_two">First two</button>
+          <button type="button" data-case="both_limits">
+            Conflicting limits
+          </button>
+        </div>
+        <div class="frame">
+          <div class="trace">
+            <h2>Request trace</h2>
+            <p class="minor">Select a step to inspect its effect.</p>
+            <ol id="steps">
+              <li>
+                <button type="button" data-stage="approved">
+                  Approved<code></code>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-stage="restored">
+                  Restored<code></code>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-stage="called">
+                  Tool received<code></code>
+                </button>
+              </li>
+            </ol>
+            <p id="mobile-value"></p>
+          </div>
+          <div id="comparison">
+            <div class="result" aria-live="polite" aria-atomic="true">
+              <div class="result-line">
+                <span class="marker" aria-hidden="true"></span>
+                <h2 id="title"></h2>
+              </div>
+              <p id="explain"></p>
+            </div>
+            <div class="sheets">
+              <div>
+                <h3>Expected <span id="expected-count"></span></h3>
+                <ol id="expected"></ol>
+              </div>
+              <div>
+                <h3>
+                  <b id="selected-stage">Returned</b>
+                  <span id="seen-count"></span>
+                </h3>
+                <ol id="observed"></ol>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="button" id="repair"></button>
+              <button type="button" id="reset">Reset example</button>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          This browser simulation deliberately drops null values on restart. The
+          SDK results below come from separate Python runs.
+        </p>
+      </section>
+      <section id="reports" aria-labelledby="report-heading">
+        <div class="report-top">
+          <h2 id="report-heading">Compare recorded runs</h2>
+          <label class="file"
+            >Open local JSON<input
+              id="file"
+              type="file"
+              accept=".json,application/json"
+          /></label>
+        </div>
+        <p class="minor">
+          Open a CodeTrials agent-check report in this browser. Your file stays
+          on this device.
+        </p>
+        <p id="file-status" role="status"></p>
+        <label for="runs" class="sr">Recorded check</label>
+        <select id="runs">
+          <option value="agents">Agents SDK · 0.28.0 to 0.29.0</option>
+          <option value="fastmcp-regression">FastMCP · 3.4.2 to 3.4.3</option>
+          <option value="fastmcp-fix">FastMCP · 4.2.11 to 4.2.12</option>
+          <option value="stratum">Stratum · search control</option>
+        </select>
+        <p id="report-detail"></p>
+        <table>
+          <caption id="caption"></caption>
+          <thead>
+            <tr>
+              <th scope="col">Request</th>
+              <th scope="col">Before</th>
+              <th scope="col">After</th>
+              <th scope="col">Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="matrix"></tbody>
+        </table>
+        <div class="links">
+          <a
+            id="evidence"
+            href="https://github.com/AryanSaini26/CodeTrials/tree/main/benchmarks/agent-check"
+            >View JSON</a
+          >
+          <a
+            id="source"
+            href="https://github.com/AryanSaini26/CodeTrials/tree/main/benchmarks/agent-check"
+            >Read the source</a
+          >
+        </div>
+      </section>
+      <section id="local" aria-labelledby="local-heading">
+        <h2 id="local-heading">Replay the example locally</h2>
+        <p>
+          In a trusted checkout with Python 3.12 and uv, compare both adapters.
+          The failing version exits 1. The repair exits 0.
+        </p>
+        <div class="command">
+          <code id="command"></code
+          ><button type="button" id="copy">Copy</button>
+        </div>
+        <p role="status" id="copy-status"></p>
+        <div class="links">
+          <a
+            href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/agent-check"
+            >Test your own tool</a
+          >
+          <a
+            href="https://github.com/AryanSaini26/CodeTrials/tree/main/benchmarks/agent-check"
+            >Reproduce SDK runs</a
+          >
+        </div>
+      </section>
+      <footer>
+        All examples use fictional inputs and local tools. The browser runs no
+        Python and calls no AI service.
+      </footer>
+    </main>
+  </body>
+</html>

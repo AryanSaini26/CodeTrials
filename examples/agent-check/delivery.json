@@ -1,0 +1,8 @@
+{
+  "requests": [
+    {"name": "missing_inbox", "arguments": {"delivery": {"kind": "email"}}, "admitted": false, "expect": null},
+    {"name": "missing_room", "arguments": {"delivery": {"kind": "desk"}}, "admitted": false, "expect": null},
+    {"name": "complete_email", "arguments": {"delivery": {"kind": "email", "inbox": "demo"}}, "expect": {"delivery": {"kind": "email", "inbox": "demo"}}},
+    {"name": "complete_desk", "arguments": {"delivery": {"kind": "desk", "room": "one"}}, "expect": {"delivery": {"kind": "desk", "room": "one"}}}
+  ]
+}

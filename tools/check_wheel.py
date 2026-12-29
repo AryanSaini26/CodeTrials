@@ -36,6 +36,20 @@ def main() -> None:
             "validate", str(root / "examples/suites/multi-agent-suite.yaml")
         ):
             raise ValueError("Suite validation failed")
+        tools = root / "examples/agent-check"
+        contract = json.loads(
+            run(
+                "agent-check",
+                str(tools / "expenses.json"),
+                "--old",
+                str(tools / "drop_null.py"),
+                "--new",
+                str(tools / "preserve.py"),
+                "--json",
+            )
+        )
+        if contract["requests"][0]["status"] != "repaired":
+            raise ValueError("Missing repaired agent request")
         sample_jobs = root / "examples/rollback"
         rehearsal = json.loads(
             run(

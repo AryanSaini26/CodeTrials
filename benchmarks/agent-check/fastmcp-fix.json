@@ -1,0 +1,66 @@
+{
+  "environments": {
+    "new": {
+      "adapter_sha256": "3d324fa5fc3abe17ab06f6ff440d633c99eabcd8d0e59d71540c75ae92a9ba11",
+      "installed_sha256": "3c6f00609a8e9f81664a2bb287909981503108e13a4d9235d2d66cd9a007ce09",
+      "pins": 63,
+      "pins_sha256": "1c9858479c728235244d18cd497f191487be6bd5e07e95f300d4c0e3f5a8b38e",
+      "python": "3.12.16",
+      "versions": {
+        "fastapi": "0.170.1",
+        "fastmcp": "4.2.12",
+        "fastmcp-slim": "4.2.12",
+        "mcp": "2.4.1",
+        "pydantic": "2.14.4"
+      }
+    },
+    "old": {
+      "adapter_sha256": "3d324fa5fc3abe17ab06f6ff440d633c99eabcd8d0e59d71540c75ae92a9ba11",
+      "installed_sha256": "eecc11ce8e1349fa14446eb3a7b89e2cc8cfa5556e5bb0806259d1a9b2017d6f",
+      "pins": 63,
+      "pins_sha256": "23362ac420cde2960a0b52ac0bd2a0016cf7e2eeea2b38ca97e992f1b476a5ce",
+      "python": "3.12.16",
+      "versions": {
+        "fastapi": "0.170.1",
+        "fastmcp": "4.2.11",
+        "fastmcp-slim": "4.2.11",
+        "mcp": "2.4.1",
+        "pydantic": "2.14.4"
+      }
+    }
+  },
+  "format": "codetrials.agent-check.v1",
+  "repeats": 5,
+  "requests": [
+    {
+      "name": "missing_inbox",
+      "new": [],
+      "old": [
+        "schema"
+      ],
+      "status": "repaired"
+    },
+    {
+      "name": "missing_room",
+      "new": [],
+      "old": [
+        "schema"
+      ],
+      "status": "repaired"
+    },
+    {
+      "name": "complete_email",
+      "new": [],
+      "old": [],
+      "status": "passed"
+    },
+    {
+      "name": "complete_desk",
+      "new": [],
+      "old": [],
+      "status": "passed"
+    }
+  ],
+  "review": false,
+  "status": "passed"
+}

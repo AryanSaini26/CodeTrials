@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Check a tool through schema conversion, approval and execution | `agent-check` |
 | Rehearse a saved job across Python releases | `rollback` |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
 | Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
@@ -14,6 +15,27 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Check an agent tool
+
+```sh
+uv run --frozen codetrials agent-check requests.json --old before.py --new after.py \
+  --old-python .before/bin/python --new-python .after/bin/python \
+  --old-pins before.txt --new-pins after.txt --repeats 5 --json
+```
+
+The [adapter guide](examples/agent-check/) defines the suite, controls and trace fields. Run only trusted local code with synthetic data. Each side runs 2–10 fresh Python workers (default 2), each executing the suite in order. Each direct result must agree with the expected outcome. Every tool trace and environment fingerprint must agree across repeats. The CLI lists changed stages in execution order and compares the candidate to the explicit contract, even if the previous version was wrong too.
+
+| Option | Effect |
+| --- | --- |
+| `--old`, `--new` | Required Python adapter files. Use the same file for both when changing only dependencies. |
+| `--old-python`, `--new-python` | Select interpreters. Each defaults to the running Python. |
+| `--old-pins`, `--new-pins` | Verify the listed `package==version` lines in each worker. Extra distributions are allowed. |
+| `--timeout` | Limit startup and each operation separately to 0.05–120 seconds. Default 30. |
+| `--summary`, `--json` | Append a Markdown job summary or print a redacted JSON report. |
+| `--export` | Write a private pytest regression test, candidate adapter source, logical request and optional pins to a new directory. |
+
+The suite accepts up to 64 uniquely named requests. Each file or worker message is limited to 256 KiB. Case labels appear in reports. A candidate meeting every expectation exits 0. A reproducible candidate deviation exits 1, including a pre-existing failure. Missing evidence, invalid inputs, a changed direct control or inconsistent traces exit 2. An export selects the first candidate failure, otherwise the first repaired case or first passing case. Use independent fixtures and supply adapter dependencies before replay.
 
 ## Check a rollback
 

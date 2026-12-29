@@ -1,6 +1,24 @@
 # CodeTrials
 
-Check whether saved work survives an upgrade, a rollback and a retry. CodeTrials also evaluates coding-agent patches and compares test outcomes across Git revisions.
+Compare what an agent requested, what a reviewer approved, and what the tool actually ran. CodeTrials also checks saved work across upgrades and evaluates coding-agent patches.
+
+## Did the agent run what you approved?
+
+You approve two uncategorized expenses. After a restart the tool returns four. Find the first changed argument, compare the repair, and keep a local pytest test.
+
+[Try the interactive example](https://aryansaini.dev/agent-check/) · [Wrap an existing test](examples/agent-check/) · [Inspect the pinned SDK runs](benchmarks/agent-check/)
+
+From a trusted checkout with Python 3.12 and uv, run the synthetic failure (exit 1) and repair (exit 0).
+
+```sh
+d=examples/agent-check
+uv run --frozen codetrials agent-check "$d/expenses.json" --old "$d/preserve.py" --new "$d/drop_null.py"
+uv run --frozen codetrials agent-check "$d/expenses.json" --old "$d/drop_null.py" --new "$d/preserve.py"
+```
+
+The local SDK comparisons separately reproduce historical strict argument handling in OpenAI Agents and required-field loss in FastMCP. Each pair ran five times per side using local tools. The browser also opens your completed `--json` report locally.
+
+**One rollout decision.** An Agents SDK 0.29.0 worker can finish the sample report. Can 0.28.0 take over a pending approval if you roll back? Keeping strict conversion off allowed both handoffs. Enabling it produced a newer checkpoint that the older worker explicitly refused. [Compare the two runs](benchmarks/agent-check/#when-can-this-app-turn-strict-conversion-back-on).
 
 ## Can the old worker finish a new job?
 

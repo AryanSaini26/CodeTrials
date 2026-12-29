@@ -6,6 +6,7 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  agent-check CASE --old A --new B Compare tool requests through two Python adapters
   rollback CASE --old A --new B    Check saved work across two Python releases
   collect-tests --commit HEAD      Collect pytest IDs on a clean checkout
   plan-jobs PLAN COLLECTION        Freeze early and full test partitions
@@ -42,6 +43,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "agent-check":
+        from codetrials.agent_check.cli import main as agent_check
+
+        agent_check(args[1:])
         return
     if args[0] == "rollback":
         from codetrials.rollback.cli import main as rollback

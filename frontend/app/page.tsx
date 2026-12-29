@@ -132,6 +132,9 @@ export default function Home() {
                 <Button href="/demo" size="lg" variant="ghost">
                   View interactive demo
                 </Button>
+                <a href="/agent-check/index.html" className="self-center text-sm font-medium text-cyan underline underline-offset-4">
+                  Check an MCP request
+                </a>
               </div>
               <p className="mt-6 font-mono text-[13px] text-cyan">
                 Agent → Tool → Permission → Decision → Incident → Trust Gap → Proof
