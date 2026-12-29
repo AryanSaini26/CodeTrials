@@ -2,6 +2,12 @@
 
 Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
 
+## Could a valid reply break an upgrade?
+
+[Compare two tool lists](https://aryansaini.dev/codetrials/rollout/?case=bridge) · [Run the reply planner in CI](examples/rollout/#find-a-reply-that-breaks-a-release)
+
+CodeTrials generates a reply with the fewest fields needed to expose a contract change. Try an alternative that both clients accept, then replay either fixture locally. Across 42 synthetic Python MCP transitions, generated replies exposed five rejections the original samples missed. The planner checks flat object contracts and flags unsupported schemas for review.
+
 ## What if a tool succeeds but its client rejects the reply?
 
 A fake job queue received one entry in each of 200 in-memory Python MCP sessions. Moving the catalog refresh into a pending call led to 20 rejections in 40 runs. The other four schedules accepted all 160 replies. Change the timing or the required fields and inspect each event.

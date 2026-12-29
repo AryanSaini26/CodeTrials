@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {
+      "name": "queue_report",
+      "inputSchema": {"type": "object"},
+      "outputSchema": {
+        "type": "object",
+        "properties": {"id": {"type": "integer"}, "status": {"type": "string"}},
+        "required": ["id"]
+      }
+    }
+  ]
+}

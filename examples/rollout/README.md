@@ -2,6 +2,53 @@
 
 [Move the refresh](https://aryansaini.dev/codetrials/rollout/) to see the exact order of events. The server appends one entry to a disposable list. A Python MCP client re-lists tools before a call, while the reply is pending, or after completion. The pending schedules use the same server notification and two explicit barriers. The client deliberately asks for the new list. A notification alone does not perform that step.
 
+## Find a reply that breaks a release
+
+[Open the reply planner](https://aryansaini.dev/codetrials/rollout/?case=bridge). One successful response can hide a breaking change. A queue that usually supplies `status` can still omit it under its old contract. If a client refreshes its catalog before that reply arrives, the new contract rejects the completed job. Check the state of the job before retrying it.
+
+Choose **Try a shared reply** to see an example both contracts accept. Choose **Open tool lists** to compare your own redacted snapshots in this tab. Only the selected output is checked. Save a fixture to replay it with the CLI. A fixture includes both raw output schemas and generated examples, so keep it private.
+
+### Compare every shared tool
+
+From a reviewed checkout with Python 3.12 or 3.13 and uv, run the following commands. The first install needs a package index. Subsequent checks work offline. No calls are sent to your server.
+
+```sh
+uv sync --frozen --extra mcp
+uv run --frozen --extra mcp codetrials check-release \
+  --plan-replies --old-catalog examples/rollout/prior.json \
+  --catalog examples/rollout/candidate.json --fail-on-rejection
+```
+
+This example intentionally exits 1. For each name in both lists, the report shows the zero-based tool positions and whether a counterexample exists in each direction. An upgrade counterexample satisfies the old contract and fails the new one. Rollback reverses the test. The shared reply satisfies both. A shared reply can coexist with either failure. A possible reply need never be sent, and matching structure cannot establish that a value still means the same thing.
+
+- `pass` means no structural difference in the checked outputs. Newly added tools are counted separately. Use one complete `tools/list` result per file, with unique names, at most 512 tools and 1 MiB per file.
+- `review` returns 2 for incomplete coverage, including unsupported or missing contracts, no matching tools, a removed tool in a full comparison or a failed catalog check. Invalid inputs also return 2.
+- `block` takes priority over review if any checked output has a counterexample. Look for `incomplete: true` to find partial coverage. Set `--fail-on-rejection` to return 1 for a block. The default prints the finding and returns 0.
+- In the [GitHub Actions example](#use-in-github-actions), keep both catalog inputs and replace the `samples` and `replay` lines with `plan-replies: 'true'`. This fails the step on a block or review without saving private fixtures. Pin a reviewed revision containing the planner.
+
+### Replay a failing reply and an alternative
+
+```sh
+uv run --frozen --extra mcp codetrials check-release \
+  --plan-replies --old-catalog examples/rollout/prior.json \
+  --catalog examples/rollout/candidate.json --tool queue_report --repro failure.json
+uv run --frozen --extra mcp codetrials check-release failure.json --replay --fail-on-rejection
+```
+
+The second command exits 1. Repeat the first command with `--shared-repro shared.json` in place of `--repro failure.json`. Replaying `shared.json` exits 0. A private output file must be new. A passing comparison produces no failure fixture. A request for a shared fixture fails when no overlap exists. Use either export separately from `--replay`. Selecting a tool limits the reply analysis to that name, while both lists still undergo structure checks.
+
+### Scope and evidence
+
+The planner supports flat object schemas up to 12 KiB of compact UTF-8 JSON and 64 declared properties. Each field has one scalar type (integer, number, string, boolean or null). It may use `const` or a 1–32 item `enum`. Literal values and optional field defaults must be strings, booleans, null or integers in the safe JavaScript range. Titles and descriptions are allowed. Required names must be declared. Additional properties can be unrestricted or forbidden. References, patterns, nested schemas and other constraints need review. The browser also restricts the whole document to 48 levels of nesting and safe integer numeric literals. Only load trusted, redacted files.
+
+The search minimizes the number of fields. Within this subset, a reply can fail because one required field is missing, one value is rejected or one additional field is forbidden. Start with the source requirements. Check them first, then try one extra field at a time. For each field, test every explicit constant and representatives of the remaining scalar classes. One fresh key covers all undeclared names. A shared reply needs exactly the union of the required names with a mutually accepted value for each. The CLI checks each generated example against both Draft 2020-12 validators before export.
+
+```sh
+uv run --frozen --extra mcp python examples/rollout/replies.py
+```
+
+The same seven synthetic versions as the [direction matrix](#reproduce-the-direction-matrix) give 42 ordered transitions. In 246 isolated Python MCP 1.30.0 sessions, 28 of 42 pending refreshes rejected the generated examples, compared with 23 of 42 using the original samples in the separate matrix. All 168 control sessions passed. The 36 transitions with an overlap each accepted the generated shared reply in a pending refresh. The six disjoint transitions had no shared reply to test. These counts describe the fixtures only.
+
 ## Check a release
 
 [Compare upgrade and rollback](https://aryansaini.dev/codetrials/rollout/?case=direction). Try **Optional, omitted** against **Required status**. Then select **Optional, sent** as the current release. These two examples have the same schema and different replies. Download the selected pair using **Save release fixture**, or run the checked-in example with both replies.

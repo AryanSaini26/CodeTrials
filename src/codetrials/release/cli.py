@@ -26,6 +26,17 @@ def main(args: list[str]) -> int:
         help="Save the first failing pair including raw samples to a NEW private file",
     )
     parser.add_argument(
+        "--plan-replies",
+        action="store_true",
+        help="Generate counterexamples for flat output schemas across two tool lists",
+    )
+    parser.add_argument("--tool", help="Limit reply planning to one named tool")
+    parser.add_argument(
+        "--shared-repro",
+        type=Path,
+        help="Write a NEW private sample accepted by both contracts for the selected tool",
+    )
+    parser.add_argument(
         "--fail-on-rejection", action="store_true", help="Exit 1 on a blocked comparison"
     )
     flags = parser.parse_args(args)
@@ -33,20 +44,35 @@ def main(args: list[str]) -> int:
         parser.error("Supply samples or --catalog")
     if flags.old_catalog and not flags.catalog:
         parser.error("--old-catalog needs --catalog")
-    if (flags.replay or flags.repro) and not flags.samples:
+    if flags.plan_replies:
+        if flags.samples or flags.replay or not flags.old_catalog:
+            parser.error("--plan-replies needs both catalogs. Replay a saved fixture separately.")
+        if (flags.repro or flags.shared_repro) and not flags.tool:
+            parser.error("Choose a single --tool to save a planner fixture")
+        if flags.repro and flags.shared_repro:
+            parser.error("Choose one of --repro or --shared-repro")
+    elif flags.tool is not None or flags.shared_repro:
+        parser.error("--tool and --shared-repro require --plan-replies")
+    elif (flags.replay or flags.repro) and not flags.samples:
         parser.error("--replay and --repro require a sample file")
     try:
-        from .check import InputProblem, inspect_release
+        from .check import InputProblem, inspect_plan, inspect_release
     except ImportError:
         print("Install codetrials[mcp] to run check-release.", file=sys.stderr)
         return 2
     try:
-        report, example = inspect_release(
-            flags.samples, flags.catalog, flags.old_catalog, flags.replay
-        )
-        if flags.repro and example is not None:
+        if flags.plan_replies:
+            report, example = inspect_plan(
+                flags.old_catalog, flags.catalog, flags.tool, bool(flags.shared_repro)
+            )
+        else:
+            report, example = inspect_release(
+                flags.samples, flags.catalog, flags.old_catalog, flags.replay
+            )
+        destination = flags.repro or flags.shared_repro
+        if destination and example is not None:
             with os.fdopen(
-                os.open(flags.repro, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
+                os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
                 "w",
                 encoding="utf-8",
             ) as handle:
@@ -67,4 +93,6 @@ def main(args: list[str]) -> int:
         )
         return 2
     print(json.dumps(report, indent=2))
+    if report["verdict"] == "review":
+        return 2
     return int(flags.fail_on_rejection and report["verdict"] == "block")

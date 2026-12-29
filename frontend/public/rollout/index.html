@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./rollout.css">
   <script defer src="./runs.js"></script>
   <script defer src="./pairs.js"></script>
+  <script defer src="./planner.js"></script>
   <script defer src="./rollout.js"></script>
 </head>
 <body>
@@ -40,6 +41,7 @@
         <select id="case">
           <option value="tool">MCP · Tool update</option>
           <option value="direction">MCP · Upgrade and rollback</option>
+          <option value="bridge">MCP · Reply planner</option>
           <option value="preserve">Python · Earlier test</option>
         </select>
       </label>
@@ -145,6 +147,7 @@
         <div>
           <h2>Change only the reply</h2>
           <p>“Optional, omitted” and “Optional, sent” share the same schema. Set the candidate to “Required status” and switch the current release between them. Only the reply without status fails.</p>
+          <p><a href="?case=bridge">Find a reply your test missed</a></p>
           <h2>Run your downloaded fixture</h2>
           <pre><code>codetrials check-release release.json --replay --fail-on-rejection</code></pre>
         </div>
@@ -153,6 +156,75 @@
           <p>Seven synthetic examples, 42 directed pairs and five schedules per pair. Each cell shows one mid-call refresh on Python MCP 1.30.0. The four other schedules passed for every pair. The 23 rejections occurred only during refresh.</p>
           <p>Every job entered the in-memory queue once. No retry was attempted. These controlled runs illustrate compatibility, not failure rates.</p>
           <p><a href="?shape=required">Move the refresh</a> to see how one call changes.</p>
+        </div>
+      </section>
+    </section>
+    <section id="bridge" aria-label="Reply planner" hidden>
+      <div class="sheet">
+        <div class="controls bridge-controls">
+          <label for="change">Change
+            <select id="change">
+              <option value="status">Require status</option>
+              <option value="rename">Rename ID</option>
+              <option value="strict">Rename ID, no extras</option>
+              <option value="closed">Forbid extra fields</option>
+              <option value="same">Keep both contracts</option>
+              <option value="local">Use local files</option>
+            </select>
+          </label>
+          <button id="local-lists">Open tool lists</button>
+          <p id="plan-note">Synthetic MCP contracts · No server needed</p>
+        </div>
+        <div id="catalog-inputs" hidden>
+          <p>Open two complete tools/list results, up to 1 MiB each. The files stay in this tab. Use synthetic or redacted inputs.</p>
+          <div class="imports">
+            <label>Current JSON<input id="old-tools" type="file" accept=".json,application/json"></label>
+            <label>Candidate JSON<input id="new-tools" type="file" accept=".json,application/json"></label>
+            <label id="choose-tool" hidden>Shared tool<select id="catalog-tool"></select></label>
+          </div>
+          <p id="impact"></p>
+        </div>
+        <div role="status" id="plan-error" hidden></div>
+        <div id="plan-body">
+          <div class="split">
+            <div class="trace">
+              <h2>What each client expects</h2>
+              <div id="contract-rows"></div>
+              <details><summary>Inspect output schemas</summary><pre id="details-text"></pre></details>
+            </div>
+            <div class="verdict">
+              <div id="plan-result" role="status" aria-atomic="true">
+                <h2 id="plan-headline"></h2>
+                <p id="plan-reason"></p>
+                <div id="reply-rows"></div>
+              </div>
+              <button id="bridge-toggle" class="primary">Try a shared reply</button>
+              <p id="plan-tip"></p>
+            </div>
+          </div>
+          <div class="actions-bar">
+            <button id="save-plan">Save test fixture</button>
+            <p id="fixture-note"></p>
+            <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollout#find-a-reply-that-breaks-a-release">Setup guide</a>
+          </div>
+        </div>
+      </div>
+      <section class="evidence-block" aria-label="Check the predictions">
+        <div>
+          <h2>Replay the saved pair</h2>
+          <p>These are schema predictions. To test the replies during a catalog refresh, run the fixture locally in five schedules per direction.</p>
+          <pre><code>codetrials check-release replies.json --replay --fail-on-rejection</code></pre>
+          <details>
+            <summary>Which contracts work here?</summary>
+            <p>Flat objects with up to 64 named scalar fields. Each field has one type and can specify an enum or a constant. Additional fields can be allowed or forbidden. Complex validation rules need manual review.</p>
+            <p>Use the CLI to check the entire catalog. Browser imports allow up to 512 uniquely named tools per file, 48 levels of nesting and safe integer literals only. Each output schema must fit in 12 KiB of compact JSON. The comparison covers only the selected tool’s output.</p>
+          </details>
+        </div>
+        <div>
+          <h2>What one example missed</h2>
+          <p>In 42 simulated release directions, the original replies triggered 23 rejections during refresh. Generated examples triggered 28. In the 36 directions where a common reply existed, all 36 shared replies passed.</p>
+          <p>These are controlled runs with Python MCP 1.30.0. A contract can allow a reply that a real server never sends. A shared shape says nothing about whether the values mean the same thing.</p>
+          <p><a href="?case=direction&amp;start=optional&amp;end=required">Compare the original replies</a></p>
         </div>
       </section>
     </section>
