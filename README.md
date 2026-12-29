@@ -2,6 +2,18 @@
 
 Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
 
+## Did the client honor the approval?
+
+A user approves a fictional message. The callback returns Cancel. Trace the decision to the outbox, distinguish retries from duplicate writes and export a reviewed pytest or Vitest regression.
+
+[Open the decision trace](https://aryansaini.dev/codetrials/trace/) · [Compare trusted local drivers](examples/decision-trace/) · [Try an upgrade across a pause](examples/decision-trace/#try-a-pause-across-releases)
+
+```sh
+uv run --frozen codetrials decision-trace examples/decision-trace/approval.json
+```
+
+The fixture exits 1 at the first changed step. The browser accepts your own redacted observations and optional Stratum origin summary locally.
+
 ## What does the second fix change?
 
 Two Sentence Transformers proposals repair the same ranking failure. Ask for mean reciprocal rank alone and they disagree. One requires a second metric. The other returns a score.

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Trace approvals through two client paths, compare committed effects and keep a regression test. Synthetic examples and private local files."
+    />
+    <title>Decision trace · CodeTrials</title>
+    <link rel="canonical" href="https://aryansaini.dev/codetrials/trace/" />
+    <link rel="stylesheet" href="./trace.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#work">Skip to the comparison</a>
+    <header>
+      <div class="wrap bar">
+        <a
+          class="brand"
+          href="https://github.com/AryanSaini26/CodeTrials"
+          aria-label="CodeTrials on GitHub"
+        >
+          <svg width="30" height="30" viewBox="0 0 32 30" aria-hidden="true">
+            <rect width="32" height="30" rx="8" fill="#413df6" />
+            <path
+              d="m12 9-6 6 6 6m4-7 3 4 7-9"
+              stroke="white"
+              stroke-width="2.8"
+              fill="none"
+            />
+          </svg>
+          CodeTrials
+        </a>
+        <span class="section">Decision trace</span>
+        <nav aria-label="Tools">
+          <a href="#export">Save a test</a>
+          <button id="open" class="outline" type="button">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
+            >
+              <path d="M3 12v5h14v-5M10 13V2m-5 5 5-5 5 5" /></svg
+            >Open trace
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1 id="question">Where did the approval change?</h1>
+      <p id="intro">
+        Review the same fictional message on two routes. No email is sent.
+      </p>
+      <noscript
+        >This comparison needs JavaScript.
+        <a
+          href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/decision-trace"
+          >Use the command-line guide</a
+        >.</noscript
+      >
+      <div id="work" hidden>
+        <div class="choices" role="group" aria-label="Fictional examples">
+          <button data-id="approval">Approval</button>
+          <button data-id="clock">Expiry</button>
+          <button data-id="resume">Resume</button>
+          <button data-id="search">Search</button>
+          <button data-id="cleanup">Cleanup</button>
+          <button data-id="metrics">Metrics</button>
+        </div>
+        <div class="workspace">
+          <div class="toolbar">
+            <div id="controls"></div>
+            <button id="reset" class="plain" type="button">Reset</button>
+          </div>
+          <div class="split">
+            <div class="evidence">
+              <table>
+                <caption class="sr">
+                  Observed results by step. A cross indicates a difference from
+                  the expected value. A question mark indicates missing
+                  evidence.
+                </caption>
+                <thead id="columns"></thead>
+                <tbody id="rows"></tbody>
+              </table>
+              <p id="context"></p>
+            </div>
+            <aside id="finding" aria-live="polite" aria-atomic="true">
+              <div id="state"></div>
+              <h2 id="result"></h2>
+              <p id="meaning"></p>
+              <div id="expected"></div>
+              <button id="repair" class="solid">Try the corrected route</button>
+            </aside>
+          </div>
+          <div class="toolbar bottom">
+            <span id="mode"></span>
+            <button id="download" class="plain">Download trace</button>
+          </div>
+        </div>
+        <section class="tools">
+          <div id="export">
+            <h2>Keep a regression test</h2>
+            <p>
+              Confirm the expected outcome, then run this test against your own
+              <code>capture</code> adapter.
+            </p>
+            <details id="review">
+              <summary>Review expected outcome</summary>
+              <pre id="oracle"></pre>
+              <label class="check"
+                ><input type="checkbox" id="accept" /> This is the outcome I
+                expect.</label
+              >
+              <div class="actions">
+                <button class="solid" id="pytest" disabled>Save pytest</button>
+                <button class="outline" id="vitest" disabled>
+                  Save Vitest
+                </button>
+              </div>
+            </details>
+          </div>
+          <div>
+            <h2>Check what actually ran</h2>
+            <p id="provenance"></p>
+            <div class="actions">
+              <button id="origin" class="outline">Open Stratum JSON</button>
+              <button id="clear" class="plain" hidden>Remove</button>
+              <a href="https://aryansaini.dev/stratum/origin/">Open Stratum</a>
+            </div>
+            <div id="origin-status" role="status"></div>
+            <input
+              type="file"
+              id="origin-file"
+              accept="application/json,.json"
+              hidden
+            />
+          </div>
+        </section>
+        <details class="input" id="editor">
+          <summary>Inspect or edit the trace JSON</summary>
+          <label for="raw"
+            >Use anonymous release IDs and normalized observations only. Files
+            stay in this tab. Opening a trace replaces the current
+            comparison.</label
+          >
+          <textarea
+            id="raw"
+            rows="13"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+          ></textarea>
+          <div class="actions">
+            <button id="apply" class="solid">Compare trace</button>
+            <button id="discard" class="outline">Restore active JSON</button>
+          </div>
+          <p id="edit-status" role="status"></p>
+        </details>
+      </div>
+      <footer>
+        <a
+          href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/decision-trace"
+          >CLI and adapter guide</a
+        >
+        <a href="https://aryansaini.dev/agent-check/">Tool request check</a>
+        <a href="https://aryansaini.dev/">Portfolio</a>
+      </footer>
+    </main>
+    <dialog id="file-dialog" aria-labelledby="file-heading">
+      <h2 id="file-heading">Open a local trace</h2>
+      <p>
+        Use a CodeTrials trace or decision report up to 32 KiB. Remove real
+        identifiers first. Files stay on your device.
+      </p>
+      <label for="file">Trace JSON</label>
+      <input id="file" type="file" accept="application/json,.json" />
+      <p id="file-status" role="status"></p>
+      <div class="actions">
+        <button id="edit" class="solid">Paste or edit JSON</button>
+        <button id="close" class="outline">Close</button>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Trace a decision, check committed effects or compare resume orders | `decision-trace` |
 | Locate differences and replay earlier decisions | `compare-fixes` |
 | Check a tool through schema conversion, approval and execution | `agent-check` |
 | Rehearse a saved job across Python releases | `rollback` |
@@ -16,6 +17,16 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Check an approval or workflow resume
+
+```sh
+d=examples/decision-trace
+uv run --frozen codetrials decision-trace "$d/approval.json"
+uv run --frozen codetrials decision-trace "$d/resume.json" --old "$d/trace_adapter.py" --new "$d/faulty.py" --sweep
+```
+
+Both examples intentionally exit 1. A valid comparison exits 0 when both routes meet their contracts. Inconclusive evidence and malformed input exit 2. The first command only reads observations. Providing both adapters runs trusted local Python code. [Review the contract, planning options and native test exports](examples/decision-trace/).
 
 ## Compare two fixes
 

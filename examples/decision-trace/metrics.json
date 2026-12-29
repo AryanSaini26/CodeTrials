@@ -1,0 +1,22 @@
+{
+  "schema": "codetrials.trace.v1",
+  "request": {
+    "kind": "metrics"
+  },
+  "baseline": {
+    "release": "v1",
+    "route": "current-first",
+    "observed": {
+      "ordinary": 5,
+      "historical": "7+8"
+    }
+  },
+  "candidate": {
+    "release": "v2",
+    "route": "history-first",
+    "observed": {
+      "ordinary": 5,
+      "historical": "15"
+    }
+  }
+}
