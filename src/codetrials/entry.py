@@ -25,6 +25,7 @@ Evaluate a patch or compare two sets of outcomes.
   review-rollout MANIFEST          Check selector recall across groups of patches
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
+  recover-tests HEAD BASE OLD NEW  Find earlier tests that uncover lost behavior
   review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
   review-pair BASE.json NEW.json   Show gains, losses and missing evidence
   review-patch CHANGE.patch        Explain Java review signals
@@ -48,6 +49,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "recover-tests":
+        from codetrials.recover_tests import main as recover_tests
+
+        recover_tests(args[1:])
         return
     if args[0] == "replay-pair":
         from codetrials.pair.cli import main as replay_pair

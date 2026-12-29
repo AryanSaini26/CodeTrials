@@ -1,0 +1,85 @@
+.intro p {margin-top:7px}
+.sheet {background:var(--paper);border:1px solid var(--rule);border-radius:16px}
+.controls,.actions-bar {display:flex;align-items:center;gap:24px;padding:20px 30px}
+.controls {border-bottom:1px solid var(--rule);align-items:end}
+.controls label {flex:0 1 330px;min-width:0}
+.controls select {margin-top:7px;min-height:50px}
+.controls fieldset {flex:1}
+.switch button {min-height:40px}
+#revisionNote {flex:1;align-self:center}
+.split {display:grid;grid-template-columns:1fr 1fr}
+.trace,.verdict {min-width:0;padding:25px 30px;overflow-wrap:anywhere}
+.verdict {background:var(--side);border-inline-start:1px solid var(--rule);display:flex;flex-direction:column;justify-content:center}
+.verdict h2 {font-size:clamp(1.25rem,2.4vw,1.8rem);letter-spacing:-.03em;line-height:1.15}
+.verdict p,.trace p,.evidence-block p {margin-top:10px}
+.verdict p {color:var(--ink);max-width:48ch}
+.bad {color:var(--bad);font-weight:720}
+.good {color:var(--good)}
+dl {display:grid;grid-template-columns:auto 1fr;gap:9px 20px;align-items:baseline;margin:20px 0;padding-block:16px;border-block:1px solid var(--rule)}
+dd {margin:0;font-size:.89rem}
+dt {color:var(--muted)}
+#count {margin:0;font-weight:650}
+#steps {counter-reset:item;padding:0;margin:12px 0 0;list-style:none;min-height:282px}
+#steps li {position:relative;display:flex;align-items:center;gap:14px;padding:7px 12px;font-size:1rem;line-height:1.3;counter-increment:item}
+#steps li::before {content:counter(item);display:grid;place-items:center;border-radius:50%;border:1px solid var(--control);width:26px;height:26px;flex:none;font-size:.85rem;font-weight:640}
+#steps li:not(:last-child)::after {content:"";position:absolute;left:25px;top:calc(50% + 14px);height:calc(100% - 28px);border-left:1px solid var(--control)}
+#steps span,#steps code {display:block;font-size:.9rem;color:var(--muted);margin-top:2px}
+#steps .refresh {background:var(--accent-wash);border-radius:8px;color:var(--accent);animation:change .32s var(--ease)}
+#steps .refresh::before {color:white;background:var(--action);border-color:var(--action)}
+.actions-bar {border-top:1px solid var(--rule);gap:16px}
+.actions-bar p {font-size:.94rem;max-width:none}
+.actions-bar button {flex:none}
+.evidence-block {display:grid;gap:60px;grid-template-columns:1fr 1fr;margin-top:42px;overflow-wrap:anywhere}
+.evidence-block>div {min-width:0}
+details {margin-top:10px}
+table {margin-top:12px}
+td {font-size:.91rem}
+th:first-child {width:52%}
+tr.current {background:var(--accent-wash)}
+tr.current th {padding-left:5px;font-weight:710}
+tr.current td:last-child {padding-right:5px}
+pre {margin-top:16px;white-space:pre-wrap;background:var(--page);padding:12px;border-radius:8px}
+@media(max-width:950px) {
+  .trace,.verdict,.actions-bar,.controls {padding:18px}
+  .controls label {flex-basis:250px}
+  .evidence-block {gap:24px}
+  dl {grid-template-columns:1fr;gap:4px}
+  dt+dd:not(:last-child) {margin-bottom:6px}
+}
+@media(max-width:810px) {
+  .split,.evidence-block {grid-template-columns:1fr}
+  .verdict {grid-row:1;border-inline-start:0;border-bottom:1px solid var(--rule)}
+  .verdict p {max-width:none}
+  .controls {gap:14px}
+  .controls label {flex-basis:220px}
+  dl {grid-template-columns:auto 1fr;gap:6px 15px;margin:12px 0;padding-block:10px}
+  dt+dd:not(:last-child) {margin-bottom:0}
+  #steps {min-height:0}
+  .evidence-block {margin-top:28px}
+}
+@media(max-width:660px) {
+  nav a:last-child {display:inline-block}
+  .controls,.actions-bar {display:grid;grid-template-columns:1fr;gap:10px}
+  .intro {gap:12px}
+  .intro p {font-size:.94rem}
+  h1 {font-size:1.57rem;text-wrap:balance}
+  .trace,.verdict,.actions-bar,.controls {padding:14px}
+  .controls label {display:flex;align-items:center;gap:12px;line-height:1.18}
+  .controls select {margin-top:0;min-height:42px;flex:1;max-width:62%;padding-inline:6px}
+  .controls legend {margin-bottom:4px}
+  .switch button {font-size:.9rem}
+  .verdict p,.trace p,dt,#steps li {font-size:.95rem}
+  dl {gap:4px 9px}
+  dd,#steps code,pre {font-size:.81rem}
+  #steps li {padding:6px 10px;gap:10px}
+  #steps li:not(:last-child)::after {left:23px}
+  #revisionNote {font-size:.94rem}
+}
+@media(max-width:375px) {
+  .switch button {padding-inline:1px;font-size:.84rem}
+  .controls label {gap:5px;font-size:.87rem}
+  .controls select {font-size:.89rem}
+}
+@media(forced-colors:active) {
+  #steps .refresh,.current {outline:2px solid CanvasText;outline-offset:-2px}
+}

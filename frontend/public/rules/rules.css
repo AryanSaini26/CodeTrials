@@ -214,3 +214,14 @@ textarea {height:33dvh;resize:vertical}
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}
 }
+
+/* Selection persists after keyboard focus moves and under system color overrides. */
+@media (forced-colors:active) {
+  button[aria-pressed=true],.row[aria-current=true],.matrix .inspected {
+    border:3px double ButtonText !important;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+  :focus-visible {outline-color:Highlight}
+  .wrong,.behavior_gap {text-decoration:underline wavy}
+}
