@@ -2,6 +2,14 @@
 
 Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
 
+## Which fix does this behavior need?
+
+A sketch reports 3.5 but a reader gets 0.5. In a local replay of Datadog sketches-go, one patch fixed decoding and the other preserved the distribution during scaling. Only their combination passed all 12 inputs. Inspect the first difference on each branch and take the Go test with you.
+
+[Compare the four revisions](https://aryansaini.dev/codetrials/pair/) · [Run the pinned plan](examples/pair/) · [Keep the Go test](examples/pair/weighted_test.go)
+
+Use `codetrials replay-pair` with a trusted checkout and a reviewer-defined observation plan. It records separate outcomes for Git conflicts, failed builds, incomplete evidence and observed differences.
+
 ## Would a reviewer need to repeat the same advice?
 
 Transfer a reviewed expectation from a summary to a timer. The timer counts four events but puts only two into the histogram. Switch registries to see how a passing test can hide the gap, then export a pytest regression.

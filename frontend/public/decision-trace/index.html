@@ -158,8 +158,8 @@
             autocomplete="off"
           ></textarea>
           <div class="actions">
-            <button id="apply" class="solid">Compare trace</button>
-            <button id="discard" class="outline">Restore active JSON</button>
+            <button id="apply" class="solid">Apply edits</button>
+            <button id="discard" class="outline">Discard edits</button>
           </div>
           <p id="edit-status" role="status"></p>
         </details>
@@ -173,6 +173,15 @@
         <a href="https://aryansaini.dev/">Portfolio</a>
       </footer>
     </main>
+    <dialog id="draft-dialog" aria-labelledby="draft-heading">
+      <h2 id="draft-heading">Keep your trace edits?</h2>
+      <p>Apply your draft as a local trace, or discard it and keep the current comparison. Then try your action again.</p>
+      <div class="actions">
+        <button id="draft-keep" class="outline" autofocus>Keep editing</button>
+        <button id="draft-discard" class="outline">Discard edits</button>
+        <button id="draft-apply" class="solid">Apply edits</button>
+      </div>
+    </dialog>
     <dialog id="file-dialog" aria-labelledby="file-heading">
       <h2 id="file-heading">Open a local trace</h2>
       <p>

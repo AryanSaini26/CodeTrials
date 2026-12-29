@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Compare a base, two branches and their merged tree | `replay-pair` |
 | Transfer a reviewed expectation and rank sibling operations | `review-rule`, `rule-siblings` |
 | Trace a decision, check committed effects or compare resume orders | `decision-trace` |
 | Locate differences and replay earlier decisions | `compare-fixes` |
@@ -18,6 +19,17 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Compare two branches and their merge
+
+Run a reviewed plan against four disposable file trees. Requires Git 2.38 or newer and a local repository with the pinned commits and their common history. Review every revision, command and probe first. Commands run with your local permissions and environment.
+
+```sh
+uv run --frozen codetrials replay-pair examples/pair/plan.json \
+  --repo ../sketches-go --out .codetrials/paired-review --trust-local-code
+```
+
+The [worked example](examples/pair/) explains the observation protocol, build commands and test export. The new output directory receives `review.md` and `report.json`. Each revision records its tree ID, completed attempts and per-input differences in operation order. Use `--timeout` for a per-command limit in seconds (default 60, maximum 600). Exit 0 means the combined tree passed with complete evidence. Exit 1 means it violated the plan. Exit 2 covers invalid inputs, conflicts, build failures or inconclusive evidence.
 
 ## Replay a review rule
 

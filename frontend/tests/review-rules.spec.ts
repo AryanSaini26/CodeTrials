@@ -8,6 +8,34 @@ async function download(page: Page, id: string) {
   return readFile(await output.path(), "utf8");
 }
 
+test("switch versions above the fold, inspect −5 and keep just this registry", async ({page}) => {
+  for (const width of [320,390]) {
+    await page.setViewportSize({width,height:740});
+    await page.goto("/rules?registry=filtered&version=first");
+    await expect(page.locator("#summary")).toContainText("hides the mismatch");
+    await page.locator("#probe").selectOption("mixed");
+    await expect(page.locator("#counts")).toHaveText("4 counted · 2 expected · 2 extra");
+    await expect(page.locator("#observations")).toBeHidden();
+    const revised = page.getByRole("button",{name:"Revised"});
+    await expect(revised).toBeInViewport({ratio:1});
+    await revised.click();
+    await expect(page.locator("#counts")).toHaveText("2 counted · 2 expected · 0 extra");
+    await expect(page.locator("#summary")).toBeInViewport({ratio:1});
+    expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+    await page.getByRole("button",{name:"First attempt"}).click();
+    await page.locator("#inspect").click();
+    await expect(page.locator("#event")).toContainText("-5");
+    await expect(page.getByRole("button",{name:"Inspect value -5"})).toBeFocused();
+    await page.locator("#expand").click();
+    await expect(page.locator("#observations")).toBeVisible();
+    await page.locator("#export").click();
+    await page.locator("#confirm").check();
+    const script = await download(page, "#download");
+    expect(script).toContain("mixed");
+    expect(script).not.toContain("filtered");
+  }
+});
+
 test("an accepted rule distinguishes behavior, evidence and an exception", async ({page}) => {
   const errors: string[] = [];
   page.on("pageerror", err => errors.push(err.message));

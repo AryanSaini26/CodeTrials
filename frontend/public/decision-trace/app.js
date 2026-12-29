@@ -132,6 +132,10 @@ function control(key, name, values, disabled = false) {
   }
   select.disabled = disabled;
   select.addEventListener("change", () => {
+    if (protectDraft()) {
+      select.value = String(opts[key]);
+      return;
+    }
     opts[key] =
       typeof opts[key] === "number"
         ? Number(select.value)
@@ -438,12 +442,20 @@ function finding(report) {
       ? "Confirm the outbox"
       : "Try the corrected route";
 }
+let applied = "";
+const dirty = () => $("raw").value !== applied;
+function protectDraft() {
+  if (!dirty()) return false;
+  $("draft-dialog").showModal();
+  return true;
+}
 function syncEditor() {
-  $("raw").value = JSON.stringify(
+  applied = JSON.stringify(
     source ? { trace, evidence: source } : trace,
     null,
     2,
   );
+  $("raw").value = applied;
   $("edit-status").textContent = "";
 }
 function render(focus) {
@@ -526,6 +538,7 @@ const invalid =
   "Could not load this trace. Use a valid CodeTrials JSON file up to 32 KiB. The current comparison is unchanged.";
 document.querySelectorAll("[data-id]").forEach((b) =>
   b.addEventListener("click", () => {
+    if (protectDraft()) return;
     id = b.dataset.id;
     opts = resetOptions();
     source = local = null;
@@ -533,17 +546,20 @@ document.querySelectorAll("[data-id]").forEach((b) =>
   }),
 );
 $("repair").onclick = () => {
+  if (protectDraft()) return;
   opts.fixed = !opts.fixed;
   source = null;
   render();
 };
 $("reset").onclick = () => {
+  if (protectDraft()) return;
   if (id === "local") id = "approval";
   opts = resetOptions();
   source = local = null;
   render();
 };
 $("open").onclick = () => {
+  if (protectDraft()) return;
   $("file-status").textContent = "";
   $("file-dialog").showModal();
 };
@@ -560,9 +576,30 @@ $("apply").onclick = () => {
     $("reset").focus({ preventScroll: true });
   } catch {
     $("edit-status").textContent = invalid;
+    $("editor").open = true;
+    $("raw").focus();
   }
 };
 $("discard").onclick = syncEditor;
+$("raw").oninput = () => {
+  revision++;
+  $("edit-status").textContent = dirty()
+    ? "Unapplied edits. Downloads use the current comparison."
+    : "";
+};
+$("draft-keep").onclick = () => {
+  $("draft-dialog").close();
+  $("editor").open = true;
+  $("raw").focus();
+};
+$("draft-apply").onclick = () => {
+  $("draft-dialog").close();
+  $("apply").click();
+};
+$("draft-discard").onclick = () => {
+  $("draft-dialog").close();
+  syncEditor();
+};
 $("file").onchange = async (event) => {
   const file = event.target.files[0],
     current = revision;
@@ -570,14 +607,16 @@ $("file").onchange = async (event) => {
   if (!file) return;
   try {
     const text = await read(file);
-    if (current !== revision || !$("file-dialog").open) return;
+    if (current !== revision || dirty() || !$("file-dialog").open) return;
     loadTrace(text);
     $("file-dialog").close();
   } catch {
     $("file-status").textContent = invalid;
   }
 };
-$("origin").onclick = () => $("origin-file").click();
+$("origin").onclick = () => {
+  if (!protectDraft()) $("origin-file").click();
+};
 $("origin-file").onchange = async (event) => {
   const file = event.target.files[0],
     current = revision;
@@ -585,7 +624,7 @@ $("origin-file").onchange = async (event) => {
   if (!file) return;
   try {
     const input = parse(await read(file));
-    if (current !== revision) return;
+    if (current !== revision || protectDraft()) return;
     if (!input) throw new Error("Missing origin");
     check(trace, input);
     source = input;
@@ -598,6 +637,7 @@ $("origin-file").onchange = async (event) => {
   }
 };
 $("clear").onclick = () => {
+  if (protectDraft()) return;
   source = null;
   render("origin");
 };

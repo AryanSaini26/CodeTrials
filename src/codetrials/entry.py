@@ -6,6 +6,7 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  replay-pair PLAN --repo DIR      Check one obligation on base, A, B and both
   review-rule REPORT              Transfer a reviewed rule to another operation
   rule-siblings FILE OPERATION    Find similar Python operations without importing them
   decision-trace CASE             Verify user decisions and committed effects
@@ -47,6 +48,11 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "replay-pair":
+        from codetrials.pair.cli import main as replay_pair
+
+        replay_pair(args[1:])
         return
     if args[0] == "review-rule":
         from codetrials.rules.cli import main as review_rule
