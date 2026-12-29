@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Locate differences and replay earlier decisions | `compare-fixes` |
 | Check a tool through schema conversion, approval and execution | `agent-check` |
 | Rehearse a saved job across Python releases | `rollback` |
 | Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
@@ -15,6 +16,27 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Compare two fixes
+
+```sh
+uv run --frozen codetrials compare-fixes examples/compare/retrieval.json
+```
+
+See the [comparison guide](examples/compare/) for recorded cases, trusted local adapters, versioned history and test export. Differences are advisory. A complete comparison exits 0. Exit 2 means invalid arguments or incomplete evidence.
+
+| Option | Effect |
+| --- | --- |
+| `--left`, `--right` | Run two trusted Python adapters with `observe(input)`. By default only supplied outcomes are read. |
+| `--left-python`, `--right-python` | Select separate Python installations for the adapters. |
+| `--history`, `--as-of` | Include an additional review archive or select a UTC timestamp at second precision. |
+| `--replay-history` | Run missing accepted inputs matching the version, project and cutoff. Requires both adapters. |
+| `--reduce` | Probe up to 128 deletions on the suggested discrepancy. Off by default. |
+| `--timeout` | Per startup and operation, over 0 and at most 60 seconds. Default 5 seconds. |
+| `--json` | Emit the full report including inputs, outcomes and contributor metadata. |
+| `--test`, `--case`, `--choose` | Supply all three to export a new local pytest file with the selected `left` or `right` outcome. |
+
+Use up to 64 distinct inputs including retrieved and reduced cases, and at most 256 review decisions. Keep private values out of reports. The [viewer](https://aryansaini.dev/codetrials/compare/) opens the JSON report locally.
 
 ## Check an agent tool
 

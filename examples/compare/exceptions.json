@@ -1,0 +1,64 @@
+{
+  "format": "codetrials.compare.v1",
+  "title": "Should a failed match expose exception data?",
+  "scope": "pytest-dev/pytest",
+  "version": "raises-exc/13509",
+  "as_of": "2026-12-26T05:07:40Z",
+  "basis": "source",
+  "left": {
+    "label": "#15705",
+    "author": "AtharvVhanalkar",
+    "revision": "130598130a72cca228e94996d4d30e283b3a59ed",
+    "source": "https://github.com/pytest-dev/pytest/pull/15705",
+    "contribution": "Preserves exception data when the type matches but the message or check fails."
+  },
+  "right": {
+    "label": "#15760",
+    "author": "whyarealltheuserstaken",
+    "revision": "f5657ef3633b5a0e23e939393415d9e7106fd6fb",
+    "source": "https://github.com/pytest-dev/pytest/pull/15760",
+    "contribution": "Preserves exception data even when the exception type differs."
+  },
+  "cases": [
+    {
+      "id":"message",
+      "title":"Wrong message",
+      "input":{"raises":"ValueError","pattern":"x","actual":"ValueError","message":"a"},
+      "left":{"exposes_exception":true},
+      "right":{"exposes_exception":true},
+      "note":"The proposals agree. A reviewer had already rejected this behavior four days before the later proposal opened."
+    },
+    {
+      "id":"type",
+      "title":"Wrong type",
+      "input":{"raises":"ValueError","actual":"TypeError"},
+      "left":{"exposes_exception":false},
+      "right":{"exposes_exception":true},
+      "note":"An earlier comment about a message mismatch does not automatically settle a different input."
+    }
+  ],
+  "history":[
+    {
+      "scope":"pytest-dev/pytest",
+      "version":"raises-exc/13509",
+      "input":{"raises":"ValueError","pattern":"x","actual":"ValueError","message":"a"},
+      "at":"2026-12-22T18:13:55Z",
+      "by":"RonnyPfannschmidt",
+      "source":"https://github.com/pytest-dev/pytest/pull/15705#issuecomment-7962300430",
+      "note":"The reviewer rejected exposing data on a failed match and supplied a nested failure case.",
+      "status":"accepted",
+      "expected":{"exposes_exception":false}
+    },
+    {
+      "scope":"pytest-dev/pytest",
+      "version":"raises-exc/13509",
+      "input":{"raises":"ValueError","actual":"TypeError"},
+      "at":"2026-12-26T05:25:21Z",
+      "by":"RonnyPfannschmidt",
+      "source":"https://github.com/pytest-dev/pytest/pull/15760#issuecomment-8085495362",
+      "note":"The reviewer also points out that exposing a different exception type contradicts the annotation.",
+      "status":"accepted",
+      "expected":{"exposes_exception":false}
+    }
+  ]
+}
