@@ -68,13 +68,18 @@ nav a,footer a {color:var(--muted);text-decoration:none}
 nav a:hover,footer a:hover {text-decoration:underline;color:var(--accent)}
 .skip {position:absolute;top:-90px;left:10px;padding:10px;background:var(--paper)}
 .skip:focus {top:8px}
-.intro {margin:42px 0 28px;gap:20px;align-items:end}
+.intro {margin:30px 0 24px;gap:20px;align-items:center}
 h1 {font-size:2.18rem;letter-spacing:-.036em;line-height:1.14;font-weight:720}
 h2 {font-size:1.22rem;line-height:1.23;font-weight:690;letter-spacing:-.015em}
 p {line-height:1.5;color:var(--muted);max-width:68ch}
-.intro p {margin-top:8px;font-size:1.07rem}
 label,legend {font-size:.94rem;font-weight:650}
 .example {flex:0 0 276px}
+.example span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.settings,.tools {display:flex;gap:16px;align-items:end}
+.settings>* {flex:1;min-width:0}
+.choices select {min-height:48px}
+.tools {margin-top:20px;gap:10px}
+.runs {margin-top:30px}
 label select,.choices select {margin-top:6px;font-size:1rem;font-weight:560}
 .bench {display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,31%);border:1px solid var(--rule);border-radius:15px;background:var(--paper)}
 .work,aside {min-width:0;padding:30px 32px;overflow-wrap:anywhere}
@@ -85,21 +90,24 @@ pre,textarea {font-size:.88rem;line-height:1.6;tab-size:2}
 .route {justify-content:start;gap:10px;color:var(--muted);font-size:.88rem;flex-wrap:wrap}
 .route code {overflow-wrap:anywhere}
 .route code:last-child {color:var(--ink)}
-.result {margin:24px 0}
+.result {margin:24px 0 16px}
 .result h2 {font-size:1.67rem;letter-spacing:-.027em;line-height:1.18;text-wrap:balance}
-.result p {margin:8px 0 0;font-size:1rem;min-height:3em}
-#diagram {margin:24px 0 26px}
+.result p {margin:6px 0 0;font-size:1.08rem;color:var(--ink);font-weight:620}
+#diagram {margin:16px 0}
 .matrix {display:grid;grid-template-columns:7.6rem repeat(var(--cols), minmax(0,1fr));gap:4px;align-items:stretch}
 .matrix>* {display:flex;justify-content:center;align-items:center;min-height:44px;font-weight:630;font-size:.94rem;line-height:1.1}
 .matrix .stub {justify-content:flex-start;color:var(--muted)}
-.matrix .number {font:600 1rem var(--mono);background:var(--side);border-radius:5px}
+.matrix .number {font:600 1rem var(--mono);background:var(--side);border-radius:5px;padding:0}
+.matrix .inspected {background:var(--accent-wash);color:var(--accent);border-color:var(--accent)}
+#inspect {padding:6px 0;color:var(--accent);border:none;text-decoration:underline;text-underline-offset:3px}
+#event {padding:10px 14px;background:var(--side);border-radius:6px;color:var(--ink)}
 .matrix .cell {border-radius:5px;font-size:.93rem;animation:change .28s var(--ease)}
 .keep {color:var(--good);background:var(--good-bg)}
 .drop {color:var(--muted);background:var(--page)}
 .wrong {color:var(--bad);background:var(--bad-bg)}
 @keyframes change {from {clip-path:inset(0 70% 0 0)} to {clip-path:inset(0)}}
 #diagram pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--page);color:var(--ink);padding:15px;border-radius:8px;margin-top:6px;max-height:170px;overflow:auto}
-.fields {border-top:1px solid var(--rule)}
+.fields {border-top:1px solid var(--rule);margin-top:18px;padding-top:14px}
 table {width:100%;border-collapse:collapse;table-layout:fixed}
 th,td {padding:11px 7px;text-align:right;line-height:1.35;font-size:.93rem;overflow-wrap:anywhere}
 th:first-child {text-align:left;padding-left:0;width:31%}
@@ -109,16 +117,15 @@ td {font-size:.92rem}
 tbody tr {border-top:1px solid var(--rule)}
 tbody th {font:inherit;color:var(--ink)}
 .value {display:inline-block;max-width:100%;padding:3px 8px;border-radius:5px;color:var(--bad);background:var(--bad-bg);font-weight:650}
-fieldset {border:0;margin:19px 0 0;min-width:0;padding:0}
+fieldset {border:0;margin:0;min-width:0;padding:0}
 legend {padding:0;margin:0 0 7px}
 .switch {padding:4px;display:flex;gap:3px;border:1px solid var(--control);border-radius:10px}
-.switch button {flex:1;padding:8px 4px;border:0;min-height:36px;border-radius:6px;background:transparent;font-size:.95rem}
+.switch button {flex:1;padding:8px 4px;border:0;min-height:38px;border-radius:6px;background:transparent;font-size:.95rem}
 .switch button[aria-pressed=true] {color:white;background:var(--action)}
 .evidence {margin-top:auto;padding-top:24px;color:var(--muted);font-size:.93rem}
 .evidence a {display:inline-block;margin-top:6px}
 .evidence span {display:block}
-.toolbar {margin:18px 0 38px;gap:10px}
-.spacer {flex:1}
+.toolbar {margin-top:18px;gap:10px;flex-wrap:wrap;justify-content:start}
 .runs-title {margin-bottom:12px}
 .runs-title h2 {flex:none}
 .runs-title p {font-size:.94rem;text-align:right}
@@ -152,11 +159,10 @@ textarea {height:33dvh;resize:vertical}
   .matrix .cell {font-size:.8rem}
 }
 @media (max-width:810px) {
-  .intro {align-items:start;flex-direction:column;gap:14px;margin:27px 0 16px}
+  .intro {align-items:start;flex-direction:column;gap:6px;margin:18px 0 14px}
   .example {width:100%;flex:auto}
   .bench {grid-template-columns:1fr}
   aside {border-inline:0;border-top:1px solid var(--rule);border-radius:0 0 14px 14px}
-  .result p {min-height:0}
   .result {margin:16px 0}
   #diagram {margin:19px 0}
   .top {min-height:64px}
@@ -167,10 +173,20 @@ textarea {height:33dvh;resize:vertical}
 }
 @media (max-width:580px) {
   .wrap {width:calc(100% - 28px)}
-  .top {gap:10px;flex-wrap:wrap;padding:14px 0}
+  .top {gap:10px;flex-wrap:wrap;padding:8px 0}
   nav {gap:12px;margin-left:auto;font-size:.94rem}
-  nav a:first-child {display:none}
-  .work,aside {padding:17px}
+  nav a {display:none}
+  .work,aside {padding:14px}
+  .settings {display:block}
+  .choices {display:flex;align-items:center;gap:8px}
+  .choices label {flex:none;font-size:.88rem}
+  .choices select {margin-top:0;min-height:42px;padding-inline:8px}
+  #switches {margin-top:10px}
+  #switches legend {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tools {margin-top:12px}
+  .result {margin:14px 0}
+  .result p {font-size:.98rem}
+  #diagram {margin:12px 0}
   .matrix {grid-template-columns:5.2rem repeat(var(--cols),minmax(0,1fr));gap:3px}
   .matrix .stub {font-size:.86rem}
   .matrix .cell {font-size:.78rem}
@@ -186,13 +202,14 @@ textarea {height:33dvh;resize:vertical}
   .runs-title p {font-size:.85rem}
   .value {padding:2px 4px}
   dialog {padding:16px}
-  .intro p {font-size:1rem}
 }
 @media (max-width:390px) {
-  .spacer {display:none}
   .toolbar button {padding:9px 6px;font-size:.84rem}
+  .work {padding:12px}
+  .result h2 {font-size:1.22rem}
+  .matrix {grid-template-columns:4.55rem repeat(var(--cols),minmax(0,1fr))}
   .matrix .stub {font-size:.8rem}
-  .matrix .cell {font-size:.73rem}
+  .matrix .cell {font-size:.76rem}
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}

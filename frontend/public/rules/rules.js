@@ -171,7 +171,7 @@
 
   let localReport, current, selected, revised = false, rows;
   const key = () => $("example").value;
-  const labels = {mixed:"Mixed values",default:"Filtered registry",zero:"Zero only",positive:"Positive only",negative:"Negative only"};
+  const labels = {mixed:"Accept all",default:"Filtered registry",zero:"Zero only",positive:"Positive only",negative:"Negative only"};
   const inputName = (id) => key()==="timer" && own(labels,id) ? labels[id] : id;
   function element(tag,text,klass) {
     const node = document.createElement(tag);
@@ -183,7 +183,27 @@
     const grid = element("div",undefined,"matrix");
     const {values,registry} = row.probe.input;
     grid.style.setProperty("--cols",String(values.length));
-    grid.append(element("span","Value","stub"), ...values.map(n => element("span",n,"number")));
+    const inspect = (n,index) => {
+      const counted = n>=0 || (!revised && registry==="all");
+      for (const cell of grid.children) cell.classList.remove("inspected");
+      const target = grid.querySelectorAll("button")[index];
+      target.classList.add("inspected");
+      target.focus({preventScroll:true});
+      $("event").hidden=false;
+      $("event").textContent = "Event " + (index+1) + " · " + n + ". " + (n>=0
+        ? "The timer and histogram both count this value."
+        : counted ? "The timer adds one to the total. The histogram skips this negative value."
+        : revised ? "The revised timer skips this negative value before it reaches either counter."
+        : "The registry drops this negative value before counting.");
+    };
+    $("inspect").hidden = !values.some(n => n<0) || revised || registry!=="all";
+    $("inspect").onclick = () => inspect(values.find(n=>n<0),values.findIndex(n=>n<0));
+    grid.append(element("span","Value","stub"), ...values.map((n,index) => {
+      const b = element("button",String(n).replace("-","−"),"number");
+      b.setAttribute("aria-label","Inspect value " + n);
+      b.onclick=()=>inspect(n,index);
+      return b;
+    }));
     for (const field of ["count","buckets"]) {
       grid.append(element("span",field==="count" ? "Total" : "Histogram","stub"));
       for (const n of values) {
@@ -198,10 +218,10 @@
       const difference = row.to.count - row.to.buckets;
       if (difference) return [
         difference === 1 ? "The timer counts one extra event" : "The timer counts " + difference + " extra events",
-        "The timer forwards every value. Its histogram drops negatives. A registry that accepts all values exposes the mismatch."
+        "The timer counts negative values. Its histogram skips them."
       ];
-      if (row.id === "default" && !revised) return ["The registry hides the mismatch","Both counters agree because this registry drops negatives itself. Switch to mixed values to test the timer on its own."];
-      if (revised) return ["The counts agree","The revised timer filters the batch first. Both counters see the same accepted events."];
+      if (row.id === "default" && !revised) return ["The registry hides the mismatch","The registry drops negatives. Choose Accept all to check the timer itself."];
+      if (revised) return ["The counts agree","The timer filters negatives before either counter sees them."];
       return ["The counts agree on this input","There are no negative values here. Try the mixed input with a registry that accepts every value."];
     }
     if (key() === "limit" && row.state==="test_gap") return ["The fix works. The test is missing.",row.reason];
@@ -219,6 +239,18 @@
     const [title,why] = details(row);
     $("summary").textContent = title;
     $("reason").textContent = why;
+    const timer = key()==="timer";
+    $("counts").hidden = !timer;
+    $("counts").textContent = timer ? row.to.count + " counted · " + row.probe.expected.count +
+      " expected · " + (row.to.count-row.probe.expected.count) + " extra" : "";
+    $("event").hidden = $("inspect").hidden = true;
+    if (timer && location.protocol.startsWith("http")) {
+      const query = new URLSearchParams({
+        registry: row.probe.input.registry, version: revised ? "revised" : "first",
+        probe: row.id
+      });
+      history.replaceState(null,"",location.pathname+"?"+query+"#timer");
+    }
     $("diagram").replaceChildren();
     if (key()==="timer") $("diagram").append(matrix(row));
     else {
@@ -244,6 +276,10 @@
     const example = key()==="local" ? null : examples[key()];
     current = example ? example.build(revised) : localReport;
     const r = current.rule;
+    $("question").textContent = key()==="timer" ? "Which values count?" : "Replay a review rule";
+    if (key()!=="timer" && location.protocol.startsWith("http")) {
+      history.replaceState(null,"",location.pathname+(example ? "#"+key() : ""));
+    }
     $("source").textContent = r.source;
     $("target").textContent = r.target;
     $("expectation").textContent = r.expectation;
@@ -336,6 +372,11 @@
       "        assert actual[field] == value, (case, field)", ""
     ].join("\n");
   }
+  $("expand").onclick=()=>{
+    $("observations").hidden = !$("observations").hidden;
+    $("expand").setAttribute("aria-expanded",String(!$("observations").hidden));
+    $("expand").textContent = $("observations").hidden ? "All fields" : "Hide fields";
+  };
   $("example").onchange=()=>{ $("message").hidden=true; revised=false; render(true); };
   $("probe").onchange=()=>showRow(rows.find(row=>row.id===$("probe").value));
   $("open").onclick=()=>$("upload").click();
@@ -366,9 +407,12 @@
   };
   $("save").onclick=()=>download("review.json","application/json",JSON.stringify(current));
   $("export").onclick=()=>{
-    const cases = rows.filter(row=>usable(row.state)).map(row=>[row.id,row.probe.input,row.probe.expected]);
+    const cases = rows.filter(row=>usable(row.state) && (key()!=="timer" || row.id===selected))
+      .map(row=>[row.id,row.probe.input,row.probe.expected]);
     if (!cases.length) return;
-    $("review-count").textContent = "Included inputs: " + cases.length + " of " + rows.length + ". Exceptions and unverified inputs are excluded.";
+    $("review-count").textContent = key()==="timer"
+      ? "Selected input · " + inputName(selected) + " · 1 of " + rows.length
+      : "Included inputs: " + cases.length + " of " + rows.length + ". Exceptions and unverified inputs are excluded.";
     $("preview").textContent=JSON.stringify(cases,null,2);
     $("preview").tabIndex=0;
     $("confirm").checked = false;
@@ -381,5 +425,11 @@
   };
   const initial = location.hash.slice(1);
   if (own(examples, initial)) $("example").value=initial;
-  render(true);
+  if (key()==="timer") {
+    const query = new URLSearchParams(location.search);
+    revised = query.get("version")==="revised";
+    selected = query.get("registry")==="filtered" ? "default" : "mixed";
+    if (["zero","positive","negative"].includes(query.get("probe"))) selected=query.get("probe");
+  }
+  render();
 })();

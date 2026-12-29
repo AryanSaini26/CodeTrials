@@ -9,6 +9,30 @@ async function save(page: Page, selector: string) {
   return readFile(await file.path(), "utf8");
 }
 
+test("protect JSON when reselecting a trace or changing a control", async ({page}) => {
+  await page.goto("/decision-trace");
+  await page.locator("#editor summary").click();
+  const raw = page.locator("#raw");
+  const original = await raw.inputValue();
+  await raw.fill('{"unapplied":true}');
+  await page.locator("[data-id=approval]").click();
+  await expect(page.locator("#draft-dialog")).toBeVisible();
+  await page.locator("#draft-keep").click();
+  await expect(raw).toHaveValue('{"unapplied":true}');
+  await page.locator("#ctrl-choice").selectOption("deny");
+  await page.locator("#draft-apply").click();
+  await expect(raw).toHaveValue('{"unapplied":true}');
+  await expect(page.locator("#edit-status")).toContainText("unchanged");
+  await expect(page.locator("#ctrl-choice")).toHaveValue("allow");
+  await page.locator("#reset").click();
+  await page.locator("#draft-discard").click();
+  await expect(raw).toHaveValue(original);
+  await raw.fill(original+" ");
+  await page.locator("[data-id=resume]").click();
+  await page.locator("#draft-apply").click();
+  await expect(page.locator("#mode")).toHaveText("Local observations");
+});
+
 test("follow one choice to a committed action, with retry, refusal and expiry controls", async ({
   page,
 }) => {

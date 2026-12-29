@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Compare two Datadog sketches-go fixes separately and together. Inspect a lost count and save the Go regression test.">
+  <title>Paired replay · CodeTrials</title>
+  <link rel="canonical" href="https://aryansaini.dev/codetrials/pair/">
+  <link rel="stylesheet" href="../rules/font.css">
+  <link rel="stylesheet" href="../rules/rules.css">
+  <link rel="stylesheet" href="./pair.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./pair.js"></script>
+</head>
+<body>
+  <a href="#comparison" class="skip">Skip to comparison</a>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="https://github.com/AryanSaini26/CodeTrials" aria-label="CodeTrials on GitHub">
+        <svg aria-hidden="true" width="32" height="30" viewBox="0 0 32 30">
+          <rect width="32" height="30" rx="8" fill="#413df6"/>
+          <path d="m12 9-6 6 6 6m4-7 3 4 7-9" stroke="white" stroke-width="2.8" fill="none"/>
+        </svg>CodeTrials
+      </a>
+      <nav aria-label="Workspace">
+        <a href="../rules/">Review rules</a>
+        <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/pair">Run locally</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="comparison">
+    <h1>Which fix keeps the count?</h1>
+    <p class="lead">Datadog sketches-go · Measured locally<span> on four revisions. Change an input to replay the recorded results.</span></p>
+    <noscript>Enable JavaScript to inspect the measurements or follow the local setup guide.</noscript>
+    <p id="error" class="error" role="alert" hidden>Measurements unavailable. Reload this page or use the local setup guide.</p>
+    <section class="sheet" aria-label="Paired replay" id="replay" hidden>
+      <div class="parameters">
+        <fieldset>
+          <legend>Scale factor</legend>
+          <div class="switch" id="scale"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Weight at zero</legend>
+          <div class="switch" id="weight"></div>
+        </fieldset>
+        <p id="batch"></p>
+      </div>
+      <div class="readout">
+        <div class="revisions">
+          <table aria-label="Weight after each operation">
+            <thead><tr><th>Revision</th><th>Summary</th><th>Stored</th><th>Decoded</th></tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+          <p class="hint">Choose a revision to inspect it.</p>
+        </div>
+        <section id="detail" aria-live="polite" aria-atomic="true" aria-labelledby="finding">
+          <h2 id="finding"></h2>
+          <p id="meaning"></p>
+          <table aria-label="Distribution by sign">
+            <thead><tr><th>Weight</th><th>Negative</th><th>Zero</th><th>Positive</th></tr></thead>
+            <tbody id="buckets"></tbody>
+          </table>
+          <p id="decode"></p>
+        </section>
+      </div>
+      <div class="exports">
+        <button class="primary" id="test">Save Go test</button>
+        <button id="note">Save Markdown</button>
+        <p>Test all 12 inputs or share this comparison.</p>
+      </div>
+    </section>
+    <section id="guide" aria-labelledby="all">
+      <h2 id="all">How many inputs passed?</h2>
+      <p>Each bar counts distinct inputs that kept the full weight and all three sign buckets. Each input ran three times with the same result.</p>
+      <div id="totals"></div>
+      <p><a href="https://github.com/DataDog/sketches-go/pull/105">#105</a> reads the variable-length count.
+        <a href="https://github.com/DataDog/sketches-go/pull/106">#106</a> preserves the distribution when the scale is zero or negative. The two fixes work together.</p>
+      <details>
+        <summary>Reproduce the measurements</summary>
+        <p>We changed the mapping from 1% to 2% accuracy, scaled each value, encoded an exact sketch and decoded it as a plain sketch. We compared its total and sign buckets within 1e−12. The display rounds to four decimals.</p>
+        <p>These measurements came from disposable copies of the base with the two published patches applied separately and together. Linux x86-64, Go 1.26.12. This page displays the results without running Go.</p>
+        <p>Save the Go test in <code>ddsketch/</code> and run <code>go test ./ddsketch -run '^TestWeightedRoundTrip$'</code> on a trusted revision. See the <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/pair">paired replay plan</a> to compare all four.</p>
+        <h3>Source pins</h3>
+        <ul id="pins"></ul>
+      </details>
+    </section>
+  </main>
+  <footer class="wrap"><a href="../rules/">Review rules</a><a href="https://aryansaini.dev/">Portfolio</a></footer>
+</body>
+</html>
