@@ -1,0 +1,210 @@
+{
+  "version": "codetrials.rules.v1",
+  "rule": {
+    "name": "chat-delivery",
+    "source": "Chat.connected",
+    "target": "Chat.resume",
+    "expectation": "Keep one job, one visible result and one stored result after a duplicate callback.",
+    "reviewer": "demo",
+    "probes": [
+      {
+        "id": "old-early-same",
+        "input": {
+          "client": "old",
+          "timing": "early",
+          "id": "same"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "old-early-missing",
+        "input": {
+          "client": "old",
+          "timing": "early",
+          "id": "missing"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "old-late-same",
+        "input": {
+          "client": "old",
+          "timing": "late",
+          "id": "same"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "old-late-missing",
+        "input": {
+          "client": "old",
+          "timing": "late",
+          "id": "missing"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "new-early-same",
+        "input": {
+          "client": "new",
+          "timing": "early",
+          "id": "same"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "new-early-missing",
+        "input": {
+          "client": "new",
+          "timing": "early",
+          "id": "missing"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "new-late-same",
+        "input": {
+          "client": "new",
+          "timing": "late",
+          "id": "same"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "new-late-missing",
+        "input": {
+          "client": "new",
+          "timing": "late",
+          "id": "missing"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "stale-early-same",
+        "input": {
+          "client": "stale",
+          "timing": "early",
+          "id": "same"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "stale-early-missing",
+        "input": {
+          "client": "stale",
+          "timing": "early",
+          "id": "missing"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "stale-late-same",
+        "input": {
+          "client": "stale",
+          "timing": "late",
+          "id": "same"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "stale-late-missing",
+        "input": {
+          "client": "stale",
+          "timing": "late",
+          "id": "missing"
+        },
+        "expected": {
+          "jobs": 1,
+          "visible": 1,
+          "stored": 1,
+          "next": 1
+        },
+        "exception": null
+      }
+    ]
+  },
+  "observed": {
+    "source": {},
+    "target": {},
+    "tested": {
+      "old-early-same": true,
+      "old-early-missing": true,
+      "old-late-same": true,
+      "old-late-missing": true,
+      "new-early-same": true,
+      "new-early-missing": true,
+      "new-late-same": true,
+      "new-late-missing": true,
+      "stale-early-same": true,
+      "stale-early-missing": true,
+      "stale-late-same": true,
+      "stale-late-missing": true
+    }
+  }
+}

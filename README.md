@@ -2,6 +2,14 @@
 
 Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
 
+## Would a reviewer need to repeat the same advice?
+
+Transfer a reviewed expectation from a summary to a timer. The timer counts four events but puts only two into the histogram. Switch registries to see how a passing test can hide the gap, then export a pytest regression.
+
+[Replay the rule](https://aryansaini.dev/codetrials/rules/) · [Compare local implementations and minimize a failure](examples/rules/) · [Follow a lost chat result](https://aryansaini.dev/codetrials/rules/#chat)
+
+The examples are simulations informed by public reviews. The CLI can inspect your own reports offline or explicitly run two trusted Python adapters.
+
 ## Did the client honor the approval?
 
 A user approves a fictional message. The callback returns Cancel. Trace the decision to the outbox, distinguish retries from duplicate writes and export a reviewed pytest or Vitest regression.

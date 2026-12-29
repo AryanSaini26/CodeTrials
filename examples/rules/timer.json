@@ -1,0 +1,100 @@
+{
+  "version": "codetrials.rules.v1",
+  "rule": {
+    "name": "accepted-events",
+    "source": "Summary.record",
+    "target": "Timer.record",
+    "expectation": "Count zero once and omit negative values from both the total and histogram.",
+    "reviewer": "demo",
+    "probes": [
+      {
+        "id": "mixed",
+        "input": {
+          "values": [
+            -5,
+            0,
+            500,
+            -1
+          ],
+          "registry": "all"
+        },
+        "expected": {
+          "count": 2,
+          "buckets": 2
+        },
+        "exception": null
+      },
+      {
+        "id": "default",
+        "input": {
+          "values": [
+            -5,
+            0,
+            500,
+            -1
+          ],
+          "registry": "filtered"
+        },
+        "expected": {
+          "count": 2,
+          "buckets": 2
+        },
+        "exception": null
+      },
+      {
+        "id": "zero",
+        "input": {
+          "values": [
+            0
+          ],
+          "registry": "all"
+        },
+        "expected": {
+          "count": 1,
+          "buckets": 1
+        },
+        "exception": null
+      },
+      {
+        "id": "positive",
+        "input": {
+          "values": [
+            20,
+            30
+          ],
+          "registry": "all"
+        },
+        "expected": {
+          "count": 2,
+          "buckets": 2
+        },
+        "exception": null
+      },
+      {
+        "id": "negative",
+        "input": {
+          "values": [
+            -2
+          ],
+          "registry": "all"
+        },
+        "expected": {
+          "count": 0,
+          "buckets": 0
+        },
+        "exception": null
+      }
+    ]
+  },
+  "observed": {
+    "source": {},
+    "target": {},
+    "tested": {
+      "mixed": true,
+      "default": true,
+      "zero": true,
+      "positive": true,
+      "negative": true
+    }
+  }
+}

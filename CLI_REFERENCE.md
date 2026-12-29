@@ -4,6 +4,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 
 | Task | Commands |
 | --- | --- |
+| Transfer a reviewed expectation and rank sibling operations | `review-rule`, `rule-siblings` |
 | Trace a decision, check committed effects or compare resume orders | `decision-trace` |
 | Locate differences and replay earlier decisions | `compare-fixes` |
 | Check a tool through schema conversion, approval and execution | `agent-check` |
@@ -17,6 +18,16 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Check and execute a suite | `validate`, `run`, `rerun` |
 | Inspect a recorded run | `show`, `timeline`, `report`, `replay` |
 | Compare and export | `compare`, `differential`, `export` |
+
+## Replay a review rule
+
+```sh
+d=examples/rules
+uv run --frozen codetrials rule-siblings "$d/summary.py" observe "$d/first.py"
+uv run --frozen codetrials review-rule "$d/timer.json" --source "$d/summary.py" --target "$d/first.py"
+```
+
+The first command parses Python without importing it. The second runs two trusted adapters and deliberately exits 1. Give only a report path for offline review. Exit 2 indicates incomplete or invalid evidence. [Review the plan, exception policy, minimization and pytest export](examples/rules/).
 
 ## Check an approval or workflow resume
 
