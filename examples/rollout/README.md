@@ -2,6 +2,71 @@
 
 [Move the refresh](https://aryansaini.dev/codetrials/rollout/) to see the exact order of events. The server appends one entry to a disposable list. A Python MCP client re-lists tools before a call, while the reply is pending, or after completion. The pending schedules use the same server notification and two explicit barriers. The client deliberately asks for the new list. A notification alone does not perform that step.
 
+## Check a release
+
+[Compare upgrade and rollback](https://aryansaini.dev/codetrials/rollout/?case=direction). Try **Optional, omitted** against **Required status**. Then select **Optional, sent** as the current release. These two examples have the same schema and different replies. Download the selected pair using **Save release fixture**, or run the checked-in example with both replies.
+
+Use Python 3.12 or 3.13, uv, and a reviewed CodeTrials checkout. The first install needs a package index. All comparisons run locally.
+
+```sh
+uv sync --frozen --extra mcp
+uv run --frozen --extra mcp codetrials check-release examples/rollout/optional.json --replay --fail-on-rejection
+uv run --frozen --extra mcp codetrials check-release --old-catalog examples/rollout/catalog.json --catalog examples/rollout/recursive.json --fail-on-rejection
+```
+
+Both examples intentionally exit 1. An installed wheel supports the same command with the optional `mcp` extra. Replace the sample path with the downloaded `release.json` to test a different pair. This is a synthetic test of the installed Python client, separate from the 200-session timing comparison below.
+
+- Each version carries an object `schema` and one `reply` or one to sixteen `replies`. Each reply must satisfy its own schema. Restrict inputs to trusted, synthetic, self-contained object schemas and redacted examples (64 KiB total). No schema dialects, references or identifiers are accepted for replay. Complex validation can still consume resources.
+- The fast check validates each old reply against the candidate and each new reply against the original. A passing sample is evidence only for that sample. With `--replay`, every reply additionally runs in five fresh SDK sessions. The source supplies the pending reply. The target’s first reply is the control for before-call and fresh-target checks. In each trace `stable` is the source of the transition and `custom` is its destination, including rollback.
+- The JSON report records sample numbers, validation keywords, event order and outcomes, omitting payloads. If a direction fails, `--repro private.json` writes the first failing pair including both **raw** samples and schemas to a new file. Never publish private reproducers automatically. A catalog-only failure does not write a pair.
+- Use `--catalog` with an object containing a complete `tools` array (1 MiB, at most 512 tools). Merge pages first. `--old-catalog` additionally reports schema regressions, removed entries and the number of unchanged tools. Removals are informational. The candidate gates both supported protocol shapes, the installed parser and duplicate names independently of the baseline. Only list structure is checked. Nested contracts are data, never executed. The check wraps the tools in each version's result envelope and does not validate transport, real cache metadata, or every gateway.
+- A block means a rejected sample, SDK error result or rejected candidate list. Exit 0 reports findings by default. Add `--fail-on-rejection` for exit 1 on a block. Invalid input or an incomplete run returns 2.
+
+### Use in GitHub Actions
+
+In a consumer repository, place reviewed synthetic fixtures under `contracts/`. Pin the CodeTrials action to a reviewed commit containing `action/release`. The placeholder below must be replaced before running. Use an ordinary pull request event and read-only checkout. Do not pass private captures or unreviewed schemas from forked changes to a privileged job.
+
+```yaml
+name: MCP release check
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: AryanSaini26/CodeTrials/action/release@REVIEWED_COMMIT_SHA
+        id: release
+        with:
+          samples: contracts/release.json
+          replay: 'true'
+          old-catalog: contracts/baseline.json
+          catalog: contracts/current.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.release.outputs.report != ''
+        with:
+          name: release-comparison
+          path: ${{ steps.release.outputs.report }}
+          retention-days: 7
+```
+
+The action publishes the verdict in the job summary and exposes `verdict` and `report` outputs. Omit the catalog inputs for a reply-only check, or omit samples and replay for a catalog-only check. It uses the action’s frozen Python environment and a disposable queue. There is no production endpoint or automatic retry.
+
+### Reproduce the direction matrix
+
+```sh
+uv run --frozen --extra mcp python examples/rollout/directions.py > /tmp/pairs.js
+diff -u frontend/public/rollout/pairs.js /tmp/pairs.js
+```
+
+The 7 × 7 matrix excludes identical pairs. Each of 42 directed pairs ran once for each of five schedules using MCP 1.30.0 and protocol 2025-11-25. There were 23 mid-refresh rejections, no rejected controls, and seven of the 21 unordered pairs failed in only one direction. These are controlled schedules, not production frequencies. The sample-level cross-check predicted every mid-refresh outcome.
+
+The official [2025-11-25](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.json) and [2026-07-28](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.json) ListToolsResult definitions are packaged offline with their [license](../../src/codetrials/release/MCP-LICENSE.txt). To reproduce the derived files, save the two original documents as `VERSION.json` under a directory and pass that directory to `examples/rollout/freeze_catalogs.py`. Confirm the embedded source hashes against your reviewed copies. Only transitively referenced definitions remain, with descriptive prose removed. A structural disagreement is a reason to test actual clients. It does not establish an outage.
+
 ## Run with your own fixture
 
 Use two **trusted, synthetic** JSON samples in the format of [fixture.json](fixture.json). Keep schemas self-contained. The probe limits input to 64 KiB and rejects schema references. It never connects to a gateway, calls an external tool, saves reply bodies or retries a failed request. A schema validator can still consume significant resources for complex input.

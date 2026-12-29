@@ -83,3 +83,133 @@ pre {margin-top:16px;white-space:pre-wrap;background:var(--page);padding:12px;bo
 @media(forced-colors:active) {
   #steps .refresh,.current {outline:2px solid CanvasText;outline-offset:-2px}
 }
+
+/* Keep the selected format, verdict and decisive evidence in one glance. */
+#outcome span {display:inline-block}
+#outcome span:first-child {color:var(--ink)}
+#count {font-weight:690;margin-top:0}
+#overall {margin-top:3px;font-size:.94rem;color:var(--muted)}
+#tool .channels {
+  display:grid;grid-template-columns:7rem minmax(0,1fr);
+  gap:12px 14px;margin:16px 0;padding-block:14px
+}
+.channels dt {color:var(--muted);font-weight:580}
+.channels code {font-size:.93rem;line-height:1.5}
+#tool .controls select {max-width:100%}
+#tool .controls .switch button {min-height:44px}
+.actions-bar a {flex:none}
+.pair-select {gap:16px}
+.pair-select label {flex:auto}
+#swap {min-height:50px}
+#pairs {margin:14px 0 10px;border-collapse:separate;border-spacing:3px}
+#pairs :is(th,td) {
+  padding:0;width:auto;text-align:center;font:610 .85rem/1.2 Figtree,system-ui,sans-serif;
+  color:var(--muted);white-space:nowrap
+}
+#pairs tr {border:0}
+#pairs th:first-child {text-align:left}
+#pairs thead th {padding-block:4px 6px}
+#pairs button {
+  display:block;min-height:44px;width:100%;padding:0;font-size:1.18rem;
+  border-radius:5px;border:1px solid transparent;font-family:system-ui,sans-serif
+}
+#pairs button.reverse {border:1px dashed currentColor}
+#pairs button:is(:hover,[aria-pressed=true]) {
+  border:2px solid currentColor;box-shadow:inset 0 0 0 2px var(--paper)
+}
+#pairs button:focus-visible {outline-offset:0}
+.key {display:flex;gap:8px 18px;flex-wrap:wrap;font-size:.93rem}
+#compare-pair h3 {
+  display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;
+  border-top:1px solid var(--control);margin:20px 0 8px;padding-top:16px;
+  font-size:1.04rem
+}
+#compare-pair code {display:block;color:var(--ink);font-size:.95rem}
+#compare-pair p {margin-top:4px;color:var(--muted)}
+#direction .evidence-block h2:not(:first-child) {margin-top:24px}
+@media(max-width:950px) {
+  #pairs {border-spacing:2px}
+  #pairs :is(th,td) {font-size:.77rem}
+}
+@media(max-width:810px) {
+  .pair-select {display:grid;grid-template-columns:1fr auto 1fr}
+  .pair-select label {display:block}
+  .pair-select select {display:block;max-width:100%;margin-top:5px}
+  .pair-select button#swap {min-height:42px}
+}
+@media(max-width:660px) {
+  .intro {gap:10px;margin-block:12px}
+  #tool .controls,.pair-select {gap:8px;padding-block:12px}
+  #tool .channels {margin:12px 0;gap:6px 10px;grid-template-columns:auto minmax(0,1fr)}
+  #tool .channels code {font-size:.85rem}
+  .actions-bar a {justify-self:start}
+  .pair-select {grid-template-columns:1fr auto}
+  .pair-select label {display:flex;min-width:0;gap:6px}
+  .pair-select select {margin-top:0;flex:1}
+  .pair-select label:last-child {grid-row:2}
+  .pair-select button#swap {grid-column:2;grid-row:1/3;align-self:center;padding:7px}
+  #direction .trace {padding-inline:10px}
+  #pairs {border-spacing:2px}
+  #pairs button {min-height:36px}
+  #pairs :is(th,td) {font-size:.74rem}
+  #pairs th:first-child {width:34px}
+}
+@media(max-width:390px) {
+  .pair-select {grid-template-columns:1fr}
+  .pair-select button#swap {grid-area:3 / 1}
+  #pairs :is(th,td) {font-size:.69rem}
+  #pairs th:first-child {width:30px}
+}
+@media(orientation:landscape) and (max-height:475px) and (min-width:540px) {
+  .top {min-height:45px;padding-block:5px}
+  .top .brand {font-size:1rem}
+  .intro {display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,34%);gap:12px;
+          align-items:center;margin:8px 0}
+  h1 {font-size:1.32rem}
+  .intro p {display:none}
+  .intro .example,#case {min-height:38px;font-size:.9rem}
+  #tool .controls {display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);
+                   align-items:end;gap:12px;padding:10px 14px}
+  #tool .controls label {display:block}
+  #tool .controls label,#tool .controls legend {font-size:.89rem}
+  #tool .controls select {display:block;max-width:100%;margin-top:4px;min-height:46px}
+  #tool .controls .switch button {min-height:36px;font-size:.88rem}
+  #tool .verdict {padding:14px}
+  #tool .verdict p {margin-top:5px}
+  #tool .verdict h2 {font-size:1.28rem}
+  #tool .channels {margin:9px 0;padding:8px 0}
+}
+@media(forced-colors:active) {
+  #pairs button {border-color:ButtonText}
+  #pairs button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
+}
+.sequence {margin:20px 0 12px;font-size:.88rem}
+.sequence>div {
+  display:grid;grid-template-columns:4rem repeat(var(--events),minmax(0,1fr));align-items:center;
+  gap:4px;min-height:64px;position:relative;isolation:isolate
+}
+.sequence>div::before {content:"";position:absolute;inset:50% 0 auto 4rem;height:1px;background:var(--control);z-index:-1}
+.sequence span:not(:empty) {
+  display:grid;justify-items:center;gap:2px;border:1px solid var(--rule);border-radius:6px;
+  background:var(--page);font-weight:610;line-height:1.25;padding:6px 0
+}
+.sequence b {font:620 .82rem var(--mono);color:var(--muted)}
+.sequence #client-lane .moved {color:white;background:var(--action);border-color:var(--action);animation:change .24s var(--ease)}
+.sequence .moved b {color:inherit}
+#steps {min-height:0}
+#order-summary {font-size:1rem}
+@media(max-width:1020px) and (min-width:811px), (max-width:470px) {
+  .sequence>div {grid-template-columns:repeat(var(--events),minmax(0,1fr));font-size:.82rem;gap:3px;min-height:0}
+  .sequence>div::before {inset:63% 0 auto}
+  .sequence strong {grid-column:1/-1;font-size:.9rem}
+  .sequence>div+div {margin-top:9px}
+}
+@media(max-width:350px) {
+  .sequence>div {font-size:.76rem}
+}
+@media(forced-colors:active) {
+  .sequence .moved {outline:2px solid Highlight}
+}
+@media(prefers-reduced-motion: reduce) {
+  .sequence #client-lane .moved {animation:none}
+}

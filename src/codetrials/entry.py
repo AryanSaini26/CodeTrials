@@ -25,6 +25,7 @@ Evaluate a patch or compare two sets of outcomes.
   review-rollout MANIFEST          Check selector recall across groups of patches
   audit-tests OLD NEW CONTROL TEST Trace a trusted Python regression test
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
+  check-release [SAMPLES]         Check MCP replies and tool catalogs both ways
   recover-tests HEAD BASE OLD NEW  Find earlier tests that uncover lost behavior
   review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
   review-pair BASE.json NEW.json   Show gains, losses and missing evidence
@@ -50,6 +51,10 @@ def main() -> None:
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
         return
+    if args[0] == "check-release":
+        from codetrials.release.cli import main as check_release
+
+        raise SystemExit(check_release(args[1:]))
     if args[0] == "recover-tests":
         from codetrials.recover_tests import main as recover_tests
 

@@ -23,6 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+mcp = ["jsonschema==4.26.0","mcp==1.30.0"]
 api = ["fastapi>=0.115,<1","uvicorn>=0.34,<1"]
 
 [project.urls]
@@ -35,6 +36,8 @@ codetrials = "codetrials.entry:main"
 
 [dependency-groups]
 dev = [
+  "mcp==1.30.0",
+  "jsonschema==4.26.0",
   "fastapi>=0.115,<1",
   "uvicorn>=0.34,<1",
   "httpx>=0.28,<1",

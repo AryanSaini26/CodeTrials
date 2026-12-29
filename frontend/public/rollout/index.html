@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="../rules/rules.css">
   <link rel="stylesheet" href="./rollout.css">
   <script defer src="./runs.js"></script>
+  <script defer src="./pairs.js"></script>
   <script defer src="./rollout.js"></script>
 </head>
 <body>
@@ -38,6 +39,7 @@
       <label class="example"><span>Replay</span>
         <select id="case">
           <option value="tool">MCP · Tool update</option>
+          <option value="direction">MCP · Upgrade and rollback</option>
           <option value="preserve">Python · Earlier test</option>
         </select>
       </label>
@@ -66,22 +68,29 @@
         </div>
         <div class="split">
           <section class="trace" aria-labelledby="sequence">
-            <h2 id="sequence">Event order</h2>
-            <ol id="steps"></ol>
+            <h2 id="sequence">What ran, in order</h2>
+            <div class="sequence" aria-hidden="true">
+              <div id="server-lane"><strong>Server</strong></div>
+              <div id="client-lane"><strong>Client</strong></div>
+            </div>
+            <p id="order-summary"></p>
+            <details><summary>Inspect every event</summary><ol id="steps"></ol></details>
           </section>
           <section class="verdict" aria-live="polite" aria-atomic="true">
             <h2 id="outcome"></h2>
             <p id="reason"></p>
-            <dl>
-              <dt>Server reply</dt><dd><code id="reply"></code></dd>
+            <dl class="channels">
+              <dt>Server sent</dt><dd><code id="reply"></code></dd>
               <dt>Client requires</dt><dd><code id="expects"></code></dd>
             </dl>
             <p id="count"></p>
+            <p id="overall"></p>
           </section>
         </div>
         <div class="actions-bar">
           <button id="save" class="primary">Save session traces</button>
-          <p>Two SDK versions, five repeats each. Each job added one entry to an in-memory queue.</p>
+          <p>Two SDK versions, five repeats each. One simulated queue entry per job.</p>
+          <a href="?case=direction" id="open-direction">Test the rollback</a>
         </div>
       </div>
       <section class="evidence-block" aria-labelledby="comparison">
@@ -103,6 +112,47 @@
             <p>For both pending schedules the server held its reply and sent a list-change notification. We explicitly refreshed the client before or after releasing that reply. This tests a deliberate ordering, without estimating its frequency in production.</p>
             <p><a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollout">Check two local schema samples</a> with the same Python probe.</p>
           </details>
+        </div>
+      </section>
+    </section>
+    <section id="direction" aria-label="Upgrade and rollback" hidden>
+      <div class="sheet">
+        <div class="controls pair-select">
+          <label for="start">Current release<select id="start"></select></label>
+          <button id="swap">Swap</button>
+          <label for="end">Candidate release<select id="end"></select></label>
+        </div>
+        <div class="split">
+          <div class="trace">
+            <h2 id="map-title">Refresh during a call</h2>
+            <p>Rows send a reply. Columns check it. Pick any measured pair.</p>
+            <table id="pairs" aria-labelledby="map-title"></table>
+            <p class="key"><span>✓ Accepted</span><span>× Rejected</span><span>– Untested</span></p>
+          </div>
+          <div class="verdict" role="status" aria-atomic="true">
+            <h2 id="direction-outcome"></h2>
+            <p id="pair-detail"></p>
+            <div id="compare-pair"></div>
+          </div>
+        </div>
+        <div class="actions-bar">
+          <button class="primary" id="save-fixture">Save release fixture</button>
+          <p>Reproduce both directions with CodeTrials and the pinned Python SDK.</p>
+          <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/examples/rollout#check-a-release">Setup guide</a>
+        </div>
+      </div>
+      <section class="evidence-block" aria-label="Measurement details">
+        <div>
+          <h2>Change only the reply</h2>
+          <p>“Optional, omitted” and “Optional, sent” share the same schema. Set the candidate to “Required status” and switch the current release between them. Only the reply without status fails.</p>
+          <h2>Run your downloaded fixture</h2>
+          <pre><code>codetrials check-release release.json --replay --fail-on-rejection</code></pre>
+        </div>
+        <div>
+          <h2>What the matrix measures</h2>
+          <p>Seven synthetic examples, 42 directed pairs and five schedules per pair. Each cell shows one mid-call refresh on Python MCP 1.30.0. The four other schedules passed for every pair. The 23 rejections occurred only during refresh.</p>
+          <p>Every job entered the in-memory queue once. No retry was attempted. These controlled runs illustrate compatibility, not failure rates.</p>
+          <p><a href="?shape=required">Move the refresh</a> to see how one call changes.</p>
         </div>
       </section>
     </section>

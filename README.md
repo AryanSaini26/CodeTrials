@@ -6,6 +6,10 @@ Compare proposed fixes, replay earlier review decisions and keep a regression te
 
 A fake job queue received one entry in each of 200 in-memory Python MCP sessions. Moving the catalog refresh into a pending call led to 20 rejections in 40 runs. The other four schedules accepted all 160 replies. Change the timing or the required fields and inspect each event.
 
+[Compare upgrades and rollbacks](https://aryansaini.dev/codetrials/rollout/?case=direction) · [Run the local CLI or GitHub Action](examples/rollout/#check-a-release)
+
+The optional MCP check tests each sample reply in both release directions. In 210 controlled sessions, seven of 21 version pairs failed in one direction only during a mid-call refresh. Inspect the matching catalog against two protocol definitions and the installed parser. The check runs without an AI API or live server.
+
 [Replay the measured sessions](https://aryansaini.dev/codetrials/rollout/) · [Check two local tool formats](examples/rollout/)
 
 ## Which test did a later fix leave out?

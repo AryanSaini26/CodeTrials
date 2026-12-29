@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve caller files under the checked-out workspace, never in the action package.
+resolve_input() {
+  local file
+  file="$(realpath -e -- "$GITHUB_WORKSPACE/$1")" || return 2
+  [[ "$file" == "$GITHUB_WORKSPACE/"* && -f "$file" ]] || return 2
+  printf '%s' "$file"
+}
+args=(--fail-on-rejection)
+if [[ -n "$SAMPLES" ]]; then
+  sample="$(resolve_input "$SAMPLES")"
+  args+=("$sample")
+fi
+if [[ -n "$CATALOG" ]]; then
+  candidate="$(resolve_input "$CATALOG")"
+  args+=(--catalog "$candidate")
+fi
+if [[ -n "$OLD_CATALOG" ]]; then
+  baseline="$(resolve_input "$OLD_CATALOG")"
+  args+=(--old-catalog "$baseline")
+fi
+case "$REPLAY" in
+  true) args+=(--replay) ;;
+  false) ;;
+  *) echo "Expected true or false for replay" >&2; exit 2 ;;
+esac
+
+tool="$(realpath -- "$GITHUB_ACTION_PATH/../..")"
+report="$(mktemp "$RUNNER_TEMP/check-release.XXXXXXXX.json")"
+status=0
+cd "$tool"
+uv --no-config run --isolated --frozen --no-dev --extra mcp \
+  python -I -m codetrials.entry check-release "${args[@]}" >"$report" || status=$?
+verdict=error
+if [[ -s "$report" ]]; then
+  case "$status" in
+    0) verdict=pass ;;
+    1) verdict=block ;;
+  esac
+fi
+printf 'verdict=%s\nreport=%s\n' "$verdict" "$report" >> "$GITHUB_OUTPUT"
+printf '### CodeTrials MCP check\n\nResult **%s**\n' "$verdict" >> "$GITHUB_STEP_SUMMARY"
+if [[ "$verdict" == error ]]; then exit 2; fi
+cat "$report"
+exit "$status"
