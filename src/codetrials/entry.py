@@ -6,6 +6,8 @@ HELP = """Usage: codetrials COMMAND [OPTIONS]
 
 Evaluate a patch or compare two sets of outcomes.
 
+  review-rule REPORT              Transfer a reviewed rule to another operation
+  rule-siblings FILE OPERATION    Find similar Python operations without importing them
   decision-trace CASE             Verify user decisions and committed effects
   compare-fixes CASE               Contrast candidate behavior and prior reviews
   agent-check CASE --old A --new B Compare tool requests through two Python adapters
@@ -45,6 +47,16 @@ def main() -> None:
     args = sys.argv[1:]
     if not args or args in (["-h"], ["--help"]):
         print(HELP, end="")
+        return
+    if args[0] == "review-rule":
+        from codetrials.rules.cli import main as review_rule
+
+        review_rule(args[1:])
+        return
+    if args[0] == "rule-siblings":
+        from codetrials.rules.siblings import main as rule_siblings
+
+        rule_siblings(args[1:])
         return
     if args[0] == "decision-trace":
         from codetrials.decision_trace import main as decision_trace
