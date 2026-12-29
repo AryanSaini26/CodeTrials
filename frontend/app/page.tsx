@@ -132,6 +132,9 @@ export default function Home() {
                 <Button href="/demo" size="lg" variant="ghost">
                   View interactive demo
                 </Button>
+                <a href="/compare/index.html" className="self-center text-sm font-medium text-cyan underline underline-offset-4">
+                  Compare two fixes
+                </a>
                 <a href="/agent-check/index.html" className="self-center text-sm font-medium text-cyan underline underline-offset-4">
                   Check an MCP request
                 </a>

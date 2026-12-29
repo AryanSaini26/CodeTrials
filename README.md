@@ -1,6 +1,26 @@
 # CodeTrials
 
-Compare what an agent requested, what a reviewer approved, and what the tool actually ran. CodeTrials also checks saved work across upgrades and evaluates coding-agent patches.
+Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
+
+## What does the second fix change?
+
+Two Sentence Transformers proposals repair the same ranking failure. Ask for mean reciprocal rank alone and they disagree. One requires a second metric. The other returns a score.
+
+[Compare two fixes](https://aryansaini.dev/codetrials/compare/) · [Try your own adapters](examples/compare/) · [Find related proposals](tools/PROPOSALS.md)
+
+Paste your own outcomes in the browser or inspect the source-based example from a checkout.
+
+```sh
+uv run --frozen codetrials compare-fixes examples/compare/retrieval.json
+```
+
+Search open and closed proposals with the GitHub CLI.
+
+```sh
+python tools/find_proposals.py --repo huggingface/sentence-transformers --search InformationRetrievalEvaluator --term ndcg
+```
+
+For measured results, run two trusted adapters against the same inputs. CodeTrials can replay an earlier review case that the new tests omit, remove irrelevant fields and export pytest after you select an expectation. The browser runs entirely on your device.
 
 ## Did the agent run what you approved?
 

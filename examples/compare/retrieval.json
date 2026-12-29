@@ -1,0 +1,55 @@
+{
+  "format": "codetrials.compare.v1",
+  "title": "Can a retriever report MRR alone?",
+  "scope": "huggingface/sentence-transformers",
+  "version": "retrieval@6873c4852",
+  "as_of": "2026-12-28T23:00:00Z",
+  "basis": "source",
+  "left": {
+    "label": "#4692",
+    "author": "xOrb1t",
+    "revision": "6aebbe9d0153f5f97926d14da2f79610996b9a8f",
+    "source": "https://github.com/huggingface/sentence-transformers/pull/4692",
+    "contribution": "Checks exact NDCG scores and CSV headers. Requires NDCG as the primary metric."
+  },
+  "right": {
+    "label": "#4716",
+    "author": "AryanSaini26",
+    "revision": "9ec61e4d0967308adf5859424b53546522391369",
+    "source": "https://github.com/huggingface/sentence-transformers/pull/4716",
+    "contribution": "Checks each metric group against a full run. Picks the first enabled group."
+  },
+  "related": [{
+    "label": "#4778",
+    "author": "qi7777777777777-cyber",
+    "revision": "41d0f2620a6bc3f08175589440f1803993599ece",
+    "source": "https://github.com/huggingface/sentence-transformers/pull/4778",
+    "contribution": "Optimizes how the same method combines results across chunks. It changes performance, so we excluded it from this policy comparison."
+  }],
+  "cases": [
+    {
+      "id": "mrr",
+      "title": "MRR alone",
+      "input": {"mrr_at_k":[3,1],"ndcg_at_k":[],"accuracy_at_k":[],"map_at_k":[],"precision_recall_at_k":[]},
+      "left": {"status":"ValueError","stage":"evaluation"},
+      "right": {"status":"scored","primary":"cosine_mrr@3"},
+      "note": "Mean reciprocal rank (MRR) rewards finding the first relevant result early. Does scoring it require a second ranking metric, NDCG?"
+    },
+    {
+      "id": "ndcg",
+      "title": "NDCG alone",
+      "input": {"mrr_at_k":[],"ndcg_at_k":[1,2],"accuracy_at_k":[],"map_at_k":[],"precision_recall_at_k":[]},
+      "left": {"status":"scored","primary":"cosine_ndcg@2"},
+      "right": {"status":"scored","primary":"cosine_ndcg@2"},
+      "note": "Both fixes allow the original request. Keep the exact score and CSV checks alongside the broader tests."
+    },
+    {
+      "id": "none",
+      "title": "No metrics",
+      "input": {"mrr_at_k":[],"ndcg_at_k":[],"accuracy_at_k":[],"map_at_k":[],"precision_recall_at_k":[]},
+      "left": {"status":"ValueError","stage":"evaluation"},
+      "right": {"status":"ValueError","stage":"construction"},
+      "note": "Both raise the same error. One fails when you evaluate the model. The other fails earlier, when you create the evaluator."
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "format":"codetrials.compare.v1",
+  "title":"Do two equal purchases count twice?",
+  "scope":"demo/cart",
+  "version":"cents/v1",
+  "as_of":"2026-12-28T20:00:00Z",
+  "basis":"example",
+  "left":{"label":"Unique amounts","author":"Demo A","revision":"unique-v1","contribution":"Checks a single purchase."},
+  "right":{"label":"All purchases","author":"Demo B","revision":"all-v1","contribution":"Checks repeated amounts."},
+  "cases":[
+    {"id":"one","title":"One purchase","input":{"cents":[150]}},
+    {"id":"pair","title":"Two equal purchases","input":{"cents":[150,150],"currency":"CAD","metadata":{"source":"test"}}}
+  ]
+}

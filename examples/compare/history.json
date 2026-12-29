@@ -1,0 +1,15 @@
+{
+  "history": [
+    {
+      "scope": "demo/cart",
+      "version": "cents/v1",
+      "input": {"cents": [75, 75]},
+      "at": "2026-12-21T09:00:00Z",
+      "by": "Demo reviewer",
+      "source": "Synthetic review of an earlier checkout change",
+      "note": "Repeated amounts are distinct purchases.",
+      "status": "accepted",
+      "expected": {"total": 150}
+    }
+  ]
+}

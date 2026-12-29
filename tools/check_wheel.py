@@ -31,6 +31,10 @@ def main() -> None:
                 [sys.executable, "-m", "codetrials.entry", *args], cwd=temp, env=env, text=True
             )
 
+        decisions = root / "examples/compare"
+        comparison = json.loads(run("compare-fixes", str(decisions / "retrieval.json"), "--json"))
+        if comparison["witness"] != "mrr" or comparison["differences"] != 2:
+            raise ValueError("The installed comparison command missed the disagreement")
         sample = root / "examples/review"
         if "Suite is valid" not in run(
             "validate", str(root / "examples/suites/multi-agent-suite.yaml")

@@ -11,7 +11,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:3100",
+    baseURL: "http://127.0.0.1:3100",
     browserName: "chromium",
     trace: "off",
   },
@@ -22,8 +22,8 @@ export default defineConfig({
     { name: "mobile-390", use: { viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: "npx next start -p 3100",
-    url: "http://localhost:3100",
+    command: "npx next start -H 127.0.0.1 -p 3100",
+    url: "http://127.0.0.1:3100",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

@@ -1,3 +1,7 @@
+# Compare two fixes
+
+The [comparison viewer](https://aryansaini.dev/codetrials/compare/) accepts pasted outcomes and local CLI reports. [compare-fixes](examples/compare/) finds the first divergent field, checks dated review guidance and replays missing approved inputs through trusted Python adapters. Save a private test after choosing an expectation. The Sentence Transformers and pytest examples are source-based. The synthetic cart includes a measured replay.
+
 # Check an agent tool
 
 Compare direct controls, admission, approved and restored arguments, invocation counts and returned outcomes using `agent-check`. Export a private pytest reproducer or inspect redacted results in the [interactive viewer](https://aryansaini.dev/agent-check/). [Recorded SDK comparisons](benchmarks/agent-check/) cover OpenAI Agents and FastMCP, plus a same-version Stratum search control.
