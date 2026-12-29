@@ -233,3 +233,67 @@ def inspect_release(
         failed = failed or result["candidate"]["failed"]
     report["verdict"] = "block" if failed else "pass"
     return report, example
+
+
+def inspect_plan(
+    old_path: Path, new_path: Path, tool: str | None = None, common: bool = False
+) -> tuple[Object, Object | None]:
+    """Match by tool name, log only positional indexes, optionally return a private witness."""
+    from .planner import Unsupported, plan
+
+    def index(snapshot: Object) -> dict[str, tuple[int, Object]]:
+        result: dict[str, tuple[int, Object]] = {}
+        for i, row in enumerate(_catalog(snapshot)):
+            name = row.get("name")
+            if not isinstance(name, str) or not name or name in result:
+                raise InputProblem("Expected unique nonempty tool names in each catalog")
+            result[name] = (i, row)
+        return result
+
+    baseline = load(old_path, 1048576)
+    candidate = load(new_path, 1048576)
+    old, new = index(baseline), index(candidate)
+    if tool is not None and (tool not in old or tool not in new):
+        raise InputProblem("Select a tool present in both catalogs")
+    catalog = check_catalog(candidate, baseline)
+    rows: list[Object] = []
+    fixture: Object | None = None
+    unsupported = catalog["baseline"]["failed"] or catalog["candidate"]["failed"]
+    blocked = False
+    for name in [tool] if tool is not None else sorted(old.keys() & new.keys()):
+        i, a = old[name]
+        j, b = new[name]
+        row: Object = {"old_index": i, "new_index": j}
+        rows.append(row)
+        try:
+            result = plan(a.get("outputSchema"), b.get("outputSchema"))
+        except Unsupported as exc:
+            unsupported = True
+            row.update(status="review", reason=str(exc))
+            continue
+        breaks = result.upgrade is not None or result.rollback is not None
+        blocked |= breaks
+        row.update(
+            status="block" if breaks else "pass",
+            upgrade_witness=result.upgrade is not None,
+            rollback_witness=result.rollback is not None,
+            shared_reply=result.shared is not None,
+        )
+        if tool is not None and (common or breaks):
+            if common and result.shared is None:
+                raise InputProblem("These contracts have no common reply")
+            fixture = result.fixture(a["outputSchema"], b["outputSchema"], common)
+            if len(json.dumps(fixture, ensure_ascii=False, separators=(",", ":")).encode()) > 65536:
+                raise InputProblem("Generated sample exceeds the replay limit")
+    removed = len(old.keys() - new.keys())
+    if not rows or (tool is None and removed):
+        unsupported = True
+    verdict = "block" if blocked else "review" if unsupported else "pass"
+    return {
+        "format": "codetrials.reply-plan.v1",
+        "catalog": catalog,
+        "added_tools": len(new.keys() - old.keys()),
+        "replies": rows,
+        "incomplete": unsupported,
+        "verdict": verdict,
+    }, fixture

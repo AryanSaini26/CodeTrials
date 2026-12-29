@@ -48,7 +48,7 @@
   const refreshes = ["relist_before","pending_refresh","pending_wait"];
   let timing = pick("when",refreshes,"pending_refresh");
   let patch = pick("patch",Object.keys(patches),"1415");
-  $("case").value = pick("case",["tool","preserve","direction"],"tool");
+  $("case").value = pick("case",["tool","preserve","direction","bridge"],"tool");
   $("shape").value = pick("shape",Object.keys(formats),"required");
   $("source").textContent = rewind;
   function highlight(id, value) {
@@ -242,19 +242,148 @@
       old:pairs.versions[start], new:pairs.versions[end]
     },null,2)+"\n","application/json");
   }
+  // Never place a file name, tool name, reply, schema or local selection in a URL.
+  const planner = window.replyPlanner;
+  const schema = key => pairs.versions[key].schema;
+  const choices = {
+    status:[schema("optional"), schema("required")],
+    rename:[schema("stable"), schema("rename")],
+    strict:[schema("closed"), {...schema("rename"),additionalProperties:false}],
+    closed:[schema("stable"),schema("closed")],
+    same:[schema("optional"),schema("optional")]
+  };
+  $("change").value=pick("change",Object.keys(choices),"status");
+  let common = params.get("reply")==="shared" && params.get("case")==="bridge";
+  let generation=0, lists=null;
+
+  function clearFiles() {
+    generation++;
+    lists=null;
+    $("old-tools").value=$("new-tools").value="";
+    $("catalog-tool").replaceChildren();
+    $("choose-tool").hidden=true;
+    $("impact").textContent="";
+  }
+  function noPlan(text) {
+    $("plan-body").hidden=true;
+    $("plan-error").hidden=false;
+    $("plan-error").textContent=text;
+    $("save-plan").onclick=null;
+    for (const id of ["contract-rows","reply-rows","details-text","plan-headline","plan-reason","plan-tip"]) {
+      $(id).replaceChildren();
+    }
+  }
+  async function readFiles() {
+    const token=++generation;
+    lists=null;
+    common=false;
+    $("choose-tool").hidden=true;
+    $("catalog-tool").replaceChildren();
+    $("impact").textContent="";
+    const files=[$("old-tools").files[0],$("new-tools").files[0]];
+    if (files.some(x=>!x)) return noPlan("Choose both files to compare their output schemas.");
+    if (files.some(x=>x.size>1048576)) return noPlan("Choose files up to 1 MiB each.");
+    noPlan("Reading both lists locally…");
+    try {
+      const bytes=await Promise.all(files.map(f=>f.arrayBuffer()));
+      if(token!==generation) return;
+      const [a,b]=bytes.map(buffer=>planner.parseCatalog(new TextDecoder("utf-8",{fatal:true}).decode(buffer)));
+      const matches=[...a.keys()].filter(k=>b.has(k)).sort();
+      $("impact").textContent=matches.length+" in both lists · "+(a.size-matches.length)+" removed · "+
+        (b.size-matches.length)+" added. Only the selected output is compared.";
+      if (!matches.length) return noPlan("No shared tool names. Check both versions.");
+      lists=[a,b];
+      for (const name of matches) $("catalog-tool").add(new Option(name,name));
+      $("choose-tool").hidden=false;
+      render();
+    } catch {
+      if(token===generation) noPlan("Cannot read both lists. Check the file format and limits below.");
+    }
+  }
+  function describe(label,s) {
+    const fields=s.required || [];
+    const line=node("div","");
+    line.append(node("strong",label),node("code",fields.length?fields.join(", "):"No required fields"),
+      node("span",s.additionalProperties===false?"Only declared fields":"Extra fields allowed"));
+    $("contract-rows").append(line);
+  }
+  function showPlan() {
+    const mode=$("change").value;
+    const local=mode==="local";
+    $("local-lists").textContent=local?"Clear files":"Open tool lists";
+    $("plan-note").textContent=local?"Local files · Output only":"Synthetic MCP contracts · No server needed";
+    $("catalog-inputs").hidden=!local;
+    if (!planner) return noPlan("The planner could not load. Refresh or run the CLI.");
+    if (local && !lists) return noPlan("Choose both files to compare their output schemas.");
+    const [a,b]=local?lists.map(m=>m.get($("catalog-tool").value)):choices[mode];
+    let result;
+    try { result=planner.solve(a,b); }
+    catch { return noPlan("Review this tool manually. A schema is missing, empty or outside the supported subset."); }
+    const {upgrade,rollback,shared}=result;
+    common=common && !!shared && !!(upgrade||rollback);
+    $("plan-body").hidden=false;
+    $("plan-error").hidden=true;
+    $("contract-rows").replaceChildren();
+    describe("Required now",a);
+    describe("Required after release",b);
+    $("details-text").textContent=JSON.stringify({current:a,candidate:b},null,2);
+    $("plan-headline").textContent=common?"Both accept this reply"
+      :!shared?"No shared reply exists"
+      :upgrade&&rollback?"Both directions can fail"
+      :upgrade?"Upgrade can fail":rollback?"Rollback can fail":"The contracts agree";
+    const reason = {
+      status:"The new client requires status. The old server can omit it.",
+      rename:"One client requires id and the other requires job_id. Each accepts extra fields.",
+      strict:"Each client rejects the other’s ID field. Change the contract or separate the releases.",
+      closed:"The old contract allows an extra field. The new one rejects it.",
+      same:"Both clients accept the same set of replies."
+    };
+    $("plan-reason").textContent=common?"Use this shape while both versions are active. Confirm the values still mean the same thing."
+      :local?"These examples use the fewest fields needed to show each difference.":reason[mode];
+    const first=common?shared:(upgrade||shared), second=common?shared:(rollback||shared);
+    const rows=$("reply-rows");
+    rows.replaceChildren();
+    for (const [title,value,failed] of [["Upgrade",first,upgrade],["Rollback",second,rollback]]) {
+      const heading=node("h3",title);
+      const fail=!common && !!failed;
+      const state=node("span",fail?"Rejected":"Accepted");
+      state.className=fail?"bad":"good";
+      heading.append(state);
+      rows.append(heading,node("code",JSON.stringify(value)));
+    }
+    $("bridge-toggle").hidden=!shared || !(upgrade||rollback);
+    $("bridge-toggle").textContent=common?"Show breaking replies":"Try a shared reply";
+    $("plan-tip").textContent=common?"One example works. Other replies can still fail.":!shared?
+      "No object satisfies both output schemas.":!upgrade&&!rollback?
+      "This only checks the reply structure.":local?
+      "A real server might never send this reply.":"A rejection can arrive after the job ran. Check before retrying.";
+    const fixture=JSON.stringify({old:{schema:a,reply:first},new:{schema:b,reply:second}})+"\n";
+    $("save-plan").disabled=new TextEncoder().encode(fixture).length>65536;
+    $("save-plan").onclick=()=>save("replies.json",fixture,"application/json");
+    $("fixture-note").textContent=$("save-plan").disabled?"This pair exceeds the 64 KiB replay limit.":
+      local?"Includes both local output schemas and the displayed replies. Keep this file private.":
+      "Download both schemas and the two replies shown here.";
+  }
   setupPairs();
   function render() {
     const earlier = $("case").value==="preserve";
     const directional=$("case").value==="direction";
     const start=$("start").value, end=$("end").value;
-    $("tool").hidden=earlier || directional;
+    const bridge=$("case").value==="bridge";
+    $("bridge").hidden=!bridge;
+    $("tool").hidden=earlier || directional || bridge;
     $("direction").hidden=!directional;
     $("preserve").hidden=!earlier;
     $("title").textContent = earlier ? "Which test did the fix leave out?" : "When does a tool update break a call?";
     document.title = (earlier?"Replay an earlier test":"Replay a tool update")+" · CodeTrials";
     $("intro").textContent = earlier ? "Compare four more-itertools revisions using a rewind test from an earlier pull request."
       : "Move the catalog refresh across a running job. These are recorded Python MCP sessions.";
-    if (directional) {
+    if (bridge) {
+      $("title").textContent="Find a reply that breaks a release";
+      $("intro").textContent="Compare two output schemas, then try a reply both clients accept.";
+      document.title="Plan an MCP reply · CodeTrials";
+      showPlan();
+    } else if (directional) {
       $("title").textContent="Can you roll back mid-call?";
       $("intro").textContent="Compare two recorded MCP releases in both directions.";
       document.title="Test a rollback · CodeTrials";
@@ -262,10 +391,29 @@
     } else if (earlier) showRewind();
     else showTool();
     const query = new URLSearchParams(directional ? {case:"direction",start,end} : earlier ? {case:"preserve",patch} : {shape:$("shape").value,when:timing});
+    if (bridge) {
+      query.delete("shape");
+      query.delete("when");
+      query.set("case","bridge");
+      if ($("change").value!=="local") {
+        if ($("change").value!=="status") query.set("change",$("change").value);
+        if (common) query.set("reply","shared");
+      }
+    }
     if (location.protocol.startsWith("http")) {
       history.replaceState(null,"",location.pathname+"?"+query+location.hash);
     }
   }
+  $("bridge-toggle").onclick=()=>{common=!common;render();};
+  $("catalog-tool").onchange=()=>{common=false;render();};
+  $("change").onchange=()=>{common=false;clearFiles();render();};
+  $("local-lists").onclick=()=>{
+    const open=$("change").value!=="local";
+    $("change").value=open?"local":"status";
+    $("change").onchange();
+    if (open) $("old-tools").focus();
+  };
+  $("old-tools").onchange=$("new-tools").onchange=readFiles;
   $("case").onchange = $("shape").onchange = render;
   for (const b of $("timing").children) b.onclick = () => { timing = b.value; render(); };
   for (const b of $("revision").children) b.onclick = () => { patch = b.value; render(); };

@@ -9,7 +9,9 @@ export default async function Replay({
   const query = new URLSearchParams();
   const versions = ["stable", "optional", "required", "rename", "closed", "omitted", "enum"];
   const allowed = {
-    case: ["preserve", "direction"],
+    case: ["preserve", "direction", "bridge"],
+    change: ["status", "rename", "strict", "closed", "same"],
+    reply: ["shared"],
     start: versions,
     end: versions,
     shape: ["stable","optional","required","rename"],

@@ -213,3 +213,55 @@ pre {margin-top:16px;white-space:pre-wrap;background:var(--page);padding:12px;bo
 @media(prefers-reduced-motion: reduce) {
   .sequence #client-lane .moved {animation:none}
 }
+
+/* Keep the two predictions and the reply that resolves them in one reading position. */
+#bridge :is(button,input,select) {min-height:44px}
+#bridge .bridge-controls {align-items:center;gap:14px;padding-block:16px}
+#bridge .bridge-controls label {display:flex;align-items:center;gap:12px;flex:1 1 auto}
+#bridge .bridge-controls select {margin:0;max-width:none;flex:1}
+#plan-note {margin-left:auto;font-size:.96rem}
+#catalog-inputs,#plan-error {padding:22px 30px;overflow-wrap:anywhere}
+#catalog-inputs {background:var(--page);border-bottom:1px solid var(--rule)}
+#catalog-inputs p {max-width:none}
+#plan-error {background:var(--warn-bg);color:var(--warn);border-radius:0 0 14px 14px}
+.imports {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:14px}
+.imports label,.imports input {display:block;min-width:0}
+.imports input {width:100%;margin-top:6px;font:inherit}
+.imports input::file-selector-button {
+  color:var(--ink);background:var(--paper);border:1px solid var(--control);border-radius:8px;
+  font:inherit;padding:9px;min-height:44px;margin-right:8px;cursor:pointer
+}
+.imports input:hover::file-selector-button {border-color:var(--accent)}
+#impact:not(:empty) {margin-top:10px;color:var(--ink)}
+#contract-rows>div {display:grid;gap:4px;padding-block:18px;border-bottom:1px solid var(--rule)}
+#contract-rows span,#contract-rows strong {font-size:.96rem;color:var(--muted)}
+#contract-rows code {font-size:1.04rem;font-weight:600}
+#details-text {overflow-wrap:anywhere;word-break:break-word}
+#reply-rows h3 {display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;
+  border-top:1px solid var(--control);margin:14px 0 5px;padding-top:12px;font-size:1rem}
+#reply-rows code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.97rem}
+#bridge-toggle {align-self:start;margin-top:20px}
+#bridge #plan-tip {color:var(--muted);font-size:.95rem}
+#bridge .actions-bar a {margin-inline-start:auto}
+@media(max-width:950px) {
+  #plan-note {display:none}
+  #catalog-inputs,#plan-error {padding:16px}
+}
+@media(max-width:660px) {
+  .imports {grid-template-columns:minmax(0,1fr);gap:6px}
+  #bridge .bridge-controls {grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px}
+  #bridge .bridge-controls label {font-size:0;gap:0}
+  #bridge .bridge-controls select {font-size:.94rem}
+  #bridge .bridge-controls button {font-size:.9rem;padding:6px 10px}
+  #bridge-toggle {align-self:stretch;margin-top:14px}
+  #bridge .actions-bar a {margin-inline-start:0}
+  #bridge #plan-tip {font-size:.91rem}
+  #contract-rows>div {padding-block:12px}
+  #reply-rows h3 {margin-top:9px;padding-top:8px}
+  #reply-rows code {font-size:.9rem}
+}
+footer.wrap {flex-wrap:wrap}
+@media(max-width:18rem) {
+  #bridge .bridge-controls {grid-template-columns:minmax(0,1fr)}
+  #bridge .actions-bar,#bridge .bridge-controls {overflow-wrap:anywhere}
+}

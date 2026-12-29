@@ -21,6 +21,11 @@ if [[ -n "$OLD_CATALOG" ]]; then
   baseline="$(resolve_input "$OLD_CATALOG")"
   args+=(--old-catalog "$baseline")
 fi
+case "${PLAN_REPLIES:-false}" in
+  true) args+=(--plan-replies) ;;
+  false) ;;
+  *) echo "Expected true or false for plan-replies" >&2; exit 2 ;;
+esac
 case "$REPLAY" in
   true) args+=(--replay) ;;
   false) ;;
@@ -38,6 +43,7 @@ if [[ -s "$report" ]]; then
   case "$status" in
     0) verdict=pass ;;
     1) verdict=block ;;
+    2) verdict=review ;;
   esac
 fi
 printf 'verdict=%s\nreport=%s\n' "$verdict" "$report" >> "$GITHUB_OUTPUT"
