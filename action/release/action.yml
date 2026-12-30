@@ -1,6 +1,12 @@
 name: CodeTrials release check
 description: Check both MCP reply directions and optionally parse local tool catalogs
 inputs:
+  session-history:
+    description: Relative path to captured current, optional bridge and rollback tool outputs
+    default: ''
+  adjacent-only:
+    description: Exclude sessions spanning both release steps, only if old sessions drain
+    default: 'false'
   samples:
     description: Relative path to an old/new synthetic response fixture
     default: ''
@@ -33,6 +39,8 @@ runs:
     - id: compare
       shell: bash
       env:
+        SESSION_HISTORY: ${{ inputs.session-history }}
+        ADJACENT_ONLY: ${{ inputs.adjacent-only }}
         SAMPLES: ${{ inputs.samples }}
         CATALOG: ${{ inputs.catalog }}
         OLD_CATALOG: ${{ inputs.old-catalog }}

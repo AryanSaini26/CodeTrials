@@ -265,3 +265,50 @@ footer.wrap {flex-wrap:wrap}
   #bridge .bridge-controls {grid-template-columns:minmax(0,1fr)}
   #bridge .actions-bar,#bridge .bridge-controls {overflow-wrap:anywhere}
 }
+
+/* Retained tool lists. Keep the original rejection visible during a refresh. */
+#cache-matrix {border-collapse:separate;border-spacing:5px;margin:10px -5px;width:calc(100% + 10px)}
+#cache-matrix :is(th,td) {padding:0;width:auto;text-align:center;font:600 .94rem/1.25 Figtree,system-ui,sans-serif}
+#cache-matrix th:first-child {text-align:left}
+#cache-matrix thead th {color:var(--muted);padding-block:6px}
+#cache-matrix button {width:100%;min-height:50px;border:2px solid transparent;border-radius:6px;padding:6px 2px}
+#cache-matrix button:hover {border-color:currentColor}
+#cache-matrix button[aria-pressed=true] {border-color:currentColor;text-decoration:underline;text-underline-offset:4px}
+#cache-pair,#cache-count {font-size:.95rem;font-weight:610;color:var(--muted)}
+#cache-pair {margin:0 0 8px}
+#cache-refresh {align-self:start;min-height:44px}
+#cache .verdict {border-start-end-radius:15px}
+#cache dd {font-size:1rem;font-weight:640}
+#cache .actions-bar p {flex:1}
+#cache #cache-reply {font-family:var(--mono);font-size:.91rem}
+#cache-error {color:var(--bad);padding:24px 30px}
+@media(max-width:810px) {
+  #cache .verdict {border-start-start-radius:15px}
+  #cache .actions-bar {flex-wrap:wrap}
+  #cache .actions-bar p {flex:1}
+}
+@media(max-width:660px) {
+  #cache .actions-bar p {grid-row:3}
+  #cache .actions-bar button {min-height:44px}
+  #cache .verdict dl {grid-template-columns:minmax(0,1fr) auto}
+  #cache-matrix :is(th,td),#cache-matrix button {font-size:.84rem}
+  #cache-matrix button {min-height:44px}
+  #cache-matrix th:first-child {width:24%}
+  #cache-error {padding:14px}
+}
+@media(forced-colors:active) {
+  #cache-matrix button[aria-pressed=true] {outline:2px solid Highlight}
+}
+
+/* At high text zoom, repeat the reply labels beside each result. */
+#cache .trace {container-type:inline-size}
+@container (width < 16rem) {
+  #cache-matrix {display:block;width:100%;margin:0}
+  #cache-matrix thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #cache-matrix tbody {display:block}
+  #cache-matrix tbody tr {display:grid;gap:5px;border:0;margin-block:16px}
+  #cache-matrix tbody th:first-child {width:auto;padding-block:4px}
+  #cache-matrix tbody th::before {content:"List from "}
+  #cache-matrix button {justify-content:space-between;flex-wrap:wrap;padding-inline:8px}
+  #cache-matrix button::before {content:attr(data-reply);font-weight:500}
+}
