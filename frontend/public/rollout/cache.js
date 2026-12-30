@@ -95,6 +95,7 @@
         const button = document.createElement("button");
         const pass = row.before==="accepted";
         button.className=pass?"keep":"wrong";
+        button.dataset.reply=names[row.end];
         button.textContent=pass?"Pass":"Fail";
         button.setAttribute("aria-label",names[start]+" list, "+names[row.end]+" reply, "+button.textContent);
         button.onclick=()=>select(row,false);

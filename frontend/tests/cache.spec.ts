@@ -54,3 +54,15 @@ test("a private capture can fail after refresh, with no values disclosed", async
   await expect(page.locator("#cache-open")).toBeFocused();
   expect(requests).toEqual([]);
 });
+
+test("tool versions stay readable at 200% text size on a narrow phone", async ({page})=>{
+  await page.setViewportSize({width:320,height:750});
+  await page.goto("/rollout?case=cache");
+  await page.addStyleTag({content:":root {font-size:32px !important}"});
+  const failure=page.getByRole("button",{name:"1.10.0 list, 1.9.4 reply, Fail"});
+  await expect(failure).toBeVisible();
+  expect(await failure.evaluate(node=>getComputedStyle(node,"::before").content)).toContain("1.9.4");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await failure.press("Enter");
+  await expect(page.locator("#cache-result")).toHaveText("Reply rejected");
+});

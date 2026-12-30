@@ -299,3 +299,16 @@ footer.wrap {flex-wrap:wrap}
 @media(forced-colors:active) {
   #cache-matrix button[aria-pressed=true] {outline:2px solid Highlight}
 }
+
+/* At high text zoom, repeat the reply labels beside each result. */
+#cache .trace {container-type:inline-size}
+@container (width < 16rem) {
+  #cache-matrix {display:block;width:100%;margin:0}
+  #cache-matrix thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #cache-matrix tbody {display:block}
+  #cache-matrix tbody tr {display:grid;gap:5px;border:0;margin-block:16px}
+  #cache-matrix tbody th:first-child {width:auto;padding-block:4px}
+  #cache-matrix tbody th::before {content:"List from "}
+  #cache-matrix button {justify-content:space-between;flex-wrap:wrap;padding-inline:8px}
+  #cache-matrix button::before {content:attr(data-reply);font-weight:500}
+}
