@@ -2,6 +2,10 @@
 
 [Move the refresh](https://aryansaini.dev/codetrials/rollout/) to see the exact order of events. The server appends one entry to a disposable list. A Python MCP client re-lists tools before a call, while the reply is pending, or after completion. The pending schedules use the same server notification and two explicit barriers. The client deliberately asks for the new list. A notification alone does not perform that step.
 
+## Check retained sessions
+
+[Replay a real FastMCP rollback](https://aryansaini.dev/codetrials/rollout/?case=cache) or [run the captured-session check in CI](CACHE.md). This check also handles a release that stops advertising an output schema.
+
 ## Find a reply that breaks a release
 
 [Open the reply planner](https://aryansaini.dev/codetrials/rollout/?case=bridge). One successful response can hide a breaking change. A queue that usually supplies `status` can still omit it under its old contract. If a client refreshes its catalog before that reply arrives, the new contract rejects the completed job. Check the state of the job before retrying it.

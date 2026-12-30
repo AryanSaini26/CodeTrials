@@ -48,7 +48,7 @@
   const refreshes = ["relist_before","pending_refresh","pending_wait"];
   let timing = pick("when",refreshes,"pending_refresh");
   let patch = pick("patch",Object.keys(patches),"1415");
-  $("case").value = pick("case",["tool","preserve","direction","bridge"],"tool");
+  $("case").value = pick("case",["tool","preserve","direction","bridge","cache"],"tool");
   $("shape").value = pick("shape",Object.keys(formats),"required");
   $("source").textContent = rewind;
   function highlight(id, value) {
@@ -370,15 +370,21 @@
     const directional=$("case").value==="direction";
     const start=$("start").value, end=$("end").value;
     const bridge=$("case").value==="bridge";
+    const cache=$("case").value==="cache";
+    $("cache").hidden=!cache;
+    if (!cache) window.cacheStudy?.clear();
     $("bridge").hidden=!bridge;
-    $("tool").hidden=earlier || directional || bridge;
+    $("tool").hidden=earlier || directional || bridge || cache;
     $("direction").hidden=!directional;
     $("preserve").hidden=!earlier;
     $("title").textContent = earlier ? "Which test did the fix leave out?" : "When does a tool update break a call?";
     document.title = (earlier?"Replay an earlier test":"Replay a tool update")+" · CodeTrials";
     $("intro").textContent = earlier ? "Compare four more-itertools revisions using a rewind test from an earlier pull request."
       : "Move the catalog refresh across a running job. These are recorded Python MCP sessions.";
-    if (bridge) {
+    if (cache) {
+      window.cacheStudy.open(save);
+      document.title="Replay a cached session · CodeTrials";
+    } else if (bridge) {
       $("title").textContent="Find a reply that breaks a release";
       $("intro").textContent="Compare two output schemas, then try a reply both clients accept.";
       document.title="Plan an MCP reply · CodeTrials";
@@ -399,6 +405,11 @@
         if ($("change").value!=="status") query.set("change",$("change").value);
         if (common) query.set("reply","shared");
       }
+    }
+    if (cache) {
+      query.delete("shape");
+      query.delete("when");
+      query.set("case","cache");
     }
     if (location.protocol.startsWith("http")) {
       history.replaceState(null,"",location.pathname+"?"+query+location.hash);

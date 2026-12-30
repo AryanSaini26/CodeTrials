@@ -2,6 +2,12 @@
 
 Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
 
+## Why did two healthy releases fail during a rollback?
+
+[Refresh a cached client](https://aryansaini.dev/codetrials/rollout/?case=cache) · [Check a release locally or in CI](examples/rollout/CACHE.md)
+
+The same Python function returns 16 on FastMCP 1.10.0 and 1.9.4. A client that saved the first tool list rejects the second reply. Replay nine combinations of captured outputs and cached catalogs, inspect a staged fix or open a redacted file from your own tool.
+
 ## Could a valid reply break an upgrade?
 
 [Compare two tool lists](https://aryansaini.dev/codetrials/rollout/?case=bridge) · [Run the reply planner in CI](examples/rollout/#find-a-reply-that-breaks-a-release)

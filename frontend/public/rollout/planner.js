@@ -93,7 +93,7 @@
 
   // Reject duplicate names, excessive depth and numbers that the browser could round.
   // The JSON parser verifies syntax first. The scan ignores quoted braces and digits.
-  function parseCatalog(raw) {
+  function parseDocument(raw) {
     const doc=JSON.parse(raw);
     const stack=[];
     const tokens=/"(?:[^"\\]|\\.)*"|[{}[\]]|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
@@ -114,6 +114,11 @@
       } else check(/^-?\d+$/.test(part) && Number.isSafeInteger(Number(part)));
       check(stack.length<=48);
     }
+    return doc;
+  }
+
+  function parseCatalog(raw) {
+    const doc=parseDocument(raw);
     check(record(doc) && Array.isArray(doc.tools) && doc.tools.length<=512 && doc.nextCursor==null);
     const tools=new Map();
     for (const t of doc.tools) {
@@ -122,5 +127,12 @@
     }
     return tools;
   }
-  window.replyPlanner={solve,parseCatalog};
+  function evaluate(schema, reply) {
+    if (schema===undefined) return "accepted";
+    const c=read(schema);
+    if (reply===undefined) return "missing_structured";
+    return [...c.required].every(k=>own(reply,k)) &&
+      Object.entries(reply).every(([k,v])=>accepts(c,k,v)) ? "accepted" : "wrong_shape";
+  }
+  window.replyPlanner={solve,parseCatalog,parseDocument,evaluate};
 })();

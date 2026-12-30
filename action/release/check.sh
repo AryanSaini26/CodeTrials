@@ -9,6 +9,15 @@ resolve_input() {
   printf '%s' "$file"
 }
 args=(--fail-on-rejection)
+if [[ -n "${SESSION_HISTORY:-}" ]]; then
+  history_file="$(resolve_input "$SESSION_HISTORY")"
+  args+=(--session-history "$history_file")
+fi
+case "${ADJACENT_ONLY:-false}" in
+  true) args+=(--adjacent-only) ;;
+  false) ;;
+  *) echo "Expected true or false for adjacent-only" >&2; exit 2 ;;
+esac
 if [[ -n "$SAMPLES" ]]; then
   sample="$(resolve_input "$SAMPLES")"
   args+=("$sample")

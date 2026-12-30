@@ -39,9 +39,21 @@ def main(args: list[str]) -> int:
     parser.add_argument(
         "--fail-on-rejection", action="store_true", help="Exit 1 on a blocked comparison"
     )
+    parser.add_argument(
+        "--session-history", type=Path, help="Replay tools/list and tools/call captures in memory"
+    )
+    parser.add_argument(
+        "--adjacent-only", action="store_true", help="Gate only neighbors of a bridge release"
+    )
     flags = parser.parse_args(args)
-    if not (flags.samples or flags.catalog):
-        parser.error("Supply samples or --catalog")
+    if flags.adjacent_only and not flags.session_history:
+        parser.error("--adjacent-only requires --session-history")
+    if flags.session_history and (
+        flags.samples or flags.catalog or flags.old_catalog or flags.plan_replies
+    ):
+        parser.error("Check --session-history separately from catalogs and samples")
+    if not (flags.samples or flags.catalog or flags.session_history):
+        parser.error("Supply samples, --catalog or --session-history")
     if flags.old_catalog and not flags.catalog:
         parser.error("--old-catalog needs --catalog")
     if flags.plan_replies:
@@ -61,7 +73,12 @@ def main(args: list[str]) -> int:
         print("Install codetrials[mcp] to run check-release.", file=sys.stderr)
         return 2
     try:
-        if flags.plan_replies:
+        if flags.session_history:
+            from .retained import inspect_history
+
+            report = inspect_history(flags.session_history, flags.adjacent_only)
+            example = None
+        elif flags.plan_replies:
             report, example = inspect_plan(
                 flags.old_catalog, flags.catalog, flags.tool, bool(flags.shared_repro)
             )

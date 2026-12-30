@@ -13,6 +13,8 @@
   <script defer src="./runs.js"></script>
   <script defer src="./pairs.js"></script>
   <script defer src="./planner.js"></script>
+  <script defer src="./capture.js"></script>
+  <script defer src="./cache.js"></script>
   <script defer src="./rollout.js"></script>
 </head>
 <body>
@@ -42,12 +44,58 @@
           <option value="tool">MCP · Tool update</option>
           <option value="direction">MCP · Upgrade and rollback</option>
           <option value="bridge">MCP · Reply planner</option>
+          <option value="cache">MCP · Cached sessions</option>
           <option value="preserve">Python · Earlier test</option>
         </select>
       </label>
     </div>
     <noscript>Enable JavaScript to inspect recorded runs or use the local setup guide.</noscript>
     <p id="error" class="error" role="alert" hidden>Missing measurements. Reload the page or run the example locally.</p>
+    <section id="cache" aria-label="Cached sessions" hidden>
+      <div class="sheet">
+        <div class="split" id="cache-study">
+          <div class="trace">
+            <h2 id="cache-matrix-title">Which clients break?</h2>
+            <p>Each row starts with a saved tool list. Pick a reply in any column to see what happens.</p>
+            <table aria-labelledby="cache-matrix-title" id="cache-matrix"></table>
+            <p id="cache-count"></p>
+          </div>
+          <div class="verdict">
+            <div role="status" aria-atomic="true">
+              <p id="cache-pair"></p>
+              <h2 id="cache-result"></h2>
+              <p id="cache-why"></p>
+              <dl>
+                <dt>Output schema</dt><dd id="cache-schema"></dd>
+                <dt>Structured reply</dt><dd id="cache-reply"></dd>
+              </dl>
+            </div>
+            <button class="primary" id="cache-refresh">Refresh tool list</button>
+          </div>
+        </div>
+        <p id="cache-error" role="alert" hidden></p>
+        <div class="actions-bar">
+          <button id="cache-open">Open local JSON</button>
+          <input id="cache-file" type="file" accept=".json,application/json" hidden>
+          <button id="cache-reset" hidden>Restore example</button>
+          <p>Files stay in this tab. Use a redacted capture up to 64 KiB.</p>
+          <button id="cache-save">Save example</button>
+        </div>
+      </div>
+      <div class="evidence-block">
+        <div>
+          <h2>Why use a bridge?</h2>
+          <p>The example rolls FastMCP back from 1.10.0 to 1.9.4. The same Python function returns 16 on both releases. Only 1.10.0 advertises an output schema.</p>
+          <p>The bridge on 1.30.0 stops advertising that schema and keeps sending both formats. Before switching to 1.9.4, refresh or close every session that still expects structured data.</p>
+        </div>
+        <div>
+          <h2>Check your release</h2>
+          <p>This browser checks captured replies against flat schemas. Replay the same file in isolated Python MCP 1.30.0 sessions to verify the result.</p>
+          <pre><code>codetrials check-release --session-history cache.json --fail-on-rejection</code></pre>
+          <p><a href="https://github.com/AryanSaini26/CodeTrials/blob/main/examples/rollout/CACHE.md">Capture a tool or add a CI check</a></p>
+        </div>
+      </div>
+    </section>
     <section id="tool" aria-label="Tool update" hidden>
       <div class="sheet">
         <div class="controls">
@@ -148,6 +196,7 @@
           <h2>Change only the reply</h2>
           <p>“Optional, omitted” and “Optional, sent” share the same schema. Set the candidate to “Required status” and switch the current release between them. Only the reply without status fails.</p>
           <p><a href="?case=bridge">Find a reply your test missed</a></p>
+          <p><a href="?case=cache">Replay a FastMCP rollback</a></p>
           <h2>Run your downloaded fixture</h2>
           <pre><code>codetrials check-release release.json --replay --fail-on-rejection</code></pre>
         </div>
