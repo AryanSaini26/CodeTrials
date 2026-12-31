@@ -27,6 +27,7 @@ Evaluate a patch or compare two sets of outcomes.
   audit-harness REPORT CONTROLS     Check paired SWE-bench evidence offline
   check-release [SAMPLES]         Check MCP replies and tool catalogs both ways
   recover-tests HEAD BASE OLD NEW  Find earlier tests that uncover lost behavior
+  crossover AA AB BA BB           Check upgrade and rollback on fixed suites
   review-junit BASE.xml NEW.xml    Compare JUnit failures, test IDs and retries
   review-pair BASE.json NEW.json   Show gains, losses and missing evidence
   review-patch CHANGE.patch        Explain Java review signals
@@ -139,6 +140,11 @@ def main() -> None:
         from codetrials.harness import main as audit
 
         audit(args[1:])
+        return
+    if args[0] == "crossover":
+        from codetrials.crossover import main as crossover
+
+        crossover(args[1:])
         return
     if args[0] == "review-junit":
         from codetrials.junit_review import main as junit

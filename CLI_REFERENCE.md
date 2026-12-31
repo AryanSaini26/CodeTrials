@@ -11,7 +11,7 @@ Run `uv run codetrials COMMAND --help` for arguments. Work from the repository r
 | Locate differences and replay earlier decisions | `compare-fixes` |
 | Check a tool through schema conversion, approval and execution | `agent-check` |
 | Rehearse a saved job across Python releases | `rollback` |
-| Inspect outcomes without running code | `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
+| Inspect outcomes without running code | `crossover`, `review-junit`, `review-pair`, `audit-harness`, `review-patch` |
 | Freeze and verify a pytest matrix offline | `plan-jobs`, `verify-jobs` |
 | Pin a rollout before execution and compare groups of changes | `freeze-rollout`, `review-rollout` |
 | Compare early detections for two shortlists on one commit | `compare-selectors` |
@@ -272,6 +272,14 @@ The JSON run above is report-only. The summary run enforces the stated policies.
 Group policies combine. Exit 0 is a report, 1 means a policy blocked and 2 indicates invalid inputs. No partial score is issued for an invalid plan or missing job. `overall` pools counts for context only. No eligible failures gives null recall. Worker time excludes full jobs and queue delays. Use comparable hardware, shard counts and repetition counts when interpreting cost.
 
 The manifest pins the identities of expected matrices. Receipts link recorded jobs to those matrices. This checks consistency and completeness for the frozen list. Keep the manifest digest separately, trust the workers and review the original sampling criteria. The tool cannot identify omitted changes outside the list or verify which algorithm produced a selection. This offline batch mode relies on declared edits in each selection. See [evidence limits](#limits-of-the-evidence).
+
+## Check release compatibility
+
+```sh
+uv run codetrials crossover aa.xml ab.xml ba.xml bb.xml --fail-on-loss
+```
+
+Supply old tests on old and new code, followed by new tests on old and new code. The results separate upgrade risk from rollback risk and require comparable test IDs per row. See the [fixed-suite example](examples/junit/RELEASES.md#check-an-upgrade-and-a-rollback-together) for event counts, gates and limits.
 
 ## Compare JUnit reports
 

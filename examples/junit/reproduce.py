@@ -13,22 +13,40 @@ from pathlib import Path
 from junitparser import Failure, JUnitXml, Skipped
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from codetrials.crossover import crossover
 from codetrials.junit_review import read_report
 
 REVISIONS = {
     "10.6.0": "1681cea3cd8fd1bfce41ac5db3987ae919d51b84",
+    "10.7.0": "28ab73678adc39eacc2610bd67c1c4a37def6c28",
     "10.8.0": "8c1a6ef241b51ff055e89219f050ccf4f15f37f6",
 }
 RUNNER = """
+import json
 import pytest
 from _pytest.subtests import SubtestReport
 from pathlib import Path
 
 class Count:
     events = 0
+    outcomes = {}
+
+    def pytest_collection_finish(self, session):
+        self.collected = set(item.nodeid for item in session.items)
+
+    def pytest_sessionfinish(self, session, exitstatus):
+        assert set(self.outcomes) == self.collected
+        Path("runner.json").write_text(json.dumps(self.outcomes))
+
     def pytest_runtest_logreport(self, report):
         if isinstance(report, SubtestReport):
             self.events += 1
+        if report.failed:
+            self.outcomes[report.nodeid] = "failed"
+        elif report.skipped:
+            self.outcomes.setdefault(report.nodeid, "skipped")
+        elif report.when == "call" and not isinstance(report, SubtestReport):
+            self.outcomes.setdefault(report.nodeid, "passed")
 
 count = Count()
 status = pytest.main(["tests", "-q", "--junitxml=result.xml"], plugins=[count])
@@ -69,13 +87,29 @@ def run(repo, suite, code):
                 elif test.result:
                     raise ValueError("Unexpected result in comparison corpus")
                 other[test.classname, test.name] = status
-        if ours != other or bool(proc.returncode) != ("failed" in ours.values()):
+        # Independent of XML serialization and both parsers, keyed by pytest node ID.
+        events = json.loads((temp / "runner.json").read_text())
+        native = {}
+        for node, status in events.items():
+            file, *classes, name = node.split("::")
+            key = (".".join([file.removesuffix(".py").replace("/", "."), *classes]), name)
+            if key in native:
+                raise ValueError("Colliding runner identities")
+            native[key] = status
+        if ours != native or ours != other or bool(proc.returncode) != ("failed" in ours.values()):
             raise ValueError("Parser or exit status disagreement")
-        return dict(
+        return ours, dict(
             suite=suite, code=code, subtests=count, parents=len(ours), **Counter(ours.values())
         )
 
 
 if __name__ == "__main__":
-    rows = [run(Path(sys.argv[1]), suite, code) for suite in REVISIONS for code in REVISIONS]
+    cells = {(s, c): run(Path(sys.argv[1]), s, c) for s in REVISIONS for c in REVISIONS}
+    rows = []
+    for (s, c), (_, row) in cells.items():
+        if s != c:
+            a, b = sorted([s, c])
+            report = crossover(*(cells[p][0] for p in [(a, a), (a, b), (b, a), (b, b)]))
+            row["comparison"] = report["upgrade" if s == a else "rollback"]
+        rows.append(row)
     print(json.dumps(rows, indent=2))
