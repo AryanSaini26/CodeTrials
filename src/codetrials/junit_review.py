@@ -48,12 +48,41 @@ def _outcome(case: ET.Element) -> Outcome:
     return "passed"
 
 
-def read_report(path: Path) -> Results:
+def _pytest_suite(root: ET.Element, extra: int) -> None:
+    """Verify pytest's event totals before collapsing repeated failures by parent."""
+    if extra < 0 or root.tag != "testsuites" or len(root) != 1:
+        raise ValueError("Expected one pytest suite and a nonnegative subtest count")
+    suite = root[0]
+    if suite.tag != "testsuite" or suite.get("name") != "pytest":
+        raise ValueError("Expected the default pytest suite")
+    cases = suite.findall("testcase")
+    failures = sum(len(case.findall("failure")) for case in cases)
+    failed = 0
+    for case in cases:
+        markers = case.findall("failure")
+        if markers:
+            failed += 1
+            for marker in markers[1:]:
+                case.remove(marker)
+    if (
+        suite.get("tests") != str(len(cases) + extra)
+        or suite.get("failures") != str(failures)
+        or failures - failed > extra
+        or any(child.tag not in METADATA | {"testcase"} for child in suite)
+    ):
+        raise ValueError("Check pytest event and subtest totals against the runner")
+    suite.set("tests", str(len(cases)))
+    suite.set("failures", str(failed))
+
+
+def read_report(path: Path, *, subtests: int | None = None) -> Results:
     with path.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("Each JUnit report must be at most 16 MiB")
     root = ET.fromstring(data, parser=ET.XMLParser(target=_ReportTree()))
+    if subtests is not None:
+        _pytest_suite(root, subtests)
     results: Results = {}
 
     def visit(suite: ET.Element, depth: int) -> Counter[Outcome]:
@@ -214,9 +243,19 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Require all original and added cases to pass without a reported retry",
     )
+    parser.add_argument(
+        "--pytest-subtests",
+        type=int,
+        nargs=2,
+        metavar=("BEFORE", "AFTER"),
+        help="Verify additional pytest subtest events in each run, then compare parent tests",
+    )
+    parser.add_argument("--counts-only", action="store_true", help="Omit test names from the JSON")
     args = parser.parse_args(argv)
     try:
-        baseline, candidate = read_report(args.baseline), read_report(args.candidate)
+        counts: list[int] | None = args.pytest_subtests
+        baseline = read_report(args.baseline, subtests=counts[0] if counts else None)
+        candidate = read_report(args.candidate, subtests=counts[1] if counts else None)
         evidence: dict[str, str] = {}
         if args.manifest:
             evidence["manifest_sha256"] = check_manifest(args.manifest, baseline, candidate)
@@ -235,6 +274,12 @@ def main(argv: list[str] | None = None) -> None:
         report.removed_tests or report.candidate.clean_passes != report.candidate.tests
     ):
         blocked.append("not_clean")
-    print(json.dumps({**asdict(report), **evidence, "blocked_by": blocked}, indent=2))
+    output = asdict(report)
+    if args.counts_only:
+        del output["findings"]
+    if counts:
+        output["unit"] = "pytest parent test"
+        output["subtest_events"] = counts
+    print(json.dumps({**output, **evidence, "blocked_by": blocked}, indent=2))
     if blocked:
         raise SystemExit(1)

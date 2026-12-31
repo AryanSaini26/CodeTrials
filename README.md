@@ -2,6 +2,8 @@
 
 CodeTrials checks whether a proposed change breaks behavior that already worked. Compare patch outcomes, recover missing tests and replay MCP releases against clients that keep an older tool list.
 
+**[When both versions pass, did behavior change?](https://aryansaini.dev/validation/#codetrials)** Both more-itertools releases passed their own non-skipped tests. Swapping versions exposed two failing subtests in one older test. CodeTrials and junitparser agreed on all 2,732 parent results across four runs. [Repeat the experiment or compare your own pytest reports](examples/junit/RELEASES.md).
+
 **Start here** · [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Run locally](#try-it-locally) · [Inspect the evaluation](#what-happened-on-real-upstream-issues) · [CLI reference](CLI_REFERENCE.md)
 
 For an MCP release, run this from a checkout with Python 3.12 and uv.

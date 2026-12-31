@@ -301,6 +301,10 @@ Only `PricingTest.tax` stays clean. `PricingTest.refund` improves from failed to
 
 Valid input prints JSON and exits 0 by default. Combine flags to enforce any selected condition. A blocked report includes the reasons in `blocked_by` and exits 1. Invalid input exits 2 without emitting a comparison.
 
+### Compare pytest subtests
+
+Add `--pytest-subtests BEFORE AFTER` with independently counted subtest events from each run. This mode verifies a single pytest suite and scores failures by parent. See the [four-run example and counting hook](examples/junit/RELEASES.md). Use `--counts-only` to omit the findings list from JSON in either mode.
+
 ### Catch a test shard missing from both reports
 
 If the same checkout shard disappears from both runs, `--require-same-tests` sees two identical test sets. Add `--manifest` to verify both files against a trusted inventory. Collect expected test IDs before splitting the suite into jobs and pin the list independently of both results.
