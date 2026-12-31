@@ -1,0 +1,35 @@
+name: Compare two JUnit reports
+description: Compare stable test identities and publish only aggregate counts in the job summary.
+inputs:
+  baseline:
+    description: Workspace-relative XML file from the original run
+    required: true
+  candidate:
+    description: Workspace-relative XML file from the new run
+    required: true
+  enforce:
+    description: Fail on a lost clean pass or a change in test identities
+    default: 'false'
+outputs:
+  verdict:
+    description: 'retained, review or invalid'
+    value: ${{ steps.compare.outputs.verdict }}
+  lost:
+    description: Previously clean tests no longer passing cleanly, including removed tests
+    value: ${{ steps.compare.outputs.lost }}
+  added:
+    description: New test identities
+    value: ${{ steps.compare.outputs.added }}
+  removed:
+    description: Test identities missing from the new report
+    value: ${{ steps.compare.outputs.removed }}
+runs:
+  using: composite
+  steps:
+    - id: compare
+      shell: bash
+      env:
+        CT_BEFORE: ${{ inputs.baseline }}
+        CT_AFTER: ${{ inputs.candidate }}
+        CT_ENFORCE: ${{ inputs.enforce }}
+      run: python3 -IS "$GITHUB_ACTION_PATH/review.py"

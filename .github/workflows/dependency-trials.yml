@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, studies/dependency-upgrades]
-    paths: ['examples/dependencies/**', '.github/workflows/dependency-trials.yml']
+    paths: ['action/junit/**', 'examples/dependencies/**', '.github/workflows/dependency-trials.yml']
   pull_request:
-    paths: ['examples/dependencies/**', '.github/workflows/dependency-trials.yml']
+    paths: ['action/junit/**', 'examples/dependencies/**', '.github/workflows/dependency-trials.yml']
 permissions:
   contents: read
 jobs:
@@ -34,7 +34,27 @@ jobs:
       - name: Check fixed upstream versions and run CodeTrials on fresh JUnit results
         run: |
           uv run --frozen --no-dev python -u examples/dependencies/replay.py \
-            ${{ matrix.target }} ${{ matrix.flags }} --out ${{ matrix.target }}.json
+            ${{ matrix.target }} ${{ matrix.flags }} --out ${{ matrix.target }}.json --reports junit
+          echo "$(dirname "$(uv python find 3.12)")" >> "$GITHUB_PATH"
+      - name: Compare upstream suites using the local composite action
+        uses: ./action/junit
+        with:
+          baseline: junit/base.xml
+          candidate: junit/head.xml
+          enforce: 'true'
+      - name: Check the regenerated output in advisory mode
+        if: matrix.target == 'black'
+        id: probe
+        uses: ./action/junit
+        with:
+          baseline: junit/base-probe.xml
+          candidate: junit/head-probe.xml
+      - name: Assert that the action also detected both lost passes
+        if: matrix.target == 'black'
+        env:
+          VERDICT: ${{ steps.probe.outputs.verdict }}
+          LOST: ${{ steps.probe.outputs.lost }}
+        run: test "$VERDICT" = review && test "$LOST" = 2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: outcomes-${{ matrix.target }}

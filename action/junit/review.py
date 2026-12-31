@@ -1,0 +1,59 @@
+"""Compare existing files with the bundled parser. Never execute a project or print XML."""
+
+import os
+import sys
+from pathlib import Path
+from xml.etree.ElementTree import ParseError
+
+if sys.version_info < (3, 12):  # noqa: UP036 - also run outside the package
+    sys.exit("The JUnit action requires python3 version 3.12 or later.")
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from codetrials.junit_review import compare, read_report
+
+
+def resolve_input(key: str, workspace: Path) -> Path:
+    raw = Path(os.environ[key])
+    path = (workspace / raw).resolve(strict=True)
+    if raw.is_absolute() or not path.is_relative_to(workspace) or not path.is_file():
+        raise ValueError("Expected a report file inside the workspace")
+    return path
+
+
+def append(key: str, value: str) -> None:
+    with Path(os.environ[key]).open("a", encoding="utf-8") as target:
+        print(value, file=target)
+
+
+def main() -> int:
+    try:
+        workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+        base = resolve_input("CT_BEFORE", workspace)
+        head = resolve_input("CT_AFTER", workspace)
+        enforce = os.environ["CT_ENFORCE"]
+        if enforce not in {"true", "false"} or base.samefile(head):
+            raise ValueError("Expected two files and a boolean")
+        delta = compare(read_report(base), read_report(head))
+        if not delta.baseline.clean_passes:
+            raise ValueError("Baseline has no clean passes")
+    except (OSError, KeyError, ValueError, LookupError, ParseError, RuntimeError, OverflowError):
+        append("GITHUB_OUTPUT", "verdict=invalid")
+        print("::error::Check report paths, JUnit identities, baseline passes and enforce input.")
+        return 2
+    lost, added, removed = delta.lost_clean_passes, delta.added_tests, delta.removed_tests
+    review = bool(lost or added or removed)
+    verdict = "review" if review else "retained"
+    append("GITHUB_OUTPUT", f"verdict={verdict}\nlost={lost}\nadded={added}\nremoved={removed}")
+    append(
+        "GITHUB_STEP_SUMMARY",
+        f"### CodeTrials · {verdict}\n\n"
+        f"Of {delta.baseline.clean_passes} clean baseline passes, **{lost} lost**. "
+        f"{delta.shared_tests} test IDs shared, {added} added, {removed} removed.\n\n"
+        "A skipped, retried or removed clean test counts as lost. "
+        "Keep the test runner's exit status as a separate check.\n",
+    )
+    return int(review and enforce == "true")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
