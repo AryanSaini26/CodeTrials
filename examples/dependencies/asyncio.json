@@ -1,0 +1,39 @@
+{
+  "repository": "pytest-dev/pytest-asyncio",
+  "pull_request": 1676,
+  "base": "b8d01d3bcfccf7c2fec16b27d5efc1a3b323f0d2",
+  "head": "a7f3303f82f5dccd0f869d6465b93ed9543c7eb1",
+  "upstream": {
+    "baseline": {
+      "tests": 290,
+      "final_passes": 287,
+      "clean_passes": 287,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3
+    },
+    "candidate": {
+      "tests": 290,
+      "final_passes": 287,
+      "clean_passes": 287,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3
+    },
+    "shared_tests": 290,
+    "added_tests": 0,
+    "removed_tests": 0,
+    "candidate_clean_on_baseline": 287,
+    "lost_clean_passes": 0,
+    "regressions": 0,
+    "fixes": 0,
+    "transitions": {
+      "passed -> passed": 287,
+      "skipped -> skipped": 3
+    },
+    "blocked_by": [],
+    "test_ids_sha256": "f4342e3123ea287727055df5d424d74092bad4e2af97d1c532a7bcb24146703c"
+  }
+}

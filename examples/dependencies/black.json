@@ -1,0 +1,126 @@
+{
+  "repository": "psf/black",
+  "pull_request": 5819,
+  "base": "911ac2cf55ac1a0c0d97e687d5c29c07b3e9ff74",
+  "head": "3fd1330544a23d1b4d5e51f5e62a307dd9639db9",
+  "upstream": {
+    "baseline": {
+      "tests": 697,
+      "final_passes": 697,
+      "clean_passes": 697,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "candidate": {
+      "tests": 697,
+      "final_passes": 697,
+      "clean_passes": 697,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared_tests": 697,
+    "added_tests": 0,
+    "removed_tests": 0,
+    "candidate_clean_on_baseline": 697,
+    "lost_clean_passes": 0,
+    "regressions": 0,
+    "fixes": 0,
+    "transitions": {
+      "passed -> passed": 697
+    },
+    "blocked_by": [],
+    "test_ids_sha256": "76d58f45176328d3c7e62a6e0b5a73c6a0575df4063aa4245709544a941d726c"
+  },
+  "observations": {
+    "base": {
+      "columns": 88,
+      "terminal": 88,
+      "lines": 1
+    },
+    "pin_only": {
+      "columns": 88,
+      "terminal": 88,
+      "lines": 1
+    },
+    "head": {
+      "columns": 90,
+      "terminal": 88,
+      "lines": 3
+    }
+  },
+  "changed_code_points": {
+    "wider": 1021,
+    "narrower": 1
+  },
+  "pin_only_probe": {
+    "baseline": {
+      "tests": 6,
+      "final_passes": 6,
+      "clean_passes": 6,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "candidate": {
+      "tests": 6,
+      "final_passes": 6,
+      "clean_passes": 6,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared_tests": 6,
+    "added_tests": 0,
+    "removed_tests": 0,
+    "candidate_clean_on_baseline": 6,
+    "lost_clean_passes": 0,
+    "regressions": 0,
+    "fixes": 0,
+    "transitions": {
+      "passed -> passed": 6
+    },
+    "blocked_by": [],
+    "test_ids_sha256": "65498651cd4e3d8b244ab2f2f4de3609fa26ed2331e911ec8e2bc79c95889145"
+  },
+  "regenerated_probe": {
+    "baseline": {
+      "tests": 6,
+      "final_passes": 6,
+      "clean_passes": 6,
+      "passed_on_retry": 0,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "candidate": {
+      "tests": 6,
+      "final_passes": 4,
+      "clean_passes": 4,
+      "passed_on_retry": 0,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared_tests": 6,
+    "added_tests": 0,
+    "removed_tests": 0,
+    "candidate_clean_on_baseline": 4,
+    "lost_clean_passes": 2,
+    "regressions": 2,
+    "fixes": 0,
+    "transitions": {
+      "passed -> failed": 2,
+      "passed -> passed": 4
+    },
+    "blocked_by": [
+      "lost_clean_pass"
+    ],
+    "test_ids_sha256": "65498651cd4e3d8b244ab2f2f4de3609fa26ed2331e911ec8e2bc79c95889145"
+  }
+}

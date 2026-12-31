@@ -1,0 +1,65 @@
+name: Downstream dependency trials
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, studies/dependency-upgrades]
+    paths: ['action/junit/**', 'examples/dependencies/**', '.github/workflows/dependency-trials.yml']
+  pull_request:
+    paths: ['action/junit/**', 'examples/dependencies/**', '.github/workflows/dependency-trials.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'Black #5819 • wcwidth'
+            target: black
+            flags: --extended
+          - name: 'pytest-asyncio #1676 • Hypothesis'
+            target: asyncio
+            flags: ''
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Check fixed upstream versions and run CodeTrials on fresh JUnit results
+        run: |
+          uv run --frozen --no-dev python -u examples/dependencies/replay.py \
+            ${{ matrix.target }} ${{ matrix.flags }} --out ${{ matrix.target }}.json --reports junit
+          echo "$(dirname "$(uv python find 3.12)")" >> "$GITHUB_PATH"
+      - name: Compare upstream suites using the local composite action
+        uses: ./action/junit
+        with:
+          baseline: junit/base.xml
+          candidate: junit/head.xml
+          enforce: 'true'
+      - name: Check the regenerated output in advisory mode
+        if: matrix.target == 'black'
+        id: probe
+        uses: ./action/junit
+        with:
+          baseline: junit/base-probe.xml
+          candidate: junit/head-probe.xml
+      - name: Assert that the action also detected both lost passes
+        if: matrix.target == 'black'
+        env:
+          VERDICT: ${{ steps.probe.outputs.verdict }}
+          LOST: ${{ steps.probe.outputs.lost }}
+        run: test "$VERDICT" = review && test "$LOST" = 2
+      - name: Check the published aggregate result and test identity digest
+        run: diff -u examples/dependencies/${{ matrix.target }}.json ${{ matrix.target }}.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: outcomes-${{ matrix.target }}
+          path: ${{ matrix.target }}.json
+          if-no-files-found: error
+          retention-days: 30

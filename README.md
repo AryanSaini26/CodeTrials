@@ -2,6 +2,8 @@
 
 CodeTrials checks whether a proposed change breaks behavior that already worked. Compare patch outcomes, recover missing tests and replay MCP releases against clients that keep an older tool list.
 
+**[What changed in Black's wcwidth upgrade?](examples/dependencies/)** All 697 selected Black tests passed on both revisions. The pin alone preserved six extra examples. Regenerating the width table wrapped two flag examples. [Inspect the public CI jobs](https://github.com/AryanSaini26/CodeTrials/actions/runs/53045848003) or [compare two JUnit files in your own workflow](action/junit/).
+
 **[Would the upgrade or the rollback break a test?](https://aryansaini.dev/validation/#codetrials)** Run `codetrials crossover aa.xml ab.xml ba.xml bb.xml` to compare both directions. Three more-itertools releases passed their own non-skipped tests. Changing only the installed release exposed up to 24 failing parent tests. Across nine runs, 6,111 outcomes matched both pytest events and junitparser. [Reproduce it or check your own XML](examples/junit/RELEASES.md).
 
 **Start here** · [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Run locally](#try-it-locally) · [Inspect the evaluation](#what-happened-on-real-upstream-issues) · [CLI reference](CLI_REFERENCE.md)
