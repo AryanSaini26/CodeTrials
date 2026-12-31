@@ -233,3 +233,47 @@ def test_invalid_manifest(tmp_path: Path, kind: str) -> None:
     with pytest.raises(SystemExit) as exc:
         main([xml, xml, "--manifest", str(path)])
     assert exc.value.code == 2
+
+
+def test_subtest_events_are_not_independent_parent_tests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    before, after = tmp_path / "before.xml", tmp_path / "after.xml"
+
+    def write(path: Path, markers: str, failures: int) -> None:
+        path.write_text(
+            f'<testsuites><testsuite name="pytest" tests="4" failures="{failures}">'
+            f'<testcase classname="Hidden" name="local">{markers}</testcase>'
+            "</testsuite></testsuites>"
+        )
+
+    write(before, "", 0)
+    write(after, "<failure/><failure/>", 2)
+    with pytest.raises(ValueError):
+        read_report(after)
+    with pytest.raises(ValueError):
+        read_report(after, subtests=2)
+    with pytest.raises(SystemExit) as result:
+        main(
+            [
+                str(before),
+                str(after),
+                "--pytest-subtests",
+                "3",
+                "3",
+                "--counts-only",
+                "--fail-on-loss",
+            ]
+        )
+    assert result.value.code == 1
+    out = capsys.readouterr().out
+    assert "Hidden" not in out and "findings" not in out
+    report = json.loads(out)
+    assert report["subtest_events"] == [3, 3]
+    assert report["regressions"] == report["candidate"]["failures"] == 1
+    write(after, "<failure/><failure/>", 1)
+    with pytest.raises(ValueError):
+        read_report(after, subtests=3)
+    write(after, "<failure/><skipped/>", 1)
+    with pytest.raises(ValueError):
+        read_report(after, subtests=3)

@@ -1,0 +1,36 @@
+[
+  {
+    "suite": "10.6.0",
+    "code": "10.6.0",
+    "subtests": 12034,
+    "parents": 670,
+    "passed": 669,
+    "skipped": 1
+  },
+  {
+    "suite": "10.6.0",
+    "code": "10.8.0",
+    "subtests": 12034,
+    "parents": 670,
+    "passed": 668,
+    "failed": 1,
+    "skipped": 1
+  },
+  {
+    "suite": "10.8.0",
+    "code": "10.6.0",
+    "subtests": 12079,
+    "parents": 696,
+    "passed": 671,
+    "failed": 24,
+    "skipped": 1
+  },
+  {
+    "suite": "10.8.0",
+    "code": "10.8.0",
+    "subtests": 19866,
+    "parents": 696,
+    "passed": 695,
+    "skipped": 1
+  }
+]
