@@ -2,6 +2,7 @@
 
 import importlib.metadata as metadata
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 from typing import Any, cast
 
@@ -117,6 +118,25 @@ async def _replay(cached: Capture, serving: Capture) -> tuple[str, str]:
     return retained, refreshed
 
 
+def _refresh_plan(rows: list[Object], route: list[str]) -> Object:
+    """Try the four possible refresh schedules at most, preferring earlier ties."""
+    checks = {(r["cached"], r["serving"]): r["retained"] for r in rows}
+    broken = [stage for stage in route if checks[stage, stage] != "accepted"]
+    if broken:
+        return {"route": route, "refresh_before": None, "fix_first": broken}
+    for count in range(len(route)):
+        for refresh in combinations(route[1:], count):
+            cached = route[0]
+            for stage in route[1:]:
+                if stage in refresh:
+                    cached = stage
+                if checks[cached, stage] != "accepted":
+                    break
+            else:
+                return {"route": route, "refresh_before": list(refresh), "fix_first": []}
+    raise RuntimeError("A full refresh must agree with the fresh checks")
+
+
 async def _matrix(stages: dict[str, Capture], adjacent_only: bool) -> Object:
     rows: list[Object] = []
     with anyio.fail_after(15):
@@ -143,6 +163,10 @@ async def _matrix(stages: dict[str, Capture], adjacent_only: bool) -> Object:
         "verdict": "block" if any(r["in_scope"] for r in rejected) else "pass",
         "fresh_failures": sum(value != "accepted" for value in fresh.values()),
         "excluded_failures": sum(not r["in_scope"] for r in rejected),
+        "refresh_plans": {
+            "rollback": _refresh_plan(rows, list(stages)),
+            "recovery": _refresh_plan(rows, list(reversed(stages))),
+        },
         "sessions": rows,
     }
 

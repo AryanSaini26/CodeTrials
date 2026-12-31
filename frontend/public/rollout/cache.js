@@ -57,6 +57,44 @@
     $("cache-count").textContent=fresh ? fresh+" fresh "+(fresh===1?"check":"checks")+" failed. Fix those replies first." :
       rejected.length ? "All fresh checks pass. Saved lists reject "+rejected.length+" of "+rows.length+" replies." :
       "All "+rows.length+" combinations accept these samples.";
+    // A client keeps its last catalog until it explicitly requests another.
+    const plan = (route) => {
+      const accepts = (a,b) => rows.some(r=>r.start===a && r.end===b && r.before==="accepted");
+      const broken = route.filter(key=>!accepts(key,key));
+      if (broken.length) return "Fix fresh replies on "+broken.map(k=>names[k]).join(", ")+" first.";
+      const stops = route.slice(1);
+      const options = [[], ...stops.map(k=>[k]), stops];
+      for (const choice of options) {
+        let saved=route[0];
+        if (stops.every(k=>{
+          if (choice.includes(k)) saved=k;
+          return accepts(saved,k);
+        })) return choice.length ?
+          "Refresh before the first call on "+choice.map(k=>names[k]).join(" and ")+"." :
+          "Keep the original list throughout.";
+      }
+      throw Error("No valid schedule");
+    };
+    let advice = $("cache-plan");
+    if (!advice) {
+      advice = document.createElement("div");
+      advice.id = "cache-plan";
+      $("cache-count").after(advice);
+    }
+    advice.replaceChildren();
+    const title=document.createElement("h3");
+    title.textContent="Fewest refreshes for one open session";
+    advice.append(title);
+    for (const [label,route] of [["Rollback",stages],["Recovery",[...stages].reverse()]]) {
+      const line=document.createElement("p");
+      const heading=document.createElement("strong");
+      heading.textContent=label+" · ";
+      line.append(heading,plan(route));
+      advice.append(line);
+    }
+    const scope=document.createElement("small");
+    scope.textContent="Assumes a fresh start and a call at each stage. Covers these samples only.";
+    advice.append(scope);
     const buttons = new Map();
     function select(row, refreshed) {
       const status = refreshed ? row.after : row.before;

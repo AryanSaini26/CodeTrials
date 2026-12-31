@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 
 test("FastMCP rollback breaks one retained session and relisting recovers it", async ({page})=>{
   await page.goto("/rollout?case=cache");
+  await expect(page.locator("#cache-plan")).toContainText("Refresh before the first call on Bridge");
+  await expect(page.locator("#cache-plan")).toContainText("Keep the original list throughout");
   const result = page.locator("#cache-result");
   await expect(result).toHaveText("Reply rejected");
   await expect(page.locator("#cache-matrix .wrong")).toHaveCount(1);
@@ -39,6 +41,7 @@ test("a private capture can fail after refresh, with no values disclosed", async
   });
   await load(JSON.stringify(capture));
   await expect(page.locator("#cache-count")).toContainText("1 fresh");
+  await expect(page.locator("#cache-plan")).toContainText("Fix fresh replies on Current first");
   await page.locator("#cache-refresh").click();
   await expect(page.locator("#cache-why")).toContainText("fresh session fails");
   await expect(page.locator("#cache-save")).toBeHidden();

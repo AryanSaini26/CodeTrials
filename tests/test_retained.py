@@ -21,6 +21,13 @@ def test_pinned_rollback_and_staged_recovery(capsys: pytest.CaptureFixture[str])
     report = json.loads(capsys.readouterr().out)
     assert report["fresh_failures"] == 0
     assert report["verdict"] == "block"
+    plans = report["refresh_plans"]
+    assert plans["rollback"] == {
+        "route": ["current", "bridge", "rollback"],
+        "refresh_before": ["bridge"],
+        "fix_first": [],
+    }
+    assert plans["recovery"]["refresh_before"] == []
     rows: list[dict[str, Any]] = report["sessions"]
     assert len(rows) == 9
     assert all(r["refreshed"] == "accepted" and r["in_scope"] for r in rows)
@@ -51,6 +58,8 @@ def test_fresh_defect_and_redaction(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert not output.err and "private-key" not in output.out and "secretName" not in output.out
     report = json.loads(output.out)
     assert report["fresh_failures"] == 1 and len(report["sessions"]) == 4
+    assert report["refresh_plans"]["rollback"]["refresh_before"] is None
+    assert report["refresh_plans"]["recovery"]["fix_first"] == ["current"]
     assert report["sessions"][0]["refreshed"] == "wrong_shape"
     assert main([*GATE, str(path), "--adjacent-only"]) == 2
 
@@ -79,3 +88,19 @@ def test_reject_bad_inputs(
     assert main([*GATE, str(path)]) == 2
     output = capsys.readouterr()
     assert not output.out and "private-key" not in output.err
+
+def test_refresh_needed_at_both_boundaries(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    data = json.loads(EXAMPLE.read_text())
+    for stage in ("current", "bridge", "rollback"):
+        data[stage]["tool"]["outputSchema"] = {
+            "type": "object",
+            "properties": {stage: {"type": "integer"}},
+            "required": [stage],
+        }
+        data[stage]["reply"]["structuredContent"] = {stage: 1}
+    path = tmp_path / "capture.json"
+    path.write_text(json.dumps(data))
+    assert main([*GATE, str(path)]) == 1
+    plans = json.loads(capsys.readouterr().out)["refresh_plans"]
+    assert plans["rollback"]["refresh_before"] == ["bridge", "rollback"]
+    assert plans["recovery"]["refresh_before"] == ["bridge", "current"]
