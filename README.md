@@ -1,6 +1,16 @@
 # CodeTrials
 
-Compare proposed fixes, replay earlier review decisions and keep a regression test. CodeTrials also checks agent tool calls, saved work across upgrades and coding-agent patches.
+CodeTrials checks whether a proposed change breaks behavior that already worked. Compare patch outcomes, recover missing tests and replay MCP releases against clients that keep an older tool list.
+
+**Start here** · [Compare two patches](https://aryansaini.dev/demo/codetrials/) · [Run locally](#try-it-locally) · [Inspect the evaluation](#what-happened-on-real-upstream-issues) · [CLI reference](CLI_REFERENCE.md)
+
+For an MCP release, run this from a checkout with Python 3.12 and uv.
+
+```sh
+uv run --frozen --extra mcp codetrials check-release --session-history examples/rollout/cache.json
+```
+
+Look for `verdict: block` in the report. One saved catalog rejects the rollback. The `refresh_plans` section shows that a single refresh at the bridge covers the recorded rollback and that recovery needs none. The gate stays blocked until you control which sessions can remain open.
 
 ## Why did two healthy releases fail during a rollback?
 

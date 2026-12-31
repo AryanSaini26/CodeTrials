@@ -4,6 +4,12 @@
 
 This is a controlled test with a synthetic function. A [public account of a financial data server migration](https://www.crichter.io/blog/mcp-output-schema-error/) describes a similar failure after output schemas were removed. These captures come from our own local processes.
 
+## Plan when to refresh
+
+Read `refresh_plans.rollback` and `refresh_plans.recovery` in the JSON report. Each starts with a fresh client at the first release, visits every listed stage in order and checks a call at each one. A refresh replaces the saved list **before the first call** on that stage. The example needs one refresh on the bridge when rolling back and none in reverse.
+
+The planner enumerates up to four schedules, minimizing refresh count and preferring the earliest refresh on ties. An empty list means no refresh is needed. A null plan means a fresh client failed on a stage listed in `fix_first`. These recommendations cover the recorded samples only. They do not change the release gate or prove that other clients have drained.
+
 ## Reproduce the result
 
 From the repository root with Python 3.12 and uv, run the following command. The first installation fetches dependencies. Replay uses in-memory streams and never contacts a tool provider.
