@@ -55,6 +55,8 @@ jobs:
           VERDICT: ${{ steps.probe.outputs.verdict }}
           LOST: ${{ steps.probe.outputs.lost }}
         run: test "$VERDICT" = review && test "$LOST" = 2
+      - name: Check the published aggregate result and test identity digest
+        run: diff -u examples/dependencies/${{ matrix.target }}.json ${{ matrix.target }}.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: outcomes-${{ matrix.target }}
