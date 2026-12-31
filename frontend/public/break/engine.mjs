@@ -41,7 +41,21 @@ export function evaluate(SQL, index, data, repair) {
       }
     };
     const result = test(data, c.sql);
-    if (repair === undefined) return result;
+    if (repair === undefined) {
+      if (c.slug === "retry" && result.actual !== result.expected) {
+        const totals = [
+          result.actual,
+          test(data, "SELECT COALESCE(SUM(DISTINCT amount), 0) FROM deliveries").actual,
+          test(data, "SELECT COALESCE(SUM(m), 0) FROM (SELECT MAX(amount) m FROM deliveries GROUP BY event)").actual,
+        ];
+        result.bonus = {
+          totals,
+          broken: totals.filter((n) => n !== result.expected).length,
+          distinct: new Set([...totals, result.expected]).size === 4,
+        };
+      }
+      return result;
+    }
     if (!/^select\b/i.test(repair.trim()) || repair.trim().replace(/;$/, "").includes(";"))
       throw Error("Enter one SELECT statement.");
     const tests = [data, ...fixtures(index, 100)];
