@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -137,6 +138,7 @@ def compare(before, after, expected_losses=0):
         require(base == head, "An outcome changed")
     else:
         lost = {k[1] for k, v in head.items() if v == "failed"}
+        require(len(base) == 6 and set(base.values()) == {"passed"}, "Incomplete probe controls")
         require(
             lost == {"test_keep_one_line[canada-59]", "test_keep_one_line[canada-60]"},
             "Unrelated probe failed",
@@ -218,7 +220,10 @@ def black(root, extended):
     checks = ["tests/test_format.py", "tests/test_ranges.py", "tests/test_trans.py"]
     if extended:
         checks.append("tests/test_black.py")
-    probe = [str(HERE / "flag_probe.py"), "-c", str(root / "pytest.ini")]
+    # Keep the probe under pytest's root. Otherwise some runners emit empty
+    # classnames for out-of-tree files, which CodeTrials correctly rejects.
+    shutil.copyfile(HERE / "flag_probe.py", root / "flag_probe.py")
+    probe = [str(root / "flag_probe.py"), "-c", str(root / "pytest.ini")]
     (root / "pytest.ini").write_text("[pytest]\n")
     obs, sets = {}, {}
     for name, version in (("base", "0.2.14"), ("head", "0.9.6")):
@@ -296,11 +301,18 @@ def main():
         "--extended", action="store_true", help="Include Black CLI and multiprocessing tests"
     )
     parser.add_argument("--out", type=Path, help="Fresh JSON counts file")
+    parser.add_argument(
+        "--reports", type=Path, help="Private directory for local reports. Never published by CI."
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="ctdep-") as temp:
         root = Path(temp)
         checkout(root, args.case)
         data = black(root, args.extended) if args.case == "black" else asyncio_case(root)
+        if args.reports:
+            args.reports.mkdir(mode=0o700)
+            for xml in root.glob("*.xml"):
+                shutil.copyfile(xml, args.reports / xml.name)
     repo, num, base, head, _ = CASES[args.case]
     report = dict(repository=repo, pull_request=num, base=base, head=head, **data)
     payload = json.dumps(report, indent=2)
