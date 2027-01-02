@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
@@ -22,8 +22,8 @@ jobs:
         run: |
           git init -q "$RUNNER_TEMP/example"
           git -C "$RUNNER_TEMP/example" fetch --no-tags --depth=1 \
-            https://github.com/Devesh-Yadav10/SuiteSentry.git 289598b7b34a3549e2328eaeeba118eb5b9ebee3
-          git -C "$RUNNER_TEMP/example" checkout -q --detach 289598b7b34a3549e2328eaeeba118eb5b9ebee3
+            https://github.com/Devesh-Yadav10/SuiteSentry.git 43937d27052751cca20201f6e9c41fed2c3d9ede
+          git -C "$RUNNER_TEMP/example" checkout -q --detach 43937d27052751cca20201f6e9c41fed2c3d9ede
           git cat-file -e 3459b28836b3217a54083ce66d8d1758a8c92f02:src/codetrials/junit_review.py
       - name: Compare both readers on identical fixtures
         shell: bash
