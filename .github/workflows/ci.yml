@@ -165,3 +165,34 @@ jobs:
           test "${{ steps.invalid.outcome }}" = failure
           test ! -e consumer/.venv
           test ! -e consumer/uv.lock
+
+  standalone-junit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the standalone action and check the browser fixture
+        run: |
+          cmp examples/dependencies/black.json frontend/public/upgrade-review/black.json
+          sh action/junit/bundle.sh junit-action
+          echo '<testsuite><testcase classname="app" name="purchase"/></testsuite>' > before.xml
+          echo '<testsuite><testcase classname="app" name="help"/></testsuite>' > after.xml
+      - uses: ./junit-action
+        id: check
+        with:
+          baseline: before.xml
+          candidate: after.xml
+      - name: Verify the replaced identity
+        run: |
+          test "${{ steps.check.outputs.verdict }}" = review
+          test "${{ steps.check.outputs.lost }}" = 1
+          test "${{ steps.check.outputs.added }}" = 1
+          test "${{ steps.check.outputs.removed }}" = 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codetrials-junit-action
+          path: junit-action/
