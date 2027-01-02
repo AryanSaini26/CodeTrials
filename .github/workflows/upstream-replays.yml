@@ -1,0 +1,64 @@
+name: Verify FastAPI's Starlette update and rpytest's console split
+on:
+  push:
+    branches: [studies/upstream-replays]
+    paths:
+      - .github/workflows/upstream-replays.yml
+      - examples/dependencies/fastapi.sh
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  console:
+    name: Same XML outcome with two different terminal layouts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Print the exact lines consumed by a line-oriented reader
+        shell: bash
+        run: |
+          python -m pip install pytest==8.4.2
+          git init -q runner
+          git -C runner fetch --depth 1 --no-tags https://github.com/neul-labs/rpytest.git ec36e4798ab74a73ea21a33978a318021143e639
+          git -C runner checkout -q --detach ec36e4798ab74a73ea21a33978a318021143e639
+          cd runner
+          for test in test_capsys_stdout test_capsys_disabled; do
+            python -m pytest "example_tests/test_fuzzy_output.py::$test" --no-header --verbosity=1 \
+              --override-ini=verbosity_test_cases=1 --capture=fd --color=no --junitxml="$test.xml" | tee "$test.log"
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for test in ['test_capsys_stdout', 'test_capsys_disabled']:
+              lines = Path(test + '.log').read_text().splitlines()
+              node = 'example_tests/test_fuzzy_output.py::' + test
+              i = next(i for i, line in enumerate(lines) if line.startswith(node + ' '))
+              print(repr(lines[i]))
+              if test == 'test_capsys_disabled':
+                  print(repr(lines[i+1]))
+                  assert 'during disable - not captured' in lines[i]
+                  assert lines[i+1].strip().startswith('PASSED')
+              else:
+                  assert lines[i].startswith(node + ' PASSED')
+              cases = ET.parse(test + '.xml').findall('.//testcase')
+              assert len(cases) == 1 and cases[0].get('name') == test
+              assert not any(e.tag in {'failure','error','skipped'} for e in cases[0])
+          PY
+  fastapi:
+    name: FastAPI 17121 with Starlette 1.7.0 and 1.11.2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install the lockfile reader
+        run: python -m pip install uv==0.13.15
+      - name: Compare FastAPI API compatibility tests on each locked revision
+        run: bash examples/dependencies/fastapi.sh
