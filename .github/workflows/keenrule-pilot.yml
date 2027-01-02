@@ -1,0 +1,83 @@
+name: Test optional Keenrule companion example
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/keenrule-junit]
+    paths: ['.github/workflows/keenrule-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Select two passing tests in each run, replacing one
+        run: |
+          python -m pip install pytest==9.2.0
+          mkdir reports
+          cat > test_sample.py <<'PY'
+          def test_shared():
+              assert 2 + 2 == 4
+          def test_original():
+              assert 1 + 1 == 2
+          def test_replacement():
+              assert 3 + 3 == 6
+          PY
+          python -m pytest -q -k 'shared or original' --junitxml=reports/base.xml
+          python -m pytest -q -k 'shared or replacement' --junitxml=reports/head.xml
+          cp reports/base.xml reports/control.xml
+      - name: Compare JUnit identities
+        id: check
+        uses: AryanSaini26/CodeTrials/action/junit@41efa9c139c74dcb183ea7e487b500ddd6ab064e
+        with:
+          baseline: reports/base.xml
+          candidate: reports/head.xml
+          enforce: 'false'
+      - name: Confirm the advisory caught the replacement
+        env:
+          RESULT: ${{ steps.check.outputs.verdict }}
+          LOST: ${{ steps.check.outputs.lost }}
+          ADDED: ${{ steps.check.outputs.added }}
+          REMOVED: ${{ steps.check.outputs.removed }}
+        run: |
+          echo "$RESULT lost=$LOST added=$ADDED removed=$REMOVED"
+          test "$RESULT/$LOST/$ADDED/$REMOVED" = review/1/1/1
+      - name: Compare a copy of the original report
+        id: control
+        uses: AryanSaini26/CodeTrials/action/junit@41efa9c139c74dcb183ea7e487b500ddd6ab064e
+        with:
+          baseline: reports/base.xml
+          candidate: reports/control.xml
+          enforce: 'true'
+      - name: Confirm unchanged inventory
+        env:
+          RESULT: ${{ steps.control.outputs.verdict }}
+        run: test "$RESULT" = retained
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: AryanSaini26/keenrule
+          ref: f796c262f56256e85fdd02b099c3e14086a21d80
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Check the site, examples and anchors
+        run: |
+          python -m pip install zensical==0.1.8
+          python scripts/check-site-rules.py
+          python scripts/test_check_site_rules.py
+          node --test website/javascripts/demo.test.js
+          zensical build --clean --strict
+      - name: Run upstream checks
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --locked
+          ./target/debug/keenrule check --all
