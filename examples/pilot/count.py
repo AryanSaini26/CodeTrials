@@ -69,7 +69,7 @@ def report():
     lines = [
         "### Voluntary GitHub reports by account",
         "",
-        "| Project | Completed | Repeat accounts | Own task | Own decision changed | Blocked only |",
+        "| Project | Completed | Returners | Own task | Own decision changed | Blocked only |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for repo, number in THREADS.items():
