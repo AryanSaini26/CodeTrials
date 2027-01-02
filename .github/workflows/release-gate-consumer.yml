@@ -1,0 +1,36 @@
+name: Native release-gate tests and optional two-report comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/release-gate-consumer]
+    paths: ['.github/workflows/release-gate-consumer.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Fetch exact example and install the upstream test dependencies
+        run: |
+          python -m pip install 'PyYAML>=6.0.2,<7' 'jsonschema>=4.18,<5'
+          cd "$RUNNER_TEMP"
+          git init -q example
+          cd example
+          git fetch --depth 1 --no-tags https://github.com/AryanSaini26/HTTP-Release-Gate.git 039d78a9125ac83bd211da9bcd4c05639c154629
+          git checkout -q --detach 039d78a9125ac83bd211da9bcd4c05639c154629
+          gh --version
+      - name: Exercise native and opt-in comparisons
+        working-directory: ${{ runner.temp }}/example
+        run: |
+          python examples/junit-inventory/demo.py
+          python examples/junit-inventory/demo.py --codetrials "$GITHUB_WORKSPACE/src/codetrials/junit_review.py"
+      - name: Full upstream unit suite
+        working-directory: ${{ runner.temp }}/example
+        run: python -m unittest discover -s tests -v
