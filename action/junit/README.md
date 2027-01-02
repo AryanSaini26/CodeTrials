@@ -25,3 +25,18 @@ Use a Linux runner, trusted Python on PATH and workspace-relative paths to two d
 Advisory mode succeeds on `review`. Set `enforce: 'true'` to fail on it. Invalid input fails in either mode, including no clean baseline passes, missing or duplicate identities, inconsistent suite totals, reports over 16 MiB and unsupported outcome formats. An existing failure can remain or become an error without losing a clean pass. Always check the test runner's own result too.
 
 [Public comparison](../../examples/dependencies/) · [Report an independent result](https://github.com/AryanSaini26/CodeTrials/issues/new?template=reproduction.md)
+
+### Why did a partial report fail?
+
+A suite declaring three tests but listing one failure leaves two identities unknown. Counting those as passing would hide removals. Export all testcases, keep parent totals consistent with their descendants and compare the complete files. The diagnostic identifies the affected side without printing XML, paths, test names or attribute values. This check uses counts only when present. If a producer omits both rows and totals, the reader cannot prove completeness.
+
+### What if the process failed but the XML looks clean?
+
+The [upstream example run](https://github.com/AryanSaini26/CodeTrials/actions/runs/53309402363) produced matching outcomes for 290 identities while the second process exited 1. To check both signals, use this version of the action with these additional inputs under `with`. Replace the step IDs with those of your two commands.
+
+```yaml
+baseline-outcome: ${{ steps.original.outcome }}
+candidate-outcome: ${{ steps.proposed.outcome }}
+```
+
+Use `outcome` because `conclusion` can hide a failure after `continue-on-error`. A reported failure gives `review` even with zero lost passes. Enforcing mode then exits 1. A skipped, cancelled or unrecognized outcome gives `invalid`. An empty value leaves that side unchecked for backwards compatibility. Keep both test runs as required checks.

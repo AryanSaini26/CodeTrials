@@ -327,3 +327,22 @@ def test_counts_only_skips_findings_and_preserves_gate(
         main([*args, "--counts-only"])
     assert exc.value.code == 1
     assert json.loads(capsys.readouterr().out) == expected
+
+
+@pytest.mark.parametrize("field", ["tests", "failures", "errors", "skipped", "disabled"])
+def test_safe_total_diagnostic(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], field: str
+) -> None:
+    base = tmp_path / "private.xml"
+    new = tmp_path / "proposal.xml"
+    case = '<testcase classname="customer" name="private-name"/>'
+    base.write_text(f"<testsuite>{case}</testsuite>")
+    new.write_text(f'<testsuites {field}="3"><testsuite>{case}</testsuite></testsuites>')
+    with pytest.raises(SystemExit) as exc:
+        main([str(base), str(new), "--counts-only"])
+    output = capsys.readouterr()
+    assert exc.value.code == 2 and not output.out
+    assert "candidate JUnit report" in output.err
+    assert "including passes" in output.err
+    hidden = ("customer", "private", "proposal", str(tmp_path))
+    assert all(word not in output.err for word in hidden)

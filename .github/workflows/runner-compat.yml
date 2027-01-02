@@ -1,4 +1,4 @@
-name: Compare pytest and rpytest on the upstream examples
+name: Reproduce rpytest exit and JUnit disagreement
 on:
   workflow_dispatch:
   push:
@@ -33,21 +33,33 @@ jobs:
       - name: Generate a serial baseline
         working-directory: ${{ runner.temp }}/runner
         run: python -m pytest -q --junitxml="$GITHUB_WORKSPACE/reference.xml" example_tests/
-      - name: Run both workers and preserve the runner exit code
+      - name: Capture the expected failure of the pinned runner
+        id: upstream
+        continue-on-error: true
         working-directory: ${{ runner.temp }}/runner
         run: |
           trap 'rpytest --daemon-stop || true' EXIT
-          rpytest -n 2 --junitxml="$GITHUB_WORKSPACE/parallel.xml" example_tests/
+          set -o pipefail
+          rpytest -n 2 --junitxml="$GITHUB_WORKSPACE/parallel.xml" example_tests/ 2>&1 | tee "$RUNNER_TEMP/outcomes.log"
       - name: Compare named tests, including skipped and missing cases
-        if: ${{ !cancelled() && hashFiles('reference.xml') != '' && hashFiles('parallel.xml') != '' }}
         uses: ./action/junit
         id: check
         with:
           baseline: reference.xml
           candidate: parallel.xml
-          enforce: 'true'
+          candidate-outcome: ${{ steps.upstream.outcome }}
+          enforce: 'false'
+      - name: Require the specific upstream error and an advisory review
+        env:
+          PROCESS: ${{ steps.upstream.outcome }}
+          VERDICT: ${{ steps.check.outputs.verdict }}
+          LOST: ${{ steps.check.outputs.lost }}
+        run: |
+          test "$PROCESS" = failure
+          grep -F 'test_capsys_disabled - pytest did not report an outcome' "$RUNNER_TEMP/outcomes.log"
+          test "$VERDICT" = review
+          test "$LOST" = 0
       - name: Confirm exact outcome equality on these public examples
-        if: ${{ !cancelled() && hashFiles('reference.xml') != '' && hashFiles('parallel.xml') != '' }}
         run: |
           PYTHONPATH=src python -S - <<'PY'
           from pathlib import Path
@@ -55,6 +67,6 @@ jobs:
           before, after = [read_report(Path(f)) for f in ('reference.xml', 'parallel.xml')]
           delta = [k for k in before.keys() | after.keys() if before.get(k) != after.get(k)]
           print(len(before), len(after), len(delta))
-          if delta:
+          if delta or len(before) != 290:
               raise SystemExit('The two inventories differ')
           PY

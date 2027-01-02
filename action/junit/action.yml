@@ -7,8 +7,14 @@ inputs:
   candidate:
     description: Workspace-relative XML file from the new run
     required: true
+  baseline-outcome:
+    description: Optional original Actions step outcome before continue-on-error
+    default: ''
+  candidate-outcome:
+    description: Optional new Actions step outcome before continue-on-error
+    default: ''
   enforce:
-    description: Fail on a lost clean pass or a change in test identities
+    description: Fail on a reported runner failure, lost clean pass or change in test identities
     default: 'false'
 outputs:
   verdict:
@@ -31,5 +37,7 @@ runs:
       env:
         CT_BEFORE: ${{ inputs.baseline }}
         CT_AFTER: ${{ inputs.candidate }}
+        CT_BASE_OUTCOME: ${{ inputs.baseline-outcome }}
+        CT_HEAD_OUTCOME: ${{ inputs.candidate-outcome }}
         CT_ENFORCE: ${{ inputs.enforce }}
       run: python3 -IS "$GITHUB_ACTION_PATH/review.py"

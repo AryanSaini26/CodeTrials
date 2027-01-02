@@ -1,0 +1,8 @@
+<testsuites tests="2" failures="1">
+  <testsuite name="parent" tests="2" failures="1">
+    <testcase classname="demo" name="ok" time="0"/>
+    <testsuite name="child" tests="1" failures="1">
+      <testcase classname="demo" name="visible" time="0"><failure message="example">example</failure></testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>

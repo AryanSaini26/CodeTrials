@@ -18,6 +18,16 @@ MAX_BYTES = 16 * 1024 * 1024
 METADATA = {"properties", "system-out", "system-err"}
 
 
+class SuiteTotalsError(ValueError):
+    """The aggregate is inconsistent with the identity-level evidence."""
+
+
+TOTALS_HINT = (
+    "Suite totals disagree with testcase rows. Export a complete report, including passes, "
+    "and check nested suite totals."
+)
+
+
 class _ReportTree(ET.TreeBuilder):
     def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
         raise ValueError("Expected a plain JUnit report without a document type")
@@ -116,7 +126,7 @@ def read_report(path: Path, *, subtests: int | None = None) -> Results:
         ):
             declared = suite.get(field)
             if declared is not None and (not declared.isdecimal() or int(declared) != actual):
-                raise ValueError(f"Declared {field} does not match testcase evidence")
+                raise SuiteTotalsError(f"Declared {field} does not match testcase evidence")
         return counts
 
     visit(root, 0)
@@ -272,6 +282,8 @@ def main(argv: list[str] | None = None) -> None:
         report = compare(baseline, candidate, include_findings=not args.counts_only)
     except (OSError, ET.ParseError, LookupError, ValueError) as exc:
         if args.counts_only:
+            if isinstance(exc, SuiteTotalsError):
+                parser.error(f"Check the {stage}. {TOTALS_HINT}")
             parser.error(f"Check the {stage}. Details hidden by --counts-only.")
         parser.error(f"Check the JUnit reports and any manifest. {exc}")
 

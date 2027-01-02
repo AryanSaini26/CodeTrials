@@ -14,7 +14,12 @@ NEW = PASS.replace("private-id", "other")
 
 
 def action(
-    tmp_path: Path, before: str, after: str, enforce: str, candidate: str = "new.xml"
+    tmp_path: Path,
+    before: str,
+    after: str,
+    enforce: str,
+    candidate: str = "new.xml",
+    outcomes: tuple[str, str] = ("", ""),
 ) -> tuple[int, str]:
     for path, body in [("old.xml", before), ("new.xml", after)]:
         (tmp_path / path).write_text(f"<testsuite>{body}</testsuite>")
@@ -28,6 +33,8 @@ def action(
             "CT_BEFORE": "old.xml",
             "CT_AFTER": candidate,
             "CT_ENFORCE": enforce,
+            "CT_BASE_OUTCOME": outcomes[0],
+            "CT_HEAD_OUTCOME": outcomes[1],
             "GITHUB_OUTPUT": str(output),
             "GITHUB_STEP_SUMMARY": str(summary),
         },
@@ -82,3 +89,34 @@ def test_comparison(
 def test_invalid(tmp_path: Path, base: str, head: str, path: str, mode: str) -> None:
     (tmp_path / "outside.xml").symlink_to(Path(__file__).resolve())
     assert action(tmp_path, base, head, mode, path) == (2, "verdict=invalid\n")
+
+
+@pytest.mark.parametrize("stage", ["baseline", "candidate"])
+def test_aggregate_without_case_evidence(tmp_path: Path, stage: str) -> None:
+    incomplete = f'<testsuite tests="2">{PASS}</testsuite>'
+    args = (incomplete, PASS) if stage == "baseline" else (PASS, incomplete)
+    assert action(tmp_path, *args, "false") == (2, "verdict=invalid\n")
+
+
+@pytest.mark.parametrize(
+    ("base", "head", "enforce", "status", "verdict"),
+    [
+        ("success", "success", "true", 0, "retained"),
+        ("failure", "success", "false", 0, "review"),
+        ("success", "failure", "true", 1, "review"),
+        ("", "failure", "false", 0, "review"),
+        ("failure", "failure", "true", 1, "review"),
+        ("skipped", "success", "true", 2, "invalid"),
+        ("success", "cancelled", "false", 2, "invalid"),
+        ("success", "private-id", "false", 2, "invalid"),
+    ],
+)
+def test_runner_outcomes(
+    tmp_path: Path, base: str, head: str, enforce: str, status: int, verdict: str
+) -> None:
+    code, output = action(tmp_path, PASS, PASS, enforce, outcomes=(base, head))
+    assert code == status
+    assert output.splitlines()[0] == f"verdict={verdict}"
+    if verdict == "review":
+        assert "lost=0" in output
+        assert "Runner failure reported" in (tmp_path / "summary").read_text()

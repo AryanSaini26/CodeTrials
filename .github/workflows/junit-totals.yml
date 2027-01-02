@@ -1,0 +1,42 @@
+name: Compare JUnit totals with visible testcases
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/suitesentry-interoperability]
+    paths:
+      - .github/workflows/junit-totals.yml
+      - examples/junit/partials/**
+      - action/junit/**
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Verify partial, contradictory and nested reports
+        run: PYTHONPATH=src python -S examples/junit/partials/check.py
+      - name: Read the same three fixtures with the upstream Java JUnit parser
+        run: |
+          git init -q reporter
+          git -C reporter fetch -q --depth 1 https://github.com/dorny/test-reporter.git 41e9d36e4ae3c9f77b2f050642c46188749d76a1
+          git -C reporter checkout -q --detach 41e9d36e4ae3c9f77b2f050642c46188749d76a1
+          (cd reporter && npm ci --ignore-scripts --no-fund --no-audit && npm run build)
+          node examples/junit/partials/reporter.mjs reporter
+      - name: Simulate identical XML from a failed process
+        run: cp examples/junit/before.xml copy.xml
+      - uses: ./action/junit
+        id: probe
+        with:
+          baseline: examples/junit/before.xml
+          candidate: copy.xml
+          baseline-outcome: success
+          candidate-outcome: failure
+      - name: A failed runner requires review even with no lost tests
+        run: test '${{ steps.probe.outputs.verdict }}' = review && test '${{ steps.probe.outputs.lost }}' = 0
