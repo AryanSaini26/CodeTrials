@@ -106,6 +106,18 @@ by('run').onclick=async()=>{
       return read(await file.text())
     }))
     if(v!==version) return
+    compare(a,b,by('runs').value)
+  } catch(e) {if(v===version) by('error').textContent=e.message}
+}
+by('copy').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(by('yaml').textContent)
+    by('status').textContent='Copied. Update both paths and step IDs.'
+  } catch {by('status').textContent='Select the YAML above and copy it manually.'}
+}
+by('sample').click()
+
+function compare(a,b,runs,example=false){
     let clean=0,lost=0,removed=0,added=0
     const changes=[]
     for(const [key,state] of a) {
@@ -120,11 +132,27 @@ by('run').onclick=async()=>{
     }
     requireValid(clean,'The original report needs a clean pass.')
     for(const key of b.keys()) if(!a.has(key)) added++
-    const runs=by('runs').value
     const reason={no:'Runner failure reported.',unknown:'Runner status unknown. Check both exits.',yes:'Both runners reported success.'}
-    banner('Local comparison',lost||added||removed||runs==='no'?'Review this change':'Clean passes retained',reason[runs])
-    rows([['Original clean passes',clean],['Lost clean passes',lost],['Added IDs',added],['Removed IDs',removed],
-      ['Candidate failures or errors',[...b.values()].filter(x=>['error','failure'].includes(x)).length]])
+    const failures=[...b.values()].filter(x=>['error','failure'].includes(x)).length
+    const review=lost||added||removed||failures||runs==='no'
+    banner(example?'Fictional example':'Local comparison',review?'Review this change':'Clean passes retained',reason[runs])
+    const totals=[['Original clean passes',clean],['Lost clean passes',lost],['Added IDs',added],['Removed IDs',removed],
+      ['Candidate failures or errors',failures]]
+    rows(totals)
+    const preview=add(out,'details','')
+    add(preview,'summary','Preview a Markdown summary without test names')
+    const lines=[example?'**JUnit comparison (fictional example)**':'**JUnit comparison**',reason[runs],'',...totals.map(([k,v])=>'- '+k+': '+v)]
+    const markdown=lines.join('\n')
+    add(preview,'code',markdown).style.display='block'
+    const copy=add(preview,'button','Copy Markdown')
+    const status=add(preview,'p','')
+    status.setAttribute('role','status')
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(markdown)
+        status.textContent='Copied counts and runner status.'
+      }catch{status.textContent='Select the summary above to copy it manually.'}
+    }
     if(lost) {
       const details=add(out,'details','')
       add(details,'summary','Inspect up to 20 lost tests locally')
@@ -132,12 +160,16 @@ by('run').onclick=async()=>{
     }
     add(out,'p','A missing clean test counts as both lost and removed. A skip or flaky pass also loses a clean pass.')
     install()
-  } catch(e) {if(v===version) by('error').textContent=e.message}
 }
-by('copy').onclick=async()=>{
-  try {
-    await navigator.clipboard.writeText(by('yaml').textContent)
-    by('status').textContent='Copied. Update both paths and step IDs.'
-  } catch {by('status').textContent='Select the YAML above and copy it manually.'}
+by('inventory').onclick=()=>{
+  clear()
+  by('old').value=by('new').value=''
+  by('runs').value='unknown'
+  const suite=name=>read('<testsuite tests="2"><testcase classname="shop" name="cart"/><testcase classname="shop" name="'+name+'"/></testsuite>')
+  compare(suite('checkout'),suite('help'),'yes',true)
 }
-by('sample').click()
+window.addEventListener('pagehide',()=>{
+  clear()
+  by('old').value=by('new').value=''
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)by('sample').click()})

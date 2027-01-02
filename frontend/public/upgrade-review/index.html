@@ -20,6 +20,7 @@
 <div class="grid"><section><h2>Review a dependency change</h2>
 <p>Black · wcwidth 0.2.14 → 0.9.6</p>
 <button id="sample">Review Black’s upgrade</button>
+<p><button id="inventory" class="secondary">Try two passing suites</button></p>
 <h2>Compare your own results</h2>
 <label>Before upgrade<input name="old" type="file" id="old" accept=".xml"></label>
 <label>After upgrade<input name="new" type="file" id="new" accept=".xml"></label>
@@ -27,11 +28,15 @@
 <p>Use complete UTF-8 JUnit reports up to 4 MiB each from the same suite.</p>
 <button id="run">Compare reports</button><p role="alert" id="error"></p></section>
 <section aria-label="Result"><div id="output" aria-live="polite"></div></section></div>
-<aside><h2 id="install">Add a GitHub Actions step</h2>
-<p>In a Linux job with Python 3.12 or 3.13, save the original and proposed runs as separate XML files. Replace the paths and step IDs below. Keep both test commands required.</p>
+<aside><h2>Why compare JUnit XML when both runs passed?</h2>
+<p>Try the two passing suites above. Both report two passes, but the second run replaces the checkout test with a help page test. Expand the lost tests to see which check disappeared. A renamed test can look like a removal and an addition.</p>
+<h2>How do I compare two pytest runs?</h2>
+<p>In a trusted project, run <code>pytest --junitxml=before.xml</code>. Save the file before changing the dependency, then run the same selection with <code>pytest --junitxml=after.xml</code>. Select both files above and check both exit codes. Preview the Markdown summary to share counts without logs or test names.</p>
+<p>To investigate a failed Python test, <a href="https://aryansaini.dev/stratum/traceback/">compare the tracebacks</a> from both runs.</p><h2 id="install">Add a GitHub Actions step</h2>
+<p><a href="https://github.com/marketplace/actions/codetrials-junit-diff">CodeTrials JUnit Diff on GitHub Marketplace ↗</a></p><p>In a Linux job with Python 3.12 or 3.13, save the original and proposed runs as separate XML files. Replace the paths and step IDs below. Keep both test commands required.</p>
 <pre id="yaml">- name: Review JUnit results
   if: ${{ !cancelled() }}
-  uses: AryanSaini26/CodeTrials/action/junit@5628e4143fae08642f9c26ca468417eb70f34e57
+  uses: AryanSaini26/codetrials-junit@b86309d3b9aca83d089aa292bd3a1d3006ae5d27 # v1.0.0
   with:
     baseline: results/before.xml
     candidate: results/after.xml
@@ -45,4 +50,4 @@
 <a href="https://github.com/ppsudipta/HTTP-Release-Gate/pull/310">See the merged HTTP Release Gate example ↗</a>
 
 <details><summary>Was this useful?</summary><p>Optional public feedback on <a href="https://github.com/AryanSaini26/CodeTrials/issues/51">GitHub</a>. Tell me whether the example or your own case changed your decision. Leave out files, names, numbers and private details. Nothing is posted automatically.</p></details></aside>
-</main><footer><span>Built by <a href="https://aryansaini.dev/#projects">Aryan Saini</a></span><a href="https://aryansaini.dev/validation/#codetrials">See the evidence ↗</a></footer></body></html>
+</main><footer aria-label="Related work"><span>Built by <a href="https://aryansaini.dev/#projects">Aryan Saini</a></span><a href="https://aryansaini.dev/validation/#codetrials">See the evidence ↗</a></footer></body></html>
