@@ -1,0 +1,20 @@
+name: Count voluntary field reports
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/voluntary-reports]
+    paths: [examples/pilot/**, .github/workflows/pilot.yml]
+permissions:
+  contents: read
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify exclusions, grouping and pagination
+        run: python3 -m unittest discover -s examples/pilot
+      - name: Summarize public opt-ins without storing account names
+        run: python3 examples/pilot/count.py
