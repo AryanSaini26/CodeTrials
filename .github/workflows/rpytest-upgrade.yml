@@ -1,4 +1,4 @@
-name: Compare rpytest 175 on both locked dependency sets
+name: rpytest 175 sensitivity test without the watcher upgrade
 on:
   workflow_dispatch:
   push:
@@ -43,10 +43,28 @@ jobs:
         run: |
           trap 'rpytest --daemon-stop || true' EXIT
           rpytest -n 2 --junitxml="$GITHUB_WORKSPACE/base.xml" example_tests/
-      - name: Build candidate
+      - name: Hold the workspace watcher pair at base requirements, then build
         working-directory: ${{ runner.temp }}/runner
         run: |
           git checkout -q --detach "$HEAD"
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import os
+          p = Path('Cargo.toml')
+          base = subprocess.check_output(['git','show',os.environ['BASE']+':Cargo.toml'], text=True)
+          def pair(s):
+              return {line.split()[0]: line for line in s.splitlines() if line.startswith(('notify = ', 'notify-debouncer-mini = '))}
+          old = pair(base)
+          assert len(old) == 2
+          p.write_text(''.join(old.get(line.split()[0], line.rstrip('\n'))+'\n' if line.strip() else line for line in p.read_text().splitlines(True)))
+          assert pair(p.read_text()) == old
+          PY
+          git diff Cargo.toml
+          cargo +stable metadata --format-version 1 > /dev/null
+          git diff --stat Cargo.lock
+          git diff Cargo.lock | grep -E '^[-+]name = ' || true
+          cargo +stable tree --locked -p rpytest --depth 1
           cargo +stable build --locked -q --bin rpytest --bin rpytest-daemon
       - name: Candidate examples
         working-directory: ${{ runner.temp }}/runner
