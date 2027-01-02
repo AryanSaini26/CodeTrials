@@ -1,0 +1,37 @@
+name: Compare pytest and rerunfailures candidates with and without XML
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/pytest-reruns]
+    paths: ['.github/workflows/rerun-consumer.yml', 'examples/rerun-consumer/**']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Fetch exact sources and build candidate with explicit shallow version metadata
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYTEST: '9.2.0'
+        run: |
+          cd "$RUNNER_TEMP"
+          fetch_snapshot() {
+            git init -q "$1"
+            git -C "$1" fetch -q --no-tags --depth 1 "https://github.com/$2.git" "$3"
+            git -C "$1" checkout -q --detach "$3"
+          }
+          fetch_snapshot atlas AryanSaini26/CodeAtlas a2f077ed78543f625ba2c13bb86b55a792a239b2
+          fetch_snapshot base pytest-dev/pytest-rerunfailures d2a8f4c21bc546698f4a23b8b1e90a61d39b996e
+          fetch_snapshot patch pytest-dev/pytest-rerunfailures 753c2e43bccae8d148ccf3b8280d08f982aea0f5
+          fetch_snapshot core pytest-dev/pytest 05e49716ec8e114fd311737abfd3befa58903575
+          python -m pip install pytest==9.2.0
+          python -m pip install --no-deps --target proposed ./core
+      - name: Require the two expected internal errors and passing no-XML controls
+        run: PYTHONPATH=src python examples/rerun-consumer/matrix.py "$RUNNER_TEMP"
