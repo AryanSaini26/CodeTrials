@@ -2,6 +2,10 @@
 
 CodeTrials checks whether a proposed change breaks behavior that already worked. Compare patch outcomes, recover missing tests and replay MCP releases against clients that keep an older tool list.
 
+**[Try CodeTrials and Stratum together](integrations/copilot/)** on two test reports and a Python traceback. From a Git checkout, run `python3 -I -B -S integrations/copilot/verify.py` with Python 3.12+ and Git. The six fictional comparisons and one source lookup need no account or package installation. [See the proposed Copilot integration](https://github.com/github/awesome-copilot/issues/7741).
+
+**[Try the merged HTTP Release Gate example](https://github.com/ppsudipta/HTTP-Release-Gate/tree/9a1aa7352a2f6f6381a873afc881a135db3e8817/examples/junit-inventory)**. Two checks still pass after a payment test is replaced by a help page test. The optional CodeTrials comparison flags the replacement, but misses a route change that preserves the name. [How to reproduce all three controls](integrations/copilot/#repeat-the-upstream-example).
+
 **[Would you clear this upgrade?](https://github.com/AryanSaini26/CodeTrials/issues/51)** Try a real review in your browser, then reveal the result. [See the proposed dependency split](https://github.com/neul-labs/rpytest/pull/175#issuecomment-8310154885) and [the comparison run](https://github.com/AryanSaini26/CodeTrials/actions/runs/53317137070). The maintainer decides whether to take the change.
 
 **[Try one dependency update in advisory mode](action/junit/)**. Already have before and after JUnit files? Compare them in one step, keep your existing checks required and [report a false alarm or decision](https://github.com/AryanSaini26/CodeTrials/issues/new?template=junit-pilot.md) without uploading XML. In a [public rpytest replay](https://github.com/AryanSaini26/CodeTrials/actions/runs/53309815781), all 290 recorded outcomes matched, yet the runner failed. Passing the step outcome caught the discrepancy.
