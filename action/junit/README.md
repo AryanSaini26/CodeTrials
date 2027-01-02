@@ -7,12 +7,14 @@ Use this after generating two XML reports from the same suite on the original an
 - name: Did the upgrade lose a clean pass?
   id: outcomes
   if: ${{ !cancelled() }}
-  uses: AryanSaini26/CodeTrials/action/junit@862a92fa81e130b1fc0f84b90be977ca48e2f91f
+  uses: AryanSaini26/CodeTrials/action/junit@45cdfe26ea131d33509475dd0ac5c40e9e394d3b
   with:
     baseline: results/before.xml
     candidate: results/after.xml
     enforce: 'false'
 ```
+
+[Share a trial result](https://github.com/AryanSaini26/CodeTrials/issues/new?template=junit-pilot.md) if the check changed your decision, added noise or failed to read a report. Do not upload XML, logs or private identifiers.
 
 Use a Linux runner, trusted Python on PATH and workspace-relative paths to two different regular files. Keep the original test jobs required. Run the comparison in a separate low-permission job if the test source is untrusted. The action cannot establish which revision produced a report. Keep revision IDs and runner metadata alongside the result.
 
