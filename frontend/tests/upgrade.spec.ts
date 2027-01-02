@@ -24,3 +24,29 @@ test("distinguish lost tests, runner failures and invalid totals locally", async
   await expect(page.locator("#error")).toContainText("totals differ");
   await expect(output).toBeEmpty();
 });
+
+test("compare two green suites and keep local names out of Markdown", async ({ page }) => {
+  await page.goto("/upgrade-review/index.html");
+  await page.click("#inventory");
+  await expect(page.locator("article")).toContainText("Review this change");
+  await page.getByText("Preview a Markdown summary", { exact: false }).click();
+  const summary = page.locator("#output code");
+  await expect(summary).toContainText("Lost clean passes: 1");
+  await expect(summary).toContainText("Added IDs: 1");
+  await expect(summary).not.toContainText(/checkout|shop|help/);
+  await page.click("#sample");
+  await expect(summary).toHaveCount(0);
+});
+
+test("flag a persistent failure even if every clean pass is retained", async ({ page }) => {
+  await page.goto("/upgrade-review/index.html");
+  for (const id of ["old","new"]) {
+    await page.locator("#"+id).setInputFiles({
+      name: id+".xml", mimeType:"application/xml",
+      buffer:Buffer.from('<testsuite><testcase classname="t" name="a"/><testcase classname="t" name="b"><failure/></testcase></testsuite>')
+    });
+  }
+  await page.click("#run");
+  await expect(page.locator("article")).toContainText("Review this change");
+  await expect(page.locator("#output code")).toContainText("Candidate failures or errors: 1");
+});
