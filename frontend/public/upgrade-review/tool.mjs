@@ -79,7 +79,7 @@ function install() {
 }
 by('sample').onclick=async()=>{
   const v=clear()
-  by('old').value=by('new').value=''
+  by('single').value=by('old').value=by('new').value=''
   by('runs').value='unknown'
   try {
     const res=await fetch(new URL('black.json',import.meta.url),{credentials:'omit'})
@@ -96,12 +96,18 @@ by('sample').onclick=async()=>{
     install()
   } catch {if(v===version) by('error').textContent='Could not load the saved replay. Try again.'}
 }
-for (const id of ['old','new','runs']) by(id).onchange=()=>{clear();add(out,'p','Select both reports, then choose Compare reports.')}
+for (const id of ['old','new','runs']) by(id).onchange=()=>{
+  clear()
+  if(id==='new')by('single').value=''
+  if(id==='old' && by('single').files.length && by('new').files.length===0){
+    add(out,'p','The file in Inspect one report will be the later run. Choose Compare reports.')
+  }else add(out,'p','Choose both reports and compare them. An open single report can serve as the later run.')
+}
 by('run').onclick=async()=>{
   const v=clear()
   try {
     const [a,b]=await Promise.all(['old','new'].map(async id=>{
-      const file=by(id).files[0]
+      const file=by(id).files[0]??(id==='new'?by('single').files[0]:null)
       requireValid(file && file.size<=4*1024*1024,'Choose two XML reports up to 4 MiB each.')
       return read(await file.text())
     }))
@@ -139,9 +145,32 @@ function compare(a,b,runs,example=false){
     const totals=[['Original clean passes',clean],['Lost clean passes',lost],['Added IDs',added],['Removed IDs',removed],
       ['Candidate failures or errors',failures]]
     rows(totals)
+    summary(totals,example?'**JUnit comparison (fictional example)**':'**JUnit comparison**',reason[runs])
+    if(lost) {
+      const details=add(out,'details','')
+      add(details,'summary','Inspect up to 20 lost tests locally')
+      add(details,'pre',changes.slice(0,20).join('\n'))
+    }
+    add(out,'p','A missing clean test counts as both lost and removed. A skip or flaky pass also loses a clean pass.')
+    install()
+}
+by('inventory').onclick=()=>{
+  clear()
+  by('single').value=by('old').value=by('new').value=''
+  by('runs').value='unknown'
+  const suite=name=>read('<testsuite tests="2"><testcase classname="shop" name="cart"/><testcase classname="shop" name="'+name+'"/></testsuite>')
+  compare(suite('checkout'),suite('help'),'yes',true)
+}
+window.addEventListener('pagehide',()=>{
+  clear()
+  by('single').value=by('old').value=by('new').value=''
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)by('sample').click()})
+
+function summary(totals,title,reason){
     const preview=add(out,'details','')
     add(preview,'summary','Preview a Markdown summary without test names')
-    const lines=[example?'**JUnit comparison (fictional example)**':'**JUnit comparison**',reason[runs],'',...totals.map(([k,v])=>'- '+k+': '+v)]
+    const lines=[title,reason,'',...totals.map(([k,v])=>'- '+k+': '+v)]
     const markdown=lines.join('\n')
     add(preview,'code',markdown).style.display='block'
     const copy=add(preview,'button','Copy Markdown')
@@ -153,23 +182,45 @@ function compare(a,b,runs,example=false){
         status.textContent='Copied counts and runner status.'
       }catch{status.textContent='Select the summary above to copy it manually.'}
     }
-    if(lost) {
-      const details=add(out,'details','')
-      add(details,'summary','Inspect up to 20 lost tests locally')
-      add(details,'pre',changes.slice(0,20).join('\n'))
-    }
-    add(out,'p','A missing clean test counts as both lost and removed. A skip or flaky pass also loses a clean pass.')
-    install()
 }
-by('inventory').onclick=()=>{
-  clear()
-  by('old').value=by('new').value=''
+function showOne(text,example=false){
+  const tests=read(text)
+  const counts=new Map(),issues=[]
+  for(const [key,state] of tests){
+    counts.set(state,(counts.get(state)??0)+1)
+    if(state!=='passed' && issues.length<20)issues.push(JSON.parse(key).join(' · ')+' → '+state)
+  }
+  const count=key=>counts.get(key)??0
+  const totals=[['Tests',tests.size],['Clean passes',count('passed')],['Failures',count('failure')],
+    ['Errors',count('error')],['Skipped',count('skipped')],['Flaky passes',count('flakyFailure')+count('flakyError')]]
+  const reason='One report only. Check the runner exit separately.'
+  banner(example?'Fictional report':'Local report',count('passed')+' of '+tests.size+' clean passes',reason)
+  rows(totals)
+  if(issues.length){
+    const panel=add(out,'details','')
+    add(panel,'summary','Inspect up to 20 outcomes locally')
+    add(panel,'pre',issues.join('\n'))
+  }
+  summary(totals,example?'**JUnit report (fictional example)**':'**JUnit report**',reason)
+  if(!example)add(out,'p','Select an earlier run to compare it with this report. The open file will count as the later run.')
+  add(out,'a','Investigate a Python traceback in Stratum').href='https://aryansaini.dev/stratum/traceback/'
+  add(out,'p','No report data goes with this link.')
+}
+by('single').onchange=async()=>{
+  const v=clear()
+  by('new').value=''
   by('runs').value='unknown'
-  const suite=name=>read('<testsuite tests="2"><testcase classname="shop" name="cart"/><testcase classname="shop" name="'+name+'"/></testsuite>')
-  compare(suite('checkout'),suite('help'),'yes',true)
+  const f=by('single').files[0]
+  if(!f)return
+  try{
+    requireValid(f.size<=4*1024*1024,'Choose an XML report up to 4 MiB.')
+    const text=await f.text()
+    if(v===version)showOne(text)
+  }catch(e){if(v===version)by('error').textContent=e.message}
 }
-window.addEventListener('pagehide',()=>{
+by('try-one').onclick=()=>{
   clear()
-  by('old').value=by('new').value=''
-})
-window.addEventListener('pageshow',e=>{if(e.persisted)by('sample').click()})
+  by('single').value=by('old').value=by('new').value=''
+  by('runs').value='unknown'
+  showOne('<testsuite tests="4" failures="1" skipped="1"><testcase classname="orders" name="subtotal"/><testcase classname="orders" name="tax"><failure/></testcase><testcase classname="orders" name="shipping"><skipped/></testcase><testcase classname="orders" name="retry"><flakyFailure/></testcase></testsuite>',true)
+}

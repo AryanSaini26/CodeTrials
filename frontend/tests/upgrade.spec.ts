@@ -50,3 +50,25 @@ test("flag a persistent failure even if every clean pass is retained", async ({ 
   await expect(page.locator("article")).toContainText("Review this change");
   await expect(page.locator("#output code")).toContainText("Candidate failures or errors: 1");
 });
+
+test("open one XML report and reuse it as the later run without sharing names", async ({ page }) => {
+  await page.goto("/upgrade-review/index.html");
+  await page.click("#try-one");
+  const output = page.locator("#output");
+  await expect(output).toContainText("1 of 4 clean passes");
+  await expect(output.locator("code")).toContainText("Flaky passes: 1");
+  const file = (outcome: string) => ({
+    name: "test.xml", mimeType: "application/xml",
+    buffer: Buffer.from(`<testsuite><testcase classname="private" name="internal">${outcome}</testcase></testsuite>`)
+  });
+  await page.locator("#single").setInputFiles(file("<failure>log-content</failure>"));
+  await expect(output).toContainText("0 of 1 clean passes");
+  await expect(output.locator("code")).not.toContainText(/internal|private|log-content/);
+  await expect(output).not.toContainText("log-content");
+  await page.locator("#old").setInputFiles(file(""));
+  await page.click("#run");
+  await expect(output.locator("code")).toContainText("Lost clean passes: 1");
+  await page.locator("#single").setInputFiles(file("<failure/><skipped/>"));
+  await expect(page.locator("#error")).toContainText("Unsupported");
+  await expect(output).toBeEmpty();
+});
