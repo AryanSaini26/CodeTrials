@@ -33,7 +33,7 @@ def main() -> int:
         enforce = os.environ["CT_ENFORCE"]
         if enforce not in {"true", "false"} or base.samefile(head):
             raise ValueError("Expected two files and a boolean")
-        delta = compare(read_report(base), read_report(head))
+        delta = compare(read_report(base), read_report(head), include_findings=False)
         if not delta.baseline.clean_passes:
             raise ValueError("Baseline has no clean passes")
     except (OSError, KeyError, ValueError, LookupError, ParseError, RuntimeError, OverflowError):

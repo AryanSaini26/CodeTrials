@@ -7,6 +7,7 @@ import json
 import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import asdict, dataclass
+from itertools import chain
 from pathlib import Path
 from typing import Literal
 
@@ -171,20 +172,22 @@ class Comparison:
     findings: list[Finding]
 
 
-def compare(baseline: Results, candidate: Results) -> Comparison:
+def compare(baseline: Results, candidate: Results, *, include_findings: bool = True) -> Comparison:
     """Count by stable identity. New tests cannot replace an original test."""
     transitions: Counter[str] = Counter()
     findings: list[Finding] = []
-    lost = clean = 0
-    for key in sorted(baseline.keys() | candidate.keys()):
+    lost = clean = shared = 0
+    # Stream the union. Counts-only callers need neither a set nor a sorted copy.
+    for key in chain(baseline, (k for k in candidate if k not in baseline)):
         before = baseline.get(key) or "absent"
         after = candidate.get(key) or "absent"
         transitions[f"{before} -> {after}"] += 1
         clean += before != "absent" and after == "passed"
+        shared += before != "absent" and after != "absent"
         lost += before == "passed" and after != "passed"
-        if before != "passed" or after != "passed":
+        if include_findings and (before != "passed" or after != "passed"):
             findings.append(Finding(*key, before, after))
-    shared = len(baseline.keys() & candidate.keys())
+    findings.sort(key=lambda item: (item.classname, item.name))
     return Comparison(
         baseline=_totals(baseline),
         candidate=_totals(candidate),
@@ -250,17 +253,26 @@ def main(argv: list[str] | None = None) -> None:
         metavar=("BEFORE", "AFTER"),
         help="Verify additional pytest subtest events in each run, then compare parent tests",
     )
-    parser.add_argument("--counts-only", action="store_true", help="Omit test names from the JSON")
+    parser.add_argument(
+        "--counts-only",
+        action="store_true",
+        help="Omit findings and hide paths and test IDs in input errors",
+    )
     args = parser.parse_args(argv)
+    stage = "baseline JUnit report"
     try:
         counts: list[int] | None = args.pytest_subtests
         baseline = read_report(args.baseline, subtests=counts[0] if counts else None)
+        stage = "candidate JUnit report"
         candidate = read_report(args.candidate, subtests=counts[1] if counts else None)
         evidence: dict[str, str] = {}
         if args.manifest:
+            stage = "manifest or its agreement with the reports"
             evidence["manifest_sha256"] = check_manifest(args.manifest, baseline, candidate)
-        report = compare(baseline, candidate)
+        report = compare(baseline, candidate, include_findings=not args.counts_only)
     except (OSError, ET.ParseError, LookupError, ValueError) as exc:
+        if args.counts_only:
+            parser.error(f"Check the {stage}. Details hidden by --counts-only.")
         parser.error(f"Check the JUnit reports and any manifest. {exc}")
 
     blocked: list[str] = []

@@ -277,3 +277,53 @@ def test_subtest_events_are_not_independent_parent_tests(
     write(after, "<failure/><skipped/>", 1)
     with pytest.raises(ValueError):
         read_report(after, subtests=3)
+
+
+@pytest.mark.parametrize("stage", ["baseline", "candidate", "manifest"])
+def test_counts_only_input_errors_hide_private_details(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], stage: str
+) -> None:
+    path = tmp_path / "secret.xml"
+    case = '<testcase classname="private" name="customer"/>'
+    path.write_text(f'<testsuite tests="1">{case}</testsuite>')
+    args = [str(path), str(path)]
+    if stage == "baseline":
+        args[0] = str(tmp_path / "private.xml")
+    elif stage == "candidate":
+        bad = tmp_path / "secret-duplicate.xml"
+        bad.write_text(f'<testsuite tests="2">{case}{case}</testsuite>')
+        args[1] = str(bad)
+    else:
+        args.extend(["--manifest", str(EXAMPLE / "manifest.json")])
+    for flags in ([], ["--counts-only"]):
+        with pytest.raises(SystemExit) as exc:
+            main([*args, *flags])
+        output = capsys.readouterr()
+        assert exc.value.code == 2 and not output.out
+        if flags:
+            assert stage in output.err
+            assert all(
+                s not in output.err for s in ("private", "customer", "secret", str(tmp_path))
+            )
+        else:
+            assert "private" in output.err
+
+
+def test_counts_only_skips_findings_and_preserves_gate(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = [str(EXAMPLE / "before.xml"), str(EXAMPLE / "after.xml"), "--fail-on-loss"]
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == 1
+    expected = json.loads(capsys.readouterr().out)
+    assert expected.pop("findings")
+
+    def unexpected(*args: object) -> None:
+        pytest.fail("Aggregate mode should never allocate a finding")
+
+    monkeypatch.setattr(junit_review, "Finding", unexpected)
+    with pytest.raises(SystemExit) as exc:
+        main([*args, "--counts-only"])
+    assert exc.value.code == 1
+    assert json.loads(capsys.readouterr().out) == expected

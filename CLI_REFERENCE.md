@@ -311,7 +311,7 @@ Valid input prints JSON and exits 0 by default. Combine flags to enforce any sel
 
 ### Compare pytest subtests
 
-Add `--pytest-subtests BEFORE AFTER` with independently counted subtest events from each run. This mode verifies a single pytest suite and scores failures by parent. See the [four-run example and counting hook](examples/junit/RELEASES.md). Use `--counts-only` to omit the findings list from JSON in either mode.
+Add `--pytest-subtests BEFORE AFTER` with independently counted subtest events from each run. This mode verifies a single pytest suite and scores failures by parent. See the [four-run example and counting hook](examples/junit/RELEASES.md). Use `--counts-only` to skip building the findings list and hide paths and test IDs from report and manifest validation errors. Exit codes and gate decisions are unchanged.
 
 ### Catch a test shard missing from both reports
 
