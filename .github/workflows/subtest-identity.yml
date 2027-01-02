@@ -1,0 +1,31 @@
+name: Check pytest subtest identities across insertions and reordering
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/pytest-15456]
+    paths: ['.github/workflows/subtest-identity.yml', 'examples/subtest-identity/**']
+permissions:
+  contents: read
+jobs:
+  names:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Build pytest from the pinned PR commit with an explicit shallow build version
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION_FOR_PYTEST: '9.2.0'
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q pytest-source
+          cd pytest-source
+          git fetch --no-tags --depth 1 https://github.com/pytest-dev/pytest.git 05e49716ec8e114fd311737abfd3befa58903575
+          git checkout -q --detach 05e49716ec8e114fd311737abfd3befa58903575
+          python -m pip install .
+      - name: Compare the real XML identities, then model two alternatives
+        run: bash examples/subtest-identity/run.sh
