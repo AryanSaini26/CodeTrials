@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "codetrials",
+  "version": "1.0.0",
+  "description": "Compare two JUnit reports for lost passes and changed test identities. Trace a Python failure to likely source files at a selected Git revision with Stratum.",
+  "author": {"name": "Aryan Saini", "url": "https://github.com/AryanSaini26"},
+  "license": "Apache-2.0",
+  "repository": "https://github.com/AryanSaini26/CodeTrials",
+  "keywords": ["junit", "pytest", "regression-testing", "python", "debugging"]
+}

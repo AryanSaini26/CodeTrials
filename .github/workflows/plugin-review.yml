@@ -1,0 +1,27 @@
+name: Verify local JUnit and Python investigation plugin
+on:
+  push:
+    branches: [integrations/copilot]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Test the two entry points in isolated Python
+        run: python -I -B -S integrations/copilot/verify.py
+      - name: Check both installable skills
+        env:
+          VALLY_TELEMETRY_OPTOUT: '1'
+        run: |
+          for skill in integrations/copilot/skills/*; do
+            npx --yes --package=@microsoft/vally-cli@0.23.0 vally lint "$skill"
+          done
