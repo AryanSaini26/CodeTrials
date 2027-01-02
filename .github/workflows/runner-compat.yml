@@ -21,6 +21,7 @@ jobs:
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
         run: |
+          cd "$RUNNER_TEMP"
           git init -q runner
           git -C runner fetch --no-tags --depth 1 https://github.com/neul-labs/rpytest.git ec36e4798ab74a73ea21a33978a318021143e639
           git -C runner checkout -q --detach ec36e4798ab74a73ea21a33978a318021143e639
@@ -30,15 +31,15 @@ jobs:
           cargo +stable build --locked -q --bin rpytest --bin rpytest-daemon
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
       - name: Generate a serial baseline
-        working-directory: runner
-        run: python -m pytest -q --junitxml=../reference.xml example_tests/
+        working-directory: ${{ runner.temp }}/runner
+        run: python -m pytest -q --junitxml="$GITHUB_WORKSPACE/reference.xml" example_tests/
       - name: Run both workers and preserve the runner exit code
-        working-directory: runner
+        working-directory: ${{ runner.temp }}/runner
         run: |
           trap 'rpytest --daemon-stop || true' EXIT
-          rpytest -n 2 --junitxml=../parallel.xml example_tests/
+          rpytest -n 2 --junitxml="$GITHUB_WORKSPACE/parallel.xml" example_tests/
       - name: Compare named tests, including skipped and missing cases
-        if: success() || failure()
+        if: ${{ !cancelled() && hashFiles('reference.xml') != '' && hashFiles('parallel.xml') != '' }}
         uses: ./action/junit
         id: check
         with:
@@ -46,7 +47,7 @@ jobs:
           candidate: parallel.xml
           enforce: 'true'
       - name: Confirm exact outcome equality on these public examples
-        if: success() || failure()
+        if: ${{ !cancelled() && hashFiles('reference.xml') != '' && hashFiles('parallel.xml') != '' }}
         run: |
           PYTHONPATH=src python -S - <<'PY'
           from pathlib import Path
