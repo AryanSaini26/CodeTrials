@@ -1,0 +1,59 @@
+name: Compare pytest and rpytest on the upstream examples
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/suitesentry-interoperability]
+    paths: [.github/workflows/runner-compat.yml]
+permissions:
+  contents: read
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Build the pinned runner and daemon
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          git init -q runner
+          git -C runner fetch --no-tags --depth 1 https://github.com/neul-labs/rpytest.git ec36e4798ab74a73ea21a33978a318021143e639
+          git -C runner checkout -q --detach ec36e4798ab74a73ea21a33978a318021143e639
+          cd runner
+          python -m pip install pytest==8.4.2 pytest-asyncio==1.2.0 msgpack==1.2.4
+          python -m pip install --no-deps ./packages/pypi
+          cargo +stable build --locked -q --bin rpytest --bin rpytest-daemon
+          echo "$PWD/target/debug" >> "$GITHUB_PATH"
+      - name: Generate a serial baseline
+        working-directory: runner
+        run: python -m pytest -q --junitxml=../reference.xml example_tests/
+      - name: Run both workers and preserve the runner exit code
+        working-directory: runner
+        run: |
+          trap 'rpytest --daemon-stop || true' EXIT
+          rpytest -n 2 --junitxml=../parallel.xml example_tests/
+      - name: Compare named tests, including skipped and missing cases
+        if: success() || failure()
+        uses: ./action/junit
+        id: check
+        with:
+          baseline: reference.xml
+          candidate: parallel.xml
+          enforce: 'true'
+      - name: Confirm exact outcome equality on these public examples
+        if: success() || failure()
+        run: |
+          PYTHONPATH=src python -S - <<'PY'
+          from pathlib import Path
+          from codetrials.junit_review import read_report
+          before, after = [read_report(Path(f)) for f in ('reference.xml', 'parallel.xml')]
+          delta = [k for k in before.keys() | after.keys() if before.get(k) != after.get(k)]
+          print(len(before), len(after), len(delta))
+          if delta:
+              raise SystemExit('The two inventories differ')
+          PY
