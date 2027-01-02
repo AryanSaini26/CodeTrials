@@ -1,0 +1,86 @@
+name: Observer 2.5.1 external consumer
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/observer-consumer]
+    paths: [".github/workflows/observer-consumer.yml", "examples/observer/**"]
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      RN_OBSERVER_RUNNER_HASH_SECRET: synthetic-public-fixture-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Import two synthetic reports with one shared identity
+        id: fixture
+        working-directory: examples/observer
+        run: |
+          npm ci --no-audit --no-fund
+          export RN_OBSERVER_PROJECT_ROOT="$PWD"
+          bash prepare.sh
+      - uses: ./action/junit
+        with:
+          baseline: examples/observer/before.xml
+          candidate: examples/observer/after.xml
+          enforce: 'true'
+      - uses: GinzaTech/rn-agent-observer@50a17da6a2a5c7b923a9bc28d36755efdaa81489
+        id: gate
+        with:
+          project-root: examples/observer
+          observer-version: '2.5.1'
+          node-version: '24'
+          cli-entrypoint: node_modules/@rn-agent-observer/cli/dist/index.js
+          allow-not-verified: 'true'
+          junit-report: after.xml
+          runner-baseline-result: ${{ steps.fixture.outputs.path }}
+          output-directory: reports
+      - name: Require completed session, passing import and no device claim
+        working-directory: examples/observer
+        env:
+          SESSION: ${{ steps.gate.outputs.session-id }}
+          CODE: ${{ steps.gate.outputs.outcome-code }}
+        run: |
+          test "$CODE" = 0
+          bash verify.sh
+  strict:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+        working-directory: examples/observer
+      - uses: GinzaTech/rn-agent-observer@50a17da6a2a5c7b923a9bc28d36755efdaa81489
+        id: gate
+        continue-on-error: true
+        with:
+          project-root: examples/observer
+          observer-version: '2.5.1'
+          node-version: '24'
+          cli-entrypoint: node_modules/@rn-agent-observer/cli/dist/index.js
+          allow-not-verified: 'false'
+          output-directory: reports
+      - name: Require strict refusal and a closed session
+        working-directory: examples/observer
+        env:
+          SESSION: ${{ steps.gate.outputs.session-id }}
+          CODE: ${{ steps.gate.outputs.outcome-code }}
+          RESULT: ${{ steps.gate.outcome }}
+        run: |
+          test "$RESULT" = failure
+          test "$CODE" = 1
+          bash verify.sh
