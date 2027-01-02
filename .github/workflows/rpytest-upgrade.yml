@@ -1,0 +1,86 @@
+name: Compare rpytest 175 on both locked dependency sets
+on:
+  workflow_dispatch:
+  push:
+    branches: [studies/rpytest-175]
+    paths: [.github/workflows/rpytest-upgrade.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      BASE: 09ba70144316c8a5e21f39b3d82d4147327341f9
+      HEAD: 4217fd94e713fd10cfeac47f4d212d62a46fdbc2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Confirm identical source and install the Python side once
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q runner
+          cd runner
+          git fetch --no-tags --depth 1 https://github.com/neul-labs/rpytest.git "$BASE" "$HEAD"
+          git diff --stat "$BASE" "$HEAD"
+          git diff --exit-code "$BASE" "$HEAD" -- . ':!Cargo.lock' ':!Cargo.toml' ':!crates/rpytest/Cargo.toml' ':!crates/rpytest-daemon/Cargo.toml'
+          git checkout -q --detach "$BASE"
+          python -m pip install pytest==8.4.2 pytest-asyncio==1.2.0 msgpack==1.2.4
+          python -m pip install --no-deps ./packages/pypi
+          echo "$PWD/target/debug" >> "$GITHUB_PATH"
+      - name: Build base
+        working-directory: ${{ runner.temp }}/runner
+        run: cargo +stable build --locked -q --bin rpytest --bin rpytest-daemon
+      - name: Base examples
+        working-directory: ${{ runner.temp }}/runner
+        id: before
+        continue-on-error: true
+        run: |
+          trap 'rpytest --daemon-stop || true' EXIT
+          rpytest -n 2 --junitxml="$GITHUB_WORKSPACE/base.xml" example_tests/
+      - name: Build candidate
+        working-directory: ${{ runner.temp }}/runner
+        run: |
+          git checkout -q --detach "$HEAD"
+          cargo +stable build --locked -q --bin rpytest --bin rpytest-daemon
+      - name: Candidate examples
+        working-directory: ${{ runner.temp }}/runner
+        id: after
+        continue-on-error: true
+        run: |
+          trap 'rpytest --daemon-stop || true' EXIT
+          rpytest -n 2 --junitxml="$GITHUB_WORKSPACE/head.xml" example_tests/
+      - name: Compare identities and process outcomes
+        uses: ./action/junit
+        id: check
+        with:
+          baseline: base.xml
+          candidate: head.xml
+          baseline-outcome: ${{ steps.before.outcome }}
+          candidate-outcome: ${{ steps.after.outcome }}
+      - name: Fail on changed test outcomes or a new process failure
+        env:
+          BEFORE: ${{ steps.before.outcome }}
+          AFTER: ${{ steps.after.outcome }}
+          VERDICT: ${{ steps.check.outputs.verdict }}
+        run: |
+          PYTHONPATH=src python -S - <<'PY'
+          import os
+          from pathlib import Path
+          from codetrials.junit_review import read_report
+          a,b = [read_report(Path(f)) for f in ('base.xml', 'head.xml')]
+          delta = sum(a.get(k) != b.get(k) for k in a.keys() | b.keys())
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print(f"Base {len(a)}, candidate {len(b)}, changed {delta}.", file=summary)
+              print("Runner outcomes:", os.environ['BEFORE'], "→", os.environ['AFTER'], file=summary)
+              print("A green comparison only checks parity. Review any runner failures.", file=summary)
+          if not a or delta or os.environ['VERDICT'] not in ('review','retained'):
+              raise SystemExit('Check inventory or outcome changes')
+          if os.environ['BEFORE']=='success' and os.environ['AFTER']!='success':
+              raise SystemExit('Runner regressed')
+          PY
