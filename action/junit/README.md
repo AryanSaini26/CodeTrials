@@ -7,7 +7,7 @@ Use this after generating two XML reports from the same suite on the original an
 - name: Did the upgrade lose a clean pass?
   id: outcomes
   if: ${{ !cancelled() }}
-  uses: AryanSaini26/CodeTrials/action/junit@45cdfe26ea131d33509475dd0ac5c40e9e394d3b
+  uses: AryanSaini26/CodeTrials/action/junit@5628e4143fae08642f9c26ca468417eb70f34e57
   with:
     baseline: results/before.xml
     candidate: results/after.xml
@@ -42,3 +42,9 @@ candidate-outcome: ${{ steps.proposed.outcome }}
 ```
 
 Use `outcome` because `conclusion` can hide a failure after `continue-on-error`. A reported failure gives `review` even with zero lost passes. Enforcing mode then exits 1. A skipped, cancelled or unrecognized outcome gives `invalid`. An empty value leaves that side unchecked for backwards compatibility. Keep both test runs as required checks.
+
+## Standalone distribution
+
+[Try the browser review](https://aryansaini.dev/codetrials/upgrade-review/) with the saved Black replay or two local XML reports.
+
+Run `sh action/junit/bundle.sh /tmp/junit-action` from a checkout to build a standalone composite action in a new directory. The [bundle.sh](bundle.sh) script copies only the comparison module, launcher, metadata, guide and license. CI exercises the artifact as a local action and publishes it for inspection. Use the pinned source reference above for installations. The bundle is a release candidate for a separate action repository.

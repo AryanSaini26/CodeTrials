@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Dependency Upgrade Review and JUnit XML Diff | Aryan Saini</title>
+<meta name="description" content="Compare JUnit reports in your browser. Find lost passes and missing tests, inspect a real dependency upgrade and copy an advisory GitHub Actions step.">
+<link rel="canonical" href="https://aryansaini.dev/codetrials/upgrade-review/">
+<meta property="og:url" content="https://aryansaini.dev/codetrials/upgrade-review/"><meta property="og:title" content="Dependency Upgrade Review and JUnit XML Diff | Aryan Saini">
+<meta property="og:description" content="Compare JUnit reports in your browser. Find lost passes and missing tests, inspect a real dependency upgrade and copy an advisory GitHub Actions step."><meta name="twitter:title" content="Dependency Upgrade Review and JUnit XML Diff | Aryan Saini">
+<link rel="stylesheet" href="./tool.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Did the upgrade lose a passing test?", "url": "https://aryansaini.dev/codetrials/upgrade-review/", "description": "Compare JUnit reports in your browser. Find lost passes and missing tests, inspect a real dependency upgrade and copy an advisory GitHub Actions step.", "operatingSystem": "Any", "applicationCategory": "DeveloperApplication", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CAD"}}</script>
+<script type="module" src="./tool.mjs"></script>
+</head><body class="codetrials" data-tool="upgrade-review">
+<header><div><a class="brand" href="https://aryansaini.dev/work/codetrials/">
+<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 21V16M16 21V8M24 21V12" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>CodeTrials</a>
+<a href="https://github.com/AryanSaini26/CodeTrials">View source ↗</a></div></header>
+<main>
+<h1>Did the upgrade lose a passing test?</h1><p class="lead">Review the Black formatter’s wcwidth upgrade or compare two JUnit XML files. Reports stay in this tab. No sign-in or installation.</p>
+<noscript>Enable JavaScript to run this tool in your browser.</noscript>
+<div class="grid"><section><h2>Review a dependency change</h2>
+<p>Black · wcwidth 0.2.14 → 0.9.6</p>
+<button id="sample">Review Black’s upgrade</button>
+<h2>Compare your own results</h2>
+<label>Before upgrade<input name="old" type="file" id="old" accept=".xml"></label>
+<label>After upgrade<input name="new" type="file" id="new" accept=".xml"></label>
+<label>Did both runner processes succeed?<select name="runs" id="runs"><option value="unknown">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+<p>Use complete UTF-8 JUnit reports up to 4 MiB each from the same suite.</p>
+<button id="run">Compare reports</button><p role="alert" id="error"></p></section>
+<section aria-label="Result"><div id="output" aria-live="polite"></div></section></div>
+<aside><h2 id="install">Add a GitHub Actions step</h2>
+<p>In a Linux job with Python 3.12 or 3.13, save the original and proposed runs as separate XML files. Replace the paths and step IDs below. Keep both test commands required.</p>
+<pre id="yaml">- name: Review JUnit results
+  if: ${{ !cancelled() }}
+  uses: AryanSaini26/CodeTrials/action/junit@5628e4143fae08642f9c26ca468417eb70f34e57
+  with:
+    baseline: results/before.xml
+    candidate: results/after.xml
+    baseline-outcome: ${{ steps.original.outcome }}
+    candidate-outcome: ${{ steps.proposed.outcome }}
+    enforce: 'false'</pre>
+<button id="copy">Copy step</button><p role="status" id="status"></p>
+<p>Review findings are advisory. Invalid input still fails. Empty outcomes leave runner status unchecked. Use a low-permission job for untrusted inputs. <a href="https://github.com/AryanSaini26/CodeTrials/tree/main/action/junit">Installation and output reference ↗</a></p>
+<h2>What does the comparison miss?</h2>
+<p>Identity is the pair of classname and name. A rename can look like a removal. Changed behavior behind the same name can go undetected. Existing failures and new tests need separate attention. This browser preview handles a strict subset of JUnit and cannot prove which revision generated your files.</p>
+<a href="https://github.com/ppsudipta/HTTP-Release-Gate/pull/310">See the merged HTTP Release Gate example ↗</a>
+
+<details><summary>Was this useful?</summary><p>Optional public feedback on <a href="https://github.com/AryanSaini26/CodeTrials/issues/51">GitHub</a>. Tell me whether the example or your own case changed your decision. Leave out files, names, numbers and private details. Nothing is posted automatically.</p></details></aside>
+</main><footer><span>Built by <a href="https://aryansaini.dev/#projects">Aryan Saini</a></span><a href="https://aryansaini.dev/validation/#codetrials">See the evidence ↗</a></footer></body></html>

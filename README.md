@@ -1,5 +1,7 @@
 # CodeTrials
 
+**[Review a dependency upgrade →](https://aryansaini.dev/codetrials/upgrade-review/)** Compare your JUnit XML files locally, inspect a real formatting change or [copy the GitHub Actions step](https://aryansaini.dev/codetrials/upgrade-review/#install). No account or report upload.
+
 CodeTrials checks whether a proposed change breaks behavior that already worked. Compare patch outcomes, recover missing tests and replay MCP releases against clients that keep an older tool list.
 
 **[Try CodeTrials and Stratum together](integrations/copilot/)** on two test reports and a Python traceback. From a Git checkout, run `python3 -I -B -S integrations/copilot/verify.py` with Python 3.12+ and Git. The six fictional comparisons and one source lookup need no account or package installation. [See the proposed Copilot integration](https://github.com/github/awesome-copilot/issues/7741).
