@@ -1,6 +1,6 @@
 # CodeTrials
 
-**[Review a dependency upgrade →](https://aryansaini.dev/codetrials/upgrade-review/)** Compare your JUnit XML files locally, inspect a real formatting change or [copy the GitHub Actions step](https://aryansaini.dev/codetrials/upgrade-review/#install). No account or report upload.
+**[Review a dependency upgrade →](https://aryansaini.dev/codetrials/upgrade-review/)** Compare your JUnit XML files locally, inspect a real formatting change or [install CodeTrials JUnit Diff from GitHub Marketplace](https://github.com/marketplace/actions/codetrials-junit-diff). No account or report upload.
 
 CodeTrials checks whether a proposed change breaks behavior that already worked. Compare patch outcomes, recover missing tests and replay MCP releases against clients that keep an older tool list.
 

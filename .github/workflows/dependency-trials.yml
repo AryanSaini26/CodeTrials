@@ -2,7 +2,7 @@ name: Downstream dependency trials
 on:
   workflow_dispatch:
   push:
-    branches: [main, studies/dependency-upgrades]
+    branches: [main, studies/dependency-upgrades, verify/junit-marketplace-v1]
     paths: ['action/junit/**', 'examples/dependencies/**', '.github/workflows/dependency-trials.yml']
   pull_request:
     paths: ['action/junit/**', 'examples/dependencies/**', '.github/workflows/dependency-trials.yml']
@@ -54,6 +54,25 @@ jobs:
         env:
           VERDICT: ${{ steps.probe.outputs.verdict }}
           LOST: ${{ steps.probe.outputs.lost }}
+        run: test "$VERDICT" = review && test "$LOST" = 2
+      - name: Check both upstream suites with the published Action
+        uses: AryanSaini26/codetrials-junit@b86309d3b9aca83d089aa292bd3a1d3006ae5d27 # v1.0.0
+        with:
+          baseline: junit/base.xml
+          candidate: junit/head.xml
+          enforce: 'true'
+      - name: Verify the release tag against the two changed Black probes
+        if: matrix.target == 'black'
+        id: published
+        uses: AryanSaini26/codetrials-junit@v1.0.0
+        with:
+          baseline: junit/base-probe.xml
+          candidate: junit/head-probe.xml
+      - name: Confirm that the tagged release reports the same two losses
+        if: matrix.target == 'black'
+        env:
+          VERDICT: ${{ steps.published.outputs.verdict }}
+          LOST: ${{ steps.published.outputs.lost }}
         run: test "$VERDICT" = review && test "$LOST" = 2
       - name: Check the published aggregate result and test identity digest
         run: diff -u examples/dependencies/${{ matrix.target }}.json ${{ matrix.target }}.json

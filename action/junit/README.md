@@ -7,7 +7,7 @@ Use this after generating two XML reports from the same suite on the original an
 - name: Did the upgrade lose a clean pass?
   id: outcomes
   if: ${{ !cancelled() }}
-  uses: AryanSaini26/CodeTrials/action/junit@5628e4143fae08642f9c26ca468417eb70f34e57
+  uses: AryanSaini26/codetrials-junit@b86309d3b9aca83d089aa292bd3a1d3006ae5d27 # v1.0.0
   with:
     baseline: results/before.xml
     candidate: results/after.xml
@@ -47,4 +47,4 @@ Use `outcome` because `conclusion` can hide a failure after `continue-on-error`.
 
 [Try the browser review](https://aryansaini.dev/codetrials/upgrade-review/) with the saved Black replay or two local XML reports.
 
-Run `sh action/junit/bundle.sh /tmp/junit-action` from a checkout to build a standalone composite action in a new directory. The [bundle.sh](bundle.sh) script copies only the comparison module, launcher, metadata, guide and license. CI exercises the artifact as a local action and publishes it for inspection. Use the pinned source reference above for installations. The bundle is a release candidate for a separate action repository.
+Run `sh action/junit/bundle.sh /tmp/junit-action` from a checkout to build a standalone composite action in a new directory. The [bundle.sh](bundle.sh) script copies only the comparison module, launcher, metadata, guide and license. CI exercises the artifact as a local action and publishes it for inspection. Use the pinned source reference above for installations. The [standalone release](https://github.com/AryanSaini26/codetrials-junit/releases/tag/v1.0.0) is available on [GitHub Marketplace](https://github.com/marketplace/actions/codetrials-junit-diff). Existing workflows can continue using the in-tree action.
